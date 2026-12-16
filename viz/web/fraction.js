@@ -37,10 +37,13 @@ export function createFractionControls({changed=()=>{}}={}){
   const eligible=()=>!!chart?.resident?.distribution?.equalTailRecipe
   const stable=()=>!!child&&!busy&&!child.state().closed&&(!direction||!!density.cell)
   const number=new Intl.NumberFormat("en-US")
-  // The comparison reads the same two density planes, but keeps its own
-  // selector, guard, mark buffer and revision. Only the sample index is shared.
+  // Each output keeps its own guard, marks and revision. Two density lines
+  // share a sample index, while a histogram and a line have independent axes.
   const peerPlot=$("peer-chart"),peerPanel=$("peer"),pin=$("pin")
+  const addLine=$("add-line")
   const peerLine=$("peer-line"),peerDirection=$("peer-direction")
+  const peerSlider=$("peer-bin")
+  const peerBin=()=>direction?bin():peerSlider.valueAsNumber
   let peer=null,peerCanvas=null,peerInspection=null,peerOpening=false,peerMoving=false
   let peerReading=false,peerGeneration=0,peerMovement=0,peerRequest=0
   function clearPeerRead(){
@@ -63,7 +66,7 @@ export function createFractionControls({changed=()=>{}}={}){
     }
     peerPanel.hidden=true
     $("plots").classList.remove("has-peer")
-    pin.setAttribute("aria-expanded","false")
+    for(const button of [pin,addLine])button.setAttribute("aria-expanded","false")
     $("peer-error").textContent=""
   }
   function describePeer(){
@@ -72,23 +75,33 @@ export function createFractionControls({changed=()=>{}}={}){
     const name=(row?"Row ":"Column ")+i
     $("peer-fixed").textContent=String(i)
     peerLine.setAttribute("aria-valuetext",name+" of 0–31")
-    $("peer-axis").textContent=axisName(plan.projectionAxes[row?0:1])+" · normalized"
-    $("peer-label").textContent=name+" · "+axisName(plan.projectionAxes[row?1:0])
-    $("peer-guide").style.left=(bin()+.5)/32*100+"%"
-    $("peer-read").textContent="Read "+(row?"column ":"row ")+bin()
+    const axes=peer?.plan().projectionAxes??plan.projectionAxes
+    const slot=(row?"Column ":"Row ")+peerBin()
+    $("peer-axis").textContent=axisName(axes[row?0:1])+" · normalized"
+    $("peer-label").textContent=name+" · "+axisName(axes[row?1:0])
+    $("peer-index").textContent=slot+" of 0–31"
+    peerSlider.setAttribute("aria-valuetext",slot+" of 0–31")
+    $("peer-guide").style.left=(peerBin()+.5)/32*100+"%"
+    $("peer-read").textContent="Read "+slot.toLowerCase()
   }
   function peerSelector(){
     return {[peerDirection.value]:peerLine.valueAsNumber}
   }
-  async function pinLine(orientation,index,focus){
-    if(!stable()||!direction||peer||peerOpening)return
+  async function pinLine(orientation,index,focus,sample=16){
+    if(!stable()||(!direction&&!density.cell)||peer||peerOpening)return
     const token=++peerGeneration
     peerOpening=true
     peerDirection.value=orientation
     peerLine.value=String(index)
+    peerSlider.value=String(sample)
+    $("peer-selector").hidden=!!direction
+    $("peer-help").textContent=direction?
+      "Both guides follow the same index. Move this line independently. Reading one cell transfers 32 B.":
+      "Choose the density cell independently of the histogram bin. Both charts use the same brush and slice. Reading one cell transfers 32 B."
     peerPanel.hidden=false
     $("plots").classList.add("has-peer")
-    pin.setAttribute("aria-expanded","true")
+    const trigger=direction?pin:addLine
+    trigger.setAttribute("aria-expanded","true")
     peerCanvas=document.createElement("canvas")
     peerCanvas.setAttribute("aria-hidden","true")
     peerPlot.append(peerCanvas)
@@ -96,6 +109,8 @@ export function createFractionControls({changed=()=>{}}={}){
     sizeCanvas(peerCanvas,peerPlot)
     controls()
     try{
+      if(!direction)await view.ready()
+      if(token!==peerGeneration)return
       const handle=await runtime.attachHistogramChart(chart,{slot:"secondary",canvas:peerCanvas,line:peerSelector()})
       if(token!==peerGeneration){handle.destroy();return}
       peer=handle
@@ -136,12 +151,26 @@ export function createFractionControls({changed=()=>{}}={}){
     }
   }
   peerLine.oninput=peerDirection.onchange=movePeer
-  pin.onclick=()=>void pinLine(direction,density.cell[fixedIndex()],true)
+  pin.onclick=()=>{if(direction&&stable())void pinLine(direction,density.cell[fixedIndex()],true)}
+  addLine.onclick=()=>{
+    if(!stable())return
+    const cell=density.enableForLine()
+    if(cell)void pinLine("row",cell[1],true,cell[0])
+  }
+  function choosePeer(){
+    if(!stable()||direction||!peer)return
+    clearPeerRead()
+    describePeer()
+    controls()
+    changed()
+  }
+  peerSlider.oninput=choosePeer
   $("peer-close").onclick=()=>{
     closePeer()
     controls()
     changed()
-    pin.focus()
+    const trigger=direction?pin:addLine
+    trigger.focus()
   }
   $("peer-read").onclick=async()=>{
     if(!peer||peerReading||peerMoving||!stable())return
@@ -152,11 +181,11 @@ export function createFractionControls({changed=()=>{}}={}){
     try{
       await view.ready()
       if(token!==peerRequest)return
-      const read=await peer.inspect({bin:bin(),counts:true})
+      const read=await peer.inspect({bin:peerBin(),counts:true})
       if(token!==peerRequest)return
       peerInspection=read
       const i=peerLine.valueAsNumber
-      const cell=peerDirection.value==="row"?[bin(),i]:[i,bin()]
+      const cell=peerDirection.value==="row"?[peerBin(),i]:[i,peerBin()]
       $("peer-result").textContent=read?shareText(read,"Cell ("+cell.join(", ")+")",true):""
     }catch(error){if(token===peerRequest)$("peer-result").textContent=error.message}
     finally{if(token===peerRequest){peerReading=false;controls();changed()}}
@@ -176,8 +205,10 @@ export function createFractionControls({changed=()=>{}}={}){
     if(pending||moving)$("inspect").disabled=true
     if(direction)$("title").textContent=peer||peerOpening?"Compare selected shares":"Selected share by "+slotName().toLowerCase()
     pin.hidden=!direction||peerOpening||!!peer
-    pin.disabled=disabled||moving
+    addLine.hidden=!!direction||!chart?.resident?.projectionDensity||peerOpening||!!peer
+    pin.disabled=addLine.disabled=disabled||moving
     peerLine.disabled=peerDirection.disabled=disabled||peerOpening||!peer
+    peerSlider.disabled=peerLine.disabled
     $("peer-read").disabled=peerLine.disabled||peerReading||peerMoving
   }
   function invalidate(clearComparison=true){
@@ -233,9 +264,9 @@ export function createFractionControls({changed=()=>{}}={}){
     const label=(direction?slotName():"Bin")+" "+bin()+" of 0–"+(plan.bins-1)
     $("index").textContent=label
     slider.setAttribute("aria-valuetext",label)
-    if(peer)describePeer()
+    if(peer&&direction)describePeer()
     $("guide").style.left=(bin()+.5)/plan.bins*100+"%"
-    invalidate(binChanged)
+    invalidate(!!direction&&binChanged)
     changed()
   }
   function note(text){
@@ -288,7 +319,7 @@ export function createFractionControls({changed=()=>{}}={}){
     density.select(cell)
     void followCell(cell)
   }
-  async function open(initial=null,line=null){
+  async function open(initial=null,line=null,replayBrush=initial!==null){
     if(!eligible()||busy||!panel.hidden)return
     const token=++generation
     direction=line
@@ -321,7 +352,7 @@ export function createFractionControls({changed=()=>{}}={}){
         "Three GPU compute passes per update. No automatic readback. "+$("inspect").textContent+" reads 32 B."
       $("help").textContent=direction?
         "Each dot shows the share of that cell inside the brush and histogram slice. Empty cells have no dot. Tap the plot or use the sliders to focus a cell on the map.":
-        "Tap the plot or use the slider. An empty bin has no dot. Only Inspect bin reads a result from the GPU."
+        "Tap the plot or use the slider. An empty bin has no dot. Inspect bin reads its counts from the GPU."
       if(direction){
         if(!density.cell){close();return}
         describeLine(density.cell)
@@ -332,17 +363,17 @@ export function createFractionControls({changed=()=>{}}={}){
         slider.setAttribute("aria-label","Choose a histogram bin")
         $("note").textContent=axisName(plan.axis)+" · "+plan.bins+" bins"+
           " · Dots show the share of each bin inside the brush and slice."
-        choose(initial??Math.floor(plan.bins/2))
+        choose(Math.min(plan.bins-1,initial??Math.floor(plan.bins/2)))
       }
       observer.observe(plot)
-      if(initial!==null)view.brush(half())
+      if(replayBrush)view.brush(half())
       else view.redraw()
       await view.ready()
       if(token!==generation)return
       if(direction)await followCell(density.cell)
       controls()
       changed()
-      if(initial===null)panel.scrollIntoView({block:"nearest"})
+      if(!replayBrush)panel.scrollIntoView({block:"nearest"})
     }catch(error){
       if(token!==generation)return
       close()
@@ -365,27 +396,32 @@ export function createFractionControls({changed=()=>{}}={}){
     const [line,...lines]=query.getAll("line")
     if(line!==undefined){
       const [value,...cells]=query.getAll("density")
-      if(lines.length||cells.length||raw!==undefined||!["row","column"].includes(line)||
+      if(lines.length||cells.length||raw!==undefined||!["row","column","histogram"].includes(line)||
          !/^\d{1,2},\d{1,2}$/.test(value)||!value.split(",").every(n=>Number(n)<32))return
+      const mixed=line==="histogram"
+      const [comparison,...extras]=query.getAll("compareLine")
+      if(extras.length||(mixed&&comparison===undefined)||
+         (comparison!==undefined&&!/^(row|column),([0-9]|[12][0-9]|3[01])$/.test(comparison)))return
       if(!eligible()){
-        note("Live density lines need WebGPU. Open the fixed ridge histogram on Canvas to compare selected shares.")
+        note(mixed?"The histogram and density line require WebGPU.":"Density lines require WebGPU.")
         return
       }
-      const [comparison,...extras]=query.getAll("compareLine")
-      if(extras.length||comparison!==undefined&&!/^(row|column),([0-9]|[12][0-9]|3[01])$/.test(comparison))return
       if(density.cell){
         const base=chart
-        await open(density.cell[line==="row"?0:1],line)
-        if(comparison&&chart===base){
-          const [orientation,index]=comparison.split(",")
-          await pinLine(orientation,Number(index),false)
+        const sample=density.cell
+        const [orientation,index]=comparison?.split(",")??[]
+        const peerSample=sample[orientation==="row"?0:1]
+        if(mixed)await open(peerSample)
+        else await open(sample[line==="row"?0:1],line)
+        if(comparison&&chart===base&&density.cell){
+          await pinLine(orientation,Number(index),false,peerSample)
         }
       }
       return
     }
     if(bins.length||!raw||!/^\d{1,3}$/.test(raw))return
     if(!eligible()){
-      note("This live chart needs WebGPU. The ridge reference uses a fixed half-plane brush and works on Canvas.")
+      note("This chart requires WebGPU.")
       return
     }
     if(Number(raw)>=chart.resident.links.bins)return
@@ -405,6 +441,12 @@ export function createFractionControls({changed=()=>{}}={}){
     const bounds=event.currentTarget.getBoundingClientRect()
     const x=(event.clientX-bounds.left-72)/(bounds.width-90)
     if(x<0||x>1)return
+    if(event.currentTarget===peerPlot&&!direction){
+      peerSlider.value=String(Math.min(31,Math.floor(x*32)))
+      choosePeer()
+      peerSlider.focus({preventScroll:true})
+      return
+    }
     select(1-fixedIndex(),Math.min(plan.bins-1,Math.floor(x*plan.bins)))
     slider.focus({preventScroll:true})
   }
@@ -447,7 +489,12 @@ export function createFractionControls({changed=()=>{}}={}){
   }
   return {attach,openFromURL,invalidate,followCell,
     connectDensity(control){density=control},
-    endLine(){if(direction){close();changed()}},
+    endLine(){
+      if(direction)close()
+      else if(peer||peerOpening){closePeer();controls()}
+      else return
+      changed()
+    },
     showLine(){
       if(direction){close();changed();return}
       if(!panel.hidden)close()

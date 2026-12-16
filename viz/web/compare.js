@@ -1,3 +1,4 @@
+import {showWebGPUError} from "./engine.js"
 import {fillIrisSpecimens,fillIrisStudies,irisSpecimenIndex,irisSpecimenURL} from "./studio-iris.js"
 import {publicIrisRows} from "./samples.js"
 import {checkedPair,createPairEditor} from "./compare-editor.js"
@@ -445,6 +446,16 @@ export function createComparison({runtime,viewFactory,demo,stations,colors,downl
       importComparison({title,provenance,source,spec})
     }catch(e){if(token===request&&opened===generation)error(e.message)}
   }
+  function unavailable(reason){
+    dispose()
+    dialog.dataset.webgpuUnavailable="true"
+    for(const pane of panes){
+      if(!pane.root.querySelector("[data-webgpu-error]"))showWebGPUError(pane.root,reason)
+      find(pane.label+"Renderer").textContent=""
+    }
+    find("Brush").disabled=true
+    find("Instructions").hidden=true
+  }
   function dispose(){
     for(const pane of panes){
       pane.view?.destroy()
@@ -472,6 +483,9 @@ export function createComparison({runtime,viewFactory,demo,stations,colors,downl
     }
     const opened=++generation
     dispose()
+    delete dialog.dataset.webgpuUnavailable
+    find("Brush").disabled=false
+    find("Instructions").hidden=false
     brushMode=false
     dialog.dataset.brush="false"
     find("Brush").setAttribute("aria-pressed","false")
@@ -487,9 +501,14 @@ export function createComparison({runtime,viewFactory,demo,stations,colors,downl
     palette[1]="#14766f"
     palette[2]="#a35915"
     const settled=await Promise.allSettled(panes.map(pane=>viewFactory(pane.root,runtime,{
-      colors:palette,
+      renderer:"webgpu",colors:palette,
       scatterStyle:index=>isVisible(pane,index)?categoryColors.get(pane.chart.groups[index])??0:null,
       onPick:hit=>{if(!pane.gesture?.moved&&opened===generation)showHover(pane,hit?.index)},
+      onError:failure=>{
+        if(!dialog.open||opened!==generation)return
+        if(failure.code==="E_WEBGPU")unavailable(failure.message)
+        else error(failure.message)
+      },
       onChange:({renderer})=>{
         if(opened!==generation)return
         const label=find(pane.label+"Renderer"),text="Reference layout · "+renderer+" draw"
@@ -505,11 +524,17 @@ export function createComparison({runtime,viewFactory,demo,stations,colors,downl
         if(entry.status==="fulfilled")panes[i].view=entry.value
       }
       const failed=settled.find(entry=>entry.status==="rejected")
-      if(failed)throw failed.reason
+      if(failed&&failed.reason?.code!=="E_WEBGPU")throw failed.reason
+      if(failed)unavailable(failed.reason.message)
       openRequested(pending.key,pending.packet,pending.specimen)
       pending=undefined
-      await Promise.all(panes.map(pane=>pane.view.ready()))
-    }catch(e){if(dialog.open&&opened===generation){dispose();error(e.message)}}
+      await Promise.all(panes.map(pane=>pane.view?.ready()))
+    }catch(e){
+      if(dialog.open&&opened===generation){
+        if(e.code==="E_WEBGPU")unavailable(e.message)
+        else{dispose();error(e.message)}
+      }
+    }
     finally{
       if(opened===generation){
         dialog.setAttribute("aria-busy","false")

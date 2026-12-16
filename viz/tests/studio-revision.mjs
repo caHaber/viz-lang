@@ -4,6 +4,8 @@ import {spawnSync} from "node:child_process"
 import {mkdtempSync,readFileSync,rmSync} from "node:fs"
 import {resolve} from "node:path"
 import {fileURLToPath,pathToFileURL} from "node:url"
+import {reviewStudioData} from "../web/edit.js"
+import {createCompiler} from "../web/engine.js"
 import {launchChrome} from "./chrome.mjs"
 
 const root=new URL("../../",import.meta.url)
@@ -11,9 +13,9 @@ process.chdir(fileURLToPath(root))
 const bundle=process.env.VIZ_STUDIO_REVISION_BUNDLES?
   pathToFileURL(resolve(process.env.VIZ_STUDIO_REVISION_BUNDLES)+"/"):new URL("target/viz/",root)
 const directory=mkdtempSync("target/studio-revision-")
-const input="[[0,2],[1,3],[2,5]]"
+const input="[[0.0,2],[1,3],[2,5]]"
 const source='fn gain(y:f64)->f64 { y } pub chart signal(x:f64,y:f64){title "Original"; missing reject; line(x,gain(y));}'
-let browser
+let browser,compiler
 try{
   const native=(args,body,code,database="project")=>{
     const result=spawnSync(process.env.VIZ_BIN||"target/debug/viz",
@@ -34,7 +36,6 @@ try{
   const page=await browser.newPage({viewport:{width:390,height:844}})
   const errors=[]
   page.on("pageerror",e=>errors.push(e.message))
-  await page.addInitScript(()=>Object.defineProperty(navigator,"gpu",{value:undefined}))
   await page.goto(new URL("viz-lang-Studio.html",bundle).href)
   const checked=name=>page.waitForFunction(name=>
     document.querySelector("#statusText").textContent.startsWith("Checked "+name+" ·"),name)
@@ -76,6 +77,67 @@ try{
   await dialog.waitFor({state:"hidden"})
   assert.equal(await revision.inputValue(),"1")
   assert.equal(await y.inputValue(),edit)
+
+  // A signed-zero change, reordered source rows and a trailing addition are
+  // checked at input ordinals, independent of any line ordering or layout.
+  const privateLabel="internal_station_categorization"
+  const changed=snapshot('{"rows":[[-0.0,2],[2,5],[1,3],[3,931.125]],"categories":["'+privateLabel+'"]}')
+  assert.equal(changed.id,second.id)
+  assert.equal(changed.rules,second.rules)
+  assert.notEqual(changed.data_id,first.data_id)
+  assert.match(first.json,/\[0\.0,2\]/)
+  assert.match(changed.json,/\[-0\.0,2\]/)
+
+  compiler=await createCompiler(readFileSync(new URL("viz.wasm",bundle)))
+  const originalData={inputJson:first.json,data_id:first.data_id}
+  const importedData={inputJson:changed.json,data_id:changed.data_id}
+  const compared=reviewStudioData(compiler,originalData,importedData)
+  assert.deepEqual(compared.rows,{
+    before:3,after:4,changed:{count:3,sample:[0,1,2]},removed:{count:0,sample:[]},added:{count:1,sample:[3]},
+  })
+  assert.deepEqual(compared.categories.keysAdded,{count:1,sample:[0]})
+  assert.doesNotMatch(JSON.stringify(compared),/931\.125|internal_station_categorization/)
+  const stale={...importedData,data_id:first.data_id}
+  assert.throws(()=>compiler.reviewData(
+    {json:originalData.inputJson,data_id:originalData.data_id},
+    {json:stale.inputJson,data_id:stale.data_id},
+  ),{code:"E_SNAPSHOT_DATA"})
+  assert.match(reviewStudioData(compiler,originalData,stale).unavailable,/could not verify/)
+  assert.match(reviewStudioData(compiler,originalData,{data_id:changed.data_id}).unavailable,/two JSON snapshots/)
+
+  const privateURL=page.url()
+  await upload(changed)
+  await dialog.waitFor()
+  const conflicts=page.locator("#studioRevisionConflicts")
+  const details=page.locator("#studioRevisionDetails")
+  const detail=label=>details.locator("dt").filter({hasText:label}).locator("xpath=following-sibling::*[1]")
+  assert.match(await conflicts.textContent(),/pinned dataset changed/i)
+  assert.equal(await detail(/^Pinned rows · changed at shared indices$/).textContent(),"3 · slots 0, 1, 2")
+  assert.equal(await detail(/^Pinned rows · trailing slots added$/).textContent(),"1 · slots 3")
+  assert.equal(await detail(/^Category identities · added/).textContent(),"1 · slots 0")
+  assert.match(await detail(/^Comparison basis$/).textContent(),/Cell values and category labels are hidden/)
+  assert.doesNotMatch(await dialog.textContent(),/931\.125|internal_station_categorization/)
+  assert.ok(await confirm.isHidden())
+  assert.ok(await transfer.isDisabled())
+  assert.equal(page.url(),privateURL)
+  await keep.click()
+  assert.equal(await revision.inputValue(),"1")
+  assert.equal(await y.inputValue(),edit)
+
+  // A mismatched payload cannot enter the dialog. A pre-caller-metadata
+  // snapshot still opens for review, but cannot authorize a transfer.
+  await upload({...changed,data_id:first.data_id})
+  await page.waitForFunction(()=>document.querySelector("#statusText").textContent.includes("differs from its fingerprint"))
+  assert.ok(await dialog.isHidden())
+  assert.equal(await revision.inputValue(),"1")
+  assert.equal(await y.inputValue(),edit)
+  const {outside_callers:legacyCallers,...legacy}=second
+  assert.deepEqual(legacyCallers,{})
+  await upload(legacy)
+  await dialog.waitFor()
+  assert.match(await conflicts.textContent(),/Both snapshots must record outside project callers/)
+  assert.ok(await transfer.isDisabled())
+  await keep.click()
 
   // A different local database with the same chart name cannot authorize a
   // transfer when its checked data, implementation or caller scope differs.
@@ -135,8 +197,9 @@ try{
   assert.equal(await y.inputValue(),edit)
   assert.ok(await save.isDisabled())
   assert.deepEqual(errors,[])
-  console.log("Studio newer snapshot comparison, private transfer and native guards passed")
+  console.log("Studio newer snapshot comparison, private data review, private transfer and native guards passed")
 }finally{
+  compiler?.destroy()
   await browser?.close()
   rmSync(directory,{recursive:true,force:true})
 }

@@ -50,7 +50,6 @@ async function open(mobile = false) {
     isMobile: mobile,
   })
   page.setDefaultTimeout(15_000)
-  await page.addInitScript(() => Object.defineProperty(navigator, "gpu", {value: undefined}))
   return page
 }
 

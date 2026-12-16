@@ -1,6 +1,6 @@
 import {preview,volumeSurfacePreviews} from "./preview.mjs"
 import {readFileSync,writeFileSync} from "node:fs"
-import {launchChrome} from "./chrome.mjs"
+import {launchChrome,webGpuAdapter} from "./chrome.mjs"
 import assert from "node:assert/strict"
 import {resolve} from "node:path"
 import {pathToFileURL} from "node:url"
@@ -10,7 +10,7 @@ try{
  p.setDefaultTimeout(120_000)
  const root=new URL("../../",import.meta.url)
  const path=file=>pathToFileURL(resolve("docs/viz-lang-"+file+".html")).href
- // Keep the full-size figures used by standalone fallbacks and documentation.
+ // Keep the full-size figures used in documentation.
  const figures=new Set(["attractor","ridge","spiral","interference","interval","atlas","orbit","moon","launch","flight"])
  const capture=async(name,selector)=>{
    const png=await p.locator(selector).screenshot()
@@ -18,6 +18,10 @@ try{
    if(name!=="interval")await preview(p,name,png)
    console.log("Captured "+name)
  }
+ await p.goto(path("Architecture"),{waitUntil:"domcontentloaded"})
+ const adapter=await webGpuAdapter(p)
+ assert.ok(adapter&&(!adapter.software||process.env.VIZ_ALLOW_SOFTWARE_GPU==="1"),
+   "Gallery captures require WebGPU. Set VIZ_ALLOW_SOFTWARE_GPU=1 for an intentional software-adapter run.")
  for(const name of ["linked","latency"]){
    const png=readFileSync(resolve("docs/preview/"+name+".png"))
    await preview(p,name,png,name==="linked"?{width:1120,quality:.94}:{})
@@ -39,6 +43,7 @@ try{
  for(const [name,sample] of [["attractor","scatter"],["interval","summary"],["ridge","surface"],["spiral","spiral"],["interference","interference"]]){
    if(sample!=="scatter")await p.click('[data-sample="'+sample+'"]')
    await p.waitForFunction(n=>document.querySelector("#statusText").textContent.startsWith("Checked "+n+" ·"),sample)
+   assert.equal(await p.locator("#plot").getAttribute("data-renderer"),"WebGPU")
    await p.mouse.move(0,0)
    await capture(name,"#plot")
  }
@@ -105,6 +110,16 @@ try{
  await p.waitForSelector('#stream-status[data-mode="gpu"][data-ready="true"]',{timeout:90_000})
  await p.click("#stream-inspect")
  await capture("stream","#stream-plot")
+ await p.goto(path("Stream")+"?density=14,10&line=histogram&compareLine=column,14")
+ await p.locator("#fraction-peer-read:enabled").waitFor()
+ assert.equal(await p.inputValue("#fraction-bin"),"10")
+ assert.equal(await p.inputValue("#fraction-peer-bin"),"10")
+ await p.locator("#fraction-inspect").press("Enter")
+ await p.waitForFunction(()=>document.getElementById("fraction-result").textContent.includes("99 of 179 selected"))
+ await p.locator("#fraction-peer-read").press("Enter")
+ await p.waitForFunction(()=>document.getElementById("fraction-peer-result").textContent.includes("4 of 4 selected"))
+ await p.locator("#fraction-peer-close").press("Enter")
+ assert.ok(await p.locator("#fraction-chart").isVisible())
  await p.goto(path("Instruments"));await p.waitForFunction(()=>document.querySelector("#renderer").textContent==="READY")
  await capture("flight","#flight")
  await p.goto("about:blank")

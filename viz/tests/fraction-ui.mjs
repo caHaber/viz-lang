@@ -45,7 +45,7 @@ async function session(id,cpu=false){
   },cpu)
   await page.goto(link(id))
   const panel=page.locator("#fraction-panel")
-  await panel.waitFor()
+  if(!cpu)await panel.waitFor()
   if(!cpu){
     const adapter=await webGpuAdapter(page)
     assert.ok(adapter&&(!adapter.software||process.env.VIZ_ALLOW_SOFTWARE_GPU==="1"))
@@ -123,14 +123,10 @@ try{
   await desktop.close()
 
   const cpu=await session("stream",true)
-  assert.match(await cpu.textContent("#fraction-note"),/WebGPU.*Canvas/)
-  assert.ok(await cpu.locator("#fraction-live").isHidden())
-  await cpu.locator("#fraction-example").tap()
-  await cpu.waitForFunction(()=>document.getElementById("statusText").textContent.startsWith("Checked brush_fraction"))
-  assert.match(await cpu.textContent("#backend"),/Canvas/)
-  assert.match(await cpu.textContent("#counts"),/28 marks/)
-  assert.equal(await cpu.locator(".fraction-link").evaluate(a=>a.href),link("stream"))
+  await cpu.locator("[data-webgpu-error]").first().waitFor()
+  assert.ok(await cpu.locator("#fraction-panel").isHidden())
+  assert.deepEqual(await cpu.evaluate(()=>window.mapped),[])
   await cpu.close()
   assert.deepEqual(errors,[])
-  console.log("Histogram replay, Float32 slice edges, mobile selection, GPU reports, keyboard controls and Canvas reference passed")
+  console.log("Histogram replay, Float32 slice edges, mobile selection, GPU reports, keyboard controls and missing adapter warning passed")
 }finally{await browser.close()}

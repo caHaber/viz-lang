@@ -539,6 +539,7 @@ mod stream;
 mod wasm;
 
 pub mod compare;
+pub mod data_revision;
 pub mod expectation;
 pub mod matching;
 pub mod pair;

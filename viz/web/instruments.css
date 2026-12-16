@@ -82,3 +82,9 @@ header{gap:clamp(10px,3vw,30px)}
 }
 
 :is(#flightStudy,#flightNotes):not([hidden]){display:inline-flex;min-height:44px;align-items:center;color:#234c70;margin-right:10px;font-size:13px;font-weight:650;text-underline-offset:3px}
+.scene-stage{position:relative;width:100%;height:100%;display:grid;place-items:center}
+.scene-stage [data-webgpu-error]{position:relative;z-index:4;max-width:min(420px,calc(100% - 32px));padding:14px 16px;background:var(--paper);border:1px solid var(--orange);color:var(--ink);font-size:13px;line-height:1.45;box-shadow:0 8px 24px #173a3b18}
+
+.workspace[data-unavailable]{display:block;height:auto;min-height:0}
+.workspace[data-unavailable] .scene{position:static;width:auto;height:auto;min-height:0;transform:none}
+.workspace[data-unavailable]>:not(.scene),.workspace[data-unavailable] .scene>:not(.scene-top,.scene-stage),.trajectory-and-data[hidden]{display:none}

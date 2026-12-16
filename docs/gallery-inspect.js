@@ -230,6 +230,10 @@ export function createGalleryInspector({examples,openDetails}){
         find("pair-open").href=url.href
         find("pair-open").textContent="Compare "+line.direction+" "+fixed+" with "+other.direction+" "+other.index
         find("pair-command").textContent=other.command
+        url.searchParams.set("line","histogram")
+        find("mixed-open").href=url.href
+        find("mixed-open").textContent="Compare histogram with "+other.direction+" "+other.index
+        find("mixed-command").textContent=line.mixed.command
       }
     }
     const fraction=example.histogram_chart
@@ -273,7 +277,7 @@ export function createGalleryInspector({examples,openDetails}){
     if(surface){
       const {request,value_units}=surface
       find("surface-summary").textContent="Level "+request.view.threshold+" "+value_units+
-        " · Native frame "+request.viewport.join(" × ")+" px. The surface mesh uses WebGPU. The CPU view traces the same level on a slice. Download the checked frame request above to replay the native view."
+        " · Native frame "+request.viewport.join(" × ")+" px. The surface mesh uses WebGPU. The slice traces the same level with checked Wasm coordinates. Download the checked frame request above to replay the native view."
     }
     const library=example.library.map(name=>{
       const link=element("a",name),url=new URL(location.href)

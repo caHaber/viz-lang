@@ -178,7 +178,7 @@ function refresh(){
   byId("file").textContent=d?"terrain.viz":"profile.viz"
   byId("support").textContent=i<2?"Runs in viz-lang":"Proposed syntax"
   byId("sceneTitle").textContent=d?"Elevation model":"Cross section at y = 0"
-  byId("resetCamera").hidden=!d
+  byId("resetCamera").hidden=!d||!plot
   byId("story").textContent=(i<2?"This code runs locally in WebAssembly. ":"The preview runs the equivalent chart block. This syntax is a proposal. ")+
     (d?"Drag to rotate the 41 × 41 model. ":"Hover over the 41 samples. ")+"The input is a mathematical surface in metres. Each version converts height to centimetres."
   byId("summary").textContent=summary().map(([k,v])=>k.padEnd(22)+v).join("\n")
@@ -219,15 +219,24 @@ byId("copy").onclick=async()=>{
     else{byId("feedback").textContent="Select the brief below and copy it."}
   }
 }
+function plotError(error){
+  byId("plotInfo").textContent=error.message
+  if(error.code!=="E_WEBGPU"){console.error(error);return}
+  delete byId("graph").dataset.renderer
+  byId("resetCamera").hidden=true
+  plot=undefined
+  runtime?.destroy()
+}
 refresh()
 try{
   runtime=await createRuntime(wasmBytes())
   plot=await createView(byId("graph"),runtime,{
     colors:palettes[state.palette],
+    onError:plotError,
     onChange({renderer,points}){
       byId("plotInfo").textContent=renderer+" · "+points.toLocaleString("en-US")+" samples"
       byId("graph").dataset.renderer=renderer
     }
   })
   refresh()
-}catch(e){byId("plotInfo").textContent=e.message;console.error(e)}
+}catch(e){plotError(e)}

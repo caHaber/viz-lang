@@ -163,40 +163,19 @@ export async function createVolumeColumnGpu(canvas,lease,checked){
 
 const names=["X","Y","Z"]
 
-function drawColumnCpu(canvas,selection,recipe,volume){
-  const ctx=canvas.getContext("2d"),width=canvas.width,height=canvas.height
-  const {axis,samples,voxel}=selection
-  const [lo,hi]=recipe.plan.source.range
-  const offset=volume.dimensions.slice(0,axis).reduce((a,n)=>a+n,0)
-  const [nx,ny]=volume.dimensions
-  const at=voxel.slice()
-  ctx.clearRect(0,0,width,height)
-  ctx.beginPath()
-  for(let i=0;i<samples;i++){
-    at[axis]=i
-    const value=volume.values[at[0]+nx*(at[1]+ny*at[2])]
-    const u=recipe.axis_positions[offset+i],v=hi===lo?.5:(value-lo)/(hi-lo)
-    const point=[72+u*(width-90),height-57-v*(height-91)]
-    if(i===0)ctx.moveTo(...point)
-    else ctx.lineTo(...point)
-  }
-  ctx.strokeStyle="#202d85"
-  ctx.lineWidth=2
-  ctx.stroke()
-}
-
-export function createVolumeColumnControls({find,number,source,move,schedule,profileName}){
+export function createVolumeColumnControls({find,number,source,move,schedule,profileName,onFailure}){
   const toggle=find("ColumnToggle"),panel=find("Column"),plot=find("ColumnPlot")
-  const gpuCanvas=find("ColumnGpu"),cpuCanvas=find("ColumnCpu"),status=find("ColumnStatus")
+  const gpuCanvas=find("ColumnGpu"),status=find("ColumnStatus")
   const sample=find("ColumnSample"),inspect=find("ColumnInspect"),output=find("ColumnValue")
-  let wanted,current,busy,disposed=false,cpuRecipe,gpuFailure,observation
+  let wanted,current,busy,disposed=false,observation
   const observer=new ResizeObserver(()=>schedule())
   observer.observe(plot)
   function reset(){
-    wanted=current=cpuRecipe=gpuFailure=observation=undefined
+    wanted=current=observation=undefined
     output.textContent=""
     inspect.hidden=true
-    gpuCanvas.hidden=cpuCanvas.hidden=true
+    panel.dataset.ready="false"
+    gpuCanvas.hidden=true
   }
   toggle.onchange=()=>{
     panel.hidden=!toggle.checked
@@ -228,13 +207,12 @@ export function createVolumeColumnControls({find,number,source,move,schedule,pro
       }
     }catch(error){if(current===observed)output.textContent=error.message}
   }
-  function commit(target,result,renderer){
+  function commit(target,result){
     const {selection,revision}=result,{axis}=selection,{volume}=target
-    current={...target,selection,revision,renderer}
+    current={...target,selection,revision}
     observation=undefined
     output.textContent=""
-    gpuCanvas.hidden=renderer!=="webgpu"
-    cpuCanvas.hidden=renderer==="webgpu"
+    gpuCanvas.hidden=false
     const format=value=>number(value)+" "+volume.spatial_units
     const range=volume.range
     const [start,end]=selection.spatial_extent
@@ -249,27 +227,17 @@ export function createVolumeColumnControls({find,number,source,move,schedule,pro
     sample.value=String(selection.selected_row)
     sample.setAttribute("aria-valuetext",format(selection.coordinates[axis]))
     plot.style.setProperty("--column-x",100*selection.normalized_cursor+"%")
-    inspect.hidden=renderer!=="webgpu"
-    panel.dataset.backend=renderer
+    inspect.hidden=false
+    panel.dataset.backend="webgpu"
     panel.dataset.ready="true"
-    status.textContent=renderer==="webgpu"?"WebGPU · original scalar texture":"CPU reference · original scalar samples"
-  }
-  function cpu(target){
-    const {volume,stock,spec}=target
-    if(cpuRecipe?.volume!==volume)cpuRecipe={volume,recipe:volume.recipe.column({stock})}
-    const selection=cpuRecipe.recipe.select(spec)
-    cpuCanvas.width=target.width
-    cpuCanvas.height=target.height
-    drawColumnCpu(cpuCanvas,selection,cpuRecipe.recipe,volume)
-    return {selection}
+    status.textContent="WebGPU · original scalar texture"
   }
   function update(){
     if(disposed||!toggle.checked||panel.hidden)return
     const data=source()
-    if(!data)return
-    const {volume,axis,voxel}=data
+    if(!data?.gpu)return
+    const {volume,axis,voxel,gpu}=data
     const width=Math.max(128,Math.round(plot.clientWidth)),height=Math.max(128,Math.round(plot.clientHeight))
-    const gpu=gpuFailure===volume?null:data.gpu
     const key=[axis,...voxel,width,height].join("/")
     if(wanted?.volume===volume&&wanted?.gpu===gpu&&wanted.key===key){
       if(current?.key===key||busy)return
@@ -280,28 +248,22 @@ export function createVolumeColumnControls({find,number,source,move,schedule,pro
     }
     if(busy)return
     const target=wanted
-    if(!gpu){
-      try{commit(target,cpu(target),"cpu")}
-      catch(error){status.textContent=error.message}
-      return
-    }
     if(gpuCanvas.width!==width||gpuCanvas.height!==height){gpuCanvas.width=width;gpuCanvas.height=height}
     busy=true
     gpu.column(volume.recipe,gpuCanvas,target.spec,{stock:target.stock}).then(result=>{
-      if(!disposed&&wanted===target&&result&&!result.suspended)commit(target,result,"webgpu")
+      if(!disposed&&wanted===target&&result&&!result.suspended)commit(target,result)
     }).catch(error=>{
       if(disposed||wanted!==target)return
-      gpuFailure=volume
-      status.textContent="Using the CPU column. "+error.message
+      onFailure(error.message)
     }).finally(()=>{
       busy=false
-      if(!disposed&&(wanted!==target||gpuFailure===volume))schedule()
+      if(!disposed&&wanted!==target)schedule()
     })
   }
   function receipt(){
     if(!current||panel.hidden)return null
-    const {renderer,selection,gpu}=current
-    return {renderer,selection,observed:gpu?.columnState()??null,inspection:observation??null}
+    const {selection,gpu}=current
+    return {renderer:"webgpu",selection,observed:gpu?.columnState()??null,inspection:observation??null}
   }
   return {update,reset,receipt,destroy(){disposed=true;observer.disconnect();source()?.gpu?.closeColumn();reset()}}
 }

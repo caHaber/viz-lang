@@ -23,7 +23,6 @@ try{
   const page=await browser.newPage({viewport:{width:390,height:844}})
   const errors=[]
   page.on("pageerror",error=>errors.push(error.message))
-  await page.addInitScript(()=>Object.defineProperty(navigator,"gpu",{value:undefined}))
   await page.goto(new URL("viz-lang-Studio.html#fixture_station",bundle).href)
   const lesson=page.locator("#stationFixtureLesson")
   await lesson.waitFor()

@@ -21,7 +21,7 @@ const cards=[...gallery.matchAll(/<a class="(?:hero|tile|chart-link)" href="([^"
 assert.equal(index.format,"viz-lang:gallery@1")
 assert.deepEqual(index.examples.map(e=>[e.route,e.id]),cards.map(([,route,id])=>[route,id]))
 assert.equal(index.examples.length,examples.size)
-assert.deepEqual(new Set(index.examples.flatMap(e=>e.actions)),new Set(["brush","orbit","time","slice","surface","local","trace","review","match","density","follow","fraction","density-line","compare-lines"]))
+assert.deepEqual(new Set(index.examples.flatMap(e=>e.actions)),new Set(["brush","orbit","time","slice","surface","local","trace","review","match","density","follow","fraction","density-line","compare-lines","compare-histogram"]))
 for(const e of index.examples){
   const opening=gallery.split('data-example="'+e.id+'"')[1].split(">")[0]
   assert.deepEqual(e.actions,opening.match(/data-actions="([^"]+)"/)?.[1].split(/\s+/)??[],e.id)
@@ -228,7 +228,7 @@ try{
         if(!e.actions.includes(action)){assert.equal(entry,undefined);continue}
         const {name,source}=e.programs[0]
         const {bin,brush,slice,producer_chart,asset,native_recipe_id,empty_bin_policy,command,offline,route,
-          cell,direction,comparison,...recipe}=entry
+          cell,direction,comparison,mixed,...recipe}=entry
         const counted=e.id==="stream",rows=e.input?.rows??2401
         const line=action==="density-line",column=direction==="column"
         const port=line?action:undefined
@@ -250,9 +250,17 @@ try{
           assert.equal(comparison.direction,other)
           assert.equal(comparison.index,bin)
           assert.equal(comparison.command,command+" --compare-line "+other+" "+bin)
+          assert.ok(e.actions.includes("compare-histogram"))
+          assert.equal(mixed.direction,other)
+          assert.equal(mixed.index,bin)
+          assert.deepEqual(mixed.brush,e.histogram_chart.brush)
+          assert.deepEqual(mixed.slice,slice)
+          assert.equal(mixed.bin,cell[column?0:1])
+          assert.ok(mixed.bin<e.histogram_chart.bins)
           for(const [key,link] of [["offline",offline],["route",route]]){
             const expectedLink=link.replace(/(#|$)/,"&compareLine="+other+","+bin+"$1")
             assert.equal(comparison[key],expectedLink)
+            assert.equal(mixed[key],expectedLink.replace("&line="+direction,"&line=histogram"))
           }
         }else assert.equal(bin,counted?8:Math.floor(recipe.bins/2))
         for(const [link,original] of [[route,e.route],[offline,e.offline]]){
@@ -270,6 +278,9 @@ try{
           ...line?["--density-line",direction,String(cell[column?0:1])]:["--brush-fraction"],
           "--fraction-bin",String(bin),...line?["--fraction-counts"]:[]]
         assert.deepEqual(command.split(" "),["viz",...expected])
+        if(line)assert.deepEqual(mixed.command.split(" "),["viz",...expected.slice(0,5),
+          "--brush","0","0","0.5","1","--slice","0","1","--brush-fraction",
+          "--compare-line",mixed.direction,String(mixed.index),"--fraction-bin",String(mixed.bin),"--fraction-counts"])
         if(native&&process.env.VIZ_GALLERY_GPU==="1"){
           const testedRows=counted?rows:process.env.VIZ_GALLERY_FULL==="1"?1048576:e.input.sizes[0]
           expected[4]=String(testedRows)
@@ -296,7 +307,26 @@ try{
             assert.equal(dual.chart_resources.shared_density_bytes,8216)
             assert.equal(dual.transfers.explicit_inspection_bytes,64)
             assert.equal(dual.transfers.automatic_readback_bytes,0)
-            commands++
+            const mix=mixed.command.split(" ").slice(1)
+            mix[4]=String(testedRows)
+            const pair=JSON.parse(execFileSync(native,mix,{cwd,encoding:"utf8"}))
+            assert.equal(pair.workload.brush_fraction.bins,e.histogram_chart.bins)
+            assert.deepEqual(pair.workload.brush,mixed.brush)
+            assert.deepEqual(pair.comparison_fraction.density_line.selector,{[mixed.direction]:mixed.index})
+            for(const output of [pair.brush_fraction,pair.comparison_fraction]){
+              assert.equal(output.bin_inspection.bin,mixed.bin)
+              assert.equal(output.bin_inspection.guard_code,0)
+              assert.equal(output.activity.revision.producer,pair.brush_fraction.activity.revision.producer)
+            }
+            assert.equal(pair.transfers.automatic_readback_bytes,0)
+            assert.equal(pair.transfers.explicit_inspection_bytes,64)
+            if(counted){
+              assert.equal(pair.brush_fraction.bin_inspection.total,179)
+              assert.equal(pair.brush_fraction.bin_inspection.selected,99)
+              assert.equal(pair.comparison_fraction.bin_inspection.total,4)
+              assert.equal(pair.comparison_fraction.bin_inspection.selected,4)
+            }
+            commands+=2
           }
           commands++
         }

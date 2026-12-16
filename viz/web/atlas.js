@@ -1,3 +1,4 @@
+import {createRuntime,showWebGPUError} from "./engine.js"
 import {linkedTime} from "./timeline.js"
 import {orbitMath, surfaceCamera, spaceCamera, navigateCanvas} from "./navigation.js"
 import {createPlanetRenderer,planetLayers} from "./planets.js"
@@ -17,8 +18,8 @@ const aircraftExample=/*AIRCRAFT*/""
 const $=id=>document.getElementById(id)
 const $$=selector=>[...document.querySelectorAll(selector)]
 const press=(button,value)=>button.setAttribute("aria-pressed",String(value))
-const canvas=$("globe"),ctx=canvas.getContext("2d"),base=$("base")
-const graph=$("timeline"),curve=graph.getContext("2d"),list=$("feature-list")
+const canvas=$("globe"),base=$("base"),stage=canvas.parentElement
+const graph=$("timeline"),list=$("feature-list")
 const {unit,bound,sub,mul,add,globe,cross,lonlat,rad}=orbitMath
 const integer=x=>Math.round(x).toLocaleString("en-US")
 const angle=(v,c)=>Math.abs(v).toFixed(2)+"° "+c[+(v<0)]
@@ -42,7 +43,36 @@ const earthPlaces=[
  {name:'Uluru',type:'LANDMARK',lat:-25.34,lon:131.04,note:'Anangu Country · Australia'},
  {name:'Challenger Deep',type:'OCEAN',lat:11.35,lon:142.2,note:'Mariana Trench · western Pacific'}
 ].map((x,i)=>({...x,id:'earth-'+i,body:'Earth',frame:'WGS84',approval:'Reference place',diameter:null,source_url:null}));
-const runtime=await createRuntime(wasmBytes())
+let runtime,renderer,stopped=false,atlasOperational=false
+let releaseScene=()=>{}
+function stop(){
+  if(stopped)return false
+  stopped=true
+  atlasOperational=false
+  releaseScene()
+  renderer?.destroy()
+  runtime?.destroy()
+  return true
+}
+function graphicsFailed(error){
+  if(!stop())return
+  document.body.classList.remove("full")
+  $("backend").textContent="WebGPU unavailable"
+  $$(".stage > .strip, main > aside").forEach(section=>{section.inert=true;section.hidden=true})
+  $$("[data-body]").forEach(button=>{button.disabled=true})
+  showWebGPUError(stage,error)
+}
+let device
+try{
+  if(!navigator.gpu)throw Error("WebGPU is unavailable.")
+  runtime=await createRuntime(wasmBytes())
+  device=await runtime.device()
+  if(!device)throw Error("No WebGPU adapter.")
+}catch(error){
+  graphicsFailed(error)
+  return
+}
+device.lost.then(info=>graphicsFailed("WebGPU device lost"+(info.message?": "+info.message:".")))
 const lunarStarted=performance.now()
 const lunarCatalogues=runtime.lunarCatalogues(data.moon,data.sites)
 const lunarIngestionMs=performance.now()-lunarStarted
@@ -65,17 +95,18 @@ const vectors=runtime.sphere(points)
 const initialRoute=location.hash.slice(1)
 const initialLayers=planetLayers({mode:["launch","orbit"].includes(initialRoute)?2:0,
   lunar:initialRoute==="moon",outline:initialRoute==="match"})
-let atlasOperational=false
-const [renderer,series]=await Promise.all([
-  createPlanetRenderer(base,runtime,maps,data.earth,{
-    software:new URLSearchParams(location.search).has("software"),initial:initialLayers,
-    onDetail:()=>{if(planetLayers(materialView()).includes("outline"))schedule()},
+const [,series]=await Promise.all([
+  createPlanetRenderer(base,device,runtime.planet(),maps,data.earth,{
+    initial:initialLayers,
     onMaterial:key=>{if(atlasOperational&&planetLayers(materialView()).includes(key))schedule()}
-  }),
+  }).then(value=>{if(stopped)value.destroy();else renderer=value}),
   orbitalSeries(runtime,source)
-])
-$("backend").textContent="Wasm · "+renderer.backend
-if(renderer.reason)$("backend").title=renderer.reason
+]).catch(error=>{graphicsFailed(error);return []})
+if(stopped)return
+// Drawing contexts for labels, paths and controls are created only after
+// the WebGPU planetary renderer is available.
+const ctx=canvas.getContext("2d"),curve=graph.getContext("2d")
+$("backend").textContent="Wasm · WebGPU"
 $("orbit-source").textContent=source
 const places={earth:earthPlaces,moon:lunarPlaces,local:[]}
 const map=surfaceCamera(),view=spaceCamera()
@@ -88,6 +119,7 @@ let localHash="local",privateLayers,matchStudy,matchProjection,matchOutline
 let width=1,height=1,ratio=1,frame=0,sample,prevTime=0,baseDirty=true,profileDirty=true
 const hidden=(id,yes)=>$(id).hidden=yes
 function schedule(redraw=true) {
+  if(stopped)return
   baseDirty||=redraw
   if(!frame)frame=requestAnimationFrame(paint)
 }
@@ -337,7 +369,7 @@ function paintPlacement(){
       ctx.fill()
     }
     ctx.restore()
-    status(faces.length?integer(faces.length)+" triangles drawn on Canvas overlay"
+    status(faces.length?integer(faces.length)+" triangles drawn on the map overlay"
       :"Model is behind the sphere or outside the view.")
     if(faces.length)return [left,top,right,bottom]
   }
@@ -526,10 +558,15 @@ function paint(now){
   }
   const b=space?view.frame:map.frame
   if(baseDirty){
-    renderer.frame({width,height,frame:b,...material,placementPhoto:state.body==="local"&&!!placedModel,
-      spin:space?sample.spin:[0,0],focal:view.focal,pivot:view.pivot,distance:view.distance,
-      earth:space?sample.earth:[0,0,0,1],moon:space?sample.moon:[0,0,0,1],
-      center:map.position(),size:map.size,sun:naturalLight,grid:space?0:gridStep()})
+    try{
+      renderer.frame({width,height,frame:b,...material,
+        spin:space?sample.spin:[0,0],focal:view.focal,pivot:view.pivot,distance:view.distance,
+        earth:space?sample.earth:[0,0,0,1],moon:space?sample.moon:[0,0,0,1],
+        center:map.position(),size:map.size,sun:naturalLight,grid:space?0:gridStep()})
+    }catch(error){
+      graphicsFailed(error)
+      return
+    }
     baseDirty=false
   }
   ctx.clearRect(0,0,width,height)
@@ -809,8 +846,8 @@ async function loadPlacement(value,bytes,sourceLabel,request){
   const asset=bytes||atlasEmbeddedGlb(value.glb_base64)
   if(series.earth*1000!==atlasSphereMetres)throw Error("Placement reference radius does not match the Earth display sphere.")
   const mesh=await decodeAtlasGlb(runtime,asset)
-  const geometry=placementGeometry(metadata,mesh)
   if(request!==placementRequest)return
+  const geometry=placementGeometry(metadata,mesh)
   const {lon_deg:lon,lat_deg:lat,height_m:height}=metadata.origin
   placedModel={metadata,mesh,asset,source:sourceLabel,...geometry,marker:{
     id:"placed-model-anchor",name:metadata.title,type:"GLTF ANCHOR",lon,lat,height,body:"Earth",
@@ -979,7 +1016,8 @@ $("expand").onclick=()=>{
   }
   resize()
 }
-window.addEventListener("keydown",e=>{
+function onKey(e){
+  if(stopped)return
   if(e.defaultPrevented||e.isComposing||e.altKey||e.ctrlKey||e.metaKey||document.querySelector("dialog[open]"))return
   if(e.key==="Escape") {
     if(document.body.classList.contains("full"))$("expand").click()
@@ -990,7 +1028,7 @@ window.addEventListener("keydown",e=>{
   if(e.key==="/"&&!space&&state.body!=="match"){e.preventDefault();$("search").focus()}
   if(e.key.toLowerCase()==="f")$("expand").click()
   if(e.key===" "&&space&&e.target===canvas){e.preventDefault();play(!state.playing)}
-})
+}
 function navigateHash(){
   const name=location.hash.slice(1)
   if(!["local","local-file","placement"].includes(name)){
@@ -1026,16 +1064,24 @@ function navigateHash(){
 }
 window.addEventListener("hashchange",navigateHash)
 window.addEventListener("resize",resize)
-window.addEventListener("pagehide",event=>{
-  if(event.persisted)return
+window.addEventListener("keydown",onKey)
+window.addEventListener("pagehide",event=>{if(!event.persisted)stop()})
+const resizeObserver=new ResizeObserver(resize)
+resizeObserver.observe(stage)
+releaseScene=()=>{
   if(frame)cancelAnimationFrame(frame)
-  renderer.destroy()
-  runtime.destroy()
-})
-new ResizeObserver(resize).observe($("globe").parentElement)
+  sceneRequest++
+  placementRequest++
+  resizeObserver.disconnect()
+  window.removeEventListener("resize",resize)
+  window.removeEventListener("hashchange",navigateHash)
+  window.removeEventListener("keydown",onKey)
+  delete window.vizAtlas
+}
 atlasOperational=true
 navigateHash()
 await new Promise(resolve=>requestAnimationFrame(resolve))
+if(stopped)return
 window.vizAtlas={runtime,renderer,focus:select,map,view,state,series,get sample(){return sample},get markers(){return markers},
   get match(){return matchStudy?.snapshot()??null},
   get lunar(){return {layer:lunarLayer,feature:active?.collection?active.id:null,
@@ -1044,6 +1090,7 @@ window.vizAtlas={runtime,renderer,focus:select,map,view,state,series,get sample(
   get placement(){return placedModel?structuredClone({metadata:placedModel.metadata,vertices:placedModel.mesh.positions.length,
     triangles:placedModel.mesh.triangles.length,drawn:placementFaceCount,anchor:placedModel.world.anchor}):null}}
 })().catch(error=>{
-  document.getElementById("loading").textContent="Unable to open the atlas. "+error.message
+  const loading=document.getElementById("loading")
+  if(loading){loading.hidden=false;loading.textContent="Unable to open the atlas. "+error.message}
   console.error(error)
 })

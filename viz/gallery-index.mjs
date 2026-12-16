@@ -512,6 +512,14 @@ export async function writeGallery(runtime,studioModules,output,fixtureLesson,ar
     e.density_line.comparison={direction:other,index:slot,
       route:compare(e.density_line.route),offline:compare(e.density_line.offline),
       command:e.density_line.command+" --compare-line "+other+" "+slot}
+    if(!e.actions.includes("compare-histogram")||fixed>=recipe.bins)
+      throw Error("No histogram comparison for "+name)
+    const mixed=route=>compare(route.replace(/(#|$)/,"?density="+cell.join(",")+"&line=histogram$1"))
+    e.density_line.mixed={direction:other,index:slot,bin:fixed,brush,slice,
+      route:mixed(e.route),offline:mixed(e.offline),
+      command:"viz stream-review "+name+".viz "+name+" "+file+" "+rows+
+        " --brush 0 0 0.5 1 --slice 0 1 --brush-fraction --compare-line "+other+" "+slot+
+        " --fraction-bin "+fixed+" --fraction-counts"}
     link(e,standardFraction.id)
   }
   for(const e of entries){

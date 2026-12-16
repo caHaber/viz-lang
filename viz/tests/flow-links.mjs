@@ -14,7 +14,7 @@ const hosted=name=>site+"viz-lang-"+name+".html"
 const runtime=await createRuntime(readFileSync(new URL("viz.wasm",directory)),{compute:"wasm"})
 const browser=await launchChrome()
 const errors=[]
-const flow=page=>page.locator('#flowStage[data-ready="true"][data-backend="canvas2d"]').waitFor()
+const flow=page=>page.locator('#flowStage[data-ready="true"][data-backend="webgpu"]').waitFor()
 const studio=async page=>{
   await page.waitForFunction(()=>document.getElementById("statusText").textContent.startsWith("Checked flow_speed · "))
   await page.locator("#flowLinks").waitFor()
@@ -36,7 +36,6 @@ async function open(mobile=false){
   })
   page.setDefaultTimeout(25_000)
   page.on("pageerror",error=>errors.push(error.message))
-  await page.addInitScript(()=>Object.defineProperty(navigator,"gpu",{value:undefined}))
   await page.route(site+"viz-lang-*.html*",route=>{
     const pathname=new URL(route.request().url()).pathname
     const page=/viz-lang-(Flow|Studio)\.html$/.exec(pathname)?.[1]
@@ -65,7 +64,7 @@ try{
   await flow(desktop)
   await setValue(desktop.locator("#flowSeed"),109)
   assert.match(await desktop.textContent("#flowSeedAnnouncement"),/^Seed 109\. Position .* metres\. Speed .* metres per second\.$/)
-  assert.match(await desktop.textContent("#flowSeedContext"),/outside the 96 rendered seeds/)
+  assert.equal(await desktop.textContent("#flowSeedContext"),"Checked Wasm trajectory")
 
   await desktop.locator("#flowStep").press("Enter")
   await desktop.waitForFunction(()=>vizFlow.snapshot.tick===1)

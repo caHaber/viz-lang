@@ -26,37 +26,29 @@ const scripts=Object.fromEntries(Object.entries(paths).map(([lane,path])=>{
 assert.deepEqual(scripts.before.payloads,scripts.after.payloads,"Images, map data and Wasm must remain byte identical.")
 const repeats=Number(process.env.VIZ_ATLAS_BENCH_REPEATS??3)
 assert.ok(Number.isInteger(repeats)&&repeats>=2&&repeats<=10)
-const webgpu=process.env.VIZ_ATLAS_BENCH_GPU==="1"
 const viewport={width:1280,height:840}
 const browser=await launchChrome()
-const report={mode:webgpu?"webgpu":"canvas",browser:browser.version(),architecture:process.arch,viewport,scripts,
+const report={mode:"webgpu",completion:"queue.onSubmittedWorkDone",browser:browser.version(),architecture:process.arch,viewport,scripts,
   repetitions:repeats,adapter:null,lanes:{before:[],after:[]}}
 
 async function ready(page,scene,warm=false){
   await page.waitForFunction(({scene,warm})=>window.vizAtlas?.state.body===scene&&
     document.getElementById("loading").hidden&&(!warm||mapAudit.warmPaint===scene),{scene,warm})
-  if(webgpu)await page.evaluate(async()=>await (await vizAtlas.runtime.device()).queue.onSubmittedWorkDone())
+  await page.evaluate(async()=>await (await vizAtlas.runtime.device()).queue.onSubmittedWorkDone())
 }
 async function snapshot(page){
   return page.evaluate(()=>({
     ms:performance.now(),
     audit:structuredClone(window.mapAudit),
     materials:vizAtlas.renderer.materials?.()??null,
-    coast_detail:vizAtlas.renderer.coastDetail??null,
   }))
 }
 try{
   for(let pair=0;pair<repeats;pair++)for(const route of ["earth","moon","match","orbit"]){
     for(const lane of pair%2?["after","before"]:["before","after"]){
       const page=await browser.newPage({viewport,deviceScaleFactor:1})
-      await page.addInitScript(software=>{
-        window.mapAudit={decodes:[],photoReads:0,photoBytes:0,mapTextures:[]}
-        let atlas
-        Object.defineProperty(window,"vizAtlas",{
-          get:()=>atlas,
-          set:value=>{atlas=value;mapAudit.firstReadyAt=performance.now()},
-        })
-        if(software)Object.defineProperty(navigator,"gpu",{value:undefined})
+      await page.addInitScript(()=>{
+        window.mapAudit={decodes:[],mapTextures:[]}
         const imageDecode=HTMLImageElement.prototype.decode
         HTMLImageElement.prototype.decode=async function(){
           await imageDecode.call(this)
@@ -64,33 +56,25 @@ try{
             mapAudit.decodes.push({width:this.naturalWidth,height:this.naturalHeight})
           }
         }
-        const cpuRead=OffscreenCanvasRenderingContext2D.prototype.getImageData
-        OffscreenCanvasRenderingContext2D.prototype.getImageData=function(x,y,width,height,...options){
-          if(width===2048&&height===1024){mapAudit.photoReads++;mapAudit.photoBytes+=width*height*4}
-          return cpuRead.call(this,x,y,width,height,...options)
-        }
-        if(!software){
-          const original=GPUDevice.prototype.createTexture
-          GPUDevice.prototype.createTexture=function(options){
-            const texture=original.call(this,options)
-            if(["Blue Marble","Lunar reconnaissance","Natural Earth","Unloaded planetary map binding"].includes(options.label)){
-              let logical_bytes=0
-              for(let i=0;i<texture.mipLevelCount;i++)
-                logical_bytes+=4*Math.max(1,texture.width>>i)*Math.max(1,texture.height>>i)
-              mapAudit.mapTextures.push({material:options.label,size:[texture.width,texture.height],logical_bytes})
-            }
-            return texture
+        const original=GPUDevice.prototype.createTexture
+        GPUDevice.prototype.createTexture=function(options){
+          const texture=original.call(this,options)
+          if(["Blue Marble","Lunar reconnaissance","Natural Earth","Unloaded planetary map binding"].includes(options.label)){
+            let logical_bytes=0
+            for(let i=0;i<texture.mipLevelCount;i++)
+              logical_bytes+=4*Math.max(1,texture.width>>i)*Math.max(1,texture.height>>i)
+            mapAudit.mapTextures.push({material:options.label,size:[texture.width,texture.height],logical_bytes})
           }
+          return texture
         }
-      },!webgpu)
+      })
       try{
         const url=pathToFileURL(paths[lane])
         url.hash=route
         await page.goto(url.href)
         await ready(page,route)
         const cold=await snapshot(page)
-        if(!webgpu)cold.ms=cold.audit.firstReadyAt
-        if(webgpu&&!report.adapter){
+        if(!report.adapter){
           report.adapter=await webGpuAdapter(page)
           assert.ok(report.adapter&&(!report.adapter.software||process.env.VIZ_ALLOW_SOFTWARE_GPU==="1"))
           assert.match(await page.locator("#backend").textContent(),/WebGPU/)
@@ -103,7 +87,6 @@ try{
             renderer.frame=function(...args){
               frame.apply(this,args)
               mapAudit.warmPaint=vizAtlas.state.body
-              mapAudit.warmPaintAt=performance.now()
             }
           })
           for(const target of ["moon","earth"]){
@@ -115,7 +98,7 @@ try{
             },target)
             await ready(page,target,true)
             const result=await snapshot(page)
-            warm[target]={...result,ms:(webgpu?result.ms:result.audit.warmPaintAt)-start}
+            warm[target]={...result,ms:result.ms-start}
           }
         }
         report.lanes[lane].push({pair,route,cold,warm})
@@ -129,7 +112,7 @@ const summary=items=>Object.fromEntries([
   ...["moon","earth"].map(route=>["warm_"+route,items.filter(row=>row.warm[route]).map(row=>row.warm[route])]),
 ].map(([name,samples])=>[name,{
   p50_ms:quantile(samples.map(row=>row.ms),.5),p95_ms:quantile(samples.map(row=>row.ms),.95),
-  photo_reads:samples[0].audit.photoReads,photo_bytes:samples[0].audit.photoBytes,
+  decoded_photographs:samples[0].audit.decodes.length,
   texture_bytes:samples[0].audit.mapTextures.reduce((sum,value)=>sum+value.logical_bytes,0),
 }]))
 report.summary=Object.fromEntries(Object.entries(report.lanes).map(([lane,items])=>[lane,summary(items)]))

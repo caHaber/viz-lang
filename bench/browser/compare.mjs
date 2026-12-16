@@ -6,7 +6,7 @@ import {arch,cpus,platform,release,totalmem} from "node:os"
 import {dirname,resolve} from "node:path"
 import {parseArgs} from "node:util"
 import pngjs from "pngjs"
-import {launchChrome} from "../../viz/tests/chrome.mjs"
+import {launchChrome,webGpuAdapter} from "../../viz/tests/chrome.mjs"
 
 const {PNG}=pngjs
 const options=parseArgs({options:{
@@ -124,9 +124,21 @@ async function run(system,round){
     assert.deepEqual(errors,[])
     assert.ok(system==="viz"?!paths.has("/vega.js"):!paths.has("/viz/viz.wasm"),"Both systems loaded in the same browser")
     const resources=await memory(browser,page)
+    const {identity,adapter:actualAdapter}=await page.evaluate(()=>({
+      identity:window.comparison.identity(),adapter:window.comparison.adapter(),
+    }))
+    // Older Chromium builds may not expose GPUDevice.adapterInfo. Query the
+    // same default adapter only after all samples and memory observations.
+    const adapter=actualAdapter??(system==="viz"?await webGpuAdapter(page):null)
+    if(system==="viz"){
+      assert.ok(adapter,"Viz requires a WebGPU adapter")
+      assert.ok(!adapter.software||process.env.VIZ_ALLOW_SOFTWARE_GPU==="1",
+        "Set VIZ_ALLOW_SOFTWARE_GPU=1 to benchmark a software adapter")
+      for(const id of [identity?.checker,identity?.definition])assert.match(id,/^[a-f0-9]{64}$/)
+    }
     await page.evaluate(()=>window.comparison.destroy())
     return {firstImage,recolorImage,brushImage,metrics:{
-      system,round,browserVersion:browser.version(),first:{...first,nodeCaptureMs:firstCaptureMs},
+      system,round,browserVersion:browser.version(),identity,adapter,first:{...first,nodeCaptureMs:firstCaptureMs},
       warm:{recolor,brush},validation,memory:resources,
       displayHashes:{first:hex(firstImage),recolor:hex(recolorImage),brush:hex(brushImage)},
     }}
@@ -232,20 +244,25 @@ for(const system of ["viz","vega"]){
     brushRenderer:summarize(operation("brush").map(sample=>sample.rendererMs)),
   }
 }
+const vizRuns=runs.filter(run=>run.system==="viz")
+for(const run of vizRuns){
+  assert.deepEqual(run.identity,vizRuns[0].identity,"The checked chart changed between Viz runs")
+  assert.deepEqual(run.adapter,vizRuns[0].adapter,"The WebGPU adapter changed between Viz runs")
+}
 const report={
   schemaVersion:1, generatedAt:new Date().toISOString(),
   reproduction:{
-    protocol:"matched-canvas-scatter@1", transport:options.transport,
+    protocol:"webgpu-canvas-scatter@1", transport:options.transport,
     harnessSha256:hex(readFileSync(new URL(import.meta.url))),
     workloadSha256:hex(workload),documentSha256:hex(html),
-    completion:"renderer-then-two-animation-frames",
+    completion:"webgpu-queue-or-vega-renderer-then-two-animation-frames",
   },
   environment:{
     platform:platform(),release:release(),architecture:arch(),node:process.version,
     cpu:cpus()[0]?.model,logicalCpuCount:cpus().length,hostMemoryBytes:totalmem(),
-    devicePixelRatio:1,renderer:"Canvas 2D",overrides:{headful:process.env.VIZ_CHROME_HEADFUL==="1",args:JSON.parse(process.env.VIZ_CHROME_ARGS||"[]")},
+    devicePixelRatio:1,renderer:"WebGPU (viz), Canvas 2D (Vega)",adapter:vizRuns[0].adapter,overrides:{headful:process.env.VIZ_CHROME_HEADFUL==="1",args:JSON.parse(process.env.VIZ_CHROME_ARGS||"[]")},
   },
-  systems:{viz:{engineSha256:hex(engine),wasmSha256:hex(wasm)},vega:{version:vegaMeta.version,bundleSha256:hex(vega)}},
+  systems:{viz:{engineSha256:hex(engine),wasmSha256:hex(wasm),chart:vizRuns[0].identity},vega:{version:vegaMeta.version,bundleSha256:hex(vega)}},
   fixture:{rows,encoding:"little-endian interleaved f32 x,y",sha256:hex(fixture),bytes:fixture.length,xDomain:[0,1],yDomain:[0,1],geometry},
   rounds,samples,warmup,order,metrics:systems,parity,runs,
 }

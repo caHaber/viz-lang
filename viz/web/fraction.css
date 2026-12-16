@@ -42,6 +42,6 @@
 #fraction-plots.has-peer{grid-template-columns:repeat(auto-fit,minmax(min(100%,315px),1fr))}
 #fraction-plots>*,#fraction-peer{min-width:0}
 #fraction-peer{margin:0;padding:0;border:0;background:none}
-#fraction-peer[hidden],#fraction-pin[hidden]{display:none!important}
+#fraction-panel :is(#fraction-peer,#fraction-pin,#fraction-add-line,#fraction-peer-selector)[hidden]{display:none!important}
 #fraction-peer-label{min-height:44px;display:flex;align-items:center;font:13px var(--mono)}
 #fraction-peer-error:empty{display:none}

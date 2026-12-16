@@ -1,15 +1,15 @@
-import {parseVolumeView,volumeProfileName,volumeViewHref} from "./studio-volume.js"
-import {createRuntime} from "./engine.js"
+import {describeVolumeInterval,parseVolumeView,volumeProfileName,volumeViewHref} from "./studio-volume.js"
+import {createRuntime,showWebGPUError} from "./engine.js"
 import {decodeVolume,sampleVoxel,volumeContourPlane,volumeContourReplay,volumeFileBytes,volumeSlice,volumeSurfaceDefaults,volumeTransfer,voxelCoordinates} from "./volume-data.js"
-import {createVolumeGpu,createVolumeSlice,volumeRaster} from "./volume-render.js"
+import {createVolumeGpu,createVolumeSlice} from "./volume-render.js"
 import {createVolumeColumnControls} from "./volume-column.js"
 
 ;(()=>{
   const fieldSource=/*VOLUME_FIELD*/""
   const independentData=/*VOLUME_SAMPLE*/{}
   const $=name=>document.getElementById("volume"+name)
-  const dataSelect=$("Dataset"),gpuCanvas=$("Canvas"),sliceCanvas=$("SliceCanvas"),fallback=$("Fallback")
-  const sliceRenderers=[createVolumeSlice(sliceCanvas),createVolumeSlice(fallback)]
+  const app=$("App"),dataSelect=$("Dataset"),gpuCanvas=$("Canvas"),sliceCanvas=$("SliceCanvas")
+  const sliceRenderer=createVolumeSlice(sliceCanvas)
   const axes=["X","Y","Z"]
   const contourFilename="volume-contours-request.json"
   const integer=value=>value.toLocaleString("en-US")
@@ -26,32 +26,29 @@ import {createVolumeColumnControls} from "./volume-column.js"
   else if(location.pathname.endsWith(".html"))gallery.href="./index.html"
 
   let volume,localInput,strataInput,gpu,frame,rendering=false,sliceDirty=false,gpuDirty=false,closed=false
-  let sliceStats,frameStats,uploadStats,lastTraffic,lastPreview,settleTimer
-  let style="ray_march",surfaceError="",surfaceCount,inspectionTask
+  let sliceStats,frameStats,uploadStats,lastPreview,settleTimer
+  let style="ray_march",surfaceCount,inspectionTask
   let moving=false
   let contourPlane,contourWanted,contourResult,contourBusy=false,contourLevel
   let contourWork={requests:0,completions:0,discarded:0}
   const touches=new Map()
-  let request=0,generation=0,uploaded=-1,gpuError="",drawVersion=0
+  let request=0,generation=0,uploaded=-1,drawVersion=0
   let gpuJobs=Promise.resolve()
-  let axis=2,index=0,selection,zoom=1.85,yaw=.5,pitch=.28,lastRoute
+  let axis=2,index=0,selection,zoom=1.85,yaw=.5,pitch=.28,lastRoute,profileInterval
 
-  const column=createVolumeColumnControls({find:$,number,schedule,profileName:volumeProfileName,
+  const column=createVolumeColumnControls({find:$,number,schedule,profileName:volumeProfileName,onFailure:failGraphics,
     source:()=>volume&&selection?{volume,axis,voxel:volumeSlice(volume,axis,index).voxel(...selection),
       gpu:uploaded===generation?gpu:null}:null,
     move(voxel){setSlice(axis,voxel[axis],voxel)}
   })
   const runtime=createRuntime(wasmBytes())
-  // Start with the Canvas slice. Keep it available while a texture uploads.
-  showBackend(false,"Preparing the dataset.")
-  const graphics=runtime.then(rt=>createVolumeGpu(gpuCanvas,rt,reason=>{
-    if(!closed)showBackend(false,reason,true)
-  })).then(renderer=>{
+  showBackend(false)
+  const graphics=runtime.then(rt=>createVolumeGpu(gpuCanvas,rt,failGraphics)).then(renderer=>{
     if(closed){renderer.destroy();return null}
     gpu=renderer
     return renderer
   }).catch(error=>{
-    if(!closed)showBackend(false,error.message,true)
+    failGraphics(error.message)
     return null
   })
 
@@ -59,42 +56,44 @@ import {createVolumeColumnControls} from "./volume-column.js"
     $("Status").textContent=text
     $("Status").dataset.error=String(error)
   }
-  function showBackend(active,reason,failed=false){
-    const previous=document.activeElement
-    let nextFocus
-    if(active){
-      if(previous===fallback)nextFocus=sliceCanvas
-    }else if(previous===$("Clip"))nextFocus=$("Slice")
-    else if(previous===gpuCanvas||previous===sliceCanvas||$("Camera").contains(previous)||$("Mesh").contains(previous))
-      nextFocus=fallback
-    if(failed){
-      lastTraffic=gpu?.traffic()??lastTraffic
-      gpu?.destroy()
-      gpu=undefined
-      uploaded=-1
-      gpuError=reason
+  function close(){
+    if(closed)return
+    closed=true
+    column.destroy()
+    stopMotion()
+    if(frame)cancelAnimationFrame(frame)
+    resizeObserver.disconnect()
+    volume?.recipe.destroy()
+    gpu?.destroy()
+    void runtime.then(rt=>rt.destroy(),()=>{})
+  }
+  function failGraphics(reason){
+    if(closed)return
+    const hadFocus=app.contains(document.activeElement)
+    close()
+    showWebGPUError(app,reason)
+    if(hadFocus){
+      const alert=app.querySelector("[data-webgpu-error]")
+      alert.tabIndex=-1
+      alert.focus()
     }
-    $("App").dataset.fallback=String(!active)
-    $("Stage").dataset.backend=active?"webgpu":"canvas"
-    $("Stage").dataset.ready="false"
+  }
+  function showBackend(active){
+    $("Stage").dataset.backend=active?"webgpu":"pending"
     gpuCanvas.hidden=!active
-    fallback.hidden=active
-    sliceCanvas.hidden=!active
+    if(!active)sliceCanvas.hidden=true
     $("Camera").hidden=!active
     $("CameraHelp").hidden=!active
-    $("SliceHelp").hidden=active
+    $("Controls").disabled=!active
     $("Clip").disabled=!active
     $("Clip").parentElement.hidden=!active
     showStyle(active)
-    $("Backend").title=reason||""
-    $("RenderLabel").textContent=active?"Queue-complete draw":"CPU slice draw"
     $("RenderTime").textContent="—"
-    $("Resolution").textContent=active?"Preparing settled frame":"Orthogonal CPU slice"
-    $("Stage").dataset.resolutionMode=active?"pending":"cpu"
+    $("Resolution").textContent="Preparing settled frame"
+    $("Stage").dataset.resolutionMode="pending"
     stopMotion()
     ready(false)
     update(active?"redraw":"slice")
-    nextFocus?.focus()
   }
   function showStyle(active){
     const surface=style==="surface"
@@ -102,18 +101,15 @@ import {createVolumeColumnControls} from "./volume-column.js"
     $("Density").setAttribute("aria-pressed",String(!surface))
     $("Surface").setAttribute("aria-pressed",String(surface))
     $("Density").disabled=!volume
-    $("Surface").disabled=!volume||!!surfaceError
-    $("Surface").title=surfaceError
+    $("Surface").disabled=!volume
     $("Level").hidden=!surface
     $("Contour").disabled=surface
     $("TransferLabel").textContent=surface?"Level and appearance":"Transfer function"
     $("ThresholdLabel").textContent=surface?"Surface level":"Minimum visible value"
-    $("Backend").textContent=!active?"Canvas 2D · CPU slice":surface?"WebGPU · surface nets":"WebGPU · 3D texture"
+    $("Backend").textContent=!active?"Preparing WebGPU…":surface?"WebGPU · surface nets":"WebGPU · 3D texture"
     $("Mesh").hidden=!surface||!active
-    $("StyleNote").hidden=!surface
-    $("StyleNote").textContent=active?
-      "The slice traces the same Float32 level as the surface. A clipped edge stays open.":
-      "This slice traces the selected level. The lit 3D surface requires WebGPU."
+    $("StyleNote").hidden=!surface||!active
+    $("StyleNote").textContent="The slice traces the same Float32 level as the surface. A clipped edge stays open."
     $("InspectSurface").disabled=!active||!surface||!!inspectionTask||$("Export").disabled
   }
   function setLevel(level){
@@ -155,7 +151,7 @@ import {createVolumeColumnControls} from "./volume-column.js"
       surfaceCount={...result,level:contourLevel}
       $("QuadCount").textContent=integer(result.quads)+" quads before clipping"
     }catch(error){
-      if(current===generation&&version===drawVersion)status(error.message,true)
+      if(!closed&&current===generation&&version===drawVersion)status(error.message,true)
     }finally{
       if(inspectionTask===task)inspectionTask=undefined
       if(!closed){
@@ -226,15 +222,39 @@ import {createVolumeColumnControls} from "./volume-column.js"
     return {format:"viz-volume-view@1",scene:volume.which,grid:volume.recipe.plan.grid,camera:[yaw,pitch,zoom],
       threshold:Number($("Threshold").value),opacity:Number($("Opacity").value),clip:$("Clip").checked,
       voxel:volumeSlice(volume,axis,index).voxel(...selection),axis,
-      ...(style==="surface"?{style}:{}),...(contourWanted?{contour:contourWanted.level}:{})}
+      ...(style==="surface"?{style}:{}),...(contourWanted?{contour:contourWanted.level}:{}),
+      ...(profileInterval&&volumeProfileName(volume.which)?{interval:profileInterval}:{})}
   }
   function updateProfileLink(){
     const link=$("StudioProfile"),chart=volumeProfileName(volume?.which)
     link.hidden=!chart
+    $("Interval").hidden=!chart||!profileInterval
     if(!chart){link.removeAttribute("href");return}
     const base=location.protocol==="file:"||location.pathname.endsWith(".html")?"./viz-lang-Studio.html":"/studio"
     link.href=volumeViewHref(base,shareState(),chart)
     link.textContent="Open "+axes[axis]+" profile in Studio ↗"
+  }
+  function saveIntervalView(){
+    const url=new URL(location.href)
+    url.searchParams.set("view",JSON.stringify(shareState()))
+    history.replaceState(history.state,"",url)
+    lastRoute=location.href
+  }
+  $("IntervalRestore").onclick=()=>{
+    if(!profileInterval)return
+    const {axis,from}=profileInterval
+    setSlice(axis,from[axis],from)
+    saveIntervalView()
+    $("Axis").focus({preventScroll:true})
+  }
+  $("IntervalClear").onclick=()=>{
+    if(!profileInterval)return
+    profileInterval=undefined
+    $("IntervalCaption").textContent=""
+    clearShare()
+    updateProfileLink()
+    saveIntervalView()
+    $("StudioProfile").focus({preventScroll:true})
   }
   $("Share").onclick=async()=>{
     if(!volume||$("Share").disabled)return
@@ -247,13 +267,13 @@ import {createVolumeColumnControls} from "./volume-column.js"
     $("ShareStatus").textContent=file?"Replay path for adjacent standalone files.":"Share this link to reopen the checked view."
     try{
       await navigator.clipboard.writeText(path)
-      if(address.value===path)$("ShareStatus").textContent=file?"Standalone replay path copied.":"View link copied."
+      if(!closed&&address.value===path)$("ShareStatus").textContent=file?"Standalone replay path copied.":"View link copied."
     }catch{
-      if(address.value===path){address.focus();address.select()}
+      if(!closed&&address.value===path){address.focus();address.select()}
     }
   }
   function updateTraffic(){
-    const counts=gpu?.traffic()??lastTraffic
+    const counts=gpu?.traffic()
     $("GpuSubmits").textContent=counts?integer(counts.completed_submits)+" complete / "+integer(counts.submits):"0"
     $("GpuUniforms").textContent=counts?bytes(counts.uniform_upload_bytes):"0 B"
     $("SurfaceAllocation").hidden=!counts?.surface_bytes
@@ -421,35 +441,31 @@ import {createVolumeColumnControls} from "./volume-column.js"
       else schedule()
     }
   }
+  function drawSlice(view){
+    sliceDirty=false
+    const contour=contourWanted?.key===contourResult?.key?contourResult?.checked:undefined
+    const data=sliceRenderer.draw(volume,axis,index,view,selection,contour)
+    sliceStats={...data,draws:(sliceStats?.draws??0)+1}
+    $("CpuTime").textContent=number(data.ms)+" ms"
+  }
   function schedule(){
     if(frame||closed)return
     frame=requestAnimationFrame(()=>{
       frame=0
-      if(!volume)return
-      const active=gpu&&uploaded===generation
-      const view=viewState(active)
+      if(!volume||!gpu||uploaded!==generation)return
+      const view=viewState(true)
       void checkContour()
       column.update()
-      if(sliceDirty){
-        sliceDirty=false
-        const contour=contourWanted?.key===contourResult?.key?contourResult?.checked:undefined
-        const data=sliceRenderers[active?0:1].draw(volume,axis,index,view,selection,contour)
-        sliceStats={...data,draws:(sliceStats?.draws??0)+1}
-        $("CpuTime").textContent=number(data.ms)+" ms"
-        if(!active){
-          $("RenderTime").textContent=number(data.ms)+" ms"
-          updateTraffic()
-          ready(true)
-        }
-      }
-      if(!active||!gpuDirty||rendering)return
+      if(sliceDirty&&!sliceCanvas.hidden)drawSlice(view)
+      if(!gpuDirty||rendering)return
       gpuDirty=false
       rendering=true
       const current=generation,version=drawVersion,renderer=gpu,interactive=moving
       const inspect=volumeSlice(volume,axis,index).voxel(...selection)
       const requestedStyle=style
       renderer.draw(volume.recipe,view,inspect,interactive,requestedStyle).then(stats=>{
-        if(stats&&current===generation&&gpu===renderer&&uploaded===current){
+        if(!closed&&stats&&current===generation&&gpu===renderer&&uploaded===current){
+          if(sliceCanvas.hidden){sliceCanvas.hidden=false;drawSlice(viewState(true))}
           const size=[stats.width,stats.height]
           const mode=interactive?"interactive":"settled"
           if(interactive)lastPreview=size
@@ -462,12 +478,7 @@ import {createVolumeColumnControls} from "./volume-column.js"
         }
       }).catch(error=>{
         if(closed||current!==generation||gpu!==renderer)return
-        if(error.code==="E_VOLUME_SURFACE"){
-          if(requestedStyle!==style||version!==drawVersion)return
-          surfaceError=error.message
-          selectStyle("ray_march")
-          status("Level surface unavailable. Showing the density view. "+surfaceError,true)
-        }else showBackend(false,error.message,true)
+        if(requestedStyle===style&&version===drawVersion)failGraphics(error.message)
       }).finally(()=>{
         rendering=false
         if(gpuDirty)schedule()
@@ -509,7 +520,6 @@ import {createVolumeColumnControls} from "./volume-column.js"
     previous?.recipe.destroy()
     column.reset()
     style="ray_march"
-    surfaceError=""
     surfaceCount=undefined
     $("QuadCount").textContent=""
     frameStats=sliceStats=uploadStats=lastPreview=undefined
@@ -526,6 +536,7 @@ import {createVolumeColumnControls} from "./volume-column.js"
     metadata()
     dataSelect.value=which
     let view,bad=""
+    profileInterval=undefined
     try{
       if(linked.length) {
         if(linked.length!==1)throw Error("View link must supply a single view.")
@@ -534,7 +545,6 @@ import {createVolumeColumnControls} from "./volume-column.js"
           throw Error("The linked surface level is outside this grid.")
       }
     }catch(error){bad=error.message;view=undefined}
-    $("Controls").disabled=false
     $("Threshold").value=which==="plume"?"160":"300"
     $("Opacity").value="80"
     $("Clip").checked=false
@@ -542,6 +552,12 @@ import {createVolumeColumnControls} from "./volume-column.js"
     stopMotion()
     touches.clear()
     const defaults=preset&&!view&&!bad?volumeSurfaceDefaults(which,volume):null
+    profileInterval=view?.interval
+    if(profileInterval){
+      const {from,to}=profileInterval
+      $("IntervalCaption").textContent=describeVolumeInterval(profileInterval,volume,
+        sampleVoxel(volume,...from),sampleVoxel(volume,...to))
+    }else $("IntervalCaption").textContent=""
     const normal=view?.axis??defaults?.axis??2
     const voxel=view?.voxel??defaults?.voxel
     setSlice(normal,voxel?.[normal]??Math.round((volume.dimensions[2]-1)*(which==="plume"?.8:.62)),voxel)
@@ -562,7 +578,7 @@ import {createVolumeColumnControls} from "./volume-column.js"
       setStyle("surface",defaults.view.threshold)
     }
     route(which,!!view)
-    showBackend(false,gpuError||"The checked CPU slice is available.")
+    showBackend(false)
     $("Upload").textContent="0 B"
     updateTraffic()
     status(bad||integer(values.length)+" checked samples"+(which==="local"?". This file stays in this tab. Use the original JSON to reopen it.":view?". Shared view restored on the checked grid.":""),!!bad)
@@ -578,10 +594,7 @@ import {createVolumeColumnControls} from "./volume-column.js"
         $("Upload").textContent=bytes(info.bytes)+" · "+number(info.ms)+" ms"
         showBackend(true)
       }catch(error){
-        if(active()){
-          showBackend(false,error.message)
-          status("The checked CPU slice is available. WebGPU upload failed. "+error.message,true)
-        }
+        if(active())failGraphics(error.message)
       }
     })
   }
@@ -592,7 +605,8 @@ import {createVolumeColumnControls} from "./volume-column.js"
     touches.clear()
     volume?.recipe.destroy()
     column.reset()
-    volume=contourWanted=contourResult=contourPlane=undefined
+    volume=contourWanted=contourResult=contourPlane=profileInterval=undefined
+    $("IntervalCaption").textContent=""
     showContourReplay()
     updateProfileLink()
     uploaded=-1
@@ -606,8 +620,7 @@ import {createVolumeColumnControls} from "./volume-column.js"
     $("Title").textContent="Open a local volume"
     $("Provenance").textContent=""
     $("Metadata").replaceChildren()
-    fallback.getContext("2d").clearRect(0,0,fallback.width,fallback.height)
-    showBackend(false,"Open the original local JSON to render this scene.")
+    showBackend(false)
     $("Controls").disabled=true
     status("This link does not contain a dataset. Choose the original volume JSON to reopen it.")
   }
@@ -617,6 +630,7 @@ import {createVolumeColumnControls} from "./volume-column.js"
     status(error.message,true)
   }
   async function choose(which,linked,preset){
+    if(closed)return
     const id=++request
     status("Loading volume…")
     if(which==="local"&&!localInput){fileRequired();return}
@@ -649,13 +663,12 @@ import {createVolumeColumnControls} from "./volume-column.js"
     }catch(error){showLoadError(id,error)}
   }
   function receipt(){
-    if(!volume||$("Export").disabled)return null
-    const active=Boolean(gpu&&uploaded===generation&&frameStats)
-    const view=active?frameStats.view:viewState(false)
+    if(closed||!volume||!frameStats||$("Export").disabled)return null
+    const view=frameStats.view
     const {recipe}=volume
     const inspect=volumeSlice(volume,axis,index).voxel(...selection)
     // Inspection changes the receipt identity even when the visible GPU frame is unchanged.
-    const native=recipe.frame(active?frameStats.plan.size:volumeRaster($("Stage"),false,style),view,inspect,style)
+    const native=recipe.frame(frameStats.plan.size,view,inspect,style)
     const {plan,identity}=native
     const contour=contourWanted?.key===contourResult?.key?contourResult:undefined
     return {format:"viz-volume-receipt@1",grid_id:plan.grid,field_id:recipe.field_id??null,checker:recipe.checker,
@@ -663,17 +676,17 @@ import {createVolumeColumnControls} from "./volume-column.js"
       contour:contourReplay(),
       column:column.receipt(),
       input:{sample_bytes:volume.values.byteLength,ingested_bytes:volume.ingestedBytes},
-      observed:{renderer:active?"webgpu":"canvas2d",cpu_slice:{...sliceStats},
+      observed:{renderer:"webgpu",cpu_slice:{...sliceStats},
         contours:{enabled:!!contourWanted,...contourWork,
           ...(contourWanted?{level:contourWanted.level,value_units:volume.value_units}:{}),
           ...(contour?.checked?{identity:contour.checked.identity,segments:contour.checked.segments.length,
             checked_ms:contour.ms,input_bytes:contour.bytes}:{}),
           ...(contour?.error?{error:contour.error}:{})},
-        ...(style==="surface"?{surface_inspection:active&&surfaceCount?{...surfaceCount}:null}:{}),
-        webgpu:{session:gpu?.traffic()??lastTraffic??null,texture_upload:active?uploadStats:null,
+        ...(style==="surface"?{surface_inspection:surfaceCount?{...surfaceCount}:null}:{}),
+        webgpu:{session:gpu.traffic(),texture_upload:uploadStats,
           interactive_resolution:lastPreview??null,
-          settled_resolution:active?frameStats.plan.size:null,
-          queue_complete_draw:active?{ms:frameStats.ms,size:frameStats.plan.size}:null},
+          settled_resolution:frameStats.plan.size,
+          queue_complete_draw:{ms:frameStats.ms,size:frameStats.plan.size}},
         automatic_readback_bytes:0}}
   }
   function downloadJson(filename,data){
@@ -698,13 +711,7 @@ import {createVolumeColumnControls} from "./volume-column.js"
   }
   window.vizVolume={receipt}
   addEventListener("pagehide",event=>{
-    if(event.persisted)return
-    column.destroy()
-    closed=true
-    stopMotion()
-    volume?.recipe.destroy()
-    gpu?.destroy()
-    void runtime.then(rt=>rt.destroy(),()=>{})
+    if(!event.persisted)close()
   })
   function chooseRoute(){
     if(location.href===lastRoute)return
@@ -721,6 +728,7 @@ import {createVolumeColumnControls} from "./volume-column.js"
     const next=Number($("Axis").value)
     const voxel=volumeSlice(volume,axis,index).voxel(...selection)
     setSlice(next,voxel[next],voxel)
+    if(profileInterval)saveIntervalView()
   }
   $("Contour").onchange=setContourEnabled
   $("ContourLevel").onchange=commitContourLevel
@@ -737,18 +745,16 @@ import {createVolumeColumnControls} from "./volume-column.js"
     update("interaction")
   }
   for(const id of ["Opacity","Clip"])$(id).oninput=()=>update("interaction")
-  ;[sliceCanvas,fallback].forEach((canvas,i)=>{
-    canvas.onclick=event=>{
-      const pick=sliceRenderers[i].pick(event)
-      if(pick)selectVoxel(undefined,pick)
-    }
-    canvas.onkeydown=event=>{
-      if(event.altKey||event.ctrlKey||event.metaKey||!event.key.startsWith("Arrow"))return
-      event.preventDefault()
-      selectVoxel([(event.key==="ArrowRight")-(event.key==="ArrowLeft"),
-        (event.key==="ArrowDown")-(event.key==="ArrowUp")])
-    }
-  })
+  sliceCanvas.onclick=event=>{
+    const pick=sliceRenderer.pick(event)
+    if(pick)selectVoxel(undefined,pick)
+  }
+  sliceCanvas.onkeydown=event=>{
+    if(event.altKey||event.ctrlKey||event.metaKey||!event.key.startsWith("Arrow"))return
+    event.preventDefault()
+    selectVoxel([(event.key==="ArrowRight")-(event.key==="ArrowLeft"),
+      (event.key==="ArrowDown")-(event.key==="ArrowUp")])
+  }
 
   function orbit(dx,dy){
     yaw=(yaw+dx)%(Math.PI*2)
@@ -798,6 +804,7 @@ import {createVolumeColumnControls} from "./volume-column.js"
     else return
     event.preventDefault()
   }
-  new ResizeObserver(()=>{sliceDirty=true;queueDraw()}).observe($("Stage"))
+  const resizeObserver=new ResizeObserver(()=>{if(!closed){sliceDirty=true;queueDraw()}})
+  resizeObserver.observe($("Stage"))
   chooseRoute()
 })()

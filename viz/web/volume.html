@@ -59,7 +59,6 @@
       </div>
       <div id="volumeStage">
         <canvas id="volumeCanvas" tabindex="0" aria-label="Three-dimensional scalar volume" aria-describedby="volumeCameraHelp"></canvas>
-        <canvas id="volumeFallback" tabindex="0" aria-label="Orthogonal volume slice" aria-describedby="volumeSliceHelp" hidden></canvas>
         <span id="volumeBackend">Starting Wasm…</span>
         <span class="volume-up" aria-hidden="true">Z ↑</span>
         <div id="volumeCamera" aria-label="Camera controls" role="group">
@@ -70,7 +69,6 @@
       </div>
       <p id="volumeStyleNote" hidden></p>
       <p id="volumeCameraHelp">Drag or use arrow keys to rotate. Pinch or use + and − to zoom. Home resets the camera.</p>
-      <p id="volumeSliceHelp" hidden>Tap a voxel or use the arrow keys to inspect its original sample.</p>
     </section>
 
     <aside class="volume-inspector" aria-label="Slice and transfer controls">
@@ -85,7 +83,7 @@
         </div>
         <input id="volumeSlice" type="range" min="0" max="1" value="0" aria-label="Slice index">
         <label class="volume-clip"><input id="volumeClip" type="checkbox"> Clip the 3D view at this sample centre</label>
-        <canvas id="volumeSliceCanvas" tabindex="0" aria-label="Inspect a slice with tap or arrow keys"></canvas>
+        <canvas id="volumeSliceCanvas" hidden tabindex="0" aria-label="Inspect a slice with tap or arrow keys"></canvas>
         <p id="volumeVoxel" aria-live="polite">Choose a sample to inspect its value and coordinates.</p>
 
         <label class="volume-column-toggle"><input id="volumeColumnToggle" type="checkbox" aria-controls="volumeColumn"> Profile through this voxel</label>
@@ -94,7 +92,6 @@
           <p id="volumeColumnWhere"></p>
           <div id="volumeColumnPlot" class="volume-column-plot" aria-hidden="true">
             <canvas id="volumeColumnGpu" hidden></canvas>
-            <canvas id="volumeColumnCpu" hidden></canvas>
             <div class="volume-column-guide"><span class="volume-column-cursor"></span></div>
             <div class="volume-column-y"><span id="volumeColumnHigh"></span><span id="volumeColumnLow"></span></div>
             <div class="volume-column-x"><span id="volumeColumnStart"></span><span id="volumeColumnEnd"></span></div>
@@ -164,6 +161,13 @@
         <button id="volumeNative" type="button" disabled>Download native request</button>
         <button id="volumeShare" type="button" disabled>Copy view link</button>
         <a id="volumeStudioProfile" hidden>Open voxel profile in Studio ↗</a>
+      </div>
+      <div id="volumeInterval" hidden>
+        <p id="volumeIntervalCaption"></p>
+        <div class="volume-interval-actions">
+          <button id="volumeIntervalRestore" type="button">Go to measured line</button>
+          <button id="volumeIntervalClear" type="button">Clear interval</button>
+        </div>
       </div>
       <div id="volumeSharedView" hidden>
         <label for="volumeViewAddress">View replay</label>

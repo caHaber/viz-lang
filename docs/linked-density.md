@@ -163,3 +163,17 @@ Rust methods with the `_at` suffix take a `LinkedChartSlot` after the surface or
 `surface.histogram_charts()` reports each plan. Its `referenced_bytes` covers the resources used by the consumers, counting their common source buffers once. Add only `additional_peak_bytes` to a producer total. `graph.plan().peak_resident_bytes` already includes both outputs. In this example each chart adds 1,056 bytes of data and guards, 176 bytes of settings, a four-byte selector and its own color target. Both reference the same 8,216-byte count planes and header and the same producer domain. These logical sizes exclude driver bookkeeping and separate export staging.
 
 The [native tests](../runtime/tests/density_line.rs) check revisions, controls, ownership, exact counts, shared storage and teardown. The [browser tests](../viz/tests/histogram-chart.mjs) also exercise failed attachment and a suspended viewport while a sibling remains active.
+
+## Compare a histogram and a density line
+
+[Open the folded ridge](https://cahaber.github.io/viz-lang/viz-lang-Stream.html?density=14,10&line=histogram&compareLine=column,14) or choose **Compare a histogram and a density line** in the gallery. The braid and spiral also support this view. Both charts open with the left half of the projection brushed. In a running histogram use **Add a density line** to keep the current brush and slice.
+
+The ridge histogram groups elevation into 28 bins. Its bin 10 contains 179 observations, 99 in the brush. The second chart follows column 14 of a 32 × 32 projection. Its row 10 contains four observations, all four selected. The two index controls are independent. Moving an inspection guide discards that reading. A brush change invalidates both readings.
+
+```sh
+viz stream-review viz/examples/stream-lab.viz streamed_ridge \
+  arrow/fixtures/normalized.arrows 2401 --brush 0 0 0.5 1 --slice 0 1 \
+  --brush-fraction --compare-line column 14 --fraction-bin 10 --fraction-counts
+```
+
+The CLI uses a common inspection index and rejects an index outside either port before opening a device. Each result reports its own revision and guard. The two explicit 32-byte inspections include the exact integer counts. The automatic readback budget remains zero. The resident histogram and density map belong to the producer and are counted once. Detaching one consumer leaves the other's buffers live. See the [direct and compacted graph tests](../runtime/tests/mixed_consumers.rs) and [browser interaction checks](../viz/tests/mixed-ui.mjs).

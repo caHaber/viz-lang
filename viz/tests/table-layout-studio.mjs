@@ -110,7 +110,6 @@ try{
   const errors=[]
   page.on("pageerror",error=>errors.push(error.message))
   await page.addInitScript(monitorLayoutAbi)
-  await page.addInitScript(()=>Object.defineProperty(navigator,"gpu",{value:undefined}))
   await page.goto(bundle+"#tide_watch")
   const status=page.locator("#statusText")
   const checked=async(name,budget)=>{
@@ -196,7 +195,6 @@ try{
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   const phone=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
   phone.on("pageerror",error=>errors.push(error.message))
-  await phone.addInitScript(()=>Object.defineProperty(navigator,"gpu",{value:undefined}))
   await phone.goto(bundle+"#tide_watch")
   await phone.waitForFunction(()=>document.getElementById("statusText").textContent.startsWith("Checked tide_watch"))
   await phone.locator("#compute").tap()

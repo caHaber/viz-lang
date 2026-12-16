@@ -72,12 +72,26 @@ def report():
     }
 
 
+def webgpu_report():
+    result = report()
+    renderer, completion = repro.PROTOCOLS[repro.WEBGPU_PROTOCOL]
+    result["reproduction"].update(protocol=repro.WEBGPU_PROTOCOL, completion=completion)
+    adapter = dict(vendor="example", architecture="test", device="", description="", software=False)
+    identity = dict(name="scatter", checker="b" * 64, definition="c" * 64)
+    result["environment"].update(renderer=renderer, adapter=adapter)
+    result["systems"]["viz"]["chart"] = identity
+    for run in result["runs"]:
+        run.update(adapter=adapter.copy() if run["system"] == "viz" else None,
+                   identity=identity.copy() if run["system"] == "viz" else None)
+    return result
+
+
 class ComparisonTests(unittest.TestCase):
-    def compare(self, right, *extra):
+    def compare(self, right, *extra, left=None):
         with tempfile.TemporaryDirectory() as temporary:
             left_path = Path(temporary) / "left-private.json"
             right_path = Path(temporary) / "right-private.json"
-            left_path.write_text(json.dumps(report()), encoding="utf-8")
+            left_path.write_text(json.dumps(left or report()), encoding="utf-8")
             right_path.write_text(right if isinstance(right, str) else json.dumps(right), encoding="utf-8")
             with contextlib.redirect_stdout(io.StringIO()) as output:
                 code = repro.main([
@@ -162,6 +176,27 @@ class ComparisonTests(unittest.TestCase):
         self.assert_rejected(other, "unsupported_report", "reproduction")
         self.assert_rejected('{"schemaVersion":1,"schemaVersion":1}', "invalid_json", "report")
         self.assert_rejected('{"value":NaN}', "invalid_json", "report")
+
+    def test_queue_complete_webgpu_protocol_and_historical_boundary(self):
+        left, right = webgpu_report(), webgpu_report()
+        right["environment"]["adapter"]["software"] = True
+        for run in right["runs"]:
+            if run["system"] == "viz":
+                run["adapter"]["software"] = True
+        code, result = self.compare(right, left=left)
+        self.assertEqual(code, 0)
+        self.assertEqual(result["protocol"], repro.WEBGPU_PROTOCOL)
+        self.assertEqual(result["workload"]["chart"]["definition"], "c" * 64)
+        self.assertEqual(result["observations"]["right"]["reported_adapter_class"], "software")
+        self.assert_rejected(right, "metadata_mismatch", "workload.protocol", "pair")
+
+    def test_webgpu_reports_reject_mixed_adapters_and_wrong_chart_identity(self):
+        other = webgpu_report()
+        other["runs"][0]["adapter"]["device"] = "wrong"
+        self.assert_rejected(other, "mixed_adapters", "runs.adapter")
+        other = webgpu_report()
+        other["runs"][0]["identity"]["definition"] = "f" * 64
+        self.assert_rejected(other, "chart_identity_mismatch", "runs.identity")
 
     def test_path_labels_are_rejected_without_echo(self):
         code, result = self.compare(report(), "--right-machine", "/private/workstation")

@@ -22,16 +22,15 @@ async function open(phone=false){
   const page=await browser.newPage({viewport:phone?{width:360,height:800}:{width:1220,height:870},isMobile:phone,hasTouch:phone})
   page.setDefaultTimeout(45_000)
   page.on("pageerror",error=>errors.push(error.message))
-  if(phone)await page.addInitScript(()=>Object.defineProperty(navigator,"gpu",{value:undefined}))
   return page
 }
-async function ready(page,backend="webgpu",style="surface"){
-  await page.waitForFunction(({backend,style})=>{
+async function ready(page,style="surface"){
+  await page.waitForFunction(style=>{
     const stage=document.querySelector("#volumeStage")?.dataset
     const contour=document.querySelector("#volumeContourStatus")?.dataset.state
-    return stage?.style===style&&stage.backend===backend&&stage.ready==="true"&&
+    return stage?.style===style&&stage.backend==="webgpu"&&stage.ready==="true"&&
       (style!=="surface"||["ready","empty"].includes(contour))
-  },{backend,style})
+  },style)
   return report(page)
 }
 function replay(scene,request){
@@ -103,7 +102,7 @@ try{
   replay("plume",request)
 
   await desktop.locator("#volumeDensity").press("Enter")
-  const density=await ready(desktop,"webgpu","ray_march")
+  const density=await ready(desktop,"ray_march")
   assert.ok(!density.plan.surface)
   assert.equal(session(density).texture_writes,1)
   assert.equal(await desktop.locator("#volumeInspectSurface").isVisible(),false)
@@ -114,20 +113,19 @@ try{
   assert.equal(session(again).texture_writes,1)
   await desktop.close()
 
-  // A shared surface still carries an exact native request on a device
-  // without WebGPU. The visible Canvas fallback is the CPU slice.
+  // The touch view keeps the checked level and voxel across the same GPU path.
   const phone=await open(true)
   await phone.goto(viewer+"#strata-surface")
-  const first=await ready(phone,"canvas")
+  const first=await ready(phone)
   assert.deepEqual(first.request.view,example("strata").request.view)
-  assert.equal(first.observed.renderer,"canvas2d")
-  assert.equal(first.observed.webgpu.queue_complete_draw,null)
+  assert.equal(first.observed.renderer,"webgpu")
+  assert.ok(first.observed.webgpu.queue_complete_draw)
   assert.equal(first.contour.request.level,first.request.view.threshold)
-  assert.ok(await phone.locator("#volumeInspectSurface").isHidden())
-  assert.match(await phone.textContent("#volumeStyleNote"),/requires WebGPU/)
+  assert.ok(await phone.locator("#volumeInspectSurface").isVisible())
+  assert.match(await phone.textContent("#volumeStyleNote"),/same Float32 level/)
   await fit(phone)
   await phone.tap("#volumeContourVoxel")
-  const picked=await ready(phone,"canvas")
+  const picked=await ready(phone)
   assert.notEqual(picked.request.view.threshold,first.request.view.threshold)
   assert.equal(picked.request.view.threshold,picked.contour.request.level)
   await phone.tap("#volumeShare")
@@ -145,7 +143,7 @@ try{
   assert.notDeepEqual(next.voxel,state.voxel)
   assert.deepEqual({...next,voxel:state.voxel},state)
   await phone.tap("#toVolume")
-  const back=await ready(phone,"canvas")
+  const back=await ready(phone)
   assert.deepEqual(back.request.inspect,next.voxel)
   assert.equal(back.request.view.threshold,picked.request.view.threshold)
   assert.equal(back.contour.request.level,state.contour)
@@ -157,10 +155,10 @@ try{
     const url=new URL(viewer+"#strata")
     url.searchParams.set("view",JSON.stringify(invalid))
     await phone.goto(url.href)
-    await ready(phone,"canvas","ray_march")
+    await ready(phone,"ray_march")
     assert.equal(await phone.getAttribute("#volumeStatus","data-error"),"true")
     assert.ok(!new URL(phone.url()).searchParams.has("view"))
   }
   assert.deepEqual(errors,[])
-  console.log("Surface study passed with retained WebGPU mesh, guarded requests, Studio profile round trip, and mobile Canvas contour fallback")
+  console.log("Surface study passed with retained WebGPU mesh, guarded requests, Studio profile round trip, and mobile contour and surface replay")
 }finally{await browser.close()}

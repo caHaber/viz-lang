@@ -80,7 +80,6 @@ try{
       const page=await context.newPage()
       const errors=[]
       page.on("pageerror",error=>errors.push(error.message))
-      if(mobile)await page.addInitScript(()=>Object.defineProperty(navigator,"gpu",{value:undefined}))
       const open=async(name,definition=name)=>{
         const route=new URL(url);route.hash=name
         await page.goto(route.href)
@@ -93,7 +92,7 @@ try{
         })
         const status=await page.locator("#statusText").textContent()
         assert.ok(status.startsWith("Checked "+definition+" · "),name+": "+status)
-        assert.equal(await page.locator("#plot").getAttribute("data-renderer"),mobile?"Canvas 2D":"WebGPU")
+        assert.equal(await page.locator("#plot").getAttribute("data-renderer"),"WebGPU")
       }
       for(const {sample,scene} of plots){
         const definition=sample.definition?.name??sample.name

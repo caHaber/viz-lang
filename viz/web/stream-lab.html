@@ -53,7 +53,6 @@
       </div>
       <div class="plot" id="stream-plot">
         <div id="stream-chart-host"></div>
-        <p id="stream-empty" hidden>No samples in this elevation range.</p>
       </div>
       <div class="stream-figure-foot">
         <p id="stream-interaction">Drag to orbit or brush either companion plot. Use O, P or S to choose a view with the keyboard. Arrow keys move the brush and Shift + arrows resize it.</p>
@@ -79,9 +78,8 @@
       </div>
       <!--DENSITY-->
       <details id="stream-source-index" class="stream-index" open>
-        <summary>Source grid <small>49 × 49</small><small id="stream-source-mode" hidden>CPU reference</small></summary>
-        <p id="stream-source-unavailable">The source grid requires WebGPU. Elevation and footprint filters still work in the CPU reference.</p>
-        <a class="stream-link" id="stream-source-reference-link" hidden>Open CPU row lookup</a>
+        <summary>Source grid <small>49 × 49</small></summary>
+        <p id="stream-source-unavailable">Preparing the WebGPU source grid…</p>
         <p id="stream-ridge-notice" role="status" hidden></p>
         <div id="stream-source-tools" hidden>
           <div class="stream-index-map">

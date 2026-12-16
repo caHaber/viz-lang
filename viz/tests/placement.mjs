@@ -63,19 +63,18 @@ await assert.rejects(decodeAtlasGlb({decodeGltf:()=>assert.fail("external GLB re
 const url=process.env.VIZ_ATLAS_URL||new URL("../../target/viz/viz-lang-Atlas.html",import.meta.url).href
 const browser=await launchChrome()
 const problems=[]
-async function open(cpu=false){
-  const page=await browser.newPage({viewport:cpu?{width:390,height:844}:{width:1280,height:900},
-    deviceScaleFactor:1,isMobile:cpu,hasTouch:cpu,acceptDownloads:true})
+async function open(mobile=false){
+  const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1280,height:900},
+    deviceScaleFactor:1,isMobile:mobile,hasTouch:mobile,acceptDownloads:true})
   page.on("pageerror",error=>problems.push(error.message))
   page.on("console",message=>{if(message.type()==="error")problems.push(message.text())})
   page.on("request",request=>{if(/^https?:/.test(request.url())&&url.startsWith("file:"))problems.push(request.url())})
   const where=new URL(url)
   where.hash="placement"
-  if(cpu)await page.addInitScript(()=>Object.defineProperty(navigator,"gpu",{value:undefined}))
   await page.goto(where.href)
   try{await page.waitForFunction(()=>window.vizAtlas?.runtime&&document.getElementById("loading").hidden,null,{timeout:60_000})}
   catch(error){if(problems.length)throw Error(problems.join("\n"),{cause:error});throw error}
-  assert.equal(await page.evaluate(()=>vizAtlas.renderer.backend),cpu?"CPU":"WebGPU")
+  assert.equal(await page.evaluate(()=>vizAtlas.renderer.backend),"WebGPU")
   assert.equal(await page.locator("#placement-controls").getAttribute("open"),"")
   return page
 }
@@ -168,16 +167,15 @@ try{
   const mobile=await open(true)
   await waitGeometry(mobile)
   assert.equal(await mobile.locator("#placement-controls").getAttribute("open"),"")
-  assert.ok(await painted(mobile)>0,"CPU basemap fallback must retain the placed model")
-  assert.equal(await mobile.evaluate(()=>vizAtlas.renderer.photoSampling),"bilinear")
-  assert.equal(await mobile.evaluate(()=>vizAtlas.renderer.materials().earth.logicalBytes),8*1024*1024)
+  assert.ok(await painted(mobile)>0,"The mobile WebGPU map must retain the placed model")
+  assert.ok(await mobile.evaluate(()=>vizAtlas.renderer.materials().earth.logicalBytes>0))
   if(process.env.VIZ_STUDY_FIX_SHOTS)await mobile.locator(".canvas-wrap").screenshot({
     path:resolve(process.env.VIZ_STUDY_FIX_SHOTS,"atlas-placement-phone.png"),
   })
   await mobile.locator('[data-body="earth"]').tap()
-  await mobile.waitForFunction(()=>vizAtlas.renderer.photoSampling==="nearest")
+  await mobile.waitForFunction(()=>vizAtlas.state.body==="earth"&&vizAtlas.renderer.materials().earth.state==="ready")
   assert.ok(await mobile.evaluate(()=>document.body.scrollWidth<=innerWidth))
   await mobile.close()
   assert.deepEqual(problems,[])
-  console.log("Atlas GLB reference frame, height, visibility, offline round-trip and CPU fallback passed")
+  console.log("Atlas GLB reference frame, height, visibility, offline round-trip and mobile WebGPU passed")
 }finally{await browser.close()}

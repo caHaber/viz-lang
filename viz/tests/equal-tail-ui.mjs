@@ -85,8 +85,8 @@ try{
   const mobile=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true})
   await mobile.addInitScript(()=>Object.defineProperty(navigator,"gpu",{value:undefined}))
   await mobile.goto(bundle+"#spiral")
-  await mobile.locator("#openReferenceSample").waitFor()
+  await mobile.locator("#plot [data-webgpu-error]").waitFor()
   assert.equal(await mobile.locator("#equal-tail").isVisible(),false)
   assert.equal(await mobile.locator("#marker-report").isVisible(),false)
-  console.log("Studio equal-tail markers: exact ranks, explicit 32-byte inspection, stale clearing and Canvas availability passed")
+  console.log("Studio equal-tail markers: exact ranks, explicit 32-byte inspection, stale clearing and the missing-device warning passed")
 }finally{await browser.close()}

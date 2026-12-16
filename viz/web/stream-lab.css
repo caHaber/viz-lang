@@ -24,7 +24,6 @@ body{min-width:0}
 .stream-file{color:var(--light)}
 #stream-plot{height:clamp(420px,44vw,655px);background:var(--ink)}
 #stream-chart-host,#stream-chart-host>.stream-plot-mount{position:absolute;inset:0}
-#stream-empty{position:absolute;z-index:3;inset:0;display:grid;place-items:center;padding:16px;text-align:center;color:var(--major);background:var(--ink)}
 .stream-figure-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 13px;border-top:1px solid var(--stream-border)}
 .stream-figure-foot p{font-size:12px;color:var(--muted);max-width:63ch}
 .stream-view-tools{display:flex;gap:8px;flex-wrap:wrap;max-width:100%}

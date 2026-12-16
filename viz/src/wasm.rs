@@ -315,6 +315,10 @@ enum Request {
         labels: Vec<String>,
         counts: Vec<usize>,
     },
+    ReviewData {
+        before: data_revision::SnapshotInput,
+        after: data_revision::SnapshotInput,
+    },
     SnapshotData {
         input: prepare::SnapshotInput,
     },
@@ -1313,6 +1317,9 @@ fn compute(b: &mut Exchange, request: Request, packed: bool) -> VizResult<Value>
             labels,
             counts,
         } => prepare::finish(&source, &name, labels, counts, &b.words),
+        Request::ReviewData { before, after } => {
+            Ok(json!(data_revision::review_data(&before, &after)?))
+        }
         Request::SnapshotData { input } => input.editor_data(),
         Request::Prepare {
             ipc,

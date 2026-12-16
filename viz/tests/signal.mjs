@@ -43,21 +43,28 @@ const waitLink=(page,lag)=>page.waitForFunction(lag=>{
   return recipe&&JSON.parse(recipe).lag===lag
 },lag)
 const link=page=>JSON.parse(new URL(page.url()).searchParams.get("signal"))
-const drawPixels=async(page,id)=>control(page,id).locator("canvas").first().evaluate(canvas=>{
-  const bytes=canvas.getContext("2d").getImageData(0,0,canvas.width,canvas.height).data
+const drawPixels=async(page,id)=>{
+  const capture=await control(page,id).locator("canvas").first().screenshot()
+  return page.evaluate(async png=>{
+  const bitmap=await createImageBitmap(new Blob([new Uint8Array(png)],{type:"image/png"}))
+  const {width,height}=bitmap
+  const context=new OffscreenCanvas(width,height).getContext("2d")
+  context.drawImage(bitmap,0,0)
+  bitmap.close()
+  const bytes=context.getImageData(0,0,width,height).data
   let blue=0,orange=0
   for(let i=0;i<bytes.length;i+=4){
     if(bytes[i]<65&&bytes[i+1]<85&&bytes[i+2]>100)blue++
     if(bytes[i]>175&&bytes[i+1]<105&&bytes[i+2]<70)orange++
   }
   return {blue,orange}
-})
+  },[...capture])
+}
 async function open(options={}){
   const page=await browser.newPage({acceptDownloads:true,...options})
   const errors=[],network=[]
   page.on("pageerror",error=>errors.push(error.message))
   page.on("request",request=>{if(/^https?:/.test(request.url()))network.push(request.url())})
-  await page.addInitScript(()=>Object.defineProperty(navigator,"gpu",{value:undefined}))
   await page.goto(url.href)
   await ready(page)
   return {page,errors,network}

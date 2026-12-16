@@ -1,5 +1,5 @@
 // Cross-document routes carry the stable public catalogue ID only. Test a
-// standalone download with Canvas, including a phone-sized touch viewport.
+// standalone download with WebGPU, including a phone-sized touch viewport.
 import assert from "node:assert/strict"
 import {launchChrome} from "./chrome.mjs"
 const browser=await launchChrome()
@@ -12,7 +12,6 @@ try{
   ]){
     const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1330,height:880},hasTouch:mobile})
     page.on("pageerror",e=>errors.push(e.message))
-    await page.addInitScript(()=>Object.defineProperty(navigator,"gpu",{value:undefined}))
     const open=async query=>{
       await page.goto(studio.href+query+"#"+name)
       await page.waitForFunction(name=>document.querySelector("#statusText")?.textContent.startsWith("Checked "+name+" · "),name)

@@ -6,17 +6,15 @@ import {instrumentLinks} from "./studio-instruments.js"
 import {lunarStudyLinks} from "./studio-lunar.js"
 import {orbitalLinks} from "./studio-orbit.js"
 import {linkedTime} from "./timeline.js"
-import {createRuntime,decodeBase64Bytes} from "./engine.js"
+import {createRuntime,decodeBase64Bytes,showWebGPUError} from "./engine.js"
 import {createFractionControls} from "./fraction.js"
 import {createProjectionControls} from "./projection-density.js"
 import {createView} from "./view.js"
 import {palettes,applyPalette} from "./palettes.js"
-import {createReferenceSample} from "./reference.js"
 import {createComparison} from "./compare.js"
 import {studioCatalogue,samples,denseExamples,standardExamples,projectExamples,comparisonDemo,stationDemo} from "./samples.js"
 import {denseInput,generatedArrowOptions} from "./dense.js"
 import {compareStudioRevision,createFieldEditor,readFixtureReview} from "./edit.js"
-import {clearAvailabilityPreview,showAvailabilityPreview} from "./availability.js"
 
 const stationFixtureLesson=/*FIXTURE_LESSON*/null
 const $ = id => document.getElementById(id)
@@ -239,7 +237,7 @@ function csv(text){
 // Each example owns a separate draft. Its last valid binding is kept apart
 // from the visible buffers so a failed check cannot overwrite the plot.
 const drafts=new Map()
-let runtime,view,doc,current,colors,timeout,version=0,spinFrame,lastTurn,fieldEditor,staged
+let runtime,view,doc,current,colors,timeout,version=0,spinFrame,lastTurn,fieldEditor,staged,rendererStarted=false
 function stopSpin(){
   cancelAnimationFrame(spinFrame);spinFrame=0
   pressed($("spin"),false);$("spin").textContent="Rotate"
@@ -330,7 +328,7 @@ function diagnostic(e){
   const origin=e.definition?" · "+e.definition:""
   const row=e.details?.row!=null && e.code!=="E_ROW"?" · row "+e.details.row:""
   const prefix=e.code?[e.code+origin+where+row,e.message].join("\n"):e.message
-  status([prefix,e.hint,current?"The last valid plot is still visible.":""].filter(Boolean).join("\n"),true)
+  status([prefix,e.hint,current&&view?"The last valid plot is still visible.":""].filter(Boolean).join("\n"),true)
 }
 function cancel(){
   clearTimeout(timeout)
@@ -370,8 +368,8 @@ function openInspector(){
     proofs:execution.proved,timing:execution.timing,stages:execution.stages,plan:execution.plan,cache:execution.cache,
     transfers:execution.transfers,data_helpers:execution.data_helpers
   })
-  if(view.layoutReport)inspectSection(host,"Reference layout · Wasm transfers",view.layoutReport)
-  if(model.resident)inspectSection(host,"Interactive frame queue",view.framePacing)
+  if(view?.layoutReport)inspectSection(host,"Reference layout · Wasm transfers",view.layoutReport)
+  if(model.resident&&view)inspectSection(host,"Interactive frame queue",view.framePacing)
   if(model.resident?.interaction)inspectSection(host,"Linked view · uniforms and reductions",model.resident.interaction)
   if(model.facets?.length)inspectSection(host,"Panels · original row indices start at 0",model.facets)
   if(execution.sampling)inspectSection(host,"Sampling · original row indices start at 0",execution.sampling)
@@ -460,26 +458,21 @@ function legend(){
   }
 }
 
-function showUnavailable(sample,source){
-  runtime.compiler.check(source)
-  view.clear()
-  showAvailabilityPreview($("plot"),sample,samples,example=>{
-    navigate(example)
-    const menu=$("mobileMenu")
-    if(menu.getClientRects().length)menu.focus()
-    else document.querySelector(`[data-sample="${example.name}"]`)?.focus()
-  },()=>reference.open({name:sample.name,label:sample.label,source}))
-  delete $("plot").dataset.renderer
-  delete $("plot").dataset.linked
-  current=null
+function showUnavailable(result,accept=true){
+  const {name,model,info}=result
+  current=result
+  if(accept&&!result.preview)doc.accepted=result
+  const plot=$("plot")
+  if(!plot.querySelector("[data-webgpu-error]"))showWebGPUError(plot)
+  delete plot.dataset.renderer
+  delete plot.dataset.linked
   densityControls.attach(null)
   fractionControls.attach(null,null,null)
-  if(["braid","spiral"].includes(sample.name))fractionControls.openFromURL()
   clearMarkerInspection()
   updateMarkerControls()
   releaseUnusedLayouts()
-  $("chartTitle").textContent=sample.label
-  $("chartType").textContent="WebGPU example"
+  $("chartTitle").textContent=model.title||name
+  $("chartType").textContent="Chart"
   orbitLinks.hide()
   lunarLinks.hide()
   flightLinks.hide()
@@ -487,21 +480,21 @@ function showUnavailable(sample,source){
   volumeLinks.hide()
   flowLinks.hide()
   irisLinks.hide()
-  $("about").textContent=sample.info
+  $("about").textContent=info
   $("instructions").textContent=$("selection").textContent=$("counts").textContent=""
   $("sceneTools").hidden=$("cameraTools").hidden=$("legend").hidden=true
+  $("sceneTime").textContent=""
   $("backend").textContent="WebGPU unavailable"
   $("backend").title=""
-  $("compute").textContent="Live execution unavailable"
+  $("compute").textContent="Inspect checked program"
   $("compute").title=""
-  $("compute").disabled=$("png").disabled=true
-  $("filename").textContent=filename()
-  status("Source checked · WebGPU required for live rendering")
+  $("compute").disabled=false
+  $("png").disabled=true
 }
 
 function show(result,keepView=false){
   const {model,hidden,name,info,tableLayout}=result
-  clearAvailabilityPreview($("plot"))
+  if(!view){showUnavailable(result);return}
   if(tableLayout){
     view.updateTableLayout(model,tableLayout,keepView)
     tableLayouts.add(tableLayout.handle)
@@ -563,7 +556,7 @@ function show(result,keepView=false){
 }
 
 async function run(proposal=null){
-  if(!view || !doc) return
+  if(!rendererStarted||!doc)return
   const token=cancel()
   const {changed,sample,arrow}=doc
   const source=proposal?.source??doc.source
@@ -571,9 +564,16 @@ async function run(proposal=null){
   status("Checking "+filename()+"…")
   let tableLayout
   try{
-    if(dense&&view.renderer!=="WebGPU"&&!proposal){
-      showUnavailable(sample,source)
-      return
+    if(dense&&!view){
+      const {definitions}=runtime.compiler.check(source)
+      const charts=Object.keys(definitions).filter(name=>definitions[name].kind==="chart")
+      if(charts.length!==1)throw Error("Expected exactly one chart in the source.")
+      const [name]=charts
+      const message="Source checked · WebGPU required for live rendering"
+      showUnavailable({model:{title:sample.label,execution:{name,target:"Compiler",reason:"WebGPU is required to render this chart."}},
+        name,info:sample.info,source,data:doc.data,message,preview:!!proposal?.source})
+      status(message)
+      return current
     }
     const block=dense||doc.typed?prepareBlock():null
     const data=doc.data
@@ -582,18 +582,18 @@ async function run(proposal=null){
     const start=performance.now()
     let model
     if(block){
-      tableLayout=prepareTableLayout(source,block)
+      tableLayout=view?prepareTableLayout(source,block):undefined
       model=tableLayout?{...tableLayout.handle.descriptor,execution:tableLayout.handle.execution}:
         await runtime.prepareTable(source,null,block)
     }else if(arrow){
-      model=await runtime.prepareArrow(source,null,arrow.file,[],{resident:view.renderer==="WebGPU"})
+      model=await runtime.prepareArrow(source,null,arrow.file,[],{resident:!!view})
     }else if(pinned){
-      model=await runtime.prepareSnapshot(source,null,snapshot.inputJson,snapshot.data_id,{resident:view.renderer==="WebGPU"})
+      model=await runtime.prepareSnapshot(source,null,snapshot.inputJson,snapshot.data_id,{resident:!!view})
     }else{
       const {rows,categories}=dataInput(data)
       // The grid sample explicitly asks for the bounded reference. The
       // live histogram consumer always requires a device on either route.
-      const resident=view.renderer==="WebGPU"
+      const resident=!!view
       if(sample.referenceDomains&&rows.length<=128&&!categories?.length){
         const {chart,...ref}=runtime.referenceSample(source,sample.definition.name,rows)
         if(ref.device_plan_executed!==false||ref.purpose!=="reference_inspection")throw Error("Expected a checked reference sample")
@@ -610,7 +610,7 @@ async function run(proposal=null){
     const info=changed ? model.axes.filter(Boolean).join(" · ") : sample.info
     model.title ||= sample.standard?sample.label:name
     const execution=model.execution
-    const rowCount=execution?.rows??rows.length
+    const rowCount=execution?.rows??model.series[0]?.points?.length??0
     const message=[
       `Checked ${name} · ${format(rowCount)} input ${rowCount===1?"row":"rows"}`,
       model.facets?.length ? format(model.facets.length)+" panels · shared scales" : "",
@@ -620,14 +620,14 @@ async function run(proposal=null){
     ].filter(Boolean).join(" · ")
     show({model,name,info,source,data,message,arrow,tableLayout,preview:!!proposal?.source,hidden:new Set()},current?.model.kind===model.kind && current?.name===name)
     tableLayout=undefined
-    await view.ready()
+    await view?.ready()
     if(token!==version)return
     const ready=performance.now()
     if(execution){
-      execution.timing={prepare_ms:submitted-start,draw_to_ready_ms:ready-submitted,
+      execution.timing={prepare_ms:submitted-start,draw_to_ready_ms:view?ready-submitted:undefined,
         sample_input_setup_ms:block?doc.inputMS:undefined}
     }
-    if(dense){
+    if(dense&&view){
       $("sceneTime").textContent=(ready-submitted).toFixed(1)+" ms draw"
       $("sceneTime").title="Wall time from chart setup through GPU queue completion on the last run"
     }
@@ -816,8 +816,7 @@ function loadBuffer(){
   }
   const generated=doc.tab==="data"&&!!(doc.dense||doc.typed)
   $("saveArrow").hidden=!generated
-  // Dense GPU studies can still export their inputs on a Canvas-only host.
-  // Generate them there only when the visitor asks to see the data.
+  // Generate dense input on demand when the live renderer is unavailable.
   if(generated&&!doc.block){
     try{return prepareBlock()}catch(error){diagnostic(error)}
   }
@@ -1132,9 +1131,9 @@ $("saveReport").onclick=()=>{
   const execution=current.model.execution||{}
   const report={name:current.name,execution,graph:runtime.graph?.(current.source,execution.name||current.name)||null,
     arrow:current.arrow?.metadata||null,proposal:current.proposal||null,
-    layout:view.layoutReport,interaction:current.model.resident?.interaction,
-    framePacing:current.model.resident?view.framePacing:undefined,
-    projection:current.model.resident?.links?view.projection:undefined,
+    layout:view?.layoutReport,interaction:current.model.resident?.interaction,
+    framePacing:current.model.resident?view?.framePacing:undefined,
+    projection:current.model.resident?.links?view?.projection:undefined,
     histogramChart:fractionControls.report??undefined,
     densityInspection:densityControls.inspection??undefined}
   download(current.name+"-performance.json",new Blob([JSON.stringify(report,null,2)],{type:"application/json"}))
@@ -1277,7 +1276,7 @@ function fromHash(){
   lastLocation=location.href
   return orbitLinks.variant(item||samples[0],linkedTime())
 }
-let comparison,reference
+let comparison
 function comparisonRoute(){
   return location.hash==="#compare"||location.hash==="#station_shift"
 }
@@ -1305,7 +1304,7 @@ function openComparison(study="compare",specimen=null,push=false){
   comparison.open(study,undefined,specimen).catch(diagnostic)
 }
 function restoreRoute(){
-  if(!view||lastLocation===location.href)return
+  if(!rendererStarted||lastLocation===location.href)return
   for(const dialog of document.querySelectorAll("dialog[open]"))
     if(dialog.id!=="compareDialog"||!comparisonRoute())dialog.close()
   if(comparisonRoute())return openComparison(location.hash.slice(1),irisSpecimenFromURL(new URL(location.href)))
@@ -1316,7 +1315,6 @@ window.addEventListener("hashchange",restoreRoute)
 try{
   runtime=await createRuntime(wasmBytes())
   flowLinks=studioFlowLinks(runtime)
-  reference=createReferenceSample({runtime,viewFactory:createView,colors:()=>colors})
   const library=studioCatalogue??runtime.compiler.library()
   samples.push(...denseExamples(library),...standardExamples(library),...projectExamples(runtime))
   if(stationFixtureLesson){
@@ -1328,60 +1326,57 @@ try{
   menu()
   setTheme("coast")
   openSample(fromHash())
-  view=await createView($("plot"),runtime,{
-    colors,
-    onError(error){
-      if(doc?.dense&&view?.renderer==="Canvas 2D"){
-        try{showUnavailable(doc.sample,doc.source);return}
-        catch(checkError){diagnostic(checkError);return}
+  try{
+    view=await createView($("plot"),runtime,{
+      renderer:"webgpu",colors,
+      onError(error){
+        if(error.code==="E_WEBGPU"){
+          stopSpin()
+          view=undefined
+          if(current)showUnavailable(current,false)
+          else showWebGPUError($("plot"),error.message)
+        }else diagnostic(error)
+      },
+      onProjectionCell:densityControls.onProjectionCell,
+      onProjectionCellPicking:densityControls.onProjectionCellPicking,
+      onBrush({brush,slice}){
+        densityControls.invalidate()
+        fractionControls.invalidate()
+        clearMarkerInspection()
+        updateMarkerControls()
+        const changed=brush.join()!=="0,0,1,1"||slice.join()!=="0,1"
+        $("selection").textContent=changed?"Selection active":""
+        $("clearBrush").disabled=!changed
+      },
+      onSelect(hit){flightLinks.pick(hit,true)},
+      onPick(hit){
+        orbitLinks.pick(hit)
+        lunarLinks.pick(hit)
+        flightLinks.pick(hit)
+        ridgeLinks.pick(hit)
+        volumeLinks.pick(hit)
+        flowLinks.pick(hit)
+        irisLinks.pick(hit)
+        const row=hit&&(hit.sourceRow??current?.model.execution?.sampling?.source_rows[hit.index])
+        $("selection").textContent=row!=null?(hit.facet?hit.facet+" · ":"")+"Source row "+format(row+1):hit?"Mark "+format(hit.index+1):""
+      },
+      onChange({renderer,reason,points,triangles,density,sampling,view:camera}){
+        if(current?.model.resident && view?.scene?.resident===current.model.resident && view.scene.ranges &&
+            current.lastRange!==view.scene.ranges){
+          current.lastRange=view.scene.ranges
+          legend()
+        }
+        $("plot").dataset.renderer=renderer
+        $("backend").textContent="Draw · "+renderer
+        $("backend").title=reason||""
+        $("counts").textContent=sampling?format(sampling.input_rows)+" rows · "+format(points)+" plotted":density?`${format(points)} points · ${camera.zoom.toFixed(2)}×`:view?.scene?.resident?.links?`${format(points)} points · 3 linked views`:`${format(points)} marks · ${format(triangles)} triangles`
       }
-      diagnostic(error)
-    },
-    onFallback(model){
-      if(!current)return
-      current.model=model
-      densityControls.attach(null)
-      fractionControls.attach(null,null,null)
-      $("compute").textContent="Compute · Wasm"
-      $("compute").title=model.execution?.reason||""
-      legend()
-    },
-    onProjectionCell:densityControls.onProjectionCell,
-    onProjectionCellPicking:densityControls.onProjectionCellPicking,
-    onBrush({brush,slice}){
-      densityControls.invalidate()
-      fractionControls.invalidate()
-      clearMarkerInspection()
-      updateMarkerControls()
-      const changed=brush.join()!=="0,0,1,1"||slice.join()!=="0,1"
-      $("selection").textContent=changed?"Selection active":""
-      $("clearBrush").disabled=!changed
-    },
-    onSelect(hit){flightLinks.pick(hit,true)},
-    onPick(hit){
-      orbitLinks.pick(hit)
-      lunarLinks.pick(hit)
-      flightLinks.pick(hit)
-      ridgeLinks.pick(hit)
-      volumeLinks.pick(hit)
-      flowLinks.pick(hit)
-      irisLinks.pick(hit)
-      const row=hit&&(hit.sourceRow??current?.model.execution?.sampling?.source_rows[hit.index])
-      $("selection").textContent=row!=null?(hit.facet?hit.facet+" · ":"")+"Source row "+format(row+1):hit?"Mark "+format(hit.index+1):""
-    },
-    onChange({renderer,reason,points,triangles,density,sampling,view:camera}){
-      if($("plot").dataset.availability==="preview")return
-      if(current?.model.resident && view?.scene?.resident===current.model.resident && view.scene.ranges &&
-          current.lastRange!==view.scene.ranges){
-        current.lastRange=view.scene.ranges
-        legend()
-      }
-      $("plot").dataset.renderer=renderer
-      $("backend").textContent="Draw · "+renderer
-      $("backend").title=reason||""
-      $("counts").textContent=sampling?format(sampling.input_rows)+" rows · "+format(points)+" plotted":density?`${format(points)} points · ${camera.zoom.toFixed(2)}×`:view?.scene?.resident?.links?`${format(points)} points · 3 linked views`:`${format(points)} marks · ${format(triangles)} triangles`
-    }
-  })
+    })
+  }catch(error){
+    if(error.code!=="E_WEBGPU")throw error
+    if(!$("plot").querySelector("[data-webgpu-error]"))showWebGPUError($("plot"),error.message)
+  }
+  rendererStarted=true
   await run()
   comparison=createComparison({runtime,viewFactory:createView,demo:comparisonDemo(),stations:stationDemo(),colors:()=>colors,download,onRoute:setComparisonRoute,onSpecimen:writeIrisSpecimen,onIrisStudy:openIrisStudy,
     onClose:()=>{

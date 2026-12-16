@@ -161,6 +161,8 @@ An initial implementation called the JSON interpreter for every pair. It took 20
 
 ## Moving a selection
 
+The following measurements describe the earlier Canvas renderer. Live plots now require WebGPU. The current harness uses the WebGPU plot and a separate annotation layer. Repeat measurements on the same renderer before drawing performance conclusions.
+
 The [flight log](interactions.md) uses two materialized charts. To isolate one indicator, the [benchmark](../bench/interaction.mjs) binds a synthetic 34-point line, two fixed callouts and one selection label. It changes the selected observation using a 240 ms smoothstep transition. Headless Chromium 156.0.8078.129 on a Raspberry Pi 5 used a 640 × 420 Canvas at pixel ratio 1, Node 26.13.1 and the same Wasm module for both hosts (SHA-256 prefix `d5b1382f3f33`). Each run warmed twice, then measured 13 selections per lane. Both runs began and ended with the current thermal flags clear.
 
 | Browser work, milliseconds | Original median / p95 | Axes on the base Canvas, median / p95 |

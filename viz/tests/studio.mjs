@@ -1,6 +1,5 @@
 // Run with node viz/tests/studio.mjs after installing viz's dev dependencies.
-// The desktop test requires Chrome with a working WebGPU adapter. The mobile
-// run explicitly disables that API to exercise the independent Canvas path.
+// Desktop and mobile both require a working WebGPU adapter.
 import {buildStandalone} from "./build.mjs"
 import assert from "node:assert/strict"
 import {readFileSync} from "node:fs"
@@ -79,7 +78,7 @@ async function select(page,name,mobile=false){
 }
 
 async function gallery(page,mobile){
-  const renderer=mobile?"Canvas 2D":"WebGPU"
+  const renderer="WebGPU"
   await checked(page,"summary")
   assert.equal(await page.getAttribute("#plot","data-renderer"),renderer)
   assert.equal(await page.inputValue("#mobileMenu"),"summary")
@@ -238,7 +237,6 @@ try{
         errors.push(m.text().slice(0,500))
     })
     page.on("request",r=>{if(/^https?:/.test(r.url()))errors.push("Offline document requested "+r.url())})
-    if(mobile) await page.addInitScript(()=>Object.defineProperty(navigator,"gpu",{value:undefined}))
     try{
       await page.goto(pageURL.href)
       await gallery(page,mobile)

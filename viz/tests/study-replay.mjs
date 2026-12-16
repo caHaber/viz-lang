@@ -18,16 +18,14 @@ const duplicated = (address,key,value) => {
   return url.href
 }
 const linkedState = address => JSON.parse(new URL(address,"https://viz.test/project/").searchParams.get("view"))
-const desktopGPU = process.env.VIZ_STUDY_GPU==="1"
 const browser = await launchChrome()
 const errors = []
 
 async function pageFor(mobile=false) {
   const page = await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1280,height:900},
     hasTouch:mobile,isMobile:mobile,acceptDownloads:true})
-  page.setDefaultTimeout(20_000)
+  page.setDefaultTimeout(60_000)
   page.on("pageerror",error=>errors.push(error.message))
-  if (mobile||!desktopGPU) await page.addInitScript(()=>Object.defineProperty(navigator,"gpu",{value:undefined}))
   await page.route("https://viz.test/project/**",route=>{
     const name=/\/viz-lang-(Flow|Volume)\.html$/.exec(new URL(route.request().url()).pathname)?.[1]
     return name?route.fulfill({contentType:"text/html",path:fileURLToPath(bundle(name))}):route.abort()
@@ -35,8 +33,8 @@ async function pageFor(mobile=false) {
   return page
 }
 const find=(page,id)=>page.locator("#"+id)
-const volume=(page,backend)=>find(page,"volumeStage").and(page.locator(`[data-ready="true"][data-backend="${backend}"]`)).waitFor()
-const flow=(page,backend)=>find(page,"flowStage").and(page.locator(`[data-ready="true"][data-backend="${backend}"]`)).waitFor()
+const volume=page=>page.locator('#volumeStage[data-ready="true"][data-backend="webgpu"]').waitFor()
+const flow=page=>page.locator('#flowStage[data-ready="true"][data-backend="webgpu"]').waitFor()
 const volumeReport=page=>page.evaluate(()=>vizVolume.receipt())
 const flowReport=page=>page.evaluate(()=>vizFlow.receipt())
 const fit=async page=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
@@ -45,27 +43,21 @@ const setting=async(page,id,value)=>find(page,id).evaluate((input,value)=>{
   input.dispatchEvent(new Event("input",{bubbles:true}))
   input.dispatchEvent(new Event("change",{bubbles:true}))
 },value)
-const desktopVolume=desktopGPU?"webgpu":"canvas"
-const desktopFlow=desktopGPU?"webgpu":"canvas2d"
-
 try{
   const desktop=await pageFor()
   await desktop.goto(hosted("Volume")+"#strata")
-  await volume(desktop,desktopVolume)
-  if(desktopGPU){
-    const adapter=await webGpuAdapter(desktop)
-    assert.ok(adapter&&(!adapter.software||process.env.VIZ_ALLOW_SOFTWARE_GPU==="1"))
-    console.log("Study desktop WebGPU adapter",adapter)
-    await find(desktop,"volumeCanvas").press("ArrowRight")
-    await find(desktop,"volumeZoomIn").press("Enter")
-  }
+  const adapter=await webGpuAdapter(desktop)
+  assert.ok(adapter&&(!adapter.software||process.env.VIZ_ALLOW_SOFTWARE_GPU==="1"))
+  await volume(desktop)
+  await find(desktop,"volumeCanvas").press("ArrowRight")
+  await find(desktop,"volumeZoomIn").press("Enter")
   await find(desktop,"volumeAxis").selectOption("0")
   await setting(desktop,"volumeSlice",3)
   await setting(desktop,"volumeThreshold",575)
   await setting(desktop,"volumeOpacity",35)
-  await find(desktop,desktopGPU?"volumeSliceCanvas":"volumeFallback").press("ArrowRight")
-  if(desktopGPU)await find(desktop,"volumeClip").check()
-  await volume(desktop,desktopVolume)
+  await find(desktop,"volumeSliceCanvas").press("ArrowRight")
+  await find(desktop,"volumeClip").check()
+  await volume(desktop)
   const initialVolume=await volumeReport(desktop)
   await find(desktop,"volumeShare").press("Enter")
   const volumeLink=await find(desktop,"volumeViewAddress").inputValue()
@@ -74,15 +66,15 @@ try{
   assert.equal(view.axis,0)
   assert.equal(view.threshold,575)
   assert.equal(view.opacity,35)
-  assert.equal(view.clip,desktopGPU)
+  assert.equal(view.clip,true)
   await desktop.goto(volumeLink)
-  await volume(desktop,desktopVolume)
+  await volume(desktop)
   assert.deepEqual((await volumeReport(desktop)).request,initialVolume.request)
   assert.equal((await volumeReport(desktop)).observed.automatic_readback_bytes,0)
   await fit(desktop)
 
   await desktop.goto(hosted("Flow")+"#cell")
-  await flow(desktop,desktopFlow)
+  await flow(desktop)
   await setting(desktop,"flowPhase",1.75)
   await find(desktop,"flowOverlay").press("ArrowRight")
   await find(desktop,"flowOverlay").press("Enter")
@@ -119,7 +111,7 @@ try{
   const flowLink=await find(desktop,"flowReplayAddress").inputValue()
   assert.deepEqual(linkedState(flowLink),firstFlow.replay)
   await desktop.goto(flowLink)
-  await flow(desktop,desktopFlow)
+  await flow(desktop)
   const secondFlow=await flowReport(desktop)
   assert.deepEqual(secondFlow.replay,firstFlow.replay)
   assert.deepEqual(secondFlow.reference,firstFlow.reference)
@@ -129,9 +121,9 @@ try{
 
   const phone=await pageFor(true)
   await phone.goto(volumeLink)
-  await volume(phone,"canvas")
+  await volume(phone)
   assert.deepEqual((await volumeReport(phone)).request.inspect,view.voxel)
-  assert.ok(await find(phone,"volumeClip").isHidden())
+  assert.ok(await find(phone,"volumeClip").isChecked())
   await find(phone,"volumeShare").tap()
   assert.deepEqual(linkedState(await find(phone,"volumeViewAddress").inputValue()),view)
   await fit(phone)
@@ -143,7 +135,7 @@ try{
   ]
   for(const address of badViews){
     await phone.goto(address)
-    await volume(phone,"canvas")
+    await volume(phone)
     assert.equal(new URL(phone.url()).searchParams.has("view"),false)
     assert.match(await phone.textContent("#volumeStatus"),/invalid|single view/)
     assert.equal(await find(phone,"volumeThreshold").inputValue(),"300")
@@ -151,12 +143,12 @@ try{
   const local=JSON.parse(readFileSync(new URL("viz/examples/volume/strata.json",root),"utf8"))
   local.title="Private shelf"
   await phone.goto(volumeLink)
-  await volume(phone,"canvas")
+  await volume(phone)
   await find(phone,"volumeFile").setInputFiles({
     name:"private-shelf.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(local)),
   })
   await phone.waitForFunction(()=>location.hash==="#local"&&document.getElementById("volumeTitle").textContent==="Private shelf")
-  await volume(phone,"canvas")
+  await volume(phone)
   assert.equal(new URL(phone.url()).search,"")
   assert.equal(await find(phone,"volumeShare").isDisabled(),true)
   assert.equal(await find(phone,"volumeViewAddress").inputValue(),"")
@@ -166,9 +158,9 @@ try{
   assert.equal(await find(phone,"volumeShare").isDisabled(),true)
 
   await phone.goto(flowLink)
-  await flow(phone,"canvas2d")
+  await flow(phone)
   assert.deepEqual((await flowReport(phone)).reference,firstFlow.reference)
-  assert.match(await phone.textContent("#flowSeedContext"),/outside the 96 rendered seeds/)
+  assert.equal(await phone.textContent("#flowSeedContext"),"Checked Wasm trajectory")
   await find(phone,"flowShare").tap()
   assert.deepEqual(linkedState(await find(phone,"flowReplayAddress").inputValue()),firstFlow.replay)
   await fit(phone)
@@ -180,7 +172,7 @@ try{
     duplicated(flowLink,"phase",99),
   ]){
     await phone.goto(address)
-    await flow(phone,"canvas2d")
+    await flow(phone)
     assert.equal(new URL(phone.url()).searchParams.has("view"),false)
     assert.match(await phone.textContent("#flowStatus"),/invalid|single view|seed fingerprint differs/)
     assert.equal((await flowReport(phone)).replay.phase,0)
@@ -188,11 +180,11 @@ try{
   const networks=[]
   phone.on("request",r=>{if(/^https?:/.test(r.url()))networks.push(r.url())})
   await phone.goto(request(bundle("Flow").href,firstFlow.replay,"#cell"))
-  await flow(phone,"canvas2d")
+  await flow(phone)
   await find(phone,"flowShare").tap()
   assert.match(await find(phone,"flowReplayAddress").inputValue(),/^\.\/viz-lang-Flow\.html\?/)
   await phone.goto(request(bundle("Volume").href,view,"#strata"))
-  await volume(phone,"canvas")
+  await volume(phone)
   await find(phone,"volumeShare").tap()
   assert.match(await find(phone,"volumeViewAddress").inputValue(),/^\.\/viz-lang-Volume\.html\?/)
   assert.deepEqual(networks,[])

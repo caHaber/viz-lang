@@ -25,6 +25,10 @@ enum Request {
         #[serde(default)]
         canonical: bool,
     },
+    ReviewData {
+        before: viz_runtime::data_revision::SnapshotInput,
+        after: viz_runtime::data_revision::SnapshotInput,
+    },
     Run {
         program: String,
         name: String,
@@ -243,6 +247,9 @@ impl Session {
             .map_err(|e| Diagnostic::new("E_REQUEST", e.to_string()))?;
         match req {
             Request::Check { source, canonical } => self.check(&source, canonical),
+            Request::ReviewData { before, after } => Ok(json!(
+                viz_runtime::data_revision::review_data(&before, &after)?
+            )),
             Request::Run {
                 program,
                 name,

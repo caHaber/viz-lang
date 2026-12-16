@@ -1,4 +1,4 @@
-import {camera,webGPU,canvas2D} from "./engine.js"
+import {camera,webGPU,showWebGPUError} from "./engine.js"
 import {palettes} from "./palettes.js"
 import {createMarkInteraction} from "./interaction.js"
 
@@ -9,7 +9,7 @@ const font = '12px system-ui, sans-serif'
 
 /** Mount a plot in an element with explicit CSS dimensions. */
 export async function createView(root,runtime,options={}) {
-  const {renderer="auto",onPick=()=>{},onSelect=()=>{},onChange=()=>{},onError=console.error}=options
+  const {renderer="webgpu",onPick=()=>{},onSelect=()=>{},onChange=()=>{},onError=console.error}=options
   const colors=[...(options.colors||palettes.coast)]
   let view=home(), cam, scene, chart, frame, dead=false, active=-1, drag
   // Only event-driven redraws are paced. Explicit updates and inspections
@@ -60,9 +60,8 @@ export async function createView(root,runtime,options={}) {
     layer.style.cssText="position:absolute;inset:0;width:100%;height:100%;display:block"
     return layer
   }
-  let surface=makeCanvas()
+  const surface=makeCanvas()
   const overlay=makeCanvas()
-  const pen=overlay.getContext("2d")
   overlay.tabIndex=0
   overlay.role="img"
   const tooltip=document.createElement("div")
@@ -73,27 +72,26 @@ export async function createView(root,runtime,options={}) {
   announcement.style.cssText="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap"
   const pinnedAnnouncement=announcement.cloneNode()
   root.replaceChildren(surface,overlay,tooltip,announcement,pinnedAnnouncement)
-  let engine, fallbackReason, pending, bounds, inspecting=0
-  function fallback(reason){
+  let engine,pending,bounds,inspecting=0,lost
+  function deviceLost(reason){
     if(dead)return
-    fallbackReason=String(reason)
-    engine?.destroy()
-    const next=makeCanvas()
-    surface.replaceWith(next)
-    surface=next
-    engine=canvas2D(next,colors)
-    if(chart?.resident){
-      try{recover(chart,reason)}catch(error){onError(error)}
-    }else if(scene)draw()
+    lost=reason||"WebGPU device lost"
+    if(!engine)return
+    const mounted=surface.parentNode===root
+    destroy()
+    if(mounted)onError(showWebGPUError(root,lost))
   }
-  if(renderer==="canvas") engine=canvas2D(surface,colors)
-  else {
-    try {engine=await webGPU(surface,colors,fallback,runtime)}
-    catch(e) {
-      if(renderer==="webgpu") throw e
-      fallback(e.message)
-    }
+  try{
+    if(renderer!=="webgpu"&&renderer!=="auto")throw Error("Unsupported renderer. This view requires WebGPU.")
+    engine=await webGPU(surface,colors,deviceLost,runtime)
+    if(lost){engine.destroy();throw Error(lost)}
+  }catch(error){
+    throw showWebGPUError(root,error)
   }
+  // This layer only contains text on top of the WebGPU color attachment.
+  // Keep label measurement off the selection animation path.
+  let axes
+  const pen=overlay.getContext("2d")
   const markInteraction=createMarkInteraction({runtime,pen,colors,paint:updateTooltip=>annotate(updateTooltip),onSelect,onError,announce(hit,label){
     pinnedAnnouncement.textContent=hit?["Pinned observation",label,describeHit(hit)].filter(Boolean).join(" · "):"Pinned selection cleared."
   }})
@@ -126,19 +124,22 @@ export async function createView(root,runtime,options={}) {
     }
     if(isDense())scene.density={x:view.x,y:view.y,zoom:view.zoom}
     engine.draw(scene,cam)
-    if(staticAxes()){
-      // The reference Canvas surface already owns the full plot. Paint the
-      // axes there once per base draw so a moving pin never remeasures them.
-      const base=surface.getContext("2d")
-      base.save()
-      base.setTransform(surface.width/w,0,0,surface.height/h,0,0)
-      base.textAlign="left"
-      base.textBaseline="middle"
-      drawLabels(base,w,h)
-      base.restore()
-    }
+    if(markInteraction.enabled){
+      if(!axes){
+        axes=makeCanvas()
+        axes.style.pointerEvents="none"
+        axes.setAttribute("aria-hidden","true")
+        surface.after(axes)
+      }
+      axes.width=surface.width
+      axes.height=surface.height
+      const labels=axes.getContext("2d")
+      labels.setTransform(surface.width/w,0,0,surface.height/h,0,0)
+      labels.textBaseline="middle"
+      drawLabels(labels,w,h)
+    }else if(axes){axes.remove();axes=null}
     annotate()
-    onChange({renderer:engine.name,reason:fallbackReason,points:count(),sampling:chart.execution?.sampling,
+    onChange({renderer:engine.name,points:count(),sampling:chart.execution?.sampling,
       capacityOnly:!!scene.resident?.compacted,density:isDense(),triangles:scene.resident?.grid.triangles??scene.triangles.length/12,spatial:scene.spatial,ranges:scene.ranges,view:{...view}})
   }
   function schedule(){
@@ -157,7 +158,7 @@ export async function createView(root,runtime,options={}) {
   }
   function interactiveFrame(){
     frame=null
-    if(!scene?.resident||engine.name!=="WebGPU"){draw();return}
+    if(!scene?.resident){draw();return}
     const state=pacing
     const release=()=>{
       state.outstanding--
@@ -181,9 +182,6 @@ export async function createView(root,runtime,options={}) {
       if(!dead&&state===pacing)onError(error)
     })
   }
-  function staticAxes(){
-    return markInteraction.enabled&&engine.name==="Canvas 2D"
-  }
   function drawLabels(pen,w,h){
     const occupied=[]
     for (const label of scene.labels) {
@@ -205,7 +203,7 @@ export async function createView(root,runtime,options={}) {
     pen.clearRect(0,0,w,h)
     pen.textBaseline="middle"
     if(scene.resident?.links){annotateLinks();return}
-    if(!staticAxes())drawLabels(pen,w,h)
+    if(!axes)drawLabels(pen,w,h)
     if(updateTooltip)tooltip.style.display="none"
     if(isDense()){
       pen.font="500 11px ui-monospace, monospace";pen.fillStyle=colors[1]
@@ -726,11 +724,6 @@ export async function createView(root,runtime,options={}) {
     }else return
     e.preventDefault()
   }
-  function recover(next,reason) {
-    const fallback=next.resident.retry(String(reason))
-    update(fallback,true)
-    options.onFallback?.(fallback)
-  }
   // A fixed-domain comparison can filter and recolor materialized dots
   // without shipping the table across the Wasm boundary on each toggle.
   // The caller replaces the immutable chart on a data or domain change.
@@ -807,13 +800,6 @@ export async function createView(root,runtime,options={}) {
   function update(next,keepView=false,resize=false,retained=null) {
     if(dead)throw new Error("View closed")
     const live=next.resident
-    if(live && engine.name!=="WebGPU"){
-      const cpu=live.retry("Canvas requires CPU coordinates")
-      live.destroy()
-      update(cpu,keepView)
-      options.onFallback?.(cpu)
-      return
-    }
     const changed=chart!==next
     const previousMinimum=root.style.minHeight
     // Reserve one row per pair of panels on wide screens, one per
@@ -901,7 +887,8 @@ export async function createView(root,runtime,options={}) {
         draw()
       }).catch(error=>{
         if(dead||chart!==next)return
-        try{recover(next,error.message)}catch(failed){onError(failed);throw failed}
+        onError(error)
+        throw error
       })
       // Unobserved views still report errors to the application's callback.
       pending.catch(()=>{})
@@ -942,6 +929,20 @@ export async function createView(root,runtime,options={}) {
     if(frame!=null||pacing.waiting)draw()
     await engine.ready?.()
   }
+  function destroy(){
+    if(dead)return
+    dead=true
+    markInteraction.destroy()
+    heldLayout?.destroy()
+    heldLayout=null
+    root.style.minHeight=initialMinimum
+    chart?.resident?.destroy()
+    chart=scene=undefined
+    observer.disconnect()
+    cancelScheduled()
+    engine.destroy()
+    if(surface.parentNode===root)root.replaceChildren()
+  }
   const observer=new ResizeObserver(()=>{
     if(dead||!chart)return
     try{update(chart,true,true,tableLayout)}catch(e){onError(e)}
@@ -957,6 +958,8 @@ export async function createView(root,runtime,options={}) {
       cancelScheduled()
       pacing=freshPacing()
       heldLayout?.destroy()
+      axes?.remove()
+      axes=null
       chart?.resident?.destroy()
       chart=scene=tableLayout=heldLayout=bounds=pending=layoutFallback=undefined
       projection="points"
@@ -1060,6 +1063,7 @@ export async function createView(root,runtime,options={}) {
       out.width=surface.width;out.height=surface.height+Math.ceil(64*dpr)
       ctx.fillStyle=colors[6];ctx.fillRect(0,0,out.width,out.height)
       ctx.drawImage(surface,0,out.height-surface.height)
+      if(axes)ctx.drawImage(axes,0,out.height-axes.height)
       ctx.drawImage(overlay,0,out.height-overlay.height)
       ctx.scale(dpr,dpr)
       ctx.fillStyle=colors[4];ctx.font="600 18px system-ui"
@@ -1082,6 +1086,6 @@ export async function createView(root,runtime,options={}) {
       }
       return new Promise((resolve,reject)=>out.toBlob(b=>b?resolve(b):reject(new Error("PNG encoding failed"))))
     },
-    destroy(){dead=true;markInteraction.destroy();heldLayout?.destroy();heldLayout=null;root.style.minHeight=initialMinimum;chart?.resident?.destroy();observer.disconnect();cancelScheduled();engine.destroy();root.replaceChildren()}
+    destroy
   }
 }

@@ -6,7 +6,7 @@ import {resolve} from "node:path"
 import {pathToFileURL} from "node:url"
 import {studyGuide} from "../study-links.mjs"
 import {decorateGallery} from "../gallery-index.mjs"
-import {launchChrome} from "./chrome.mjs"
+import {launchChrome,webGpuAdapter} from "./chrome.mjs"
 
 const directory=resolve(process.env.VIZ_STUDY_LINKS_DIR||"target/viz")
 const index=JSON.parse(readFileSync(resolve(directory,"gallery.json"),"utf8"))
@@ -36,7 +36,7 @@ try{
   const errors=[],http=[]
   page.on("pageerror",error=>errors.push(error.message))
   page.on("request",request=>{if(request.url().startsWith("http"))http.push(request.url())})
-  await page.addInitScript(()=>Object.defineProperty(navigator,"gpu",{value:undefined}))
+  page.setDefaultTimeout(60_000)
   const dialog=page.locator("#relatedStudiesDialog")
   const button=page.locator("#hints [data-related-studies]")
   function file(example){
@@ -60,9 +60,12 @@ try{
     assert.equal(await page.evaluate(()=>document.activeElement.textContent),"Close")
   }
   async function loaded(name){
-    await page.waitForFunction(name=>document.querySelector("#statusText")?.textContent.startsWith("Checked "+name+" ·"),name)
+    await page.waitForFunction(name=>document.querySelector("#statusText")?.textContent.startsWith("Checked "+name+" ·")&&
+      document.querySelector("#plot")?.dataset.renderer==="WebGPU",name)
   }
   await page.goto(file(records.get("studio-summary")))
+  const adapter=await webGpuAdapter(page)
+  assert.ok(adapter&&(!adapter.software||process.env.VIZ_ALLOW_SOFTWARE_GPU==="1"))
   await loaded("summary")
   const source=await page.inputValue("#editor")
   await page.fill("#editor",source+"\n// Private draft")
@@ -89,9 +92,9 @@ try{
     new Set(["stream","studio-braid","studio-spiral","studio-std_histogram"]))
   await dialog.getByRole("button",{name:"Close"}).tap()
   for(const [id,selector] of [
-    ["studio-compare","#compareCounts"],["flow-cell","#flowStage[data-ready=true]"],
-    ["volume-strata","#volumeStage[data-ready=true]"],["instruments-basin",".workspace[data-ready=true]"],
-    ["stream","#stream-status[data-ready=true]"],["atlas-moon","#globe"],["proof","#stage canvas"],
+    ["studio-compare","#compareLeftPlot canvas[role=img]"],["flow-cell","#flowStage[data-ready=true][data-backend=webgpu]"],
+    ["volume-strata","#volumeStage[data-ready=true][data-backend=webgpu]"],["instruments-basin",".workspace[data-ready=true]"],
+    ["stream","#stream-status[data-ready=true][data-mode=gpu]"],["atlas-moon","#globe"],["proof","#stage canvas[role=img]"],
   ]){
     await page.goto(file(records.get(id)))
     await page.locator(selector).first().waitFor()
@@ -112,7 +115,6 @@ try{
   await page.close()
 
   const mobile=await browser.newContext({viewport:{width:320,height:730},isMobile:true,hasTouch:true})
-  await mobile.addInitScript(()=>Object.defineProperty(navigator,"gpu",{value:undefined}))
   const site="https://viz.test/project/"
   let gallery=decorateGallery(readFileSync(new URL("../web/examples.html",import.meta.url),"utf8"),index)
   for(const {route,offline} of index.examples){
@@ -125,6 +127,7 @@ try{
     return route.fulfill({status:404,body:"Resource unused in study-link test"})
   })
   const phone=await mobile.newPage()
+  phone.setDefaultTimeout(60_000)
   const snapshot=site+"index.html?q=plume&topic=spatial&action=slice&feature=private-value"
   await phone.goto(snapshot)
   const matches=phone.locator("#matches")
@@ -136,7 +139,7 @@ try{
   await phone.getByRole("button",{name:"Show results"}).tap()
   assert.equal(await card.evaluate(el=>document.activeElement===el),true)
   await phone.keyboard.press("Enter")
-  await phone.locator("#volumeStage[data-backend=canvas][data-ready=true]").waitFor()
+  await phone.locator("#volumeStage[data-backend=webgpu][data-ready=true]").waitFor()
   const expectedGallery=site+"index.html?q=plume&topic=spatial&action=slice"
   const context="q=plume&topic=spatial&action=slice"
   assert.equal(new URL(phone.url()).searchParams.get("gallery"),context)
@@ -150,7 +153,7 @@ try{
   assert.match(await flow.ariaSnapshot(),/Oscillating double gyre/)
   assert.match(await flow.evaluate(el=>document.getElementById(el.getAttribute("aria-describedby")).textContent),/Opens in a new tab/)
   const [other]=await Promise.all([mobile.waitForEvent("page"),flow.tap()])
-  await other.locator("#flowStage[data-ready=true]").waitFor()
+  await other.locator("#flowStage[data-ready=true][data-backend=webgpu]").waitFor()
   assert.equal(new URL(other.url()).searchParams.get("gallery"),context)
   assert.equal(await other.locator("#flowGallery").evaluate(a=>a.href),expectedGallery)
   await other.close()
@@ -174,11 +177,11 @@ try{
   unsafe.searchParams.set("gallery","q=duplicate&q=other&topic=invalid&action=slice&feature=hidden")
   unsafe.searchParams.set("view","data-omitted")
   await phone.goto(unsafe.href)
-  await phone.locator("#volumeStage[data-ready=true]").waitFor()
+  await phone.locator("#volumeStage[data-ready=true][data-backend=webgpu]").waitFor()
   assert.equal(await back.evaluate(el=>el.href),site+"index.html?action=slice")
   unsafe.searchParams.append("gallery","q=second")
   await phone.goto(unsafe.href)
-  await phone.locator("#volumeStage[data-ready=true]").waitFor()
+  await phone.locator("#volumeStage[data-ready=true][data-backend=webgpu]").waitFor()
   assert.equal(await back.evaluate(el=>el.href),site+"index.html")
   await mobile.close()
 }finally{await browser.close()}

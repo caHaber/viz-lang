@@ -1,9 +1,8 @@
-import {createRuntime} from "./engine.js"
+import {createRuntime,showWebGPUError} from "./engine.js"
 import {applyPalette} from "./palettes.js"
 import {createFractionControls} from "./fraction.js"
 import {createProjectionControls} from "./projection-density.js"
 import {streamRidgeLinks} from "./studio-ridge.js"
-import {createStreamReference,streamReferenceGrid} from "./stream-reference.js"
 import {createView} from "./view.js"
 
 ;(()=>{
@@ -19,14 +18,9 @@ import {createView} from "./view.js"
   const base=new URL(location.pathname.endsWith("/stream/")?"../":"./",location.href)
   const dataUrl=new URL("data/normalized.arrows",base)
   const request=new URLSearchParams(location.search)
-  const cpuOnly=request.get("renderer")==="canvas"
   const sourceReplay=request.get("study")==="source-row"
   const transects=streamRidgeLinks()
   const sourceLookup=sourceReplay||transects.requested
-  const referenceLink=new URL(location.href)
-  referenceLink.searchParams.set("renderer","canvas")
-  referenceLink.searchParams.set("study","source-row")
-  $("source-reference-link").href=referenceLink.href
   const replayOrdinal=101
   const replayMinimum="0.60"
   const number=new Intl.NumberFormat("en-US")
@@ -35,12 +29,12 @@ import {createView} from "./view.js"
   let current
   let ridgeReplayed=false
   const fractionControls=createFractionControls({
-    changed(){if(live(current)&&current.kind==="gpu")renderMetrics(current)},
+    changed(){if(live(current)&&current.ready)renderMetrics(current)},
   })
   const densityControls=createProjectionControls({
     plot:$("chart-host"),
     fractions:fractionControls,
-    changed(){if(live(current)&&current.kind==="gpu")renderMetrics(current)},
+    changed(){if(live(current)&&current.ready)renderMetrics(current)},
     onError(error){$("interaction").textContent=error.message},
   })
   const colors=applyPalette("coast")
@@ -89,25 +83,6 @@ import {createView} from "./view.js"
     return response.body
   }
 
-  async function cpuInput(signal){
-    const reader=(await openArrow(signal)).getReader()
-    const storage=new Uint8Array(64*1024)
-    let size=0,complete=false
-    try{
-      while(true){
-        signal.throwIfAborted()
-        const {done,value}=await reader.read()
-        if(done){complete=true;return storage.subarray(0,size)}
-        if(size+value.byteLength>storage.byteLength)throw new Error("The CPU ridge sample exceeds 64 KiB.")
-        storage.set(value,size)
-        size+=value.byteLength
-      }
-    }finally{
-      if(!complete)await reader.cancel().catch(()=>{})
-      reader.releaseLock()
-    }
-  }
-
   function setStatus(mode,ready,text){
     status.dataset.mode=mode
     status.dataset.ready=String(ready)
@@ -124,7 +99,7 @@ import {createView} from "./view.js"
     s.runtime?.destroy()
   }
 
-  function live(s){return current===s&&!s.abort.signal.aborted}
+  function live(s){return !!s&&current===s&&!s.abort.signal.aborted}
   function verifyLive(s){
     if(!live(s))throw new DOMException("Ridge view was replaced.","AbortError")
   }
@@ -226,12 +201,7 @@ import {createView} from "./view.js"
 
   function highlightSource(s,ordinal){
     if(!sourceReady(s))return
-    if(s.kind==="gpu"){
-      if(s.graph.focusSourceRow(ordinal))s.view.requestRedraw()
-    }else{
-      s.sourceFocused=ordinal!==null
-      if(!s.empty)s.view.emphasize(s.sourceFocused?[ordinal]:[])
-    }
+    if(s.graph.focusSourceRow(ordinal))s.view.requestRedraw()
   }
 
   function moveSource(s,ordinal,announce=false){
@@ -265,8 +235,7 @@ import {createView} from "./view.js"
     canvas.width=canvas.height=sourceColumns
     canvas.tabIndex=0
     canvas.setAttribute("role","img")
-    canvas.setAttribute("aria-label",s.kind==="cpu"?"CPU reference source grid, east right and north down":
-      "Source grid, east right and north down")
+    canvas.setAttribute("aria-label","Source grid, east right and north down")
     canvas.setAttribute("aria-describedby","stream-source-help stream-source-keys")
     canvas.onpointermove=event=>{
       if(event.pointerType!=="mouse"||event.buttons)return
@@ -314,7 +283,7 @@ import {createView} from "./view.js"
   }
 
   function sourceReady(s){
-    return live(s)&&(s.kind==="gpu"?!!s.sourceGrid:!!s.paintSourceGrid)
+    return live(s)&&!!s.sourceGrid
   }
 
   function readSourceControl(s){
@@ -330,10 +299,6 @@ import {createView} from "./view.js"
 
   async function inspectSource(s){
     if(!sourceReady(s)||s.applying||s.sourcePending)return
-    if(s.kind==="cpu"){
-      inspectReferenceSource(s)
-      return
-    }
     const ordinal=s.sourceOrdinal,version=s.sourceVersion,range=s.graph.residency().revision
     const relevant=()=>live(s)&&version===s.sourceVersion&&range===s.graph.residency().revision
     s.sourcePending=true
@@ -359,46 +324,29 @@ import {createView} from "./view.js"
       }
     }
   }
-  function inspectReferenceSource(s){
-    const data=s.reference.inspect(s.chart,s.sourceOrdinal)
-    const [east,north,elevation]=data.point.map(value=>sourceFormat.format(value))
-    s.sourceInspection={backend:"cpu",revision:s.rangeVersion,...data,bytes:0}
-    $("source-status").textContent="Ordinal "+count(data.ordinal)+" · "+(data.retained?"retained":"filtered out")+
-      " · E "+east+" km, N "+north+" km, elevation "+elevation+" m · CPU reference"
-    refreshReport(s)
-  }
-
   function programControls(s){
-    const usable=live(s)&&!!s.kind
+    const usable=live(s)&&s.ready
     const busy=usable&&s.applying
-    densityControls.attach(usable&&s.kind==="gpu"?s.view:null,!!busy)
-    fractionControls.attach(s?.runtime,s?.view,usable&&s.kind==="gpu"?s.chart:null,!!busy)
+    densityControls.attach(usable?s.view:null,!!busy)
+    fractionControls.attach(s?.runtime,s?.view,usable?s.chart:null,!!busy)
     $("range").disabled=!usable
     $("footprint").disabled=!usable
     $("reset-range").disabled=!usable
     $("reset-footprint").disabled=!usable
-    $("reset-view").disabled=!usable||s.empty===true
-    $("cumulative").disabled=!usable||s.kind!=="gpu"||busy||!s.chart?.resident?.distribution?.recipe
+    $("reset-view").disabled=!usable
+    $("cumulative").disabled=!usable||busy||!s.chart?.resident?.distribution?.recipe
     $("cumulative").setAttribute("aria-pressed",String(s?.view?.distribution==="cumulative"))
-    const recipe=usable&&s.kind==="gpu"&&s.chart?.resident?.distribution?.equalTailRecipe
+    const recipe=usable&&s.chart?.resident?.distribution?.equalTailRecipe
     $("equal-tail").hidden=$("inspect-markers").hidden=!recipe
     $("equal-tail").disabled=!recipe||busy
     $("equal-tail").setAttribute("aria-pressed",String(!!s?.view?.equalTail))
     $("inspect-markers").disabled=!recipe||busy||!s.view.equalTail||s.markerPending===true
     if(recipe)$("inspect-markers").title="Read "+bytes(recipe.summaryBytes)+" from the GPU"
-    $("clear").disabled=!usable||s.kind!=="gpu"||busy
-    $("inspect").disabled=!usable||s.kind!=="gpu"||busy||s.inspectionPending===true
-    $("brush-count").hidden=usable&&s.kind==="cpu"
+    $("clear").disabled=!usable||busy
+    $("inspect").disabled=!usable||busy||s.inspectionPending===true
     const grid=sourceReady(s)
     $("source-tools").hidden=!grid
-    $("source-unavailable").hidden=grid
-    $("source-reference-link").hidden=!usable||s.kind!=="cpu"||sourceLookup||!s.ridgeMatched
-    $("source-mode").hidden=!grid||s.kind!=="cpu"
-    $("source-brushed-key").hidden=usable&&s.kind==="cpu"
-    $("source-retained-label").textContent=usable&&s.kind==="cpu"?"Retained":"Outside brush"
-    $("source-keys").textContent=usable&&s.kind==="cpu"
-      ?"Use arrow keys to move between cells. Click, tap or press Enter to look up the row in the checked CPU sample. Escape clears the highlight."
-      :"Hover or use the arrow keys to highlight a retained row in all three plots. Click, tap or press Enter to read it. Escape clears the highlight."
+    $("source-unavailable").hidden=grid||!!s?.reason||(usable&&!s.ridgeMatched)
     $("source-inspect").disabled=!grid||busy||s.sourcePending===true
     if(sourceReplay){
       const fullFootprint=$("shape").value==="box"&&footprintControls.every((id,i)=>$(id).value===(i<2?"50":"100"))
@@ -414,8 +362,8 @@ import {createView} from "./view.js"
 
   function residencyReport(s){
     const schema="viz-lang:stream-lab-residency@1"
-    if(s?.kind!=="gpu"){
-      return {schema,backend:s?.kind??null,reason:s?.fallbackReason??null,
+    if(!s?.ready){
+      return {schema,backend:null,reason:s?.reason??null,
         revisions:null,storage:null,activity:null,inspection:null,equalTailInspection:null,
         sourceInspection:s?.sourceInspection??null,densityInspection:null,presentation:null}
     }
@@ -522,18 +470,17 @@ import {createView} from "./view.js"
 
   function renderMetrics(s){
     const input=s.inputProfile
-    const gpu=s.kind==="gpu"
     const compaction=s.chart.execution.compaction
     $("loaded").textContent=count(totalRows)
     $("batches").textContent=count(input.batches)
-    $("upload").textContent=gpu?bytes(s.stream.uploadBytes):"CPU"
-    $("resident").textContent=gpu?bytes(residencyReport(s).storage.liveLogicalBytes):"CPU"
-    $("range-upload").textContent=gpu?bytes(compaction.selectionUploadBytes):"CPU filter"
-    $("readback").textContent=gpu?bytes(compaction.automaticReadbackBytes):"CPU"
-    $("read-inspect").textContent=gpu?bytes(s.chart.execution.transfers.inspection):"—"
+    $("upload").textContent=bytes(s.stream.uploadBytes)
+    $("resident").textContent=bytes(residencyReport(s).storage.liveLogicalBytes)
+    $("range-upload").textContent=bytes(compaction.selectionUploadBytes)
+    $("readback").textContent=bytes(compaction.automaticReadbackBytes)
+    $("read-inspect").textContent=bytes(s.chart.execution.transfers.inspection)
     $("ipc").textContent=bytes(input.bytes)
-    $("chunk").textContent=gpu?bytes(s.stream.maxChunkBytes):"—"
-    $("batch").textContent=gpu?bytes(s.stream.maxUploadBatchBytes):"—"
+    $("chunk").textContent=bytes(s.stream.maxChunkBytes)
+    $("batch").textContent=bytes(s.stream.maxUploadBatchBytes)
     $("provenance").textContent=input.metadata?.source||"Synthetic folded ridge"
     refreshReport(s)
   }
@@ -553,7 +500,7 @@ import {createView} from "./view.js"
   }
 
   function viewChanged(s){
-    if(!live(s)||s.kind!=="gpu"||!s.view)return
+    if(!live(s)||!s.ready||!s.view)return
     const {brush,slice}=s.view.focus
     const key=[...brush,...slice].join(",")
     if(s.focusKey!==key){
@@ -564,29 +511,25 @@ import {createView} from "./view.js"
     refreshReport(s)
   }
 
-  function paintReference(s,chart){
-    const slots=s.reference.slots(chart)
-    const n=slots.filter(Boolean).length
-    s.chart=chart
-    s.empty=n===0
-    $("empty").hidden=!s.empty
-    $("compacted").textContent=count(n)
-    if(n)s.view.update(chart,true)
-    s.mount.inert=s.empty
-    if(s.paintSourceGrid){
-      s.paintSourceGrid(slots)
-      if(s.sourceFocused)highlightSource(s,s.sourceOrdinal)
-    }
-  }
-
   async function loadGpu(s){
+    if(!navigator.gpu){
+      fail(s,Error("This browser does not provide WebGPU."),true)
+      return
+    }
     s.runtime=adopt(s,await createRuntime(wasmBytes()),runtime=>runtime.destroy())
+    try{
+      if(!await s.runtime.device())throw Error("WebGPU device unavailable.")
+    }catch(error){
+      fail(s,error,true)
+      return
+    }
+    verifyLive(s)
     s.view=adopt(s,await createView(s.mount,s.runtime,{
       renderer:"webgpu",labels:false,colors,onChange:()=>viewChanged(s),
       onProjectionCell:densityControls.onProjectionCell,
       onProjectionCellPicking:densityControls.onProjectionCellPicking,
       onBrush(){if(live(s)){densityControls.invalidate();fractionControls.invalidate();refreshReport(s)}},
-      onError:error=>{if(live(s)&&s.kind==="gpu")void load("cpu",error.message)},
+      onError:error=>{if(live(s))fail(s,error,true)},
     }),view=>view.destroy())
     const input=await openArrow(s.abort.signal)
     const chart=await s.runtime.prepareArrowStream(source,"streamed_ridge",input,{
@@ -596,8 +539,8 @@ import {createView} from "./view.js"
     s.inputProfile=chart.execution.input
     attachRidge(s)
     s.stream=chart.execution.stream
-    const sourceCanvas=mountSourceGrid(s)
-    s.graph=adopt(s,await s.runtime.prepareLinkedCompaction(chart,{sourceGrid:{canvas:sourceCanvas,columns:sourceColumns}}),
+    const options=s.ridgeMatched?{sourceGrid:{canvas:mountSourceGrid(s),columns:sourceColumns}}:{}
+    s.graph=adopt(s,await s.runtime.prepareLinkedCompaction(chart,options),
       graph=>graph.destroy())
     s.sourceGrid=s.graph.plan().sourceGrid
     s.chart=await s.graph.select(footprintSelection(updateSlider(sliders[0])))
@@ -610,10 +553,9 @@ import {createView} from "./view.js"
     s.view.update(s.chart)
     await s.view.ready()
     verifyLive(s)
-    if(s.view.renderer!=="WebGPU")throw new Error("The browser could not display the resident WebGPU plot.")
     const focus=s.view.focus
     s.focusKey=[...focus.brush,...focus.slice].join(",")
-    s.kind="gpu"
+    s.ready=true
     clearCounts(true)
     densityControls.openFromURL()
     await fractionControls.openFromURL()
@@ -630,43 +572,25 @@ import {createView} from "./view.js"
     setStatus("gpu",true,"Stream complete · "+count(s.inputProfile.batches)+" record batches · linked view ready")
   }
 
-  async function loadCpu(s,reason){
-    s.runtime=adopt(s,await createRuntime(wasmBytes(),{compute:"wasm"}),runtime=>runtime.destroy())
-    s.input=await cpuInput(s.abort.signal)
-    verifyLive(s)
-    s.inputProfile=await s.runtime.inspectArrow(s.input,{sha256:true})
-    verifyLive(s)
-    attachRidge(s)
-    s.reference=createStreamReference(s.runtime,source,s.input,totalRows)
-    const chart=await s.reference.chart(footprintSelection(updateSlider(sliders[0])))
-    verifyLive(s)
-    if(sourceLookup&&s.ridgeMatched)await s.reference.prepareLookup(chart)
-    verifyLive(s)
-    s.view=adopt(s,await createView(s.mount,s.runtime,{renderer:"canvas",colors}),view=>view.destroy())
-    s.kind="cpu"
-    s.fallbackReason=reason||null
-    paintReference(s,chart)
-    if(sourceLookup&&s.ridgeMatched){
-      const canvas=mountSourceGrid(s)
-      s.paintSourceGrid=streamReferenceGrid(canvas,{filtered:colors[6],retained:colors[0]})
-      s.paintSourceGrid(s.reference.slots(chart))
-      moveSource(s,s.sourceOrdinal)
-      inspectReferenceSource(s)
-    }
-    await s.view.ready()
-    verifyLive(s)
-    fractionControls.attach(s.runtime,s.view,null)
-    fractionControls.openFromURL()
-    $("backend").textContent="CPU reference · orbit view"
-    $("source-unavailable").textContent="The device source grid requires WebGPU. Elevation and footprint filters still work in the CPU reference."
-    $("interaction").textContent="Drag or press arrow keys to orbit. Use + or − to zoom. The elevation controls filter the checked CPU chart."
-    $("inspection-note").textContent="Linked brushing and GPU inspections are available in the WebGPU view."
-    renderMetrics(s)
-    $("ready-time").textContent=count(Math.round(performance.now()-s.started))+" ms"
-    setStatus("cpu",true,reason?"CPU reference ready · "+reason:"CPU reference ready")
+  function fail(s,error,graphics=false){
+    if(!live(s))return
+    s.ready=false
+    s.reason=error.message
+    dispose(s)
+    clearMarkerInspection(s)
+    transects.reset()
+    paintSourceSpan()
+    $("source-canvas-host").replaceChildren()
+    if(graphics||error.code==="E_WEBGPU"){
+      showWebGPUError(s.mount,error.message)
+      $("backend").textContent="WebGPU unavailable"
+    }else $("backend").textContent="Ridge unavailable"
+    setStatus("error",false,error.message)
+    programControls(s)
+    refreshReport(s)
   }
 
-  async function load(mode=cpuOnly||!navigator.gpu?"cpu":"gpu",reason=cpuOnly?"CPU view requested.":!navigator.gpu?"WebGPU is unavailable.":""){
+  async function load(){
     const old=current
     const mount=document.createElement("div")
     mount.className="stream-plot-mount"
@@ -682,25 +606,18 @@ import {createView} from "./view.js"
     $("source-navigation").textContent=""
     $("source-unavailable").textContent="Preparing the source grid…"
     $("chart-host").replaceChildren(mount)
-    $("empty").hidden=true
-    $("backend").textContent=mode==="gpu"?"Preparing WebGPU":"Preparing the CPU reference"
+    $("backend").textContent="Preparing WebGPU"
     for(const id of ["loaded","compacted","brushed","batches","upload","resident","range-upload","readback","read-inspect","ipc","chunk","batch","ready-time"])
       $(id).textContent="—"
-    $("inspection-note").textContent=mode==="gpu"?"Inspect counts to request 16 bytes from the GPU.":""
+    $("inspection-note").textContent="Inspect counts to request 16 bytes from the GPU."
     programControls(s)
     refreshReport(s)
     setStatus("loading",false,"Opening the Arrow source…")
     try{
-      if(mode==="gpu")await loadGpu(s)
-      else await loadCpu(s,reason)
+      await loadGpu(s)
       programControls(s)
     }catch(error){
-      if(!live(s))return
-      if(mode==="gpu"){await load("cpu",error.message);return}
-      dispose(s)
-      programControls(s)
-      $("backend").textContent="Ridge unavailable"
-      setStatus("error",false,error.message)
+      fail(s,error)
     }
   }
 
@@ -711,32 +628,19 @@ import {createView} from "./view.js"
       while(live(s)&&s.pending){
         const range=s.pending
         s.pending=null
-        setStatus(s.kind,false,"Applying the elevation range…")
-        if(s.kind==="gpu"){
-          await s.graph.select(range)
-          verifyLive(s)
-          clearCounts(true)
-          s.view.redraw()
-        }else{
-          const chart=await s.reference.chart(range)
-          verifyLive(s)
-          paintReference(s,chart)
-        }
+        setStatus("gpu",false,"Applying the elevation range…")
+        await s.graph.select(range)
+        verifyLive(s)
+        clearCounts(true)
+        s.view.redraw()
         await s.view.ready()
         verifyLive(s)
-        if(s.kind==="gpu")s.settledRangeRevision=s.graph.residency().revision
-        else if(s.replayInspection&&!s.pending){
-          const {ordinal,sourceVersion,rangeVersion}=s.replayInspection
-          s.replayInspection=null
-          if(s.sourceOrdinal===ordinal&&s.sourceVersion===sourceVersion&&s.rangeVersion===rangeVersion)
-            inspectReferenceSource(s)
-        }
+        s.settledRangeRevision=s.graph.residency().revision
         refreshReport(s)
-        if(!s.pending)setStatus(s.kind,true,s.kind==="gpu"?"Range applied · device buffers reused":"Range applied · CPU reference")
+        if(!s.pending)setStatus("gpu",true,"Range applied · device buffers reused")
       }
     }catch(error){
-      if(live(s)&&s.kind==="gpu")await load("cpu",error.message)
-      else if(live(s))setStatus(s.kind,false,error.message)
+      fail(s,error)
     }finally{
       s.applying=false
       if(live(s))programControls(s)
@@ -746,7 +650,7 @@ import {createView} from "./view.js"
   function applyRange(changed){
     const range=footprintSelection(updateSlider(changed))
     const s=current
-    if(!s?.kind||!live(s))return
+    if(!s?.ready||!live(s))return
     s.pending=range
     s.rangeVersion++
     densityControls.invalidate()
@@ -758,7 +662,7 @@ import {createView} from "./view.js"
 
   async function inspect(){
     const s=current
-    if(!s||s.kind!=="gpu"||s.applying||s.inspectionPending)return
+    if(!s||!s.ready||s.applying||s.inspectionPending)return
     s.inspectionPending=true
     const rangeVersion=s.rangeVersion,viewVersion=s.viewVersion
     programControls(s)
@@ -807,13 +711,12 @@ import {createView} from "./view.js"
   }
   function replaySource(exclude){
     const s=current
-    if(!live(s)||!s.kind||s.applying)return
+    if(!live(s)||!s.ready||s.applying)return
     resetFootprint()
     sliders[0].value=exclude?replayMinimum:sliders[0].min
     sliders[1].value=sliders[1].max
     if(sourceReady(s))moveSource(s,replayOrdinal,true)
     applyRange(sliders[0])
-    if(s.kind==="cpu")s.replayInspection={ordinal:s.sourceOrdinal,sourceVersion:s.sourceVersion,rangeVersion:s.rangeVersion}
   }
   $("replay-include").addEventListener("click",()=>replaySource(false))
   $("replay-exclude").addEventListener("click",()=>replaySource(true))
@@ -838,7 +741,7 @@ import {createView} from "./view.js"
   }
   $("cumulative").addEventListener("click",()=>{
     const s=current
-    if(!live(s)||s.kind!=="gpu"||s.applying)return
+    if(!live(s)||!s.ready||s.applying)return
     try{
       s.view.setDistribution(s.view.distribution==="cumulative"?"histogram":"cumulative")
       describeDistribution(s)
@@ -847,7 +750,7 @@ import {createView} from "./view.js"
   })
   $("equal-tail").addEventListener("click",()=>{
     const s=current
-    if(!live(s)||s.kind!=="gpu"||s.applying)return
+    if(!live(s)||!s.ready||s.applying)return
     try{
       s.view.setEqualTail(!s.view.equalTail)
       clearMarkerInspection(s)
@@ -857,7 +760,7 @@ import {createView} from "./view.js"
   })
   $("inspect-markers").addEventListener("click",async()=>{
     const s=current
-    if(!live(s)||s.kind!=="gpu"||s.applying||s.markerPending)return
+    if(!live(s)||!s.ready||s.applying||s.markerPending)return
     const revision=s.markerVersion
     const summaryBytes=s.chart.resident.distribution.equalTailRecipe.summaryBytes
     s.markerPending=true

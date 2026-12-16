@@ -269,7 +269,7 @@ function createAtlasMatch(runtime,fixture,map,schedule){
       return marks
     },
     snapshot(){
-      return active?structuredClone({request,result,selected,renderer:"checked Wasm CPU matching · Canvas overlay"}):null
+      return active?structuredClone({request,result,selected,renderer:"checked Wasm matching · WebGPU Atlas with map overlay"}):null
     },
   }
 }

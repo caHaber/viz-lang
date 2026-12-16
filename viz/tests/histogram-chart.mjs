@@ -166,6 +166,27 @@ try{
         "Unexpected device mark "+i+" at axis "+axis)
     }
   }
+  function mixedOracle(points,bins,line){
+    const limits=[0,1,2].map(axis=>{
+      const coordinates=points.map(p=>p[axis])
+      const low=Math.min(...coordinates),high=Math.max(...coordinates)
+      return low===high?[low-1,high+1]:[low,high]
+    })
+    const counters=Array.from({length:bins},()=>[0,0])
+    const bin=(n,k)=>Math.min(k-1,Math.floor(n*k))
+    for(const point of points){
+      const [x,y,z]=point.map((v,i)=>(v-limits[i][0])/(limits[i][1]-limits[i][0]))
+      let index=bin(z,bins)
+      if(line){
+        const [column,row]=[x,y].map(n=>bin(n,32))
+        if(line.row!==undefined){if(row!==line.row)continue;index=column}
+        else{if(column!==line.column)continue;index=row}
+      }
+      counters[index][0]++
+      if(x<=.5)counters[index][1]++
+    }
+    return counters.map(([total,selected],i)=>total?[(i+.5)/bins,selected/total,0,1]:[0,0,0,0])
+  }
   for(const [bins,counted] of [[7,false],[128,false],[4,true]]){
     const r=await run(bins,counted)
     assert.deepEqual(r.plan,r.want)
@@ -427,6 +448,122 @@ try{
     assert.notEqual(dual.sBrush.revision.attachment,dual.rNext.revision.attachment)
     checkMarks(dual.rNext.marks,oracle(4,x=>x>=.75))
     assert.deepEqual(dual.destroyed,{pClosed:true,sClosed:true})
+  }
+  for(const counted of [false,true]){
+    const mixed=await page.evaluate(async({src,rows,counted})=>{
+      const {runtime,view,output,device,calls,rejects}=window.fixture
+      const second=Object.assign(document.createElement("canvas"),{width:540,height:260})
+      document.body.append(second)
+      const original=await runtime.prepare(src,"cloud",rows,[],{resident:true})
+      const workspace=counted?await runtime.prepareLinkedCompaction(original):null
+      const chart=workspace?await workspace.select({min:[0,0,0],max:[1,1,1]}):original
+      if(workspace)original.resident.destroy()
+      view.update(chart)
+      view.setProjection("density")
+      view.setDistribution("histogram")
+      view.setEqualTail(false)
+      view.clearSelection()
+      await view.ready()
+      const histogram=await runtime.attachHistogramChart(chart,{canvas:output})
+      const density=await runtime.attachHistogramChart(chart,{canvas:second,slot:"secondary",line:{row:0}})
+      view.redraw();await view.ready()
+      const initial=runtime.histogramCharts(chart)
+      view.rotate(.08,-.07);await view.ready()
+      const camera=runtime.histogramCharts(chart)
+      const before={...calls}
+      view.brush([0,0,.5,1]);await view.ready()
+      const preInspection={...calls}
+      const brushed=runtime.histogramCharts(chart)
+      await rejects(()=>density.inspect({expected:initial.views.secondary.revision}),/current revision/)
+      await rejects(()=>histogram.inspect({expected:brushed.views.secondary.revision}),/current revision/)
+      const h=await histogram.inspect(),d=await density.inspect()
+      const afterInspection={...calls}
+      const moved=await density.setLine({column:0})
+      await device.queue.onSubmittedWorkDone()
+      const postMove={...calls}
+      const duringMove=runtime.histogramCharts(chart)
+      await rejects(()=>density.inspect({expected:brushed.views.secondary.revision}),/current revision/)
+      const movedMarks=await density.inspect()
+      view.setProjection("points");await view.ready()
+      const suspended=runtime.histogramCharts(chart)
+      const active=await histogram.inspect({expected:h.revision})
+      await rejects(()=>density.inspect({expected:movedMarks.revision}),/Draw the current|current revision/)
+      view.setProjection("density");await view.ready()
+      await rejects(()=>runtime.attachHistogramChart(chart,{canvas:second,slot:"secondary",line:{row:32}}),/already|row or column/i)
+      const resumed=await density.inspect()
+      const ranges=[]
+      if(workspace){
+        await density.setLine({row:16})
+        for(const y of [0,1]){
+          const old=[histogram.state().revision,density.state().revision]
+          const {mapped,copies}=calls
+          await workspace.select({min:[0,y,0],max:[1,y,1]})
+          await rejects(()=>histogram.inspect({expected:old[0]}),/Draw the current|current revision/)
+          await rejects(()=>density.inspect({expected:old[1]}),/Draw the current|current revision/)
+          view.redraw();await view.ready()
+          if(calls.mapped!==mapped||calls.copies!==copies)throw Error("Range redraw read back device data")
+          ranges.push([await histogram.inspect(),await density.inspect()])
+        }
+      }
+      const survivor=histogram.state()
+      density.destroy()
+      const detached=runtime.histogramCharts(chart)
+      chart.resident.destroy()
+      second.remove()
+      return {initial,camera,before,preInspection,brushed,h,d,afterInspection,moved,postMove,duringMove,movedMarks,
+        suspended,active,resumed,ranges,survivor,detached,closed:histogram.state().closed}
+    },{src:source(4),rows,counted})
+    const {initial,camera,before,preInspection,brushed,h,d,afterInspection,moved,postMove,duringMove,movedMarks,
+      suspended,active,resumed,ranges,survivor,detached,closed}=mixed
+    const {primary,secondary}=initial.views
+    assert.deepEqual(camera,initial)
+    assert.equal(initial.sharedHistogramBytes,primary.sharedHistogramBytes)
+    assert.equal(initial.sharedDensityBytes,secondary.sharedDensityBytes)
+    assert.equal(initial.referencedBytes,primary.sharedDomainBytes+primary.sharedHistogramBytes+
+      secondary.sharedDensityBytes+primary.additionalPeakBytes+secondary.additionalPeakBytes)
+    for(const slot of ["primary","secondary"]){
+      const old=initial.views[slot],next=brushed.views[slot]
+      assert.equal(next.revision.histogram,old.revision.histogram+1)
+      assert.equal(next.dispatches,old.dispatches+3)
+      assert.equal(next.draws,old.draws+1)
+      assert.equal(next.uniformUploadBytes,old.uniformUploadBytes)
+    }
+    assert.equal(preInspection.submits-before.submits,1)
+    assert.equal(preInspection.groups-before.groups,counted?7:8) // Counted histogram uses an indirect dispatch.
+    assert.equal(preInspection.written-before.written,8)
+    assert.equal(preInspection.copies,before.copies)
+    assert.equal(preInspection.mapped,before.mapped)
+    assert.equal(afterInspection.copies-preInspection.copies,h.bytes+d.bytes)
+    assert.equal(afterInspection.mapped-preInspection.mapped,2)
+    checkMarks(h.marks,mixedOracle(rows,4))
+    checkMarks(d.marks,mixedOracle(rows,32,{row:0}))
+    assert.equal(moved,true)
+    assert.deepEqual(duringMove.views.primary.revision,h.revision)
+    assert.equal(duringMove.views.primary.draws,brushed.views.primary.draws)
+    assert.equal(postMove.submits-afterInspection.submits,1)
+    assert.equal(postMove.groups-afterInspection.groups,3)
+    assert.equal(postMove.written-afterInspection.written,4)
+    assert.equal(postMove.copies,afterInspection.copies)
+    assert.equal(postMove.mapped,afterInspection.mapped)
+    checkMarks(movedMarks.marks,mixedOracle(rows,32,{column:0}))
+    assert.equal(suspended.views.secondary.suspended,"density-inactive")
+    assert.deepEqual(suspended.views.primary.revision,h.revision)
+    assert.deepEqual(active.marks,h.marks)
+    assert.deepEqual(resumed.marks,movedMarks.marks)
+    for(const [y,[histogram,line]] of ranges.entries()){
+      const subset=rows.filter(p=>p[1]===y)
+      assert.equal(subset.length,4)
+      checkMarks(histogram.marks,mixedOracle(subset,4))
+      checkMarks(line.marks,mixedOracle(subset,32,{row:16}))
+    }
+    if(counted){
+      assert.equal(ranges.length,2)
+      assert.notDeepEqual(ranges[0][0].marks,ranges[1][0].marks)
+      assert.notDeepEqual(ranges[0][1].marks,ranges[1][1].marks)
+    }
+    assert.deepEqual(detached.views,{primary:survivor})
+    assert.equal(detached.sharedDensityBytes,0)
+    assert.equal(closed,true)
   }
   await page.evaluate(async({src,rows})=>{
     const {runtime,view,output,rejects}=window.fixture

@@ -1,5 +1,5 @@
 // Run with npm --prefix viz test. This suite requires Chrome with a working
-// WebGPU adapter. Canvas is exercised separately, never counted as a GPU pass.
+// WebGPU adapter. A missing adapter shows an error in the chart region.
 import {buildStandalone} from "./build.mjs"
 import assert from "node:assert/strict"
 import {readFileSync} from "node:fs"
@@ -81,7 +81,7 @@ async function pixels(page, theme, spatial=true) {
 }
 
 const pick = (group,id) => `[data-group="${group}"][data-option="${id}"]`
-async function checkPlan(browser, url, {mobile=false, canvas=false}={}) {
+async function checkPlan(browser, url, {mobile=false, unavailable=false}={}) {
   const page = await browser.newPage({
     viewport:mobile ? {width:375,height:812} : {width:1440,height:978},
     hasTouch:mobile, isMobile:mobile, deviceScaleFactor:1, acceptDownloads:true,
@@ -96,17 +96,16 @@ async function checkPlan(browser, url, {mobile=false, canvas=false}={}) {
   page.on("request", r => {
     if (/^https?:/.test(r.url())) errors.push("Unexpected external resource "+r.url())
   })
-  if (canvas) await page.addInitScript(() => {
+  if (unavailable) await page.addInitScript(() => {
     Object.defineProperty(navigator, "gpu", {value:undefined})
   })
   const graph=page.locator("#graph")
   const overlay=graph.locator('canvas[role="img"]')
-  const expected=canvas ? "Canvas 2D" : "WebGPU"
+  const expected="WebGPU"
   async function ready(){
     await page.locator("#graph[data-renderer]").waitFor()
     assert.equal(await graph.getAttribute("data-renderer"), expected)
-    assert.equal(await graph.locator("canvas").first().evaluate((c,gpu)=>
-      !!c.getContext(gpu ? "webgpu" : "2d"), !canvas),true)
+    assert.equal(await graph.locator("canvas").first().evaluate(c=>!!c.getContext("webgpu")),true)
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),
               "page layout has horizontal overflow")
   }
@@ -118,6 +117,13 @@ async function checkPlan(browser, url, {mobile=false, canvas=false}={}) {
   }
   try {
     await page.goto(url.href)
+    if(unavailable){
+      await graph.locator("[data-webgpu-error]").waitFor()
+      assert.equal(await graph.locator("canvas").count(),0)
+      assert.equal(await graph.getAttribute("data-renderer"),null)
+      assert.deepEqual(errors,[])
+      return
+    }
     await ready()
     const adapter=await page.evaluate(async ()=>
       (await navigator.gpu?.requestAdapter())?.info?.architecture)
@@ -207,7 +213,7 @@ const browser = await launchChrome()
 try {
   await checkPlan(browser,plan)
   await checkPlan(browser,build,{mobile:true})
-  await checkPlan(browser,build,{canvas:true})
+  await checkPlan(browser,build,{unavailable:true})
 } finally {
   await browser.close()
 }

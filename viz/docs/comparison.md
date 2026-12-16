@@ -18,7 +18,7 @@ The two sides each name an ungrouped reference scatter chart, a key column, opti
 
 The `shared` pair selects X and Y scale sharing. Each chart declares `axes` and `units`. Shared axes require identical unit tokens and use the union of observed extents. Padding and constant domains are handled before layout. There is no implicit conversion. Each result carries `keys`, `groups`, source row numbers in `retained`, and the opposite series index or null in `peer`. Dropping or filtering a row cannot transfer its selection to an adjacent observation.
 
-The comparison runs on materialized f64 reference projections with up to 50,000 input records in total. Drawing can use Canvas or WebGPU. The view reuses the checked layout for category changes until the dataset, domain or viewport changes. Dense resident clouds use their own [linked GPU views](dense.md).
+The comparison runs on materialized f64 reference projections with up to 50,000 input records in total. The checked projection and layout run in Wasm, and both plots require WebGPU for drawing. A missing device produces an explicit error in each plot while checked keys, units and comparison metadata remain available. The view reuses the checked layout for category changes until the dataset, domain or viewport changes. Dense resident clouds use their own [linked GPU views](dense.md).
 
 ## Import a comparison
 

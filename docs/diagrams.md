@@ -2,6 +2,8 @@
 
 The [architecture and goals page](https://cahaber.github.io/viz-lang/viz-lang-Architecture.html) is an interactive example. Select a node, connection or matrix cell, or use the arrow keys. **View & edit .viz** opens the actual definition and its input. The browser checks the chart and computes layout locally in Wasm. **Save SVG** exports the current checked picture. The source and data buttons save the current editor text, including unverified edits.
 
+The live page draws checked geometry with WebGPU. Its SVG overlay provides labels, focus and selection. If WebGPU is unavailable or the device is lost, the diagram area displays a text warning. Saving a vector copy is an explicit export.
+
 | Mark | A suitable question | What the layout checks |
 | --- | --- | --- |
 | [`flow`](https://cahaber.github.io/viz-lang/viz-lang-Architecture.html#review) | Where does a rejected change go? | Directed connections can return to an earlier layer. Feedback links have a distinct color. Each weight must be finite and nonnegative. |

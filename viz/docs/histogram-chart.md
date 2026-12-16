@@ -4,7 +4,7 @@ Open the [ridge](../../docs/viz-lang-Stream.html?fraction=8), [braid](../../docs
 
 **Selected fraction** attaches the same [standard chart](../../compiler/std/charts.viz) to the existing histogram. Tap a bin or move the slider with the arrow keys. **Slice this bin** keeps the rectangular brush and limits the histogram to that bin. **Clear slice** preserves the rectangle. The controls find the two Float32 boundaries for the equal-width bin, including the rightmost endpoint. The displayed axis describes the current population, which can change on compaction.
 
-The [Canvas reference](../../docs/viz-lang-Studio.html#std_brush_fraction) has 28 rows derived from all 2,401 synthetic ridge samples. It includes the 25 western and central columns, or 1,225 points. The frame is local ENU, with horizontal distances in kilometres and elevations converted from centimetres to metres. The selected fraction and normalized bin centre are dimensionless. The public replay checks that bin 8 contains 142 selected out of 246 points.
+The [fixed reference chart](../../docs/viz-lang-Studio.html#std_brush_fraction) has 28 rows derived from all 2,401 synthetic ridge samples. It includes the 25 western and central columns, or 1,225 points. The frame is local ENU, with horizontal distances in kilometres and elevations converted from centimetres to metres. The selected fraction and normalized bin centre are dimensionless. The public replay checks that bin 8 contains 142 selected out of 246 points. Its source rows are computed as a checked reference, and Studio uses WebGPU to draw them.
 
 ## Browser API
 

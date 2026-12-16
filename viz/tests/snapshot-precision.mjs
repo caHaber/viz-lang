@@ -51,7 +51,6 @@ try{
   const page=await browser.newPage({viewport:{width:390,height:844}})
   const errors=[]
   page.on("pageerror",e=>errors.push(e.message))
-  await page.addInitScript(()=>Object.defineProperty(navigator,"gpu",{value:undefined}))
   await page.goto(new URL("viz-lang-Studio.html",bundle).href)
   const checked=name=>page.waitForFunction(name=>
     document.querySelector("#statusText").textContent.startsWith("Checked "+name+" ·"),name)

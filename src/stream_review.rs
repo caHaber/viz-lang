@@ -252,8 +252,13 @@ impl<'a> Options<'a> {
             options.density = true;
             options.brush_fraction = true;
         }
-        if options.compare_line.is_some() && options.density_line.is_none() {
-            return Err(usage("--compare-line requires --density-line"));
+        if options.compare_line.is_some() {
+            if !options.brush_fraction {
+                return Err(usage(
+                    "--compare-line requires --density-line or --brush-fraction",
+                ));
+            }
+            options.density = true;
         }
         if let Some(next) = options.move_density_line {
             let first = options
@@ -562,7 +567,17 @@ fn passes(options: &Options<'_>, plan: &LinkedCompactionPlan) -> Vec<Value> {
             .stages()
             .filter(|_| !brush)
             .chain(plan.brush_stages().filter(|_| brush));
-        let mut line_draws = 0;
+        // Each producer phase appends primary and secondary work in slot
+        // order. Resolve the pass from that slot's plan, including the
+        // mixed case where the first consumer reads the raw histogram.
+        let mut consumers = [
+            (LinkedChartSlot::Primary, plan.histogram_chart),
+            (LinkedChartSlot::Secondary, plan.secondary_chart),
+        ]
+        .into_iter()
+        .filter_map(|(slot, chart)| chart.map(|chart| (slot, chart)))
+        .flat_map(|(slot, chart)| chart.stages().map(|pass| (slot, pass)))
+        .peekable();
         for pass in stages_for_phase {
             let dispatch = match pass {
                 "reduce compacted bounds indirectly"
@@ -582,26 +597,21 @@ fn passes(options: &Options<'_>, plan: &LinkedCompactionPlan) -> Vec<Value> {
             };
             let mut entry =
                 json!({"pass":pass,"placement":"device","dispatch":dispatch,"phase":phase});
-            if plan.secondary_chart.is_some()
-                && viz_gpu::HistogramChartPlan::DENSITY_STAGES.contains(&pass)
+            if let Some(&(slot, expected)) = consumers.peek()
+                && pass == expected
             {
-                entry["slot"] = json!(if line_draws == 0 {
-                    LinkedChartSlot::Primary
-                } else {
-                    LinkedChartSlot::Secondary
-                });
-                if pass == "draw density line chart" {
-                    line_draws += 1;
-                }
+                entry["slot"] = json!(slot);
+                consumers.next();
             }
             stages.push(entry);
         }
+        debug_assert!(consumers.next().is_none());
     }
     if options.move_density_line.is_some() {
         let chart = plan.histogram_chart.expect("density line chart");
         stages.push(json!({"pass":"move density line selector","placement":"host → device","phase":"move density line","bytes":chart.selector_bytes}));
         for pass in chart.stages() {
-            stages.push(json!({"pass":pass,"placement":"device","phase":"move density line","dispatch":"direct"}));
+            stages.push(json!({"pass":pass,"slot":LinkedChartSlot::Primary,"placement":"device","phase":"move density line","dispatch":"direct"}));
         }
     }
     if options.focus_row.is_some() {
@@ -787,6 +797,13 @@ pub fn run(unit: &Unit, name: &str, data: &str, rows: &str, args: &[&str]) -> Vi
         } else {
             plan.links.as_ref().expect("checked linked plan").bins
         };
+        // A single explicit bin request is applied to both consumers. Its
+        // coordinate means bin centre in each port's own normalized range.
+        let bins = if options.compare_line.is_some() {
+            bins.min(DensityLine::SIDE)
+        } else {
+            bins
+        };
         if options.fraction_bin.is_some_and(|bin| bin >= bins) {
             return Err(usage(format!(
                 "--fraction-bin must be between 0 and {}",
@@ -803,6 +820,25 @@ pub fn run(unit: &Unit, name: &str, data: &str, rows: &str, args: &[&str]) -> Vi
     } else {
         None
     };
+    // A histogram and a line can share the checked chart and producer, but
+    // each input port has its own binding, bounds and packing pipeline.
+    let mixed = if options.compare_line.is_some() && options.density_line.is_none() {
+        let program = stdlib::linked("charts", "brush_fraction")?;
+        Some(HistogramChart::compile_density_line(
+            &plan,
+            true,
+            &program,
+            "brush_fraction",
+        )?)
+    } else {
+        None
+    };
+    let comparison = options.compare_line.map(|_| {
+        mixed
+            .as_ref()
+            .or(fraction.as_ref())
+            .expect("checked comparison chart")
+    });
     let brush = if let Some([column, row]) = options.brush_cell {
         recipe
             .as_ref()
@@ -873,11 +909,8 @@ pub fn run(unit: &Unit, name: &str, data: &str, rows: &str, args: &[&str]) -> Vi
             Ok::<f64, Diagnostic>(millis(started.elapsed()))
         })
         .transpose()?;
-    let comparison_attach = if let Some(line) = options.compare_line {
+    let comparison_attach = if let (Some(line), Some(chart)) = (options.compare_line, comparison) {
         let started = Instant::now();
-        let chart = fraction
-            .as_ref()
-            .expect("comparison requires the checked density chart");
         rt.attach_compacted_density_line_chart_at(
             &mut graph,
             LinkedChartSlot::Secondary,
@@ -1181,7 +1214,10 @@ pub fn run(unit: &Unit, name: &str, data: &str, rows: &str, args: &[&str]) -> Vi
             json!(plan.update_upload_bytes);
         report["timings_ms"]["attach_brush_fraction"] = json!(fraction_attach);
     }
-    if let (Some(line), Some(plan)) = (options.compare_line, graph_plan.secondary_chart) {
+    if let (Some(line), Some(plan), Some(chart)) =
+        (options.compare_line, graph_plan.secondary_chart, comparison)
+    {
+        report["workload"]["comparison_fraction"] = chart.description();
         let activity = surface
             .histogram_chart_activity_at(LinkedChartSlot::Secondary)
             .expect("comparison activity");

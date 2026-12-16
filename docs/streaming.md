@@ -36,7 +36,7 @@ The elevation controls compact the retained projection over a closed interval. T
 
 **Inspect counts** makes the explicit 12-byte histogram and four-byte guard reads. A new range invalidates the previous counts. A new brush invalidates the brushed count. The source, upload and retained-buffer readouts describe this dataset and its live graph. First-plot readiness measures elapsed wall time after starting the successful backend, through queue-complete first rendering in the GPU path.
 
-On a browser without WebGPU, the lab loads the same small Arrow fixture through the checked CPU reference chart. It offers elevation filtering, orbit and CPU counts. The standalone HTML file embeds the Arrow fixture and serves it in bounded byte chunks. The file includes the chart source and links to download the viz-lang and Arrow samples.
+Stream Lab requires WebGPU. A browser without an adapter reports the error before loading the Arrow stream. The standalone HTML file embeds the Arrow fixture and serves it in bounded byte chunks. The file includes the chart source and links to download the viz-lang and Arrow samples.
 
 ```sh
 node viz/build.mjs

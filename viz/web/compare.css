@@ -37,6 +37,8 @@
   background:color-mix(in srgb,var(--accent) 15%,transparent)
 }
 #compareDialog[data-brush=true] .compare-plot canvas{touch-action:none!important}
+#compareDialog[data-webgpu-unavailable=true] .compare-chart .compare-plot{height:auto;min-height:72px}
+#compareDialog[data-webgpu-unavailable=true] .compare-renderer{display:none}
 #compareDialog .compare-results{margin-top:12px;border-block:1px solid var(--grid);padding-block:9px}
 #compareDialog .compare-result-head{justify-content:space-between}
 #compareSelectionStatus{font-size:13px}

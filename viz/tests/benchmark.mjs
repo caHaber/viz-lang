@@ -74,17 +74,24 @@ try{
   }
   exec=chartExecution
   const {createView}=await import("./view.js")
-  for(const renderer of ["canvas","webgpu"]){
-   const node=document.createElement("div");Object.assign(node.style,{width:"900px",height:"550px"});document.body.append(node)
-   const view=await createView(node,runtime,{renderer})
-   if(renderer==="webgpu"&&view.renderer!=="WebGPU")throw Error("WebGPU renderer unavailable: "+view.renderer)
-   const t=performance.now();view.update(chart);await view.ready();const first=performance.now()-t
-   const redraw=[]
-   for(let i=0;i<samples;i++){const start=performance.now();view.redraw();await view.ready();redraw.push(performance.now()-start)}
-   nums[`render.${renderer}.first_ready_ms`]=[first]
-   nums[`render.${renderer}.redraw_ready_ms`]=redraw
-   view.destroy?.();node.remove()
+  const node=document.createElement("div");Object.assign(node.style,{width:"900px",height:"550px"});document.body.append(node)
+  const tMount=performance.now()
+  const view=await createView(node,runtime)
+  nums["render.webgpu.initialize_ms"]=[performance.now()-tMount]
+  if(view.renderer!=="WebGPU")throw Error("WebGPU renderer unavailable: "+view.renderer)
+  const t=performance.now();view.update(chart);await view.ready()
+  const first=performance.now()-t,redraw=[]
+  for(let i=0;i<samples;i++){
+   const start=performance.now();view.redraw();await view.ready();redraw.push(performance.now()-start)
   }
+  nums["render.webgpu.first_ready_ms"]=[first]
+  nums["render.webgpu.redraw_ready_ms"]=redraw
+  view.destroy();node.remove()
+  const identity=(text,name)=>{
+   const checked=runtime.compiler.check(text)
+   return {name,checker:checked.checker,definition:checked.definitions[name].id}
+  }
+  metadata.latency={rows:rows.length,chart:identity(source,"latency")}
   // Large resident scatter workload: input allocation is reused and excluded from
   // timings; prepare, first draw, and steady redraw are measured separately.
   const scatterSource='use std::charts::scatter;'
@@ -97,7 +104,7 @@ try{
   const scatterCompileHot=[]
   for(let i=0;i<samples;i++)scatterCompileHot.push(await perCall(scatterCompiler,32))
   const scatterNode=document.createElement("div");Object.assign(scatterNode.style,{width:"900px",height:"550px"});document.body.append(scatterNode)
-  const scatterView=await createView(scatterNode,gpuRuntime,{renderer:"webgpu",labels:false})
+  const scatterView=await createView(scatterNode,gpuRuntime,{labels:false})
   if(scatterView.renderer!=="WebGPU")throw Error("WebGPU scatter renderer unavailable: "+scatterView.renderer)
   const scatterPrepare=[],scatterFirst=[],scatterRedraw=[],scatterUploads=[];let scatterModel
   for(let i=0;i<samples;i++){
@@ -129,7 +136,7 @@ try{
    nums["scatter.1048576.reused_prepare_ms"]=scatterPrepare.slice(1)
   }
   nums["scatter.1048576.readback_bytes"]=[scatterTransfer.readback??0]
-  metadata.scatter_1048576={rows:count,columns:2,element_type:"f32",input_bytes:values.byteLength}
+  metadata.scatter_1048576={rows:count,columns:2,element_type:"f32",input_bytes:values.byteLength,chart:identity(scatterSource,"scatter")}
   scatterView.destroy();scatterNode.remove();table.destroy()
   const memory=runtime.memoryBytes()
   const transfer=chartExecution.transfers||{}
@@ -157,7 +164,7 @@ try{
   const unit=key.includes("bytes")?"bytes":"ms"
   metrics["browser."+key]={unit,raw,median:percentile(.5),p95:percentile(.95),max:sorted.at(-1)}
  }
- const report={schema_version:1,generated_at_utc:new Date().toISOString(),environment:{browser:"Chrome",browser_version:browserVersion,adapter,platform:process.platform,architecture:process.arch,viewport:"900x550",device_pixel_ratio:1,renderer:"Canvas 2D and WebGPU"},datasets:result.metadata,metrics,notes:[`samples=${samples}; cold compile, hot compile, prepare, first ready draw, and hot redraw are separate`,`Scatter uses one reused interleaved f32 input buffer; input creation is outside timed regions`,`JS heap is V8 heap usedSize; Wasm linear memory is runtime.memoryBytes(); neither reports GPU VRAM`,`GPU upload/readback values are runtime execution telemetry; no automatic readback is requested`]}
+ const report={schema_version:1,generated_at_utc:new Date().toISOString(),environment:{browser:"Chrome",browser_version:browserVersion,adapter,platform:process.platform,architecture:process.arch,viewport:"900x550",device_pixel_ratio:1,renderer:"WebGPU"},datasets:result.metadata,metrics,notes:[`samples=${samples}; cold compile, hot compile, prepare, WebGPU initialization, first queue-complete draw, and hot queue-complete redraw are separate`,`Scatter uses one reused interleaved f32 input buffer; input creation is outside timed regions`,`JS heap is V8 heap usedSize; Wasm linear memory is runtime.memoryBytes(); neither reports GPU VRAM`,`GPU upload/readback values are runtime execution telemetry; no automatic readback is requested`]}
  mkdirSync(dirname(out),{recursive:true});writeFileSync(out,JSON.stringify(report,null,2)+"\n")
  console.log(`Wrote ${out}`)
 }finally{await browser.close();await new Promise(r=>server.close(r))}

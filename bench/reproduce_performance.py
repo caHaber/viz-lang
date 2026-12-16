@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check and compare two portable matched Canvas benchmark reports."""
+"""Check and compare two portable matched scatter benchmark reports."""
 
 import argparse
 import functools
@@ -9,8 +9,15 @@ import math
 import re
 import struct
 
-PROTOCOL = "matched-canvas-scatter@1"
-COMPLETION = "renderer-then-two-animation-frames"
+CANVAS_PROTOCOL = "matched-canvas-scatter@1"
+WEBGPU_PROTOCOL = "webgpu-canvas-scatter@1"
+PROTOCOLS = {
+    CANVAS_PROTOCOL: ("Canvas 2D", "renderer-then-two-animation-frames"),
+    WEBGPU_PROTOCOL: (
+        "WebGPU (viz), Canvas 2D (Vega)",
+        "webgpu-queue-or-vega-renderer-then-two-animation-frames",
+    ),
+}
 GEOMETRY = dict(width=900, height=550, left=41, right=882, top=15, bottom=515, radius=2.25)
 LABEL = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,79}")
 SYSTEMS = ("viz", "vega")
@@ -193,20 +200,23 @@ def check_report(report):
     require(isinstance(report, dict) and integer(report.get("schemaVersion"), 1, 1)
             and isinstance(report.get("reproduction"), dict), "reproduction", "unsupported_report")
     reproduction = report["reproduction"]
-    require(reproduction.get("protocol") == PROTOCOL, "reproduction.protocol", "unsupported_report")
-    require(reproduction.get("completion") == COMPLETION, "reproduction.completion", "completion_failed")
+    protocol = reproduction.get("protocol")
+    require(isinstance(protocol, str) and protocol in PROTOCOLS,
+            "reproduction.protocol", "unsupported_report")
+    renderer, completion = PROTOCOLS[protocol]
+    require(reproduction.get("completion") == completion, "reproduction.completion", "completion_failed")
     transport = reproduction.get("transport")
     require(transport in ("rows", "typed"), "reproduction.transport")
     rows, data_sha, selected = checked_fixture(report)
     workload = {
-        "protocol": PROTOCOL, "transport": transport, "rows": rows, "fixtureSha256": data_sha,
+        "protocol": protocol, "transport": transport, "rows": rows, "fixtureSha256": data_sha,
         **{key: digest_field(reproduction, key)
            for key in ("harnessSha256", "workloadSha256", "documentSha256")},
     }
     environment = object_field(report, "environment")
-    require(environment.get("renderer") == "Canvas 2D", "environment.renderer")
+    require(environment.get("renderer") == renderer, "environment.renderer")
     require(numeric(environment.get("devicePixelRatio"), 1, 1), "environment.devicePixelRatio")
-    measurement = {"renderer": "Canvas 2D", "devicePixelRatio": 1, "completion": COMPLETION}
+    measurement = {"renderer": renderer, "devicePixelRatio": 1, "completion": completion}
     for key, low, high in (("rounds", 1, 20), ("samples", 2, 100), ("warmup", 0, 30)):
         value = report.get(key)
         require(integer(value, low, high), key, "sample_count_or_order")
@@ -237,9 +247,30 @@ def check_report(report):
         "wasmSha256": digest_field(viz, "wasmSha256"),
         "vegaVersion": text_field(vega, "version"), "vegaBundleSha256": digest_field(vega, "bundleSha256"),
     }
+    adapter_class = None
+    if protocol == WEBGPU_PROTOCOL:
+        chart = object_field(viz, "chart")
+        require(chart.get("name") == "scatter", "systems.viz.chart.name")
+        workload["chart"] = {
+            "name": "scatter", "checker": digest_field(chart, "checker"),
+            "definition": digest_field(chart, "definition"),
+        }
+        adapter = object_field(environment, "adapter")
+        require(all(isinstance(adapter.get(key), str) and len(adapter[key]) <= 200
+                    for key in ("vendor", "architecture", "device", "description"))
+                and type(adapter.get("software")) is bool, "environment.adapter")
+        adapter_class = "software" if adapter["software"] else "hardware"
+        for run in runs:
+            if run["system"] == "viz":
+                require(run.get("adapter") == adapter, "runs.adapter", "mixed_adapters")
+                require(run.get("identity") == chart, "runs.identity", "chart_identity_mismatch")
+            else:
+                require(run.get("adapter") is None and run.get("identity") is None,
+                        "runs.adapter")
     return {
         "workload": workload, "toolchain": toolchain, "measurement": measurement,
         "selected": selected, "metrics": checked_metrics(report, runs),
+        "adapter_class": adapter_class,
     }
 
 
@@ -273,6 +304,8 @@ def load_report(path):
 
 
 def compare(left, right):
+    if left["workload"]["protocol"] != right["workload"]["protocol"]:
+        return [{"side": "pair", "code": "metadata_mismatch", "field": "workload.protocol"}]
     reasons = []
     for section in ("workload", "measurement", "toolchain"):
         for key, value in left[section].items():
@@ -309,7 +342,7 @@ def main(argv=None):
         return 1
     print(json.dumps({
         "status": "matched",
-        "protocol": PROTOCOL,
+        "protocol": reports["left"]["workload"]["protocol"],
         "independent_hosts": {"caller_attested": arguments.independent_hosts, "verified": False},
         "fingerprints": {section: fingerprint(reports["left"][section])
                          for section in ("workload", "toolchain", "measurement")},
@@ -317,7 +350,11 @@ def main(argv=None):
         "measurement": reports["left"]["measurement"],
         "selected_rows": reports["left"]["selected"],
         "observations": {
-            side: {**labels[side], "metrics": reports[side]["metrics"]} for side in ("left", "right")
+            side: {
+                **labels[side], "metrics": reports[side]["metrics"],
+                **({"reported_adapter_class": reports[side]["adapter_class"]}
+                   if reports[side]["adapter_class"] else {}),
+            } for side in ("left", "right")
         },
     }, indent=2))
     return 0

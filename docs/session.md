@@ -52,6 +52,7 @@ with subprocess.Popen(["viz", "session"], stdin=subprocess.PIPE,
 | `compile` | `program`, `name`, `target` | For `wasm`, a direct scalar module. For `webgpu`, a launch module with `wgsl`, `abi` and a `receipt` rebuilt for this checked program or null without proof obligations. Both include `name`, `id`, `program`, `target`, base64 `binary`, `bytes`, `module_hash`, `cache.module` and `cache.key`. |
 | `graph` | `program`, chart `name` | The compiler's typed visual graph. |
 | `flow` | `program`, chart `name`, optional node `focus` | A [directed flow table](diagrams.md) for the same graph. |
+| `review_data` | `before`, `after` | [Pinned input comparison](#compare-pinned-inputs). Independent of program handles. |
 | `fields` | `program`, chart `name` | The array of editable fields and their guards. |
 
 Use a lossless JSON client for full-range signed integers. A GPU result describes emitted code. Device setup, dispatch, inspection and completion require a compatible host. No GPU buffers or inputs are cached by this command. Use a Wasm engine to execute an emitted scalar module. Checked failures there trap. Use `run` for the detailed diagnostic. The command accepts neither caller-supplied proof records nor requests to write project state. Use [guarded proposals](transactions.md) to publish a reviewed change.
@@ -69,3 +70,23 @@ See the [measured loop](local-performance.md#persistent-compiler-session), [nati
 ## Inspect a scalar execution
 
 The [numeric IR](numeric-ir.md) request uses the immutable program held by the session. Send `{"op":"ir","program":"HANDLE","name":"scale"}` for the plan. Add `"flow":true` for a chart-ready edge table. Supply a numeric `args` array to evaluate the plan, or add `"trace":true` with that array for a report of executed slots. Trace reports include a failed guard as data. Evaluation reports the failure as an error. An invalid request leaves the accepted program intact.
+
+## Compare pinned inputs
+
+Take the original `json` string and `data_id` from each `viz studio-db` packet. Keep the inner strings intact. Parsing them as JavaScript numbers can round large integers. With the Python session helper above, pass two locally saved packets through the same session.
+
+```python
+def pinned(path):
+    packet = json.loads(Path(path).read_text(encoding="utf8"))
+    return {key: packet[key] for key in ("json", "data_id")}
+
+diff = ask(op="review_data", before=pinned("before.json"), after=pinned("after.json"))
+if "unavailable" in diff:
+    print(diff["unavailable"])
+else:
+    print(diff["rows"]["changed"], diff["categories"]["keysAdded"])
+```
+
+The checker verifies the canonical input fingerprints. A mismatch returns `E_SNAPSHOT_DATA`. The report contains counts and up to eight zero-based positions per list. It excludes row values and category names. Positions refer to original input slots before table operations. Insertions and reordering can change many following slots. `changed` compares shared positions. `added` and `removed` count trailing slots. Distinct category keys are compared separately, with the first original or imported position reported for each missing or new key. A repeated category can affect slot counts without introducing a new key.
+
+Each input is bounded to 1 MiB of UTF-8, 20,000 rows and 2,000 category slots. A larger input returns `unavailable` inside the session's request limit. The byte cap is applied before decoding. The operation compares JSON snapshots. Studio leaves Arrow comparisons for explicit separate inspection. A changed input identity blocks draft transfer in all cases.

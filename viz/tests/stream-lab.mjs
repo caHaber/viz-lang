@@ -8,7 +8,7 @@ import {palettes} from "../web/palettes.js"
 const target=new URL(process.env.VIZ_EQUAL_TAIL_STREAM||"../../target/viz/viz-lang-Stream.html",import.meta.url)
 const arrow=readFileSync(new URL("../../arrow/fixtures/normalized.arrows",import.meta.url))
 const reference=JSON.parse(readFileSync(new URL("../examples/normalized.json",import.meta.url),"utf8"))
-const cpuOnly=process.argv.includes("--cpu-only")
+const unavailableOnly=process.argv.includes("--unavailable-only")
 const textureTarget=process.argv.includes("--texture-target")
 const server=createServer((request,response)=>{
   const path=new URL(request.url,"http://127.0.0.1").pathname
@@ -301,7 +301,7 @@ async function range(page,max,mode){
 
 try{
   browser=await launchChrome()
-  if(!cpuOnly){
+  if(!unavailableOnly){
     const desktop=await browser.newPage({viewport:{width:1300,height:920},acceptDownloads:true})
     const errors=await install(desktop)
     const loadStarted=performance.now()
@@ -565,7 +565,7 @@ try{
 
     const phone=await browser.newPage(mobileGeometry)
     const phoneErrors=await install(phone)
-    await phone.goto(address)
+    await phone.goto(address+"?renderer=canvas")
     await ready(phone,"gpu")
     assert.ok(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
     await phone.tap("#stream-cumulative")
@@ -633,70 +633,56 @@ try{
     assert.equal(phoneRow.sourceInspection.ordinal,5*49+25)
     assert.equal(phoneRow.sourceInspection.slot,null)
     assert.equal(phoneRow.activity.readback.mapsRequested-beforeTap.activity.readback.mapsRequested,1)
+    await phone.goto(target.href)
+    await ready(phone,"gpu")
+    for(const id of ["wordmark","gallery"])assert.equal(await phone.getAttribute("#stream-"+id,"href"),"./viz-lang-Studio.html")
+    assert.match(await phone.getAttribute("#stream-download-arrow","href"),/^data:application\/vnd\.apache\.arrow\.stream;base64,/)
+    await phone.route("https://viz.test/project/**",route=>{
+      if(route.request().url().includes("data/normalized.arrows"))
+        return route.fulfill({contentType:"application/vnd.apache.arrow.stream",body:arrow})
+      return route.fulfill({contentType:"text/html",body:readFileSync(target)})
+    })
+    await phone.goto("https://viz.test/project/viz-lang-Stream.html")
+    await ready(phone,"gpu")
+    for(const id of ["wordmark","gallery"])assert.equal(await phone.getAttribute("#stream-"+id,"href"),"./index.html")
     assert.deepEqual(phoneErrors,[])
     await phone.close()
     console.log("Streamed ridge WebGPU counts, desktop keyboard and phone touch passed",{adapter,desktopReadyMs:Math.round(loadMs)})
   }
 
-  const cpu=await browser.newPage(mobileGeometry)
-  const cpuErrors=await install(cpu)
-  await cpu.addInitScript(()=>Object.defineProperty(navigator,"gpu",{value:undefined}))
-  await cpu.goto(address)
-  await ready(cpu,"cpu")
-  assert.ok(await cpu.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
-  assert.equal(await countAt(cpu,"compacted"),2401)
-  assert.equal(await cpu.locator("#stream-inspect").isDisabled(),true)
-  assert.equal(await cpu.locator("#stream-equal-tail").isVisible(),false)
-  const cpuReport=(await reportSnapshot(cpu)).report
-  assert.equal(cpuReport.backend,"cpu")
-  assert.equal(cpuReport.storage,null)
-  assert.equal(cpuReport.activity,null)
-  assert.equal(cpuReport.sourceInspection,null)
-  assert.equal(await grid(cpu).isVisible(),false)
-  assert.match(await cpu.textContent("#stream-source-unavailable"),/requires WebGPU/)
-  assert.equal(await cpu.evaluate(()=>window.streamMaps),0)
-  for(const id of ["wordmark","gallery"])assert.equal(await cpu.getAttribute("#stream-"+id,"href"),"/examples")
-  await range(cpu,.80,"cpu")
-  assert.equal(await countAt(cpu,"compacted"),reference.filter(r=>r[2]<=80).length)
-  await footprint(cpu,"ellipse","cpu")
-  assert.equal(await countAt(cpu,"compacted"),footprintCount("ellipse",[-3,-3,.35],[3,3,.80]))
-  await footprint(cpu,"50","cpu","height")
-  assert.equal(await countAt(cpu,"compacted"),footprintCount("ellipse",[-3,-1.5,.35],[3,1.5,.80]))
-  await cpu.locator("#stream-reset-footprint").click()
-  await cpu.waitForFunction(()=>document.querySelector("#stream-status").dataset.ready==="true")
-  await cpu.locator("#stream-reset-range").click()
-  await cpu.waitForFunction(()=>document.querySelector("#stream-compacted").textContent==="2,401")
-  await cpu.goto(target.href)
-  await ready(cpu,"cpu")
-  assert.equal(await countAt(cpu,"compacted"),2401)
-  for(const id of ["wordmark","gallery"])assert.equal(await cpu.getAttribute("#stream-"+id,"href"),"./viz-lang-Studio.html")
-  assert.match(await cpu.getAttribute("#stream-download-arrow","href"),/^data:application\/vnd\.apache\.arrow\.stream;base64,/)
-  await cpu.route("https://viz.test/project/**",route=>{
-    if(route.request().url().includes("data/normalized.arrows")){
-      return route.fulfill({contentType:"application/vnd.apache.arrow.stream",body:arrow})
-    }
-    return route.fulfill({contentType:"text/html",body:readFileSync(target)})
+  const unavailable=await browser.newPage(mobileGeometry)
+  const errors=await install(unavailable)
+  const contexts=[],arrowRequests=[]
+  unavailable.on("request",request=>{
+    if(new URL(request.url()).pathname.endsWith("/normalized.arrows"))arrowRequests.push(request.url())
   })
-  await cpu.goto("https://viz.test/project/viz-lang-Stream.html")
-  await ready(cpu,"cpu")
-  for(const id of ["wordmark","gallery"])assert.equal(await cpu.getAttribute("#stream-"+id,"href"),"./index.html")
-  await cpu.goto(replayAddress)
-  await ready(cpu,"cpu")
-  assert.equal(await cpu.locator("#stream-source-replay").isVisible(),true)
-  assert.equal(await cpu.locator("#stream-replay-grid").isVisible(),true)
-  assert.ok(await cpu.getByRole("img",{name:"CPU reference source grid, east right and north down"}).isVisible())
-  await setReplayRange(cpu,"cpu",true)
-  assert.equal(await countAt(cpu,"compacted"),reference.filter(r=>r[2]>=60).length)
-  await setReplayRange(cpu,"cpu",false)
-  assert.equal(await countAt(cpu,"compacted"),2401)
-  assert.equal(await cpu.evaluate(()=>window.streamMaps),0)
-  const offlineReplay=new URL(target.href)
-  offlineReplay.searchParams.set("study","source-row")
-  await cpu.goto(offlineReplay.href)
-  await ready(cpu,"cpu")
-  assert.equal(await cpu.locator("#stream-source-replay").isVisible(),true)
-  assert.deepEqual(cpuErrors,[])
-  console.log("Streamed ridge no-WebGPU mobile and standalone CPU reference passed")
+  await unavailable.addInitScript(()=>{
+    Object.defineProperty(navigator,"gpu",{value:undefined})
+    window.streamCanvasContexts=[]
+    const get=HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext=function(type,...args){
+      window.streamCanvasContexts.push(type)
+      return get.call(this,type,...args)
+    }
+  })
+  for(const address of [replayAddress+"&renderer=canvas",target.href]){
+    await unavailable.goto(address)
+    const alert=unavailable.locator("#stream-chart-host [role=alert][data-webgpu-error]")
+    await alert.waitFor()
+    assert.match(await alert.textContent(),/WebGPU/i)
+    assert.equal(await unavailable.getAttribute("#stream-status","data-mode"),"error")
+    assert.equal(await unavailable.getAttribute("#stream-status","data-ready"),"false")
+    assert.equal(await unavailable.locator("#stream-inspect").isDisabled(),true)
+    assert.equal(await unavailable.locator("#stream-plot canvas").count(),0)
+    assert.equal(await grid(unavailable).count(),0)
+    contexts.push(...await unavailable.evaluate(()=>window.streamCanvasContexts))
+    assert.equal(await unavailable.evaluate(()=>window.streamMaps),0)
+  }
+  assert.ok(!contexts.includes("2d"))
+  assert.deepEqual(arrowRequests,[])
+  assert.deepEqual(errors,[])
+  console.log("Streamed ridge reports unavailable WebGPU without rendering a fallback")
+
 }finally{
   await browser?.close()
   await new Promise(resolve=>server.close(resolve))

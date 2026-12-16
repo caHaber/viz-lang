@@ -1,4 +1,4 @@
-# Reproduce the matched Canvas benchmark
+# Reproduce the matched scatter benchmark
 
 Run the same matched Viz and Vega workload on each machine, then compare the two reports locally. The comparison tool checks whether the reports describe the same workload, software and measurement protocol. It returns the p50 and p95 observed on each host with the exact sample counts per interval. Use those observations for the named hosts and conditions.
 
@@ -20,18 +20,18 @@ The default transport is `rows`. Both reports must use the same transport. For t
 ```sh
 python3 bench/reproduce_performance.py target/bench/host-a.json target/bench/host-b.json \
   --left-machine host-a --right-machine host-b \
-  --left-adapter canvas2d --right-adapter canvas2d
+  --left-adapter gpu-a --right-adapter gpu-b
 ```
 
-Use short public labels for each host and rendering configuration. `canvas2d` is a valid adapter label because this workload exercises Canvas 2D. The label identifies the conditions described by the caller and conveys no GPU identification. Add `--independent-hosts` if you attest that two physical hosts produced the reports. The result records this as caller attestation and leaves it unverified. A repeated execution on one host can use the same machine label for both reports and omit that flag.
+Use short public labels for each host and rendering configuration. The WebGPU report includes Viz’s adapter information. The compact comparison includes the reported hardware or software class and your adapter label. Use `canvas2d` for historical runs that used Canvas 2D in both lanes. Add `--independent-hosts` if you attest that two physical hosts produced the reports. The result records this as caller attestation and leaves it unverified. A repeated execution on one host can use the same machine label for both reports and omit that flag.
 
-The CLI reads both files and writes a JSON result to stdout. Exit status 0 means the reports matched. Status 1 means the reports cannot be compared and returns reason codes, affected sides and fields. Status 2 indicates CLI usage errors. An `unsupported_report` result means the reports need a new run with the current browser harness. The aggregate reports from `bench/verify.py` use their own regression comparison protocol.
+The CLI reads both files and writes a JSON result to stdout. Exit status 0 means the reports matched. Status 1 means the reports cannot be compared and returns reason codes, affected sides and fields. Status 2 indicates CLI usage errors. Historical `matched-canvas-scatter@1` reports remain comparable with each other. Current `webgpu-canvas-scatter@1` reports match only the same protocol. The aggregate reports from `bench/verify.py` use their own regression comparison protocol.
 
 ## Evidence checked
 
-- **Workload.** The validator regenerates the fixture to check the recorded SHA-256, row count and brush membership count. It matches the viewport, transport and SHA-256 of the reported harness, workload script and HTML across reports.
+- **Workload.** The validator regenerates the fixture to check the recorded SHA-256, row count and brush membership count. It matches the viewport, transport and SHA-256 of the reported harness, workload script and HTML across reports. The WebGPU report must also carry consistent checked chart and adapter identities within each run set.
 - **Software.** It matches SHA-256 for the reported Viz JavaScript, Wasm and Vega bundle bytes along with the reported Node, browser and Vega versions. It also matches headful mode and the exact explicit browser arguments. The toolchain fingerprint hashes those fields together. The browser version is a reported version string. Neither the browser executable bytes nor OS dependencies are hashed.
-- **Measurement.** Each run must declare renderer completion followed by two animation frames, and record valid renderer and frame-ready intervals in order. The validator matches round order and warm-up and sample counts, reconstructs aggregate timing from raw samples, and recomputes nearest-rank p50 and p95. The first screenshot timing uses a separate host clock.
+- **Measurement.** Each run must declare the completion boundary of its protocol, followed by two animation frames, and record valid renderer and frame-ready intervals in order. The current Viz lane waits for WebGPU queue completion. The validator matches round order and warm-up and sample counts, reconstructs aggregate timing from raw samples, and recomputes nearest-rank p50 and p95. The first screenshot timing uses a separate host clock.
 - **Parity.** Every round must include both systems, report the expected final brush membership and pass the recorded numeric and compositor bounds for the initial, recolored and brushed images. Changed-frame hashes and compositor metrics are report fields. The validator does not replay the browser, reopen screenshots, certify a display scanout or authenticate the producer.
 
 The resulting fingerprints specify the matched conditions and the observations describe the supplied runs. Host architecture, browser binaries with the same version string, background load and other conditions can differ. A small cold sample gives coarse quantiles. A single-host reproduction establishes repeatability on that host. An independent run requires a second machine.

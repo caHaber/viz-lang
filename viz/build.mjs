@@ -78,10 +78,9 @@ for(const page of ["plan","studio","atlas","instruments","volume","stream-lab","
   if(!existsSync("viz/web/"+page+".html") || !existsSync("viz/web/"+page+".js"))continue
   const modules=["engine","stream","compact","histogram-chart","palettes","interaction","view"]
   if(page==="studio"||page==="stream-lab")modules.push("projection-density","fraction","studio-ridge")
-  if(page==="stream-lab")modules.push("stream-reference")
   if(page==="instruments"||page==="studio"||page==="motion")modules.push("instruments-scene")
   if(page==="studio"||page==="atlas"||page==="instruments"||page==="motion")modules.push("timeline")
-  if(page==="studio")modules.push("studio-orbit","studio-lunar","studio-instruments","samples","dense","studio-iris","requirements","edit","availability","compare-editor","compare","reference")
+  if(page==="studio")modules.push("studio-orbit","studio-lunar","studio-instruments","samples","dense","studio-iris","requirements","edit","compare-editor","compare")
   if(page==="atlas")modules.push("navigation","planets","space","atlas-scene","atlas-placement","atlas-match")
   if(page==="volume"||page==="studio")modules.push("studio-volume")
   if(page==="flow"||page==="studio")modules.push("studio-flow")
@@ -136,10 +135,20 @@ for(const page of ["plan","studio","atlas","instruments","volume","stream-lab","
   })
   if(page==="studio")gallery=await writeGallery(runtime,["instruments-scene","samples"].map(name=>sources[modules.indexOf(name)]),out,fixtureLesson,architecture)
   const bundle=`function wasmBytes(){return decodeBase64Bytes("${wasm.toString('base64')}")}\n`+sources.join("\n")
+  // Flattened modules share a scope. Check the assembled script before an
+  // offline file can ship with a duplicate binding or unresolved syntax.
+  try{
+    execFileSync(process.execPath,["--input-type=module","--check"],{
+      input:bundle,stdio:["pipe","ignore","pipe"],maxBuffer:16*1024*1024,
+    })
+  }catch(error){
+    const detail=String(error.stderr||error.message).split("\n").slice(0,7).map(line=>line.slice(0,160)).join("\n")
+    throw Error("Invalid "+page+" bundle\n"+detail)
+  }
   const html=get(page+".html")
     .replace("/*DENSITY_CSS*/",()=>get("projection-density.css")+"\n"+get("fraction.css"))
     .replace("<!--DENSITY-->",()=>get("projection-density.html")+"\n"+get("fraction.html"))
-    .replace("/*BASE*/",()=>get("base.css")).replace("/*CSS*/",()=>get(page+".css")).replace("/*EDITOR_CSS*/",()=>get("edit.css")).replace("/*AVAILABILITY_CSS*/",()=>get("availability.css")).replace("/*COMPARE_CSS*/",()=>get("compare.css")).replace("<!--COMPARE-->",()=>get("compare.html")).replace("/*REFERENCE_CSS*/",()=>get("reference.css")).replace("<!--REFERENCE-->",()=>get("reference.html")).replace("<!--MARK-->",()=>mark).replace("/*BUNDLE*/",()=>bundle)
+    .replace("/*BASE*/",()=>get("base.css")).replace("/*CSS*/",()=>get(page+".css")).replace("/*EDITOR_CSS*/",()=>get("edit.css")).replace("/*COMPARE_CSS*/",()=>get("compare.css")).replace("<!--COMPARE-->",()=>get("compare.html")).replace("<!--MARK-->",()=>mark).replace("/*BUNDLE*/",()=>bundle)
   const title=page==="stream-lab"?"Stream":page[0].toUpperCase()+page.slice(1)
   const name="viz-lang-"+title+".html"
   writeFileSync(out+"/"+name,gallery?attachStudyLinks(html,gallery,page):html)

@@ -44,7 +44,6 @@ const exportEdit=async p=>{
 const load=async(width,hash="")=>{
   const p=await browser.newPage({viewport:{width,height:875},hasTouch:width<700})
   p.on("pageerror",e=>errors.push(e.message))
-  await p.addInitScript(()=>Object.defineProperty(navigator,"gpu",{value:undefined}))
   const pageFile=process.env.VIZ_COMPARISON_BUNDLE
   await p.goto(new URL((pageFile??"target/viz/viz-lang-Studio.html")+hash,root).href)
   await p.waitForFunction(()=>document.querySelector("#statusText")?.textContent.startsWith("Checked summary"))

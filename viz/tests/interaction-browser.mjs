@@ -68,7 +68,7 @@ async function open(options={}){
           return runtime.selectionEase(easing,t)
         },
       }
-      view=await createView(root,measured,{renderer:"canvas",
+      view=await createView(root,measured,{
         onChange(){counts.draws++},onPick(hit){inspections.push(hit&&[hit.series,hit.index])},
         onSelect(mark){selections.push(mark)},onError(error){errors.push(error.message)},
       })

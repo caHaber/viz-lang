@@ -18,6 +18,31 @@ export class ChartError extends Error {
   }
 }
 
+// A missing drawing device is an explicit terminal state for this mount.
+// Keep compiler access and source controls outside the plot available.
+export function showWebGPUError(root,reason){
+  const warning=document.createElement("div")
+  warning.setAttribute("role","alert")
+  warning.setAttribute("data-webgpu-error","")
+  warning.style.cssText="box-sizing:border-box;width:100%;padding:1.25rem;overflow-wrap:anywhere;font:500 15px/1.6 system-ui,sans-serif;color:var(--ink,CanvasText);background:var(--paper,Canvas);text-align:left"
+  const title=document.createElement("strong")
+  title.textContent="WebGPU required"
+  const message=document.createElement("p")
+  const hint=globalThis.isSecureContext===false?
+    "Open this page over HTTPS or on localhost.":
+    "Use a browser and device with WebGPU enabled, then reload this page."
+  const detail=String(reason?.message||reason||"").trim()
+  message.textContent="This visualization cannot be displayed. "+hint
+  warning.append(title,message)
+  if(detail){
+    const note=document.createElement("small")
+    note.textContent=detail
+    warning.append(note)
+  }
+  root.replaceChildren(warning)
+  return new ChartError({code:"E_WEBGPU",message:title.textContent+". "+message.textContent})
+}
+
 // Only the Runtime that prepared the linked surface can register its
 // checked producer. Keep this separate from the editable public chart JSON.
 const linkedOrigins=new WeakMap()
@@ -561,12 +586,6 @@ export async function createRuntime(input = new URL("./viz.wasm", import.meta.ur
           approximate:abi.precision==="f32",abi:abi.abi,resident:true,transfers:resident.transfers})
         // The handles are intentionally excluded from serialization.
         Object.defineProperty(chart,"resident",{value:resident,enumerable:false})
-        resident.retry=reason=>{
-          const payload=JSON.parse(decoder.decode(snapshot))
-          payload.dispatch=false
-          const result=request(encode(payload))
-          return reportExecution(result.chart,{...result.execution,reason})
-        }
         return rememberLinked(reportExecution(chart,execution),source,name)
       }
       execution.transfers={upload:reused?0:packed[1]*4,readback:values.byteLength,staging}
@@ -591,7 +610,9 @@ export async function createRuntime(input = new URL("./viz.wasm", import.meta.ur
         approximate:abi.precision==="f32",abi:abi.abi})
       return reportExecution(model,execution)
     } catch(error) {
-      // A retry must use the exact snapshot, even with overlapping edits.
+      // A resident request cannot silently turn into host geometry on device failure.
+      if(options.resident)throw error
+      // A compute-only retry must use the exact snapshot, even with overlapping edits.
       const payload=JSON.parse(decoder.decode(snapshot))
       payload.dispatch=false
       const fallback=request(encode(payload))
@@ -672,7 +693,7 @@ export async function createRuntime(input = new URL("./viz.wasm", import.meta.ur
     let keep=false
     const release=()=>{block.users--;block.release()}
     try{
-      if(useDevice)await compute.device().catch(()=>{})
+      if(useDevice)await compute.device()
       const result=await project(source,name,[],[],null,{...opts,resident:opts.resident??true,block})
       if(result?.resident){result.resident.releaseInput=release;keep=true}
       return result
@@ -697,6 +718,10 @@ export async function createRuntime(input = new URL("./viz.wasm", import.meta.ur
     histogramChart:(source,name,rows,options)=>histogramPlan(source,name,rows,options),
     projectionDensity:(source,name,counted=false)=>request(encode({op:"projection_density",source,name,counted})),
     fields:(source,name)=>request(encode({op:"fields",source,name})),
+    reviewData(before,after){
+      if(destroyed)throw new Error("Runtime closed")
+      return request(encode({op:"review_data",before,after}))
+    },
     snapshotData(json,data_id){
       if(typeof json!=="string"||typeof data_id!=="string")
         throw TypeError("Pass the original Studio JSON text and fingerprint")
@@ -1300,7 +1325,7 @@ export async function webGPU(canvas, colors, onLost, runtime) {
     })
   }
   const error = await device.popErrorScope()
-  if (error) {closed=true; throw new Error(error.message)}
+  if (error) {closed=true; settings.destroy();gpu.unconfigure();throw new Error(error.message)}
   const buffers = {}
 
   let depth, target, sizeKey, previous, meshGroup, lastMesh
@@ -1401,46 +1426,6 @@ export async function webGPU(canvas, colors, onLost, runtime) {
       settings.destroy()
       gpu.unconfigure()
     }
-  }
-}
-
-export function canvas2D(canvas,colors) {
-  const pen=canvas.getContext("2d",{alpha:false})
-  return {
-    name:"Canvas 2D",
-    draw(scene,cam){
-      pen.setTransform(canvas.width/cam.width,0,0,canvas.height/cam.height,0,0)
-      pen.fillStyle=colors[6]
-      pen.fillRect(0,0,cam.width,cam.height)
-      const queue=[]
-      const marks=(data,size)=>{
-        const stride=size===1?5:size*4
-        for(let i=0;i<data.length;i+=stride) {
-          const p=[]
-          let depth=0
-          for(let j=0;j<size;j++){
-            const start=i+j*4
-            const v=cam.project(data.subarray(start,start+3))
-            depth+=v[2]
-            p.push(v)
-          }
-          queue.push({p,depth:depth/size,fill:colors[data[i+3]],radius:data[i+4]})
-        }
-      }
-      marks(scene.lines,2);marks(scene.triangles,3);marks(scene.dots,1)
-      if(scene.spatial) queue.sort((a,b)=>b.depth-a.depth||b.p.length-a.p.length)
-      for (const {p,fill,radius} of queue) {
-        pen.beginPath()
-        if (p.length===1) pen.arc(p[0][0],p[0][1],radius,0,Math.PI*2)
-        else {
-          pen.moveTo(p[0][0],p[0][1])
-          for (let i=1;i<p.length;i++) pen.lineTo(p[i][0],p[i][1])
-        }
-        if (p.length===2) {pen.lineWidth=0.8;pen.strokeStyle=fill;pen.stroke()}
-        else {pen.fillStyle=fill;pen.fill()}
-      }
-    },
-    destroy(){}
   }
 }
 

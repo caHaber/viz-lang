@@ -568,3 +568,93 @@ fn compare_line_attaches_second_chart_and_reads_shared_bin_without_moving_compar
     assert_eq!(output["transfers"]["automatic_readback_bytes"], 0);
     assert_eq!(output["transfers"]["explicit_inspection_bytes"], 64);
 }
+
+#[test]
+fn mixed_bin_must_exist_on_both_ports_before_upload() {
+    reject(
+        stream(&[
+            "--brush-fraction",
+            "--compare-line",
+            "column",
+            "31",
+            "--fraction-bin",
+            "28",
+        ]),
+        "E_USAGE",
+        "between 0 and 27",
+    );
+}
+
+#[test]
+#[ignore = "requires a working wgpu adapter"]
+fn same_brush_reaches_histogram_and_selected_line_with_independent_bin_coordinates() {
+    let output = report(stream(&[
+        "--brush",
+        "0",
+        "0",
+        "0.5",
+        "1",
+        "--brush-fraction",
+        "--compare-line",
+        "column",
+        "8",
+        "--fraction-bin",
+        "14",
+        "--fraction-counts",
+    ]));
+    let work = &output["workload"];
+    let primary = &output["brush_fraction"];
+    let secondary = &output["comparison_fraction"];
+    assert_eq!(work["brush_fraction"]["bins"], 28);
+    assert_eq!(work["comparison_fraction"]["bins"], 32);
+    assert_eq!(work["comparison_fraction"]["port"], "density-line");
+    assert_eq!(
+        work["brush_fraction"]["consumerKernel"],
+        work["comparison_fraction"]["consumerKernel"]
+    );
+    assert_ne!(
+        work["brush_fraction"]["id"],
+        work["comparison_fraction"]["id"]
+    );
+    assert_eq!(primary["plan"]["selector_bytes"], 0);
+    assert_eq!(secondary["density_line"]["selector"]["column"], 8);
+    assert_eq!(secondary["plan"]["selector_bytes"], 4);
+    let resources = &output["chart_resources"];
+    assert_eq!(resources["shared_density_bytes"], 8216);
+    assert!(resources["shared_histogram_bytes"].as_u64().unwrap() > 0);
+    for (chart, n) in [(primary, 28.), (secondary, 32.)] {
+        let bin = &chart["bin_inspection"];
+        assert_eq!(chart["activity"]["updates"], 3);
+        assert_eq!(bin["revision"], chart["activity"]["revision"]);
+        assert_eq!(bin["guard_code"], 0);
+        assert!(bin["total"].as_u64().unwrap() > 0);
+        let coord = |i: usize| bin["mark"][i].as_f64().unwrap() as f32;
+        let share =
+            bin["selected"].as_u64().unwrap() as f32 / bin["total"].as_u64().unwrap() as f32;
+        assert!((coord(0) - 14.5_f32 / n).abs() <= 2.0 * f32::EPSILON);
+        assert!((coord(1) - share).abs() <= 2.0 * f32::EPSILON);
+    }
+    assert_eq!(
+        primary["activity"]["revision"]["producer"],
+        secondary["activity"]["revision"]["producer"]
+    );
+    assert_eq!(secondary["bin_inspection"]["mark"][1], 1.);
+    assert_ne!(primary["bin_inspection"]["mark"][1], 1.);
+    let stages = output["passes"].as_array().unwrap();
+    for phase in ["initial and reselect", "brush"] {
+        for (slot, kind) in [("primary", "histogram"), ("secondary", "density line")] {
+            let device: Vec<_> = stages
+                .iter()
+                .filter(|s| s["phase"] == phase && s["slot"] == slot)
+                .collect();
+            assert_eq!(device.len(), 4);
+            assert!(
+                device
+                    .iter()
+                    .all(|s| s["pass"].as_str().unwrap().contains(kind))
+            );
+        }
+    }
+    assert_eq!(output["transfers"]["automatic_readback_bytes"], 0);
+    assert_eq!(output["transfers"]["explicit_inspection_bytes"], 64);
+}

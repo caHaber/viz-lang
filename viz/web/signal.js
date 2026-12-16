@@ -1,4 +1,4 @@
-import {createRuntime} from "./engine.js"
+import {createRuntime,showWebGPUError} from "./engine.js"
 import {applyPalette} from "./palettes.js"
 import {createView} from "./view.js"
 
@@ -17,11 +17,29 @@ const signalDefaults=/*SIGNAL_REQUEST*/null
   const gallery=el("Gallery")
   const adjacent=location.protocol==="file:"||location.pathname.endsWith(".html")
   if(adjacent)gallery.href="./index.html"
-  let runtime,curveView,traceView,receipt,pairIndex,curveHit=null,traceHit=null,queued,frame
+  let runtime,curveView,traceView,receipt,pairIndex,curveHit=null,traceHit=null,queued,frame,stopped=false
 
   function announce(message){
     notice.textContent=message
     notice.hidden=!message
+  }
+  function stopPlots(){
+    stopped=true
+    study.dataset.ready="false"
+    if(frame!=null)cancelAnimationFrame(frame)
+    frame=null
+    curveView?.destroy()
+    traceView?.destroy()
+    for(const control of ["Lag","Peak","Zero","Pair"])el(control).disabled=true
+  }
+  function onError(error){
+    if(stopped)return
+    announce(error.message)
+    if(error.code!=="E_WEBGPU")return
+    stopPlots()
+    for(const id of ["Curve","Aligned"]){
+      if(!el(id).querySelector("[data-webgpu-error]"))showWebGPUError(el(id))
+    }
   }
   function makeLink(input,lag,pair){
     return {format,input,lag,...(pair==null?{}:{pair})}
@@ -49,6 +67,7 @@ const signalDefaults=/*SIGNAL_REQUEST*/null
     history.replaceState(history.state,"",linkedURL())
   }
   function choosePair(index,save=false){
+    if(stopped)return
     const pair=receipt.overlap[index]
     if(!pair){
       pairIndex=-1
@@ -103,7 +122,7 @@ const signalDefaults=/*SIGNAL_REQUEST*/null
     choosePair(next.pair_index??-1,save)
   }
   function scheduleLag(lag){
-    if(!Number.isInteger(lag))return
+    if(stopped||!Number.isInteger(lag))return
     queued=lag
     if(frame!=null)return
     frame=requestAnimationFrame(()=>{
@@ -117,9 +136,9 @@ const signalDefaults=/*SIGNAL_REQUEST*/null
     })
   }
   function pickOnIntent(container,pick){
-    container.addEventListener("pointerdown",()=>queueMicrotask(pick))
+    container.addEventListener("pointerdown",()=>queueMicrotask(()=>{if(!stopped)pick()}))
     container.addEventListener("keydown",event=>{
-      if(event.key!=="Enter"||event.altKey||event.ctrlKey||event.metaKey)return
+      if(stopped||event.key!=="Enter"||event.altKey||event.ctrlKey||event.metaKey)return
       event.preventDefault()
       pick()
     })
@@ -135,8 +154,15 @@ const signalDefaults=/*SIGNAL_REQUEST*/null
   function saveJson(name,value){
     download(name,JSON.stringify(value,null,2)+"\n","application/json")
   }
+  window.addEventListener("pagehide",function close(event){
+    if(event.persisted)return
+    window.removeEventListener("pagehide",close)
+    stopPlots()
+    runtime?.destroy()
+  })
   try{
     runtime=await createRuntime(wasmBytes(),{compute:"wasm"})
+    if(stopped){runtime.destroy();return}
     let first
     let warning=""
     try{
@@ -156,10 +182,15 @@ const signalDefaults=/*SIGNAL_REQUEST*/null
     const tracePalette=palette.slice()
     const traceTones=["#8A969C","#B39C8C",palette[0],palette[3]]
     first.trace.model.series.forEach((series,i)=>{tracePalette[series.color]=traceTones[i]})
-    curveView=await createView(el("Curve"),runtime,{renderer:"canvas",colors:palette,
-      onPick:hit=>{curveHit=hit},onError:error=>announce(error.message)})
-    traceView=await createView(el("Aligned"),runtime,{renderer:"canvas",colors:tracePalette,
-      onPick:hit=>{traceHit=hit},onError:error=>announce(error.message)})
+    el("SourceFile").onclick=()=>download("signal-study.viz",first.source,"text/plain")
+    el("InputFile").onclick=()=>saveJson("delayed.json",signalInput)
+    for(const control of ["SourceFile","InputFile"])el(control).disabled=false
+    curveView=await createView(el("Curve"),runtime,{colors:palette,
+      onPick:hit=>{curveHit=hit},onError})
+    if(stopped){curveView.destroy();return}
+    traceView=await createView(el("Aligned"),runtime,{colors:tracePalette,
+      onPick:hit=>{traceHit=hit},onError})
+    if(stopped){traceView.destroy();return}
     el("Curve").querySelector("canvas[tabindex]").setAttribute("aria-label","Correlation by delay. Use arrows to inspect and Enter to select a delay.")
     el("Aligned").querySelector("canvas[tabindex]").setAttribute("aria-label","Aligned signals. Use the observed pair slider to inspect both original samples.")
     pickOnIntent(el("Curve"),()=>{
@@ -195,24 +226,13 @@ const signalDefaults=/*SIGNAL_REQUEST*/null
         saveJson("signal-request.json",exact.request)
       }catch(error){announce(error.message)}
     }
-    el("SourceFile").onclick=()=>download("signal-study.viz",receipt.source,"text/plain")
-    el("InputFile").onclick=()=>saveJson("delayed.json",signalInput)
     await Promise.all([curveView.ready(),traceView.ready()])
-    for(const control of ["Lag","Share","Download","SourceFile","InputFile"])el(control).disabled=false
+    if(stopped)return
+    for(const control of ["Lag","Share","Download"])el(control).disabled=false
     announce(warning)
     study.dataset.ready="true"
-    window.addEventListener("pagehide",function close(event){
-      if(event.persisted)return
-      window.removeEventListener("pagehide",close)
-      if(frame!=null)cancelAnimationFrame(frame)
-      curveView.destroy()
-      traceView.destroy()
-      runtime.destroy()
-    })
   }catch(error){
-    curveView?.destroy()
-    traceView?.destroy()
-    runtime?.destroy()
-    announce(error.message)
+    onError(error)
+    if(!stopped)stopPlots()
   }
 })()

@@ -1,10 +1,10 @@
-import {createRuntime} from "./engine.js"
+import {createRuntime,showWebGPUError} from "./engine.js"
 import {createView} from "./view.js"
 import {applyPalette} from "./palettes.js"
 import {linkedTime} from "./timeline.js"
 import {publicFlightScenes,flightObservations} from "./instruments-scene.js"
 
-// This page hosts two independent, checked reference views. The durable key
+// This page hosts two independent, checked WebGPU views. The durable key
 // is elapsed seconds, even when the two marks have different screen positions.
 async function motionStudy(){
   const el=id=>document.getElementById(id)
@@ -26,13 +26,20 @@ async function motionStudy(){
     play.textContent=current===rows?.length-1?"Replay":"Play"
   }
   function failure(error){
-    pause()
+    if(closed)return
+    dispose()
+    if(error.code==="E_WEBGPU"){
+      for(const id of ["heightPlot","airspeedPlot"]){
+        if(!el(id).querySelector("[data-webgpu-error]"))showWebGPUError(el(id))
+      }
+    }
     status.hidden=false
     status.textContent=error.message
     main.dataset.ready="false"
     for(const control of main.querySelectorAll("button,input"))control.disabled=true
   }
   function dispose(){
+    if(closed)return
     closed=true
     pause()
     reduced.removeEventListener("change",policy)
@@ -95,6 +102,7 @@ async function motionStudy(){
     timer=setTimeout(()=>{show(current+1);advance()},1000)
   }
   function toggle(){
+    if(closed)return
     if(playing){pause();return}
     if(current===rows.length-1)show(0)
     playing=true
@@ -105,6 +113,7 @@ async function motionStudy(){
   addEventListener("pagehide",e=>{if(e.persisted)pause();else dispose()})
   document.addEventListener("visibilitychange",()=>{if(document.hidden)pause()})
   try{
+    setText("motionCode",source)
     runtime=await createRuntime(wasmBytes(),{compute:"wasm"})
     if(closed){runtime.destroy();return}
     flight=runtime.flightScene(publicFlightScenes().coastal)
@@ -120,7 +129,7 @@ async function motionStudy(){
       if(anchors.length!==fixed.length||anchors.some((index,i)=>index!==fixed[i]))
         throw Error("The checked annotation does not match the flight record")
       runtime.selectionEase(animation.easing,0)
-      const view=await createView(el(field+"Plot"),runtime,{renderer:"canvas",colors,onSelect:pick,onError:failure})
+      const view=await createView(el(field+"Plot"),runtime,{colors,onSelect:pick,onError:failure})
       if(closed){view.destroy();return}
       views.push(view)
       view.update(chart)
@@ -129,7 +138,6 @@ async function motionStudy(){
       (rows[fastest].t-rows[highest].t)+" seconds later.")
     const {source:credit,license}=JSON.parse(flight.raw).provenance
     setText("motionSource",credit+" "+license+". Height is measured above a fictional local origin in an east, north, up frame.")
-    setText("motionCode",source)
     el("toHighest").onclick=()=>step(highest)
     el("toLowest").onclick=()=>step(lowest)
     el("toFastest").onclick=()=>step(fastest)
@@ -145,6 +153,6 @@ async function motionStudy(){
     step(initial)
     status.hidden=true
     main.dataset.ready="true"
-  }catch(error){failure(error);dispose()}
+  }catch(error){failure(error)}
 }
 motionStudy()

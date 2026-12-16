@@ -28,7 +28,6 @@ try{
   const errors=[]
   page.on("pageerror",error=>errors.push(error.message))
   page.setDefaultTimeout(10000)
-  await page.addInitScript(()=>Object.defineProperty(navigator,"gpu",{value:undefined}))
   await page.goto(new URL("viz-lang-Studio.html#fixture_station",bundle).href)
   const button=name=>page.getByRole("button",{name})
   const open=button("Edit requirement")

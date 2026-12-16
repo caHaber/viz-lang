@@ -28,6 +28,11 @@ export function createProjectionControls({plot,changed=()=>{},onError,fractions}
   }
   fractions.connectDensity({
     get cell(){return active()&&valid()?cell():null},
+    enableForLine(){
+      if(!recipe||busy)return null
+      if(!active()||!valid())enable(true)
+      return active()&&valid()?cell():null
+    },
     select(next){
       if(!active()||!valid()||busy||next.every((v,i)=>v===inputs[i].valueAsNumber))return
       view.setProjectionCell(next)

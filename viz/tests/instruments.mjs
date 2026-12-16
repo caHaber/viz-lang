@@ -50,7 +50,7 @@ assert.ok(groups[4].flat().some(point=>point[2]>.47),"the canopy material is on 
 assert.ok(groups[5].flat().every(point=>point[0]>2.3),"the sensor material is on the +X nose")
 const browser=await launchChrome()
 const errors=[]
-async function open({mobile=false,cpu=false,hosted=false,hash=""}={}){
+async function open({mobile=false,hosted=false,hash=""}={}){
   const page=await browser.newPage({
     viewport:mobile?{width:390,height:844}:{width:1440,height:1000},
     hasTouch:mobile,isMobile:mobile,deviceScaleFactor:1,
@@ -59,14 +59,13 @@ async function open({mobile=false,cpu=false,hosted=false,hash=""}={}){
   page.on("console",m=>{
     if(m.type()==="error"||/GPUValidationError/.test(m.text()))errors.push(m.text())
   })
-  if(cpu)await page.addInitScript(()=>Object.defineProperty(navigator,"gpu",{value:undefined}))
   const address=hosted?"https://viz.test/repo/viz-lang-Instruments.html":url
   if(hosted)await page.route(address,route=>route.fulfill({contentType:"text/html",body:readFileSync(html)}))
   await page.goto(address+hash)
   try{await page.waitForFunction(()=>document.getElementById("renderer").textContent!=="INITIALIZING")}
   catch(error){if(errors.length)throw Error(errors.join("\n"),{cause:error});throw error}
   assert.equal(await page.textContent("#renderer"),"READY")
-  assert.equal(await page.textContent("#backend"),cpu?"Canvas 2D":"WebGPU")
+  assert.equal(await page.textContent("#backend"),"WebGPU")
   assert.equal(await page.title(),"VIZ-LANG / Flight dynamics lab")
   assert.equal(await page.locator(".instrument").count(),4)
   assert.match(await page.textContent(".status"),/Synthetic research flight/)
@@ -175,11 +174,26 @@ try{
   }finally{replay.destroy()}
   await desktop.close()
 
-  const desktopCpu=await open({cpu:true})
-  const software=await shot(desktopCpu)
-  await desktopCpu.locator("#flight").press("Equal")
-  assert.notDeepEqual(await shot(desktopCpu),software)
-  await desktopCpu.close()
+  const missingGpu=await browser.newPage({
+    viewport:{width:1440,height:1000},deviceScaleFactor:1,
+  })
+  missingGpu.on("pageerror",error=>errors.push(error.message))
+  missingGpu.on("console",m=>{
+    if(m.type()==="error"||/GPUValidationError/.test(m.text()))errors.push(m.text())
+  })
+  await missingGpu.addInitScript(()=>Object.defineProperty(navigator,"gpu",{value:undefined}))
+  await missingGpu.goto(url)
+  await missingGpu.waitForFunction(()=>document.getElementById("renderer").textContent!=="INITIALIZING")
+  assert.equal(await missingGpu.textContent("#renderer"),"UNAVAILABLE")
+  assert.equal(await missingGpu.locator(".workspace").getAttribute("data-ready"),"false")
+  const gpuError=missingGpu.locator('[role="alert"][data-webgpu-error]')
+  await gpuError.waitFor({state:"visible"})
+  assert.ok((await gpuError.textContent()).trim().length>0)
+  assert.equal(await missingGpu.locator("#flight").count(),0)
+  assert.equal(await missingGpu.locator(".instrument:visible").count(),0)
+  assert.equal(await missingGpu.locator("#profile:visible").count(),0)
+  assert.ok(await missingGpu.locator("#timeline").isDisabled())
+  await missingGpu.close()
 
   const mobileGpu=await open({mobile:true})
   const gpuStart=await shot(mobileGpu)
@@ -187,21 +201,12 @@ try{
   assert.notDeepEqual(await shot(mobileGpu),gpuStart,"mobile WebGPU zoom must redraw")
   await mobileGpu.close()
 
-  const mobile=await open({mobile:true,cpu:true,hosted:true,hash:"#basin"})
+  const mobile=await open({mobile:true,hosted:true,hash:"#basin"})
   assert.equal(await mobile.getByRole("link",{name:"Gallery"}).getAttribute("href"),"./index.html")
   assert.equal(await mobile.locator("#placedMesh").getAttribute("href"),"./viz-lang-Atlas.html#placement")
   assert.equal(await mobile.textContent("#flightTitle"),"Basin survey")
-  assert.ok(await mobile.locator("#flight").evaluate(canvas=>!!canvas.getContext("2d")))
-  const cpuStart=await shot(mobile)
-  assert.ok(cpuStart.length>3500,"Canvas 2D should show a mesh, not only a clear color")
-  assert.ok(await mobile.locator("#flight").evaluate(canvas=>{
-    const pixels=canvas.getContext("2d").getImageData(0,0,canvas.width,canvas.height).data
-    let painted=0
-    for(let i=0;i<pixels.length;i+=4){
-      if(pixels[i]!==220||pixels[i+1]!==229||pixels[i+2]!==220)painted++
-    }
-    return painted>100
-  }))
+  const mobileStart=await shot(mobile)
+  assert.ok(mobileStart.length>3500,"WebGPU should show a mesh, not only a clear color")
   const session=await mobile.context().newCDPSession(mobile)
   const box=await mobile.locator("#flight").boundingBox()
   const x=box.x+box.width/2,y=box.y+box.height/2
@@ -210,7 +215,7 @@ try{
   await pinch("touchStart",28)
   await pinch("touchMove",50)
   await pinch("touchEnd",0)
-  assert.notDeepEqual(await shot(mobile),cpuStart,"the Canvas 2D mesh must respond to a pinch")
+  assert.notDeepEqual(await shot(mobile),mobileStart,"the WebGPU mesh must respond to a pinch")
   const mobileProfile=mobile.locator("#profile")
   await mobileProfile.scrollIntoViewIfNeeded()
   const graph=await mobile.locator("#profileScrub").boundingBox()
@@ -241,5 +246,5 @@ try{
   await session.detach()
   await mobile.close()
   assert.deepEqual(errors,[])
-  console.log("Instruments WebGPU and Canvas 2D mesh, keyboard, pointer and touch controls passed")
+  console.log("Instruments WebGPU mesh, missing-WebGPU error, keyboard, pointer and touch controls passed")
 }finally{await browser.close()}

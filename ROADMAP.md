@@ -12,6 +12,7 @@ The primary test of the language is its own visualization library. A chart shoul
 | Syntax | Rust-style typed declarations and chart blocks, R-inspired pipes and table verbs. Type columns and name transformations. Every chart chooses what to do with missing data. |
 | Independence | Ship a standalone `viz`. Rust implements the bootstrap compiler. Keep Rust source generation, Cargo interop and existing crate APIs available to projects that choose them. |
 | Targets | Direct Wasm and WGSL today. Target direct ARM64 and x86-64 machine code through a common typed representation. Generated WGSL validated with Naga. Native wgpu is foundational. Browser code binds WebGPU directly through the compiled ABI. |
+| Renderer | Require WebGPU for live visualization. Missing devices, failed setup and device loss show a text warning. Keep source inspection, direct CPU execution and Wasm calculation available. No alternate renderer. |
 | Verification | Prefer proved transforms where the model supports them. Give runtime guards, finite laws, device conformance and measurements separate labels. Requirements have their own change operation. |
 | Interaction | The Coastal palette, readable labels, useful keyboard and touch controls, linked views, brushing, selection, time scrubbing and genuine 3D camera motion. Studio should discover controls from the compiler. |
 | Performance | Treat compilation, data movement, rendering and memory as design constraints. Make claims reproducible on a named workload and machine. Prioritize headless checks and warm redraws. |
@@ -90,7 +91,7 @@ The opt-in [source index](docs/source-index.md) maps between accepted projection
 
 [Row 101](viz/docs/stream-grid.md#replay-row-101) follows an ordinal into the orbit, projection and distribution with a four-byte update. Excluded rows disappear until the filter admits them again. Native image masks and browser inspection cover retained and excluded rows. [Browser pacing](docs/frame-pacing.md) coalesces pending event redraws on a busy device.
 
-[Projection density](docs/linked-density.md) consumes the retained selection for an optional 32 × 32 map. The shader uses checked bin, predicate and gain definitions. A brush updates only the selected plane, a camera redraw reuses both planes and a range change rebuilds them. Native CPU oracles check the 2,048 counters, including empty and same-length reselections. The [browser](viz/docs/linked-density.md) and [native CLI](docs/stream-review.md) expose an exact cell brush and an explicit 12-byte inspection. The Canvas source grid evaluates row membership using the checked CPU table.
+[Projection density](docs/linked-density.md) consumes the retained selection for an optional 32 × 32 map. The shader uses checked bin, predicate and gain definitions. A brush updates only the selected plane, a camera redraw reuses both planes and a range change rebuilds them. Native CPU oracles check the 2,048 counters, including empty and same-length reselections. The [browser](viz/docs/linked-density.md) and [native CLI](docs/stream-review.md) expose an exact cell brush and an explicit 12-byte inspection. The source grid shares GPU row membership with the linked charts.
 
 The [checked histogram chart](docs/histogram-chart.md) consumes raw counters on device. An authored scatter can change its expression without rebuilding the producer. Both hosts run packing, projection and a guard before drawing, refresh on selection changes and reuse the chart on camera motion. [Native tests](runtime/tests/histogram_chart.rs) and [browser tests](viz/tests/histogram-chart.mjs) cover direct and compacted inputs, guard suppression, independent revisions and explicit inspection.
 
@@ -98,7 +99,9 @@ The [checked histogram chart](docs/histogram-chart.md) consumes raw counters on 
 
 [Two chart slots](docs/linked-density.md#compare-two-lines) share a producer in native wgpu and browser WebGPU. Both work on direct and compacted projections. Tests cover wrong owners, rejected replacement, independent line selection, stale revisions, one suppressed chart, resource accounting and zero automatic reads. The gallery offers three replayable two-line comparisons.
 
-**Next acceptance test.** Carry a checked selection between a histogram chart and a density line on the same producer. Attribute the affected passes to each operation, exercise partial teardown and verify the combined result against independent counters before considering general graph fan-out.
+[Mixed comparison](docs/linked-density.md#compare-a-histogram-and-a-density-line) carries one selection through histogram and density consumers. Producer buffers survive independent selector movement and partial teardown. The native commands report each pass and resource owner. Browser tests observe the actual transfers.
+
+**Next acceptance test.** Replace a consumer with a different checked expression on the running graph. Preserve the producer, the brush and the other consumer. Verify stage-level work, reject stale plans without detaching the last valid chart and account for queue completion separately.
 
 ### 3. Make Studio a complete agent client
 
@@ -125,7 +128,9 @@ The separate [requirements workflow](docs/requirement-review.md) starts with a n
 
 [Fixed assertion differences](docs/requirement-review.md#transfer-a-private-draft-after-publication) use stable JSON Pointer paths and exact values. Studio reports the portable changes and directs agents to native review when a value is private. A changed guard still blocks transfer. Native and mobile tests cover edited and untouched fields, signed zero, missing checks, a changed viewport and a native-only assertion.
 
-**Next acceptance test.** Give agents a way to review a new data revision independently of a requirements change. Explain which pinned rows and category keys differ, keep the original draft intact and reject any attempt to transfer it across a changed dataset. Bound both the report size and the amount of private data included by default.
+[Pinned data review](docs/session.md#compare-pinned-inputs) compares input slot changes and distinct category additions or removals. The native agent session and Studio share a bounded implementation. A changed data identity always blocks transfer. The original draft remains private.
+
+**Next acceptance test.** Extend bounded revision review to typed Arrow inputs. Match the logical column schema and distinguish value, missingness and row-count changes across different record batch boundaries. Preserve exact integers, signed zero and privacy.
 
 ### 4. Expand the scene library without losing portability
 
@@ -144,7 +149,7 @@ A checked [contour overlay](viz/docs/volume.md#trace-a-scalar-level) shares the 
 
 [Offline gallery queries](docs/gallery-query.md) discover replayable contour requests, named planes and levels. The native contour command checks the grid and request identities and runs without a browser or GPU. [Atlas matching](viz/docs/atlas-match.md) exposes radius, ties, frame and distance policy on synthetic observations around the date line.
 
-The [plume and shelf](viz/docs/volume.md#explore-a-level-surface) now support lit, reusable surfaces, slice contours at the same level, guarded frame replay and a common Studio profile link. A CPU fallback keeps slice inspection available. The [volume benchmark](docs/volume-benchmark.md) accounts for each extra device allocation.
+The [plume and shelf](viz/docs/volume.md#explore-a-level-surface) now support lit, reusable surfaces, slice contours at the same level, guarded frame replay and a common Studio profile link. A checked slice accompanies the live WebGPU plot. The [volume benchmark](docs/volume-benchmark.md) accounts for each extra device allocation.
 
 [Two ridge transects](docs/ridge-profile.md) cross at one exact, original Arrow source cell. Stream Lab and Studio carry its ordinal, local ENU frame and input identity through the journey. Both can resolve the source on CPU. Edited, mismatched or private data cannot reuse the public link.
 
@@ -152,7 +157,9 @@ The [plume and shelf](viz/docs/volume.md#explore-a-level-surface) now support li
 
 The ridge measurement now carries the original footprint and interval through Studio and back, with explicit retained and excluded ticks. The signal study handles gaps and relates both source records at a selected delay.
 
-**Next acceptance test.** Make a second scene accept a guarded interval across axes, retain both endpoints and cover changed data, missing observations, reversed selection and return navigation with keyboard and touch.
+The [volume measurement](viz/docs/volume.md#measure-an-interval) keeps both voxel endpoints when the inspection axis changes. Studio and Volume check the original grid identity, axis, bounds and fixed coordinates before replay. The grid format requires finite samples. Absent endpoints and reversed intervals are rejected.
+
+**Next acceptance test.** Carry an interval through a study with genuine missing values. Establish how gaps affect distance, duration and summaries. Verify both directions of navigation and preserve the original source positions across changes in the display budget.
 
 ### 5. Scale verified collaboration and measure speed honestly
 

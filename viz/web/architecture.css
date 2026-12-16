@@ -25,7 +25,11 @@
 .arch-top h2{font-size:clamp(24px,2.15vw,34px);letter-spacing:-.035em}
 .arch-top span{color:var(--muted);line-height:1.6}
 #architecturePlot{margin:16px 0 12px;position:relative;min-height:320px;flex:1;display:flex;align-items:center;background-image:radial-gradient(#d9dfdc 0.7px,transparent 0.8px);background-size:16px 16px}
-#architecturePlot svg{display:block;width:100%;overflow:visible}
+.arch-layers{position:relative;flex:none}
+.arch-layers canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#architecturePlot svg{position:relative;display:block;width:100%;overflow:visible}
+#architecturePlot .arch-matrix-base{fill:transparent}
+#architecturePlot [data-highlight=false]:not(:hover,:focus-visible) :is(.arch-line,.arch-ribbon){opacity:0}
 #architecturePlot svg [role=button]{cursor:pointer;outline:none}
 #architecturePlot svg [role=button]:is(:focus-visible,:hover) .arch-box{stroke:#de4500;stroke-width:3px}
 #architecturePlot svg [role=button]:is(:focus-visible,:hover) .arch-line{stroke:#de4500;opacity:1}

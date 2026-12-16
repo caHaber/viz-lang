@@ -100,7 +100,7 @@ try{
       values=input(options.rows)
       model=await runtime.prepare(source(options.rows,2,true),name,values)
       runtime.selectionEase("smoothstep",.25)
-      view=await createView(root,measured,{renderer:"canvas",onChange(){counts.baseDraws++},
+      view=await createView(root,measured,{onChange(){counts.baseDraws++},
         onSelect(){counts.selectionChanges++},onError(error){throw error}})
       const layer=root.querySelector("canvas[tabindex]").getContext("2d")
       const clearRect=layer.clearRect.bind(layer)

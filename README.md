@@ -14,6 +14,8 @@ The [braided field](https://cahaber.github.io/viz-lang/viz-lang-Studio.html#brai
 
 The [compiler roadmap](ROADMAP.md#6-direct-compilation-and-compiler-independence) keeps Rust and Cargo integration optional for authors. It targets a standalone edit and run cycle, direct native code on ARM64 and x86-64, and a compiler written progressively in viz-lang.
 
+**Browser requirement**  Live plots require WebGPU. Open the gallery over HTTPS or localhost in a browser with WebGPU enabled. The page displays a warning if it cannot use a device. You can still check programs, inspect plans and run portable CPU computations without a GPU.
+
 ## Try it locally
 
 Open [Architecture and goals](http://127.0.0.1:4173/architecture) to follow the compiler and review cycle, inspect a Sankey of selected rows or examine a dependency matrix. Each [diagram](docs/diagrams.md) includes editable .viz source and data, keyboard navigation and SVG export.
@@ -32,7 +34,7 @@ From [localhost:4173/examples](http://127.0.0.1:4173/examples), try these connec
 - [Compare two density lines](https://cahaber.github.io/viz-lang/viz-lang-Stream.html?density=14,10&line=row&compareLine=column,14) in Stream with WebGPU. Pin one line, move the other and read the selected count for a single cell. The charts share one density grid.
 - [Play the coastal flight log](https://cahaber.github.io/viz-lang/viz-lang-Motion.html). Pin a sample and follow it through two charts, Studio and the instruments. [Write selection, callouts and animation](docs/interactions.md) in the chart itself.
 - [Compare a density row](https://cahaber.github.io/viz-lang/viz-lang-Stream.html?density=14,10&line=row). Drag the line across the map, switch to a column or read one exact selected share. The second plot reuses the resident counts.
-- Open [selected fractions](http://127.0.0.1:4173/stream?fraction=8). A [second checked chart](docs/histogram-chart.md) consumes the linked histogram on the GPU. Compare the [fixed Canvas reference](http://127.0.0.1:4173/studio#std_brush_fraction) and cross the [ridge profiles](docs/ridge-profile.md) at the same source ordinal.
+- Open [selected fractions](http://127.0.0.1:4173/stream?fraction=8). A [second checked chart](docs/histogram-chart.md) consumes the linked histogram on the GPU. Use [both a histogram and a density line](http://127.0.0.1:4173/stream?density=14,10&line=histogram&compareLine=column,14) to inspect one selection. Compare the [fixed ridge reference](http://127.0.0.1:4173/studio#std_brush_fraction) and cross the [ridge profiles](docs/ridge-profile.md) at the same source ordinal.
 - Turn a [thermal plume](viz/docs/volume.md), trace a scalar level through a slice, then inspect the same sample in [Studio](docs/study-profiles.md).
 - Open the [shelf isotherm](http://127.0.0.1:4173/volume#strata-surface), clip its lit surface at a sample centre, and [replay the checked frame](docs/volume-surface.md) on native wgpu.
 - Adjust the radius of a [geographic match](viz/docs/atlas-match.md) across the date line. Check ties and out-of-range observations.

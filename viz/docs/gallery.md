@@ -1,6 +1,6 @@
 # Inspect a gallery example
 
-Every preview opens the live example. The **Details** button next to a preview opens its provenance, the original checked definitions where available, typed parameters, editable field fingerprints and a native command. Use **Related examples** to move through connected studies without closing the panel. Standard library links open the named definition in the gallery’s compiler-backed library.
+Every preview opens the live example. Browser plots and scenes require WebGPU. If the device is unavailable, the viewer shows error text in the plot area. Gallery thumbnails are captured figures, and the inspector’s source, input and native command downloads remain available without WebGPU. The **Details** button next to a preview opens its provenance, the original checked definitions where available, typed parameters, editable field fingerprints and a native command. Use **Related examples** to move through connected studies without closing the panel. Standard library links open the named definition in the gallery’s compiler-backed library.
 
 The inspector loads its module and generated catalogue on demand. Search and filtering work without either file. An inspector link uses `?example=ID`, and search filters remain in the address when it opens. Close the panel to return to the same filtered gallery.
 
@@ -21,7 +21,7 @@ Choose **Diagrams** to see the [architecture and goals](https://cahaber.github.i
 
 ## Find a study by its controls
 
-Use **What can I do?** to find examples with brushing, camera motion, timeline controls, slices, local input, [geographic matching](atlas-match.md), [fixture review](studio-edits.md) or [tracing one source row](stream-grid.md). Choose **Compare two density lines** for the three GPU examples with two independently movable charts. Choose **Patterns and form** for studies such as braided filaments, wave interference, and sunflower phyllotaxis. A card lists the featured controls beneath its preview. Combine an interaction with a topic or text search. The address carries the active filters as `action`, `topic`, and `q`, so you can share the results or return after opening an example.
+Use **What can I do?** to find examples with brushing, camera motion, timeline controls, slices, local input, [geographic matching](atlas-match.md), [fixture review](studio-edits.md) or [tracing one source row](stream-grid.md). Choose **Compare two density lines** for the three GPU examples with two independently movable charts. Choose **Patterns and form** for studies such as braided filaments, wave interference, and sunflower phyllotaxis. A card lists the featured controls beneath its preview. Combine an interaction with a topic or text search. The address carries the active filters as `action`, `topic`, and `q`, so you can share the results or return after opening an example. **Compare a histogram and a density line** uses `action=compare-histogram` to open the histogram and a projection line from the same resident source.
 
 Press `/` to focus search, Enter in search to focus the first match, or Escape there to clear the filters. When filters are active, **Show results** jumps to the first match. Browser Back restores the previous filter choice or returns from an opened study. Following a collection section link clears the filters for that visit and keeps the previous filtered page in history.
 
@@ -31,7 +31,7 @@ Filtering uses the gallery’s existing card markup. The compiler and downloadab
 
 **Related studies** opens the neighbouring examples in Studio and the specialist viewers. Within one application, opening a related study focuses its heading. Back restores the previous route and keeps the current session’s drafts. A different application opens in a separate tab. On hosted pages, the Gallery link preserves search, topic, and interaction filters from the originating gallery visit. The menu is embedded in each standalone document. Keep the other public HTML files beside it to follow cross-application links offline.
 
-Use `?action=density-line` to compare a row or column of selected shares on a live WebGPU projection. The two sliders distinguish movement of the line from movement of a cursor along it. [Signal delay](signal.md) is a standalone Wasm and Canvas study that follows pairs in synthetic traces with gaps.
+Use `?action=density-line` to compare a row or column of selected shares on a live WebGPU projection. The two sliders distinguish movement of the line from movement of a cursor along it. [Signal delay](signal.md) uses checked Wasm computation and WebGPU plots in a standalone study that follows pairs in synthetic traces with gaps.
 
 Filter by `?action=fraction` to compare the [selected fraction](histogram-chart.md) on the streamed ridge, braided field and spiral. The [two ridge transects](../../docs/ridge-profile.md) connect Studio to the source grid by input ordinal.
 
@@ -52,11 +52,13 @@ viz gallery downloaded-example.json
 
 The default index query lists compact example metadata and reports whether the checker fingerprint matches. Selecting an ID or passing one downloaded inspector record requires the matching checker. It rechecks each included .viz closure and compares its definition ID, typed parameters, field fingerprints and chart metadata, including mark, missing policy, declared units and dependency groups. An asset-only example reports that it has no embedded program to check.
 
+A proof applies to its stated conditions in the checked program. An execution receipt records the workload that ran and the transfers it observed. The gallery catalogue checks identities and gives replay inputs. The browser still requires WebGPU to produce the live pixels.
+
 The `--assets` flag checks the length and SHA-256 of the published files named in a selected example. Put the original `gallery-data` directory alongside the JSON. The check accepts flat local paths of the published form `./gallery-data/NAME.EXT` and refuses symbolic links. The reply distinguishes checked source, asset byte checks and display metadata. Commands, destinations and provenance descriptions remain text. The query performs no chart render, GPU dispatch or network access.
 
 ### Replay the volume surfaces
 
-Choose **Extract a level surface** in the gallery's interaction filter to find **Plume isosurface** and **Shelf isotherm**. Each route opens its own checked level and camera. WebGPU renders the surface mesh, and the Canvas fallback traces the same level on the selected slice. **Related studies** connects both to their original volume cards, where you can download the separate contour requests.
+Choose **Extract a level surface** in the gallery's interaction filter to find **Plume isosurface** and **Shelf isotherm**. Each route opens its own checked level and camera. WebGPU renders the surface mesh. The checked slice panel can show a CPU-computed contour at the same level alongside it. **Related studies** connects both to their original volume cards, where you can download the separate contour requests.
 
 Open the surface card's **Details** to download its native frame request. The shelf request also needs the public `strata.json` grid from the same card. The plume command uses the embedded checked field.
 
@@ -101,4 +103,4 @@ Filter the gallery by **Explore density**. Open **Braided field**, **Spiral arms
 
 Each study’s **Details** lists the matching native stream command and a direct link that only stores the column and row. Dense studies offer their generated Arrow file at several sizes. Use the displayed row count when reproducing the command. The [browser guide](linked-density.md) explains the colour scale, boundary rules and retained storage.
 
-Use **Follow a point** to find studies that carry a specimen, sample, record or time to another view. **Trace a row** opens the source-ordinal study. Its Canvas reference can locate the original survey point and indicate whether it passes the current filters without a device index.
+Use **Follow a point** to find studies that carry a specimen, sample, record or time to another view. **Trace a row** opens the source-ordinal study. The source grid tracks a projected ordinal through the current compaction. Explicit inspection reports whether it has a retained slot.

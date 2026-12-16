@@ -110,7 +110,8 @@ assert.equal(motionListener,null)
 assert.equal(callbacks.size,0)
 console.log("Reference interaction overlay lifecycle, exact hits, pointer cancellation and reduced motion passed")
 
-// Wire the real createView against a minimal DOM, Canvas and frame clock.
+// Wire createView against a minimal DOM and a recording WebGPU command queue.
+// Real pixels, device failure and browser input have separate browser tests.
 // Count layout/base draws separately from the overlay before stepping time.
 const {createView}=await import("../web/view.js")
 let resize
@@ -119,7 +120,8 @@ const makeNode=()=>{
   return {
     attrs,style:{},width:420,height:240,clientWidth:420,clientHeight:240,
     offsetWidth:100,offsetHeight:50,
-    getContext:()=>pen,
+    getContext:type=>type==="webgpu"?context:pen,
+    after(){},remove(){},
     cloneNode:()=>makeNode(),
     replaceChildren(...children){this.children=children},
     setAttribute(key,value){attrs.set(key,value)},
@@ -133,13 +135,29 @@ globalThis.window={devicePixelRatio:1}
 globalThis.document={createElement:makeNode}
 globalThis.getComputedStyle=()=>({position:"static"})
 globalThis.ResizeObserver=class{constructor(callback){resize=callback}observe(){}disconnect(){}}
+let submissions=0
+const noop=()=>{}
+const resource={destroy:noop,createView:noop}
+const context={configure:noop,unconfigure:noop,getCurrentTexture:()=>resource}
+Object.defineProperty(globalThis,"navigator",{configurable:true,value:{gpu:{getPreferredCanvasFormat:()=>"rgba8unorm"}}})
+globalThis.GPUShaderStage={VERTEX:1}
+globalThis.GPUBufferUsage={UNIFORM:1,COPY_DST:2}
+globalThis.GPUTextureUsage={RENDER_ATTACHMENT:1}
+const device={
+  createBuffer:()=>resource,createTexture:()=>resource,
+  createShaderModule:noop,createBindGroupLayout:noop,createBindGroup:noop,createPipelineLayout:noop,
+  createRenderPipeline:noop,pushErrorScope:noop,popErrorScope:noop,lost:new Promise(()=>{}),
+  queue:{writeBuffer:noop,submit(){submissions++}},
+  createCommandEncoder:()=>({beginRenderPass:()=>({setBindGroup:noop,end:noop}),finish:noop}),
+}
 const host=makeNode()
 let layouts=0,draws=0
 const picks=[],pins=[]
 const view=await createView(host,{
+  device:async()=>device,
   layout(){layouts++;return {...scene,labels:[],lines:new Float32Array(),triangles:new Float32Array(),dots:new Float32Array()}},
   selectionEase(easing,t){assert.equal(easing,"smoothstep");return t},
-},{renderer:"canvas",onPick:h=>picks.push(h?.index),onSelect:h=>pins.push(h?.index),onChange:()=>draws++})
+},{onPick:h=>picks.push(h?.index),onSelect:h=>pins.push(h?.index),onChange:()=>draws++})
 const model={...chart,title:"Test data",axes:["x","y"],series:[{name:"a"},{name:"b"}]}
 view.update(model)
 const [,overlay,,,accessibility]=host.children
@@ -159,6 +177,7 @@ assert.equal(typeof view.selection,"function","linked inspection API is unchange
 step(performance.now()+180)
 assert.equal(layouts,1)
 assert.equal(draws,1,"selection repaint leaves base geometry and presentation alone")
+assert.equal(submissions,1,"selection never resubmits the base mesh")
 resize()
 assert.equal(view.selectedMark.index,5)
 assert.equal(view.selectionAnimating,false)

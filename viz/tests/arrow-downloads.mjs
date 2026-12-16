@@ -150,7 +150,7 @@ try{
   }
 
   const dense=await open("surface")
-  await dense.locator("#plot[data-availability=preview]").waitFor()
+  await dense.locator("#plot [data-webgpu-error]").waitFor()
   assert.ok(await dense.locator("#saveArrow").isHidden())
   assert.equal(await dense.evaluate(()=>generatedTables.length),0)
   await dense.locator("#sourceTab").press("ArrowRight")
@@ -166,7 +166,7 @@ try{
   assert.deepEqual(JSON.parse(metadata.metadata["viz.recipe"]),shape.recipe)
   assert.match(metadata.metadata["viz.definition"],/^[a-f0-9]{64}$/)
   assert.equal(await dense.locator("#png").isDisabled(),true)
-  assert.equal(await dense.locator("#compute").isDisabled(),true)
+  assert.equal(await dense.locator("#compute").isEnabled(),true)
   assert.deepEqual(JSON.parse(await recipe(dense)),shape)
   assert.deepEqual(await dense.evaluate(()=>generatedTables),[shape.rows*shape.columns.length])
   all.surface={rows:metadata.rows,batches:metadata.batches,bytes:packed.length,sha256:digest(packed)}

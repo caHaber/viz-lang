@@ -18,13 +18,13 @@
 #volumeStage canvas{display:block;width:100%;height:100%;touch-action:none}
 #volumeCanvas{cursor:grab}
 #volumeCanvas:active{cursor:grabbing}
-#volumeStage #volumeFallback,#volumeSliceCanvas{cursor:crosshair;touch-action:manipulation}
+#volumeSliceCanvas{cursor:crosshair;touch-action:manipulation}
 #volumeBackend{position:absolute;top:10px;left:11px;background:#122038;border:1px solid #42536b;padding:6px 8px;font:11px var(--mono)}
 .volume-up{position:absolute;bottom:12px;left:12px;color:#b2c8df;font:12px var(--mono);pointer-events:none}
 #volumeCamera{display:flex;gap:4px;position:absolute;bottom:10px;right:10px}
 #volumeCamera button{min-width:36px;min-height:36px;background:#122038;border:1px solid #42536b;color:#eef5fc;font-size:18px}
 #volumeCamera button:hover{background:#345472}
-#volumeCameraHelp,#volumeSliceHelp{margin:6px 0 9px;font-size:12px;color:var(--muted)}
+#volumeCameraHelp{margin:6px 0 9px;font-size:12px;color:var(--muted)}
 .volume-inspector{grid-area:inspector;border:1px solid var(--grid);padding:12px;min-width:0}
 .volume-inspector fieldset{margin:0;padding:0;border:0;min-width:0}
 .volume-inspector legend,.volume-inspector h2{font:500 21px var(--serif);margin-bottom:9px}
@@ -48,7 +48,8 @@
 .volume-metadata{font-size:13px;margin-top:14px;border-top:1px solid var(--grid);padding-top:9px}
 .volume-metadata dl{display:grid;grid-template-columns:auto 1fr;gap:5px 9px;margin:8px 0 0}
 .volume-metadata dd{font-size:11px;margin:0}
-#volumeApp[data-fallback=true] .volume-up{display:none}
+#volumeStage[data-backend=pending] .volume-up{display:none}
+#volumeApp :is(canvas,#volumeCamera,.volume-clip)[hidden]{display:none}
 @media(max-width:760px){
   .volume-workbench,.volume-intro{grid-template-columns:minmax(0,1fr)}
   .volume-workbench{grid-template-areas:"plot" "inspector" "diagnostics";grid-template-rows:auto;gap:10px}
@@ -57,7 +58,7 @@
   .volume-stats{gap:6px 11px}
 }
 
-#volumeApp[data-needs-file="true"] :is(#volumeStage,#volumeCameraHelp,#volumeSliceHelp,.volume-stats,.volume-inspector){display:none}
+#volumeApp[data-needs-file="true"] :is(#volumeStage,#volumeCameraHelp,.volume-stats,.volume-inspector){display:none}
 #volumeApp[data-needs-file="true"] .volume-workbench{display:block}
 
 #volumeExport,#volumeNative,#volumeShare{margin-top:8px;min-height:40px;padding:8px 11px;border:1px solid var(--grid);color:var(--primary);font-size:13px}
@@ -99,3 +100,9 @@
 #volumeInspectSurface{border:1px solid var(--grid)}
 #volumeApp[data-needs-file=true] #volumeStyleBar{display:none}
 @media(max-width:620px){.volume-styles button,#volumeInspectSurface,#volumeNative,#volumeShare,#volumeExport{min-height:44px}#volumeLevel{font-size:12px}}
+
+#volumeInterval{margin-block:12px;font-size:13px;line-height:1.45}
+#volumeIntervalCaption{margin-block:0 6px}
+.volume-interval-actions{display:flex;gap:6px;flex-wrap:wrap}
+.volume-interval-actions button,#volumeStudioProfile{min-height:44px}
+#volumeStudioProfile:not([hidden]){display:inline-flex;align-items:center}

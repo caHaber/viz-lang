@@ -76,7 +76,6 @@ second.destroy()
 const browser=await launchChrome()
 try{
   const page=await browser.newPage({viewport:{width:1280,height:880}})
-  await page.addInitScript(()=>Object.defineProperty(navigator,"gpu",{value:undefined}))
   const errors=[]
   page.on("pageerror",e=>errors.push(e.message))
   const bundle=new URL(process.env.VIZ_TABLE_LAYOUT_URL||"target/viz/viz-lang-Studio.html",root)

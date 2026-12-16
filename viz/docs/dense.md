@@ -24,7 +24,7 @@ no GPU kernel is available yet.
 
 ## Explicit Arrow export
 
-In Studio, open **Data** on a generated example. **Save file** saves its JSON recipe. **Save Arrow** saves every original input row before filtering, projection, sampling or uncertainty layout. This export works on a Canvas-only browser. Edited chart source removes the stock definition fingerprint from the export. Local Arrow inputs keep their original bytes.
+In Studio, open **Data** on a generated example. **Save file** saves its JSON recipe. **Save Arrow** saves every original input row before filtering, projection, sampling or uncertainty layout. Wasm generates the file without a WebGPU device. The live chart requires WebGPU. Edited chart source removes the stock definition fingerprint from the export. Local Arrow inputs keep their original bytes.
 
 ```js
 const table = runtime.table(["time", "signal"], new Float32Array([0, 1.25, 1, -0.5]))

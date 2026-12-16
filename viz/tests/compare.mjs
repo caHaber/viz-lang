@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import {readFileSync} from "node:fs"
 import {resolve} from "node:path"
-import {launchChrome} from "./chrome.mjs"
+import {launchChrome,webGpuAdapter} from "./chrome.mjs"
 
 const url=process.env.VIZ_COMPARE_URL||new URL("../../target/viz/viz-lang-Studio.html",import.meta.url).href
 const iris=JSON.parse(readFileSync(new URL("../examples/iris.json",import.meta.url),"utf8"))
@@ -35,8 +35,9 @@ async function open({mobile=false,hash=""}={}){
   page.on("console",message=>{
     if(message.type()==="error"||/GPUValidationError/.test(message.text()))errors.push(message.text())
   })
-  if(mobile)await page.addInitScript(()=>Object.defineProperty(navigator,"gpu",{value:undefined}))
   await page.goto(url+hash)
+  const adapter=await webGpuAdapter(page)
+  assert.ok(adapter&&(!adapter.software||process.env.VIZ_ALLOW_SOFTWARE_GPU==="1"))
   await page.waitForFunction(()=>document.getElementById("statusText")?.textContent.startsWith("Checked "))
   if(!hash){
     if(mobile)await page.selectOption("#mobileMenu","compare")
@@ -192,7 +193,7 @@ try{
   await page.close()
 
   const mobile=await open({mobile:true,hash:"#compare"})
-  assert.match(await mobile.textContent("#compareLeftRenderer"),/Canvas 2D/)
+  assert.match(await mobile.textContent("#compareLeftRenderer"),/WebGPU/)
   assert.ok(await mobile.locator("#compareDialog").evaluate(el=>el.scrollWidth<=el.clientWidth))
   const mobileLeft=plot(mobile,"Left"),mobileRight=plot(mobile,"Right")
   assert.ok((await mobileRight.boundingBox()).y>(await mobileLeft.boundingBox()).y)
@@ -237,6 +238,21 @@ try{
   await mobile.click("#compareClose")
   assert.equal(await mobile.locator("#compareDialog").isVisible(),false)
   await mobile.close()
+  const unavailable=await browser.newPage()
+  unavailable.on("pageerror",error=>errors.push(error.message))
+  await unavailable.addInitScript(()=>Object.defineProperty(navigator,"gpu",{value:undefined}))
+  await unavailable.goto(url+"#compare")
+  await unavailable.locator("#compareDialog[open]").waitFor()
+  for(const side of ["Left","Right"]){
+    const pane=unavailable.locator("#compare"+side+"Plot")
+    await pane.getByRole("alert").waitFor()
+    assert.match(await pane.textContent(),/WebGPU/i)
+    assert.equal(await pane.locator("canvas,svg,img").count(),0)
+  }
+  await unavailable.waitForFunction(()=>document.querySelector("#compareCounts").textContent.includes("150 matched keys"))
+  assert.ok(await unavailable.locator("#compareBrush").isDisabled())
+  await unavailable.locator("#compareClose").click()
+  await unavailable.close()
   assert.deepEqual(errors,[])
   console.log("Studio comparison checked keys, units, categories, pointer, keyboard, touch and export passed")
 }finally{await browser.close()}

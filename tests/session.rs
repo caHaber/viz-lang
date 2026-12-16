@@ -358,3 +358,30 @@ fn checked_numeric_instructions_keep_their_definition_and_first_guard() {
     assert_eq!(s.ok(q), plan);
     s.finish();
 }
+
+#[test]
+fn data_revision_is_independent_of_programs_and_values_stay_private() {
+    let mut session = Session::spawn();
+    let before = json!([
+        "viz-lang-data-1",
+        [[9007199254740993_i64, -0.0]],
+        ["private before"]
+    ]);
+    let after = json!([
+        "viz-lang-data-1",
+        [[9007199254740992_i64, 0.0]],
+        ["private after"]
+    ]);
+    let pin =
+        |input: &Value| json!({"json":input.to_string(),"data_id":viz_lang_compiler::hash(input)});
+    let mut request = json!({"op":"review_data","before":pin(&before),"after":pin(&after)});
+    let result = session.ok(request.clone());
+    assert_eq!(result["rows"]["changed"], json!({"count":1,"sample":[0]}));
+    assert_eq!(result["categories"]["keysAdded"]["count"], 1);
+    assert_eq!(result["categories"]["keysRemoved"]["count"], 1);
+    assert!(!result.to_string().contains("private"));
+    assert!(!result.to_string().contains("900719925474099"));
+    request["after"]["data_id"] = request["before"]["data_id"].clone();
+    assert_eq!(session.err(request), "E_SNAPSHOT_DATA");
+    session.finish();
+}

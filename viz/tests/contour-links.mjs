@@ -86,14 +86,13 @@ const controlledVolume=volumeHTML.replace(shimTarget,shimTarget+`
     }
   })
 `)
-const useGpu=process.env.VIZ_CONTOUR_GPU==="1"
 const receipt=page=>page.evaluate(()=>vizVolume.receipt())
 const settings=async(page,id)=>{
   const link=await page.locator(id).evaluate(node=>node.href)
   return JSON.parse(new URL(link).searchParams.get("view"))
 }
-async function ready(page,kind){
-  await page.locator(`#volumeStage[data-backend="${kind}"][data-ready="true"]`).waitFor()
+async function ready(page){
+  await page.locator('#volumeStage[data-backend="webgpu"][data-ready="true"]').waitFor()
 }
 async function contour(page,level,state="ready"){
   await page.locator(`#volumeContourStatus[data-state="${state}"]`).waitFor()
@@ -158,11 +157,10 @@ async function level(page,value){
   await input.fill(String(value))
   await input.press("Enter")
 }
-async function open(mobile=false,disableGpu=true){
+async function open(mobile=false){
   const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1366,height:900},
     hasTouch:mobile,isMobile:mobile})
   page.on("pageerror",error=>errors.push(error.message))
-  if(disableGpu)await page.addInitScript(()=>Object.defineProperty(navigator,"gpu",{value:undefined}))
   await page.route(hosted+"viz-lang-*.html*",handler=>{
     const pathname=new URL(handler.request().url()).pathname
     const body=pathname.endsWith("Studio.html")?readFileSync(studioPage):controlledVolume
@@ -172,24 +170,21 @@ async function open(mobile=false,disableGpu=true){
   return page
 }
 try{
-  const desktop=await open(false,!useGpu)
-  const kind=useGpu?"webgpu":"canvas"
+  const desktop=await open()
   await desktop.goto(hosted+"viz-lang-Volume.html#strata")
-  await ready(desktop,kind)
-  if(useGpu){
-    const adapter=await webGpuAdapter(desktop)
-    assert.ok(adapter&&(!adapter.software||process.env.VIZ_ALLOW_SOFTWARE_GPU==="1"))
-    console.log("Contour test adapter",adapter)
-  }
+  await ready(desktop)
+  const adapter=await webGpuAdapter(desktop)
+  assert.ok(adapter&&(!adapter.software||process.env.VIZ_ALLOW_SOFTWARE_GPU==="1"))
+  console.log("Contour test adapter",adapter)
   let report=await receipt(desktop)
   assert.equal(report.observed.contours.enabled,false)
   assert.equal(report.observed.contours.requests,0)
-  const canvas=desktop.locator(useGpu?"#volumeSliceCanvas":"#volumeFallback")
+  const canvas=desktop.locator("#volumeSliceCanvas")
   await canvas.press("ArrowRight")
   await canvas.press("ArrowUp")
   const picked=(await receipt(desktop)).request.inspect
   await desktop.selectOption("#volumeAxis","0")
-  await ready(desktop,kind)
+  await ready(desktop)
   assert.deepEqual((await receipt(desktop)).request.inspect,picked,"axis changes keep the exact three-dimensional voxel")
   const beforeOverlay=await receipt(desktop)
   await desktop.locator("#volumeContour").press("Space")
@@ -223,7 +218,7 @@ try{
   assert.equal(after.observed.webgpu.session?.submits,submitted)
   assert.equal(after.observed.webgpu.session?.texture_writes,writes)
   await desktop.locator("#volumeOpacity").press("ArrowLeft")
-  await ready(desktop,kind)
+  await ready(desktop)
   after=await receipt(desktop)
   assert.equal(after.observed.contours.requests,initial.requests)
   assert.equal(after.observed.automatic_readback_bytes,0)
@@ -271,7 +266,7 @@ try{
   await desktop.waitForFunction(()=>document.querySelector("#statusText")?.textContent.startsWith("Checked shelf_profile"))
   assert.equal((await settings(desktop,"#toVolume")).contour,midpoint)
   await desktop.locator("#toVolume").press("Enter")
-  await ready(desktop,kind)
+  await ready(desktop)
   await contour(desktop,midpoint)
   assert.deepEqual((await receipt(desktop)).request.inspect,saved.voxel)
   await desktop.locator("#volumeContour").press("Space")
@@ -280,14 +275,14 @@ try{
   const corrupt=new URL(replay)
   corrupt.searchParams.set("view",JSON.stringify({...saved,contour:1e25}))
   await desktop.goto(corrupt.href)
-  await ready(desktop,kind)
+  await ready(desktop)
   assert.equal(await desktop.locator("#volumeContour").isChecked(),false)
   assert.match(await desktop.locator("#volumeStatus").textContent(),/invalid/)
   await desktop.close()
 
   const phone=await open(true)
   await phone.goto(hosted+"viz-lang-Volume.html")
-  await ready(phone,"canvas")
+  await ready(phone)
   const controls=await phone.locator("#volumeControls").boundingBox()
   const diagnostics=await phone.locator(".volume-stats").boundingBox()
   assert.ok(controls.y<diagnostics.y,"mobile slice controls must precede the diagnostic counters")
@@ -300,7 +295,7 @@ try{
     name:"linear-volume.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(local)),
   })
   await phone.waitForFunction(()=>document.querySelector("#volumeApp")&&document.querySelector("#volumeDataset").value==="local")
-  await ready(phone,"canvas")
+  await ready(phone)
   await phone.locator("#volumeContour").tap()
   await level(phone,6.5)
   const localResult=await contour(phone,6.5)
@@ -326,13 +321,13 @@ try{
   assert.equal(await phone.locator("#volumeStudioProfile").getAttribute("href"),null)
   assert.equal(new URL(phone.url()).search,"")
   assert.ok(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
-  const lit=await phone.locator("#volumeFallback").evaluate(canvas=>{
+  const lit=await phone.locator("#volumeSliceCanvas").evaluate(canvas=>{
     const pixels=canvas.getContext("2d").getImageData(0,0,canvas.width,canvas.height).data
     for(let i=0;i<pixels.length;i+=4)if(pixels[i]===145&&pixels[i+1]===255&&pixels[i+2]===226)return true
     return false
   })
   assert.ok(lit,"the checked local contour was painted into the CPU slice")
-  const slice=phone.locator("#volumeFallback")
+  const slice=phone.locator("#volumeSliceCanvas")
   await slice.scrollIntoViewIfNeeded()
   const touch=await slice.evaluate(canvas=>{
     const {left,top,width,height}=canvas.getBoundingClientRect()

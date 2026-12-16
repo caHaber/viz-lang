@@ -31,7 +31,6 @@ async function checkBrowser(width){
   const mobile=width<500
   const page=await browser.newPage({viewport:{width,height:850},hasTouch:mobile,isMobile:mobile})
   record(page)
-  await page.addInitScript(()=>Object.defineProperty(navigator,"gpu",{value:undefined}))
   const address=new URL(pageAddress)
   address.searchParams.set("t",String(9/33))
   await page.goto(address.href)
@@ -142,7 +141,6 @@ async function checkExport(){
   const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,acceptDownloads:true})
   record(page)
   const requests=[]
-  await page.addInitScript(()=>Object.defineProperty(navigator,"gpu",{value:undefined}))
   page.on("request",r=>{if(/^https?:/.test(r.url()))requests.push(r.url())})
   await page.goto(pathToFileURL(exported).href)
   await page.waitForFunction(()=>!document.getElementById("save").disabled||document.getElementById("plot-error").textContent)

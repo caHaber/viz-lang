@@ -53,7 +53,7 @@ Use the [flight log host](../viz/web/motion.js) and its [two chart declarations]
 
 ```js
 const view = await createView(container, runtime, {
-  renderer: "canvas",
+  renderer: "webgpu",
   onSelect(mark) {
     if (mark) console.log(mark.series, mark.index, mark.value)
   },

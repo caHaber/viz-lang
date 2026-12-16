@@ -5,7 +5,17 @@ const decode64=decodeBase64Bytes
 const packet=JSON.parse(new TextDecoder().decode(decode64("/*PAYLOAD*/")))
 const {source,name,rows,categories,kernel,receipt}=packet
 const arrow=packet.ipc&&decode64(packet.ipc)
+let disconnected=false
 const showError=e=>{
+  if(e.code==="E_WEBGPU"){
+    disconnected=true
+    $out("save").disabled=true
+    $out("camera").hidden=true
+    $out("compare").hidden=true
+    $out("feedback").textContent=""
+    delete $out("renderer").dataset.renderer
+    $out("renderer").textContent="WebGPU unavailable"
+  }
   $out("plot-error").textContent=[e.code,e.message].filter(Boolean).join(" · ")
 }
 async function showExport(){
@@ -13,12 +23,16 @@ async function showExport(){
   const runtime=await createRuntime(bytes,{receipts:receipt?[receipt]:[],
     modules:packet.gpu_module?[{id:packet.abi.kernel,bytes:decode64(packet.gpu_module)}]:[]})
   let chart
-  const view=await createView($out("stage"),runtime,{colors,onError:showError,onFallback:next=>{chart=next}})
+  $out("source").textContent=source
+  $out("checks").textContent=JSON.stringify({receipt,abi:packet.abi,build:packet.build},null,2)
+  if(kernel){$out("wgsl").hidden=false;$out("shader").textContent=kernel}
+  const view=await createView($out("stage"),runtime,{colors,onError:showError})
   const bind=(rt,options={})=>arrow?rt.prepareArrow(source,name,arrow,categories,options):rt.prepare(source,name,rows,categories,options)
-  chart=await bind(runtime,{resident:view.renderer==="WebGPU"})
+  chart=await bind(runtime,{resident:true})
   if(chart.execution.id!==packet.id)throw new Error("The bundled chart does not match its build")
   view.update(chart)
   await view.ready()
+  if(disconnected)return
   const execution=chart.execution
   document.title=(chart.title||name)+" · viz-lang"
   $out("title").textContent=chart.title||name
@@ -90,8 +104,6 @@ async function showExport(){
       if(chart.resident)$out("comparison").textContent+=" Comparison read "+audit.toLocaleString("en-US")+" bytes."
     }catch(e){showError(e)}finally{cpu?.destroy();$out("compare").disabled=false}
   }
-  $out("source").textContent=source
   $out("checks").textContent=JSON.stringify({execution,receipt,abi:packet.abi,build:packet.build},null,2)
-  if(kernel){$out("wgsl").hidden=false;$out("shader").textContent=kernel}
 }
 showExport().catch(showError)

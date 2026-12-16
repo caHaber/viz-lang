@@ -5,7 +5,6 @@ const browser=await launchChrome()
 const url=new URL("../../target/viz/viz-lang-Studio.html#faceted_bands",import.meta.url)
 try{
   const page=await browser.newPage({viewport:{width:1330,height:890},hasTouch:true})
-  await page.addInitScript(()=>Object.defineProperty(navigator,"gpu",{value:undefined}))
   const errors=[]
   page.on("pageerror",error=>errors.push(error.message))
   await page.goto(url.href)

@@ -83,7 +83,6 @@ async function open(mobile=false){
     hasTouch:mobile,isMobile:mobile
   })
   page.on("pageerror",err=>errors.push(err.message))
-  await page.addInitScript(()=>Object.defineProperty(navigator,"gpu",{value:undefined}))
   page.setDefaultTimeout(12_000)
   return page
 }

@@ -1,36 +1,36 @@
-import {createRuntime} from "./engine.js"
+import {createRuntime,showWebGPUError} from "./engine.js"
 import {flowBox,flowDt,flowLimit,flowTrailSlots} from "./flow-data.js"
-import {createFlowGpu,createFlowCanvas} from "./flow-render.js"
+import {createFlowGpu} from "./flow-render.js"
 import {parseFlowReplay,flowSeedRecipe,flowReplaySeedCount,flowProfileRequest,flowTrackHref,flowReplayHref} from "./studio-flow.js"
 
 ;(()=>{
   const source=/*FLOW_SOURCE*/""
   const get=name=>document.getElementById("flow"+name)
-  const overlay=get("Overlay"),stage=get("Stage"),ctx=overlay.getContext("2d")
-  const gpuCanvas=get("Gpu"),cpuCanvas=get("Cpu")
+  const overlay=get("Overlay"),stage=get("Stage")
+  const gpuCanvas=get("Gpu")
   const runtime=createRuntime(wasmBytes())
   const reducedMotion=matchMedia("(prefers-reduced-motion: reduce)")
   const cache=new Map()
   const gallery=get("Gallery")
   if(location.protocol==="file:"){gallery.textContent="Studio";gallery.href="./viz-lang-Studio.html"}
   else if(location.pathname.endsWith(".html"))gallery.href="./index.html"
-  const controls=[get("Play"),get("Step"),get("Reset"),get("Release"),get("Phase"),get("Seed")]
+  const controls=["Play","Step","Reset","Release","Phase","Seed","X","Y"].map(get)
   const status=message=>{get("Status").textContent=message}
   const previewSteps=60,seedCount=flowReplaySeedCount
-  let job=Promise.resolve(),generation=0,rendering=false,animation=0,playing=false
-  let field="gyre",renderer,checked,seeds,target,phase=0,tick=0,lastMs=NaN,frames=0,fallback=""
+  let job=Promise.resolve(),generation=0,rendering=false,animation=0,playing=false,overlayReady=false
+  let field="gyre",renderer,ctx,checked,seeds,target,phase=0,tick=0,lastMs=NaN,frames=0
   let cursor=[.45,.55],selected=0,reference,inspectedSeed,fieldId,lastRoute,runtimeApi,seedHash
   const label=(value,digits=3)=>Number(value).toFixed(digits)
   const coords=point=>point?point.map(value=>label(value)).join(", "):"—"
   const initial=()=>inspectedSeed
-  const backend=()=>renderer?.name==="WebGPU"?"webgpu":"canvas2d"
+  const backend=()=>renderer?"webgpu":undefined
   const synchronize=()=>{
     get("Play").textContent=playing?"Pause":"Play"
     get("Play").setAttribute("aria-pressed",String(playing))
     get("PhaseValue").textContent=label(get("Phase").value,2)+" s"
-    get("Time").textContent="t = "+label(phase+tick*flowDt)+" s"
+    get("Time").textContent=renderer?"t = "+label(phase+tick*flowDt)+" s":"—"
     get("SeedValue").textContent=String(selected+1)
-    const exportable=!!fieldId&&!playing&&stage.dataset.ready==="true"
+    const exportable=!!renderer&&!!fieldId&&!playing&&stage.dataset.ready==="true"
     get("Share").disabled=get("Export").disabled=get("Track").disabled=!exportable
   }
   function clearShare(){
@@ -49,7 +49,7 @@ import {parseFlowReplay,flowSeedRecipe,flowReplaySeedCount,flowProfileRequest,fl
     return {format:"viz-flow-replay@1",field,id:fieldId,phase,steps:tick,release:target??null,seed:selected,seed_sha256:seedHash}
   }
   function report(){
-    if(get("Export").disabled||!reference)return null
+    if(!renderer||get("Export").disabled||!reference)return null
     const seed=flowSeedRecipe(target)
     const request=tick>0?{seed,history:flowTrailSlots,viewport:[640,320],steps:tick,start_s:phase,dt_s:flowDt,
       selected_seed:selected,expected_seed_sha256:seedHash}:null
@@ -97,6 +97,7 @@ import {parseFlowReplay,flowSeedRecipe,flowReplaySeedCount,flowProfileRequest,fl
     }
   }
   function drawOverlay(){
+    if(!ctx||!renderer||!overlayReady)return
     const {width,height}=overlay.getBoundingClientRect()
     if(!width||!height)return
     const dpr=Math.min(2,devicePixelRatio)
@@ -161,12 +162,10 @@ import {parseFlowReplay,flowSeedRecipe,flowReplaySeedCount,flowProfileRequest,fl
   }
   function metrics(){
     const stats=renderer.stats
-    get("Metrics").textContent=backend()==="webgpu"?
-      renderer.count+" particles · "+stats.storageBytes.toLocaleString()+" B resident storage · "+stats.uniformBytes+
-      " B uniform allocation · "+stats.seedUpload.toLocaleString()+" B cumulative seed upload · "+
+    get("Metrics").textContent=renderer.count+" particles · "+stats.storageBytes.toLocaleString()+" B resident storage · "+
+      stats.uniformBytes+" B uniform allocation · "+stats.seedUpload.toLocaleString()+" B cumulative seed upload · "+
       stats.uniformUpload.toLocaleString()+" B cumulative uniform writes · 0 B automatic readback · "+
-      stats.inspection+" B explicit device inspection · "+label(lastMs,1)+" ms last encode and queue completion.":
-      renderer.count+" particles · checked Wasm f64 advection · "+label(lastMs,1)+" ms last CPU step and paint · no device transfer."
+      stats.inspection+" B explicit device inspection · "+label(lastMs,1)+" ms last encode and queue completion."
   }
   async function draw(steps,token){
     if(token!==generation||!renderer)return
@@ -174,21 +173,28 @@ import {parseFlowReplay,flowSeedRecipe,flowReplaySeedCount,flowProfileRequest,fl
     stage.dataset.ready="false"
     synchronize()
     if(count)clearShare()
-    lastMs=await renderer.draw(tick,count,phase)
-    if(token!==generation)return
+    const active=renderer
+    let elapsed
+    try{elapsed=await active.draw(tick,count,phase)}
+    catch(error){failWebGPU(token,error.message);return}
+    if(token!==generation||renderer!==active)return
+    lastMs=elapsed
     tick+=count
     if(tick>=flowLimit){
       setPlaying(false)
       status("Reached the 30 s release window. Reset or release a new cluster to continue.")
     }
     frames++
+    overlayReady=true
     inspectSeed()
     metrics()
     stage.dataset.ready="true"
     synchronize()
   }
   function schedule(operation){
+    const token=generation
     job=job.then(operation).catch(error=>{
+      if(token!==generation)return
       setPlaying(false)
       status(error.message)
     })
@@ -208,8 +214,7 @@ import {parseFlowReplay,flowSeedRecipe,flowReplaySeedCount,flowProfileRequest,fl
     const checkedSeeds=prepared??runtimeApi.flowSeeds(flowSeedRecipe(target))
     seeds=checkedSeeds.points
     seedHash=checkedSeeds.sha256
-    const clocks=backend()==="webgpu"?
-      Float32Array.from(runtimeApi.flowClock(phase,flowDt,flowLimit).steps.flat()):undefined
+    const clocks=Float32Array.from(runtimeApi.flowClock(phase,flowDt,flowLimit).steps.flat())
     renderer.reset(seeds.subarray(0,2*renderer.count),clocks)
     refreshSeed()
     await draw(warm,token)
@@ -231,26 +236,41 @@ import {parseFlowReplay,flowSeedRecipe,flowReplaySeedCount,flowProfileRequest,fl
       if(playing&&!animation)animation=requestAnimationFrame(advance)
     })
   }
-  function install(next,reason=""){
+  function install(next){
     renderer=next
-    fallback=reason
-    const gpu=backend()==="webgpu"
-    stage.dataset.backend=backend()
-    gpuCanvas.hidden=!gpu
-    cpuCanvas.hidden=gpu
+    if(!stage.contains(gpuCanvas))stage.replaceChildren(gpuCanvas,overlay)
+    ctx=overlay.getContext("2d")
+    if(!ctx)throw Error("Flow annotations are unavailable.")
+    stage.dataset.backend="webgpu"
+    gpuCanvas.hidden=false
     get("Seed").max=String(seedCount)
     get("Seed").value=String(selected+1)
-    get("Mode").textContent=gpu?"WebGPU · "+renderer.count.toLocaleString()+" resident particles":
-      "Canvas 2D · "+renderer.count+" Wasm particles"
-    controls.forEach(control=>{control.disabled=false})
+    get("Mode").textContent="WebGPU · "+renderer.count.toLocaleString()+" resident particles"
   }
-  async function canvasFallback(token,reason,releasePoint=target,warm=tick,prepared){
+  function failWebGPU(token,reason){
     if(token!==generation)return
+    const moveFocus=document.activeElement===overlay
+    generation++
     setPlaying(false)
     renderer?.destroy()
-    install(createFlowCanvas(cpuCanvas,checked.advance,96),reason)
-    status("Live Canvas reference. "+reason)
-    await reset(releasePoint,warm,token,prepared)
+    renderer=ctx=reference=inspectedSeed=fieldId=seeds=seedHash=undefined
+    overlayReady=false
+    lastMs=NaN
+    clearShare()
+    overlay.inert=true
+    delete stage.dataset.backend
+    stage.dataset.ready="false"
+    controls.forEach(control=>{control.disabled=true})
+    get("Mode").textContent="WebGPU unavailable"
+    get("Contract").textContent=""
+    get("Metrics").textContent=""
+    get("SeedAnnouncement").textContent=""
+    get("SeedContext").textContent=""
+    for(const id of ["Start","Position","Speed"])get(id).textContent="—"
+    status("")
+    showWebGPUError(stage,reason)
+    synchronize()
+    if(moveFocus)get("Field").focus({preventScroll:true})
   }
   async function compile(rt,which){
     if(!cache.has(which)){
@@ -274,6 +294,8 @@ import {parseFlowReplay,flowSeedRecipe,flowReplaySeedCount,flowProfileRequest,fl
     clearShare()
     setPlaying(false)
     stage.dataset.ready="false"
+    overlayReady=false
+    overlay.inert=true
     controls.forEach(control=>{control.disabled=true})
     get("Field").value=which
     get("Title").textContent=info.title
@@ -286,6 +308,8 @@ import {parseFlowReplay,flowSeedRecipe,flowReplaySeedCount,flowProfileRequest,fl
       renderer?.destroy()
       renderer=undefined
       const rt=runtimeApi??=await runtime
+      if(token!==generation)return
+      if(!navigator.gpu){failWebGPU(token,"WebGPU is unavailable here.");return}
       checked=await compile(rt,which)
       if(token!==generation)return
       const {program}=checked
@@ -306,25 +330,24 @@ import {parseFlowReplay,flowSeedRecipe,flowReplaySeedCount,flowProfileRequest,fl
       get("Phase").value=String(restored?.phase??0)
       const releasePoint=restored?.release??undefined
       target=releasePoint
-      mark(...(releasePoint??[.45,.55]))
       const warm=restored?.steps??previewSteps
       try{
-        if(!navigator.gpu)throw Error("WebGPU is unavailable here.")
-        const next=await createFlowGpu(gpuCanvas,rt,program,seedCount,reason=>schedule(async()=>{
-          if(renderer===next)await canvasFallback(token,reason)
-        }))
+        const next=await createFlowGpu(gpuCanvas,rt,program,seedCount,reason=>failWebGPU(token,reason))
         if(token!==generation){next.destroy();return}
         get("Contract").textContent="Checked device plan "+program.id+
           " · "+program.precision+" · checked coordinate advance "+program.advance.id+
           " · selected seed inspection replays checked Wasm in f64."
         install(next)
+        mark(...(releasePoint??[.45,.55]))
         await reset(releasePoint,warm,token,prepared)
+        if(token!==generation)return
+        overlay.inert=false
+        controls.forEach(control=>{control.disabled=false})
       }catch(error){
-        get("Contract").textContent="The display and position inspector use checked Wasm in f64. Coordinate advance "+
-          program.advance.id+"."
-        await canvasFallback(token,error.message,releasePoint,warm,prepared)
+        failWebGPU(token,error.message)
+        return
       }
-      if(token===generation&&(invalid||restored))status([invalid||"Paused replay restored.",fallback?"Live Canvas reference. "+fallback:""].filter(Boolean).join(" "))
+      if(token===generation&&(invalid||restored))status(invalid||"Paused replay restored.")
     })
   }
 
@@ -344,7 +367,7 @@ import {parseFlowReplay,flowSeedRecipe,flowReplaySeedCount,flowProfileRequest,fl
     get("Seed").value="1"
     schedule(async()=>{
       await reset(point,0,token)
-      if(token===generation)status((fallback?"Live Canvas reference. ":"")+"Released at "+coords(point)+" m.")
+      if(token===generation)status("Released at "+coords(point)+" m.")
     })
   }
   function togglePlaying(){
@@ -367,7 +390,7 @@ import {parseFlowReplay,flowSeedRecipe,flowReplaySeedCount,flowProfileRequest,fl
   get("Reset").addEventListener("click",()=>{
     setPlaying(false)
     const token=generation
-    status(fallback?"Live Canvas reference. "+fallback:"")
+    status("")
     schedule(()=>reset(undefined,previewSteps,token))
   })
   get("Field").addEventListener("change",event=>choose(event.target.value))
@@ -386,6 +409,7 @@ import {parseFlowReplay,flowSeedRecipe,flowReplaySeedCount,flowProfileRequest,fl
     announceSeed()
   })
   get("Release").addEventListener("click",()=>{
+    if(!renderer)return
     const x=get("X").valueAsNumber,y=get("Y").valueAsNumber
     if(!(x>=0&&x<=2&&y>=0&&y<=1)){
       status("Enter X between 0 and 2 m and Y between 0 and 1 m.")
@@ -395,7 +419,7 @@ import {parseFlowReplay,flowSeedRecipe,flowReplaySeedCount,flowProfileRequest,fl
     release(cursor)
   })
   overlay.addEventListener("click",event=>{
-    if(event.detail===0)return
+    if(!renderer||overlay.inert||event.detail===0)return
     const rect=overlay.getBoundingClientRect()
     const box=flowBox(rect.width,rect.height)
     const x=(event.clientX-rect.left-box.x)*2/box.width
@@ -404,7 +428,7 @@ import {parseFlowReplay,flowSeedRecipe,flowReplaySeedCount,flowProfileRequest,fl
     mark(x,y);release(cursor)
   })
   overlay.addEventListener("keydown",event=>{
-    if(event.altKey||event.ctrlKey||event.metaKey)return
+    if(!renderer||overlay.inert||event.altKey||event.ctrlKey||event.metaKey)return
     const vectors={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}
     const direction=vectors[event.key]
     if(direction){
@@ -440,13 +464,16 @@ import {parseFlowReplay,flowSeedRecipe,flowReplaySeedCount,flowProfileRequest,fl
   window.vizFlow={
     receipt:report,
     get snapshot(){return {field,phase,tick,playing,target,selected,seed:initial(),reference,backend:renderer&&backend(),
-      count:renderer?.count,stats:renderer&&{...renderer.stats},lastMs,frames,fallback}},
+      count:renderer?.count,stats:renderer&&{...renderer.stats},lastMs,frames}},
     inspectDevice(index,age){
       const active=renderer
       if(!active?.inspect)return Promise.reject(Error("WebGPU is unavailable."))
       return job.then(()=>{
         if(renderer!==active)throw Error("Flow view changed before inspection.")
         return active.inspect(index,age)
+      }).then(result=>{
+        if(renderer!==active)throw Error("Flow view changed before inspection.")
+        return result
       }).finally(()=>{if(renderer===active)metrics()})
     },
     inspectGuard(){
@@ -455,6 +482,9 @@ import {parseFlowReplay,flowSeedRecipe,flowReplaySeedCount,flowProfileRequest,fl
       return job.then(()=>{
         if(renderer!==active)throw Error("Flow view changed before inspection.")
         return active.inspectGuard()
+      }).then(result=>{
+        if(renderer!==active)throw Error("Flow view changed before inspection.")
+        return result
       }).finally(()=>{if(renderer===active)metrics()})
     },
   }

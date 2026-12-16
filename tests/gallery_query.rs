@@ -783,6 +783,59 @@ fn paired_density_search_rejects_an_inconsistent_comparison() {
         let result = files.run(&files.index(&index(malformed)), &filters, true);
         assert_eq!(result["examples"], json!([]), "{field}");
     }
+    let (_, mut histogram, native_id) = cloud_replay(false);
+    histogram.as_object_mut().unwrap().extend(json!({
+        "producer_chart":"cloud","bin":8,"brush":[0,0,0.5,1],"slice":[0,1],
+        "route":"/studio?fraction=8#cloud","offline":"./viz-lang-Studio.html?fraction=8#cloud",
+        "asset":{"kind":"dense","generator":"cloud","file":"cloud.arrows"},
+        "command":"viz stream-review cloud.viz cloud cloud.arrows 2401 --brush 0 0 0.5 1 --slice 0 1 --brush-fraction --fraction-bin 8",
+        "native_recipe_id":native_id
+    }).as_object().unwrap().clone());
+    let mut mixed = study.clone();
+    mixed["actions"]
+        .as_array_mut()
+        .unwrap()
+        .extend([json!("compare-histogram"), json!("fraction")]);
+    mixed["histogram_chart"] = histogram;
+    mixed["density_line"]["mixed"] = json!({
+        "direction":"column","index":14,"bin":10,"brush":[0,0,0.5,1],"slice":[0,1],
+        "route":"/studio?density=14,10&line=histogram&compareLine=column,14#cloud",
+        "offline":"./viz-lang-Studio.html?density=14,10&line=histogram&compareLine=column,14#cloud",
+        "command":"viz stream-review cloud.viz cloud cloud.arrows 2401 --brush 0 0 0.5 1 --slice 0 1 --brush-fraction --compare-line column 14 --fraction-bin 10 --fraction-counts"
+    });
+    let action = ["--action", "compare-histogram"];
+    let path = files.index(&index(mixed.clone()));
+    let found = files.run(&path, &action, true);
+    assert_eq!(
+        found["examples"][0]["density_line"]["mixed"],
+        mixed["density_line"]["mixed"]
+    );
+    assert_eq!(found["examples"][0]["histogram_chart"]["bins"], 28);
+    files.run(&path, &["studio-cloud"], true);
+    for (field, value) in [
+        ("/density_line/mixed/bin", json!(14)),
+        ("/density_line/mixed/index", json!(10)),
+        ("/density_line/mixed/brush", json!([0, 0, 1, 1])),
+        ("/density_line/mixed/route", json!("/studio#cloud")),
+        (
+            "/density_line/mixed/offline",
+            json!("./viz-lang-Studio.html#cloud"),
+        ),
+        ("/density_line/mixed/command", json!(command)),
+        ("/density_line/mixed", Value::Null),
+        ("/histogram_chart/producerKernel", json!("a".repeat(64))),
+        ("/histogram_chart", Value::Null),
+    ] {
+        let mut malformed = mixed.clone();
+        *malformed.pointer_mut(field).unwrap() = value;
+        let path = files.index(&index(malformed));
+        assert_eq!(
+            files.run(&path, &action, true)["examples"],
+            json!([]),
+            "{field}"
+        );
+        files.run(&path, &["studio-cloud"], false);
+    }
     study["density_line"]
         .as_object_mut()
         .unwrap()

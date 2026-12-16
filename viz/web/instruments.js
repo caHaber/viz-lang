@@ -1,4 +1,4 @@
-import {createRuntime} from "./engine.js"
+import {createRuntime,showWebGPUError} from "./engine.js"
 import {flightFileLimit,flightDot,flightPose,flightCamera,flightModelCamera,flightFaceNormal,publicFlightScenes,publicFlightStudies} from "./instruments-scene.js"
 
 import {linkedTime} from "./timeline.js"
@@ -21,12 +21,13 @@ import {linkedTime} from "./timeline.js"
   const format=(n,digits=0)=>n.toLocaleString("en-US",{maximumFractionDigits:digits,minimumFractionDigits:digits})
   const degrees=n=>format((Math.round(n*10)%3600)/10,1)+"°"
   const pigments=["#397b78","#d5764d","#e4b75d","#294e53","#8ca99a","#c97d55","#5b827c","#d9b95e"]
-  let canvas=$("flight"),renderer,mesh,frame
+  const canvas=$("flight")
+  let renderer,mesh,frame,stopped=false,importRequest=0
   let progress=Number(time.value)/1000,initialProgress
   let yaw,pitch,zoom
   let scrubPointer,drag
   let scene,current,localScene,low,high,trackX,trackY,lastRoute
-  let runtime
+  let runtime,device
   try{runtime=await createRuntime(wasmBytes())}
   catch(error){
     $("renderer").textContent="RUNTIME UNAVAILABLE"
@@ -45,6 +46,13 @@ import {linkedTime} from "./timeline.js"
   if(location.protocol==="file:"||location.pathname.endsWith(".html"))
     placement.href="./viz-lang-Atlas.html#placement"
 
+  try{
+    device=await runtime.device()
+    if(!device)throw Error("No WebGPU device is available.")
+  }catch(error){failWebGPU(error.message);return}
+  device.lost.then(info=>failWebGPU(info.message||"WebGPU device lost"))
+  device.addEventListener("uncapturederror",deviceError)
+
   for(let i=0;i<=8;i++){
     const a=(-140+i*35)*Math.PI/180
     const line=document.createElementNS("http://www.w3.org/2000/svg","line")
@@ -55,6 +63,7 @@ import {linkedTime} from "./timeline.js"
   }
 
   function installScene(description,which,linked){
+    if(stopped)return
     // Check the replacement first. A bad import leaves the visible scene live.
     const next=runtime.flightScene(description)
     scene?.destroy()
@@ -71,6 +80,7 @@ import {linkedTime} from "./timeline.js"
     if(url.href!==location.href)history.replaceState(null,"",url)
     lastRoute=location.href
     workspace.dataset.ready="false"
+    $("renderer").textContent="INITIALIZING"
     workspace.dataset.scene=which
     $("flightTitle").textContent=scene.title
     $("flightProvenance").textContent=scene.provenance.source+" · "+scene.provenance.license
@@ -179,6 +189,7 @@ import {linkedTime} from "./timeline.js"
   }
 
   function setProgress(value){
+    if(stopped||!scene)return
     progress=clamp(value,0,1)
     time.value=Math.round(progress*1000)
     update()
@@ -260,17 +271,20 @@ import {linkedTime} from "./timeline.js"
   }
 
   function resetCamera(){
+    if(stopped||!scene)return
     yaw=scene.camera.azimuth_deg*radians
     pitch=scene.camera.elevation_deg*radians
     zoom=scene.camera.zoom
     schedule()
   }
   function turn(dx,dy){
+    if(stopped)return
     yaw=(yaw+dx)%(Math.PI*2)
     pitch=clamp(pitch+dy,-1.35,1.35)
     schedule()
   }
   function zoomBy(factor){
+    if(stopped)return
     zoom=clamp(zoom*factor,.6,2.2)
     schedule()
   }
@@ -278,6 +292,7 @@ import {linkedTime} from "./timeline.js"
   $("flight-zoom-in").onclick=()=>zoomBy(1.2)
   $("flight-zoom-out").onclick=()=>zoomBy(1/1.2)
   $("reset").onclick=()=>{
+    if(stopped)return
     workspace.append(...instruments)
     for(const el of instruments)el.removeAttribute("style")
     resetCamera()
@@ -340,10 +355,10 @@ import {linkedTime} from "./timeline.js"
   new ResizeObserver(()=>{if(scene)drawProfile()}).observe(profile)
 
   function schedule(){
-    if(frame)return
+    if(!renderer||stopped||frame)return
     frame=requestAnimationFrame(()=>{
       frame=0
-      if(!renderer)return
+      if(stopped||!renderer||!current)return
       const rect=canvas.getBoundingClientRect()
       if(!rect.width||!rect.height)return
       const ratio=Math.min(devicePixelRatio||1,2)
@@ -358,57 +373,21 @@ import {linkedTime} from "./timeline.js"
       try{
         renderer.draw({matrix,light,ambient:scene.lighting.ambient,diffuse:scene.lighting.diffuse,
           sx:scale*Math.min(1,h/w),sy:scale*Math.min(1,w/h),w,h})
-        workspace.dataset.ready="true"
-      }catch(error){
-        if(renderer.destroy)useCanvas(error.message)
-        else{
-          renderer=undefined
-          $("renderer").textContent="MESH UNAVAILABLE"
-          $("renderer").title=error.message
+        if(workspace.dataset.ready!=="true"){
+          const drawnScene=scene
+          device.queue.onSubmittedWorkDone().then(()=>{
+            if(stopped||scene!==drawnScene)return
+            $("renderer").textContent="READY"
+            workspace.dataset.ready="true"
+          },error=>failWebGPU(error.message))
         }
+      }catch(error){
+        failWebGPU(error.message)
       }
     })
   }
 
   const palette=pigments.map(hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)))
-
-  function canvasRenderer(){
-    let ctx=canvas.getContext("2d")
-    if(!ctx){
-      const old=canvas
-      const focused=document.activeElement===old
-      canvas=old.cloneNode()
-      old.replaceWith(canvas)
-      bindFlightControls()
-      if(focused)canvas.focus({preventScroll:true})
-      ctx=canvas.getContext("2d")
-    }
-    const colors=mesh.colors.map(index=>palette[index%palette.length])
-    return {draw({matrix,light,ambient,diffuse,sx,sy,w,h}){
-      ctx.fillStyle="#dce5dc"
-      ctx.fillRect(0,0,w,h)
-      const points=mesh.positions.map(point=>{
-        const [x,y,depth]=matrix.map(axis=>flightDot(point,axis))
-        return [(1+x*sx)*w/2,(1-(y+.22)*sy)*h/2,depth]
-      })
-      const tris=mesh.triangles.map((indices,i)=>{
-        const vertices=indices.map(index=>points[index])
-        const shade=ambient+diffuse*Math.max(0,flightDot(mesh.normals[i],light))
-        return {vertices,color:"rgb("+colors[i].map(n=>Math.round(Math.min(255,n*shade))).join(" ")+")",
-          depth:vertices[0][2]+vertices[1][2]+vertices[2][2]}
-      })
-      tris.sort((a,b)=>b.depth-a.depth)
-      for(const {vertices:[a,b,c],color} of tris){
-        ctx.beginPath()
-        ctx.moveTo(a[0],a[1])
-        ctx.lineTo(b[0],b[1])
-        ctx.lineTo(c[0],c[1])
-        ctx.closePath()
-        ctx.fillStyle=color
-        ctx.fill()
-      }
-    }}
-  }
 
   function gpuRenderer(device){
     const ctx=canvas.getContext("webgpu"),format=navigator.gpu.getPreferredCanvasFormat()
@@ -467,18 +446,42 @@ import {linkedTime} from "./timeline.js"
     }
   }
 
-  function useCanvas(reason){
+  function deviceError(event){
+    if(stopped)return
+    event.preventDefault()
+    failWebGPU(event.error.message)
+  }
+  function failWebGPU(reason){
+    if(stopped)return
+    stopped=true
+    importRequest++
+    if(frame)cancelAnimationFrame(frame)
+    frame=0
+    scrubPointer=drag=undefined
+    device?.removeEventListener("uncapturederror",deviceError)
     renderer?.destroy?.()
-    renderer=canvasRenderer()
-    $("backend").textContent="Canvas 2D"
-    $("renderer").textContent="READY"
+    renderer=undefined
+    scene?.destroy()
+    scene=current=mesh=localScene=undefined
+    workspace.dataset.ready="false"
+    workspace.dataset.unavailable="true"
+    $("backend").textContent="WebGPU"
+    $("renderer").textContent="UNAVAILABLE"
     $("renderer").title=reason
-    schedule()
+    showWebGPUError($("flightHost"),reason)
+    document.querySelector(".trajectory-and-data").hidden=true
+    $("reset").disabled=true
+    for(const control of document.querySelectorAll("main button,main input,main select")){
+      if(!control.matches("[data-related-studies]"))control.disabled=true
+    }
+    runtime?.destroy()
   }
   async function start(){
     try{
       const bytes=Uint8Array.from(atob(embeddedGlb),c=>c.charCodeAt(0))
-      mesh=await runtime.decodeGltf(bytes)
+      const decoded=await runtime.decodeGltf(bytes)
+      if(stopped)return
+      mesh=decoded
       const low=[Infinity,Infinity,Infinity],high=[-Infinity,-Infinity,-Infinity]
       for(const point of mesh.positions)for(const [i,value] of point.entries()){
         low[i]=Math.min(low[i],value)
@@ -489,48 +492,42 @@ import {linkedTime} from "./timeline.js"
       mesh.positions=mesh.positions.map(point=>point.map((value,i)=>(value-mid[i])/span))
       mesh.normals=mesh.triangles.map(triangle=>flightFaceNormal(triangle.map(index=>mesh.positions[index])))
     }catch(error){
+      if(stopped)return
       $("renderer").textContent="MESH UNAVAILABLE"
       $("renderer").title=error.message
       return
     }
+    let candidate
     try{
-      const device=await runtime.device()
       device.pushErrorScope("validation")
-      try{renderer=gpuRenderer(device)}
+      try{candidate=gpuRenderer(device)}
       finally{
         const error=await device.popErrorScope()
         if(error)throw Error(error.message)
       }
+      if(stopped){candidate.destroy();return}
+      renderer=candidate
       $("backend").textContent="WebGPU"
-      $("renderer").textContent="READY"
-      const active=renderer
-      device.lost.then(info=>{
-        if(renderer===active)useCanvas(info.message||"WebGPU device lost")
-      })
-      device.addEventListener("uncapturederror",event=>{
-        if(renderer!==active)return
-        event.preventDefault()
-        useCanvas(event.error.message)
-      })
       schedule()
     }catch(error){
-      useCanvas(error.message)
+      if(candidate!==renderer)candidate?.destroy()
+      failWebGPU(error.message)
     }
   }
 
-  let importRequest=0
   function pickScene(which,linked){
     if(which==="local"&&localScene)installScene(localScene,"local")
     else installScene(which==="basin"?basin:coastal,which==="basin"?"basin":"coastal",linked)
   }
   $("flightScenario").onchange=event=>{
+    if(stopped)return
     importRequest++
     $("flightFileStatus").textContent=""
     pickScene(event.target.value)
   }
   $("flightFile").onchange=async event=>{
     const file=event.target.files?.[0]
-    if(!file)return
+    if(stopped||!file)return
     const request=++importRequest
     event.target.value=""
     try{
@@ -551,8 +548,9 @@ import {linkedTime} from "./timeline.js"
     link.click()
     setTimeout(()=>URL.revokeObjectURL(url),1000)
   }
-  $("flightExport").onclick=()=>download("flight-scene.json",scene.raw)
+  $("flightExport").onclick=()=>{if(scene)download("flight-scene.json",scene.raw)}
   $("flightPlan").onclick=()=>{
+    if(!scene||!current)return
     try{
       const spec={chart:$("flightPlanChart").value,elapsed:current.t,expected_frame:scene.frame}
       const plan=runtime.flightPlan(scene.raw,JSON.stringify(spec))
@@ -562,7 +560,7 @@ import {linkedTime} from "./timeline.js"
     }catch(error){$("flightFileStatus").textContent="Request failed. "+error.message}
   }
   function openRoute(){
-    if(lastRoute===location.href)return
+    if(stopped||lastRoute===location.href)return
     importRequest++
     $("flightFileStatus").textContent=""
     const hash=location.hash

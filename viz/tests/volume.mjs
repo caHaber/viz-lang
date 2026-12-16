@@ -83,21 +83,19 @@ assert.equal(volumeTransfer([-max,max],0,1).threshold,-max)
 const url=process.env.VIZ_VOLUME_URL||new URL("../../target/viz/viz-lang-Volume.html",import.meta.url).href
 const browser=await launchChrome()
 const errors=[]
-async function open({mobile=false,cpu=false,hash=""}={}){
+async function open({mobile=false,unavailable=false,hash=""}={}){
   const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1280,height:900},
     hasTouch:mobile,isMobile:mobile,deviceScaleFactor:1})
   page.on("pageerror",error=>errors.push(error.message))
   page.on("console",message=>{if(message.type()==="error")errors.push(message.text())})
   page.on("request",request=>{if(url.startsWith("file:")&&/^https?:/.test(request.url()))errors.push(request.url())})
-  if(cpu)await page.addInitScript(()=>{
-    Object.defineProperty(navigator,"gpu",{value:undefined})
+  if(unavailable)await page.addInitScript(()=>Object.defineProperty(navigator,"gpu",{value:undefined}))
+  else await page.addInitScript(()=>{
     const draw=CanvasRenderingContext2D.prototype.drawImage
     CanvasRenderingContext2D.prototype.drawImage=function(source,...bounds){
-      if(this.canvas.id==="volumeFallback"&&source.width===2&&source.height===2)window.volumeExtremeSliceBounds=bounds
+      if(this.canvas.id==="volumeSliceCanvas"&&source.width===2&&source.height===2)window.volumeExtremeSliceBounds=bounds
       return draw.call(this,source,...bounds)
     }
-  })
-  else await page.addInitScript(()=>{
     window.volumeBufferMaps=0
     window.volumeGpuAudit={failBinding:false,pushes:0,pops:0,destroyedTextures:0,textureWrites:[]}
     if(!window.GPUBuffer)return
@@ -132,13 +130,14 @@ async function open({mobile=false,cpu=false,hash=""}={}){
     GPUBuffer.prototype.mapAsync=function(...args){window.volumeBufferMaps++;return map.apply(this,args)}
   })
   await page.goto(url+hash)
+  if(unavailable){
+    await page.locator("#volumeApp [role=alert][data-webgpu-error]").waitFor()
+    assert.equal(await page.locator("#volumeApp canvas").count(),0)
+    assert.equal(await page.evaluate(()=>vizVolume.receipt()),null)
+    return page
+  }
   try{
-    await page.waitForFunction(expectGpu=>{
-      const app=document.getElementById("volumeApp")
-      const active=app.dataset.fallback===(expectGpu?"false":"true")
-      return active&&!document.getElementById("volumeControls").disabled&&
-        document.getElementById("volumeRenderTime").textContent.includes("ms")
-    },!cpu,{timeout:60_000})
+    await page.waitForSelector('#volumeStage[data-backend="webgpu"][data-ready="true"]',{timeout:60_000})
   }catch(error){
     const debug=await page.evaluate(()=>({
       title:document.getElementById("volumeTitle")?.textContent,
@@ -269,47 +268,41 @@ try{
   assert.deepEqual(report.request,clipReceipt.request)
   assert.ok(!Object.hasOwn(report,"values")&&!Object.hasOwn(report,"data_base64"))
 
-  await desktop.evaluate(()=>{volumeGpuAudit.failBinding=true})
   await desktop.selectOption("#volumeDataset","strata")
-  await desktop.waitForFunction(()=>document.getElementById("volumeStatus").textContent.includes("Injected bind group failure"))
-  await ready(desktop)
-  const failed=await getReceipt(desktop)
-  assert.equal(failed.observed.renderer,"canvas2d")
-  // The texture transfer completes before the injected binding failure.
-  // The fallback must retain the cost of the abandoned candidate.
-  assert.deepEqual(await desktop.evaluate(()=>volumeGpuAudit.textureWrites),[917_504,13_440])
-  assert.equal(failed.observed.webgpu.session.texture_writes,2)
-  assert.equal(failed.observed.webgpu.session.texture_upload_bytes,917_504+13_440)
-  await desktop.waitForFunction(()=>volumeGpuAudit.destroyedTextures===1)
-  assert.equal(await desktop.evaluate(()=>volumeGpuAudit.pushes-volumeGpuAudit.pops),0)
-  await desktop.selectOption("#volumeDataset","plume")
-  await desktop.waitForSelector('#volumeStage[data-backend="webgpu"][data-ready="true"]')
-  await desktop.selectOption("#volumeDataset","strata")
-  await desktop.waitForFunction(()=>document.getElementById("volumeUpload").textContent.startsWith("13,440 B ·")&&
-    document.getElementById("volumeApp").dataset.fallback==="false")
-  assert.equal(await desktop.textContent("#volumeTitle"),"Shelf thermocline")
   await ready(desktop)
   const afterSwitch=await getReceipt(desktop)
-  assert.deepEqual(await desktop.evaluate(()=>volumeGpuAudit.textureWrites),[917_504,13_440,917_504,13_440])
-  assert.equal(afterSwitch.observed.webgpu.session.texture_upload_bytes,2*(917_504+13_440))
-  assert.equal(afterSwitch.observed.webgpu.session.texture_writes,4)
+  assert.equal(await desktop.textContent("#volumeTitle"),"Shelf thermocline")
+  assert.deepEqual(await desktop.evaluate(()=>volumeGpuAudit.textureWrites),[917_504,13_440])
+  assert.equal(afterSwitch.observed.webgpu.session.texture_upload_bytes,917_504+13_440)
+  assert.equal(afterSwitch.observed.webgpu.session.texture_writes,2)
   assert.equal(await desktop.evaluate(()=>volumeGpuAudit.pushes-volumeGpuAudit.pops),0)
   assert.equal(await desktop.evaluate(()=>window.volumeBufferMaps),0)
   assert.ok(desktop.url().endsWith("#strata"))
+  await desktop.evaluate(()=>{volumeGpuAudit.failBinding=true})
+  await desktop.selectOption("#volumeDataset","plume")
+  const failure=desktop.locator("#volumeApp [role=alert][data-webgpu-error]")
+  await failure.waitFor()
+  assert.match(await failure.textContent(),/Injected bind group failure/)
+  assert.equal(await desktop.locator("#volumeApp canvas").count(),0)
+  assert.equal(await getReceipt(desktop),null)
+  assert.deepEqual(await desktop.evaluate(()=>volumeGpuAudit.textureWrites),[917_504,13_440,917_504])
+  await desktop.waitForFunction(()=>volumeGpuAudit.destroyedTextures>=2)
+  assert.equal(await desktop.evaluate(()=>volumeGpuAudit.pushes-volumeGpuAudit.pops),0)
   await desktop.close()
 
-  const mobile=await open({mobile:true,cpu:true,hash:"#strata"})
+  const noGpu=await open({mobile:true,unavailable:true})
+  await noGpu.close()
+  const mobile=await open({mobile:true,hash:"#strata"})
   assert.equal(await mobile.textContent("#volumeTitle"),"Shelf thermocline")
   assert.equal(await mobile.textContent("#volumeBytes"),"13,440 B")
-  assert.equal(await mobile.textContent("#volumeUpload"),"0 B")
+  assert.match(await mobile.textContent("#volumeUpload"),/^13,440 B ·/)
   assert.match(await mobile.textContent("#volumeVoxel"),/^19.5 °C · X 12, Y -10, Z -20 m$/)
-  const fallback=mobile.locator("#volumeFallback")
-  assert.equal(await fallback.isVisible(),true)
-  assert.equal(await mobile.locator("#volumeSliceCanvas").isVisible(),false)
-  await fallback.press("ArrowRight")
+  const slice=mobile.locator("#volumeSliceCanvas")
+  assert.equal(await slice.isVisible(),true)
+  await slice.press("ArrowRight")
   assert.match(await mobile.textContent("#volumeVoxel"),/^19.625 °C · X 36/)
-  await fallback.scrollIntoViewIfNeeded()
-  const box=await fallback.boundingBox()
+  await slice.scrollIntoViewIfNeeded()
+  const box=await slice.boundingBox()
   await mobile.touchscreen.tap(box.x+box.width*.45,box.y+box.height*.5)
   assert.doesNotMatch(await mobile.textContent("#volumeVoxel"),/^19.625 °C · X 36/)
   await mobile.locator("#volumeOpacity").fill("0")
@@ -353,11 +346,11 @@ try{
   const extremeReport=await getReceipt(mobile)
   assert.equal(Math.fround(extremeReport.request.view.threshold),tiny)
   assert.match(await mobile.textContent("#volumeThresholdValue"),/e-45/)
-  assert.equal(extremeReport.observed.renderer,"canvas2d")
-  assert.equal(extremeReport.observed.webgpu.session,null)
+  assert.equal(extremeReport.observed.renderer,"webgpu")
+  await mobile.waitForFunction(()=>window.volumeExtremeSliceBounds)
   const extremeBounds=await mobile.evaluate(()=>{
     const [x,y,width,height]=volumeExtremeSliceBounds
-    const canvas=document.getElementById("volumeFallback")
+    const canvas=document.getElementById("volumeSliceCanvas")
     return {x,y,width,height,canvas:[canvas.clientWidth,canvas.clientHeight]}
   })
   assert.equal(extremeBounds.width,2)
@@ -366,6 +359,6 @@ try{
   assert.ok(await mobile.evaluate(()=>document.body.scrollWidth<=innerWidth))
   await mobile.close()
   assert.deepEqual(errors,[])
-  console.log("Volume checked grid, Float32 sampling, WebGPU orbit/clipping, mobile Canvas fallback and local validation passed",
+  console.log("Volume checked grid, Float32 sampling, WebGPU orbit/clipping, mobile slice inspection and missing-device refusal and local validation passed",
     adapter.software?"(software WebGPU)":"(hardware WebGPU)")
 }finally{await browser.close()}

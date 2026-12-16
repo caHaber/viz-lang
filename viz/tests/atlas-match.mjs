@@ -94,7 +94,6 @@ try{
 const browser=await launchChrome()
 const app=new URL("viz-lang-Atlas.html",base)
 const hosted="https://match.test/project/viz-lang-Atlas.html"
-const gpu=process.env.VIZ_ATLAS_MATCH_GPU==="1"
 const errors=[]
 const snapshot=page=>page.evaluate(()=>vizAtlas.match)
 const ready=page=>page.waitForFunction(()=>window.vizAtlas?.match&&document.getElementById("match-panel").dataset.ready==="true")
@@ -102,7 +101,6 @@ async function open(mobile=false){
   const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1300,height:900},
     isMobile:mobile,hasTouch:mobile,acceptDownloads:true})
   page.on("pageerror",error=>errors.push(error.message))
-  if(mobile||!gpu)await page.addInitScript(()=>Object.defineProperty(navigator,"gpu",{value:undefined}))
   await page.route(hosted+"*",route=>route.fulfill({path:fileURLToPath(app),contentType:"text/html"}))
   return page
 }
@@ -111,7 +109,7 @@ try{
   const desktop=await open()
   await desktop.goto(hosted+"#match")
   await ready(desktop)
-  if(gpu){
+  {
     const adapter=await webGpuAdapter(desktop)
     assert.ok(adapter&&(!adapter.software||process.env.VIZ_ALLOW_SOFTWARE_GPU==="1"))
     assert.match(await desktop.locator("#backend").textContent(),/WebGPU/)
@@ -158,23 +156,13 @@ try{
   await desktop.close()
 
   const phone=await open(true)
-  await phone.addInitScript(()=>{
-    window.coastWorkerStarts=0
-    const OriginalWorker=window.Worker
-    window.Worker=class extends OriginalWorker {
-      constructor(...args){
-        super(...args)
-        window.coastWorkerStarts++
-      }
-    }
-  })
   await phone.goto(hosted+"#earth")
   await phone.waitForFunction(()=>window.vizAtlas)
-  assert.deepEqual(await phone.evaluate(()=>[vizAtlas.renderer.coastDetail,coastWorkerStarts]),["idle",0])
+  assert.equal(await phone.evaluate(()=>vizAtlas.renderer.materials().outline.preparations),0)
   await phone.locator('[data-body="match"]').tap()
   await ready(phone)
-  await phone.waitForFunction(()=>vizAtlas.renderer.coastDetail==="ready")
-  assert.equal(await phone.evaluate(()=>coastWorkerStarts),1)
+  await phone.waitForFunction(()=>vizAtlas.renderer.materials().outline.state==="ready")
+  assert.equal(await phone.evaluate(()=>vizAtlas.renderer.materials().outline.preparations),1)
   assert.ok(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   const globe=phone.locator("#globe")
   await globe.scrollIntoViewIfNeeded()
@@ -202,7 +190,7 @@ try{
   assert.equal(await phone.locator("#lunar-layer-tools").isVisible(),true)
   await phone.locator('[data-body="match"]').tap()
   await ready(phone)
-  assert.deepEqual(await phone.evaluate(()=>[vizAtlas.renderer.coastDetail,coastWorkerStarts]),["ready",1])
+  assert.equal(await phone.evaluate(()=>vizAtlas.renderer.materials().outline.preparations),1)
   assert.deepEqual(errors,[])
   console.log("Atlas dateline matching passed with spherical geometry, keyboard and touch"+
     (native?" and native viz match parity":""))

@@ -87,7 +87,6 @@ async function open(mobile) {
   })
   page.setDefaultTimeout(15_000)
   page.on("pageerror", error => cases.push(error.message))
-  await page.addInitScript(() => Object.defineProperty(navigator, "gpu", {value: undefined}))
   await page.goto(pathToFileURL(bundle).href + "#compare")
   await find(page, "File").waitFor()
   await page.waitForFunction(() => document.querySelector("#compareDialog").getAttribute("aria-busy") === "false")

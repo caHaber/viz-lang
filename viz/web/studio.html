@@ -11,7 +11,6 @@
 #compare{color:var(--primary);font-weight:600}
 #compare:hover{color:var(--accent)}
 /*COMPARE_CSS*/
-/*REFERENCE_CSS*/
 .equal-tail-report{padding:6px 0;font-size:12px}
 .equal-tail-report p{margin:5px 0;overflow-wrap:anywhere}
 .equal-tail-report table{max-width:100%;border-collapse:collapse;font:12px/1.4 var(--mono)}
@@ -37,6 +36,12 @@ header .secondary{border-color:var(--grid)}
 #about{max-width:620px;font-size:14px;color:var(--muted);overflow-wrap:anywhere}
 :is(#orbitLinks,#lunarLinks,#instrumentLinks,#ridgeLinks,#volumeLinks,#flowLinks,#irisLinks):not([hidden]){display:flex;gap:4px 20px;align-items:center;flex-wrap:wrap}
 :is(#orbitLinks,#lunarLinks,#instrumentLinks,#ridgeLinks,#volumeLinks,#flowLinks,#irisLinks) :is(a,button){color:var(--primary);font:600 13px/1.5 Arial,sans-serif;text-underline-offset:3px;text-decoration:underline;padding:9px 0}
+#volumeLinks :is(button,a,input[type="range"]){min-height:44px}
+#volumeLinks a:not([hidden]){display:inline-flex;align-items:center}
+#volumeIntervalBounds{display:flex;flex-wrap:wrap;gap:4px 16px}
+#volumeIntervalBounds[hidden]{display:none}
+#volumeIntervalBounds input{width:clamp(8rem,23vw,13rem);max-width:100%}
+#volumeIntervalReport{flex-basis:100%;font-size:13px;line-height:1.45}
 body.expanded :is(#orbitLinks,#lunarLinks,#instrumentLinks,#ridgeLinks,#volumeLinks,#flowLinks,#irisLinks):not([hidden]){display:none}
 :is(#irisLinks,#compareIris):not([hidden]){display:flex;gap:6px 16px;align-items:center;flex-wrap:wrap;margin:4px 0}
 :is(#irisLinks,#compareIris) select{min-height:44px;max-width:100%;padding:6px 8px;border:1px solid var(--grid);background:var(--paper);color:var(--ink)}
@@ -203,7 +208,6 @@ body.expanded #footer{grid-column:1/-1;margin-top:8px;padding:10px 0}
 @media(max-width:740px){#expand{display:none}#sceneTools{gap:13px}#sceneTime{margin:0}#plot[data-linked=true]{height:clamp(420px,62dvh,640px)}#hints{flex-wrap:wrap}header .actions a{font-size:12px;padding:6px!important}#footer{margin-top:12px}#counts{font-size:10px}}
 @media(max-width:480px){header .actions a{display:none!important}#sceneTools button,#sceneTools select{font-size:11px}}
 /*EDITOR_CSS*/
-/*AVAILABILITY_CSS*/
 #panel .tabs{gap:18px}
 #panel:has(#editTab[aria-selected=true]){grid-template-rows:auto minmax(340px,1fr) auto}
 #panel:has(#editTab[aria-selected=true]) .file,#panel:has(#editTab[aria-selected=true]) #toolbar{display:none}
@@ -279,6 +283,14 @@ body.expanded #footer{grid-column:1/-1;margin-top:8px;padding:10px 0}
   <label>Column sample <input id="volumeRecord" type="range" min="0" step="1" value="0"></label>
   <a id="toVolume"></a>
   <output id="volumeRecordDetails" for="volumeRecord" aria-live="off"></output>
+  <button id="volumeMeasure" type="button">Measure interval</button>
+  <div id="volumeIntervalBounds" role="group" aria-label="Interval endpoints on the checked axis" hidden>
+    <label>Start <input id="volumeFrom" type="range" min="0" step="1"></label>
+    <label>End <input id="volumeTo" type="range" min="0" step="1"></label>
+  </div>
+  <a id="volumeIntervalRestore" hidden>Open measured axis ↗</a>
+  <button id="volumeIntervalClear" type="button" hidden>Clear interval</button>
+  <output id="volumeIntervalReport" for="volumeFrom volumeTo" aria-live="off" hidden></output>
 </div>
 <div id="lunarLinks" hidden>
   <label>Catalogue record <select id="lunarFeature"></select></label>
@@ -333,7 +345,6 @@ body.expanded #footer{grid-column:1/-1;margin-top:8px;padding:10px 0}
 </section>
 </main>
 <!--COMPARE-->
-<!--REFERENCE-->
 <dialog id="studioRevision" aria-labelledby="studioRevisionHeading">
   <h2 id="studioRevisionHeading" tabindex="-1"></h2>
   <p id="studioRevisionStatus" role="status"></p>

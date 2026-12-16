@@ -86,7 +86,6 @@ try{
   assert.equal(receipt.id,layout.id)
   assert.match(receipt.runtime_id,/^[0-9a-f]{64}$/)
   const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
-  await page.addInitScript(()=>Object.defineProperty(navigator,"gpu",{value:undefined}))
   const requests=[],errors=[]
   page.on("request",r=>{if(/^https?:/.test(r.url()))requests.push(r.url())})
   page.on("pageerror",error=>errors.push(error.message))

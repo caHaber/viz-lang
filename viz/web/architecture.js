@@ -1,4 +1,4 @@
-import {createRuntime} from "./engine.js"
+import {createRuntime,camera,webGPU,showWebGPUError} from "./engine.js"
 import {numericInspector,numericDetails} from "./architecture-ir.js"
 import {applyPalette} from "./palettes.js"
 
@@ -39,6 +39,27 @@ const architectureStudies=/*ARCHITECTURE*/null
   function error(e){
     by("Error").hidden=!e
     by("Error").textContent=e?[e.code,e.message||String(e)].filter(Boolean).join(" · "):""
+  }
+  // Keep the checked geometry on a WebGPU surface. SVG hosts text, accessible
+  // controls and selection highlights and doubles as a vector export.
+  const surface=document.createElement("canvas")
+  surface.setAttribute("aria-hidden","true")
+  const pigments=[...colors]
+  pigments[6]="#fffefa"
+  let engine,stopped=false
+  function unavailable(reason){
+    if(stopped)return
+    stopped=true
+    requestId++
+    engine?.destroy()
+    state=diagram=null
+    delete host.dataset.renderer
+    study.dataset.ready="false"
+    host.setAttribute("aria-busy","false")
+    by("Kind").textContent="WebGPU unavailable"
+    by("Status").textContent="Drawing stopped"
+    for(const el of study.querySelectorAll("button,input,select"))el.disabled=true
+    showWebGPUError(host,reason)
   }
   const draftMap=new Map()
   let runtime,example,state,choice,diagram,numeric,requestId=0,lastWidth=0
@@ -145,6 +166,7 @@ const architectureStudies=/*ARCHITECTURE*/null
         box.setAttribute("stroke-width",active?3:related?2:1.25)
       }
       if(line){
+        g.dataset.highlight=String(!!(active||related))
         if(line.classList.contains("arch-ribbon")){
           line.setAttribute("fill",active?orange:line.dataset.color)
           line.setAttribute("opacity",active?".94":related?".83":".56")
@@ -282,7 +304,7 @@ const architectureStudies=/*ARCHITECTURE*/null
         header.setAttribute("transform","rotate(-52 "+(x-7)+" "+(top-7)+")")
       }else fit(g,x,top-16,node.label,size-4,13)
       for(let j=0;j<nodes.length;j++)
-        vector("rect",svg,{x:left+j*size+2,y:top+i*size+2,width:size-4,height:size-4,fill:"#edf1ed",rx:3})
+        vector("rect",svg,{x:left+j*size+2,y:top+i*size+2,width:size-4,height:size-4,fill:"#edf1ed",rx:3,class:"arch-matrix-base"})
     }
     const peak=Math.max(...edges.map(e=>e.weight))
     edges.forEach((e,i)=>{
@@ -327,9 +349,20 @@ const architectureStudies=/*ARCHITECTURE*/null
     const scene=runtime.layout(current.chart,width,height)
     if(!scene.diagram)throw Error("Choose flow, sankey or matrix for this page.")
     state=current;diagram=scene.diagram;lastWidth=available
-    host.replaceChildren()
+    if(stopped)return
+    const scale=Math.min(devicePixelRatio||1,2,4096/Math.max(width,height))
+    const layers=document.createElement("div")
+    layers.className="arch-layers"
+    layers.style.width=width+"px"
+    layers.style.height=height+"px"
+    surface.width=Math.round(width*scale)
+    surface.height=Math.round(height*scale)
+    layers.append(surface)
+    host.replaceChildren(layers)
+    engine.draw(scene,camera(width,height,false,{zoom:1,yaw:0,pitch:0}))
+    host.dataset.renderer="WebGPU"
     const title=state.ir?"Inside "+state.ir.name:trace?"Inside "+trace.name:state.stock?example.title:state.chart.title||state.name
-    const svg=vector("svg",host,{xmlns:ns,role:"group","aria-label":title+
+    const svg=vector("svg",layers,{xmlns:ns,role:"group","aria-label":title+
       ". Use arrow keys to select a node or connection.",viewBox:"0 0 "+width+" "+height,width,height})
     if(width>available)svg.style.width=width+"px"
     if(example.trace)traceFocus.disabled=!trace
@@ -352,7 +385,7 @@ const architectureStudies=/*ARCHITECTURE*/null
     by("Title").textContent=title
     by("Context").textContent=(trace||state.stock?example.context:"Private diagram · The displayed geometry comes from your last successful check.")+
       (width>available?" Scroll across the diagram or use the arrow keys to reach all nodes.":"")
-    by("Status").textContent="Diagram checked in Wasm · "+state.name
+    by("Status").textContent="Diagram checked in Wasm · "+state.name+" · WebGPU"
     by("Id").textContent=def.slice(0,10)
     by("Id").title=def
     by("Command").textContent=(state.ir?"viz ir "+state.ir.name+".viz "+state.ir.name+" --flow > "+state.name+".json\n":trace?"viz graph "+trace.name+".viz "+trace.name+" --flow "+trace.focus+" > "+state.name+".json\n":"")+
@@ -488,6 +521,11 @@ const architectureStudies=/*ARCHITECTURE*/null
   }
   try{
     runtime=await createRuntime(wasmBytes(),{compute:"wasm"})
+    addEventListener("pagehide",e=>{if(!e.persisted){stopped=true;engine?.destroy();runtime.destroy()}})
+    try{
+      engine=await webGPU(surface,pigments,unavailable,runtime)
+      if(stopped){engine.destroy();return}
+    }catch(e){unavailable(e);return}
     numeric=numericInspector({by,compiler:runtime.compiler,save,select,render:async ir=>{
       const target=example,dataText=dataString(ir.data)
       if(!await check(target.source,dataText,true,null,ir)||target!==example)return false
@@ -499,7 +537,7 @@ const architectureStudies=/*ARCHITECTURE*/null
     by("Library").textContent=definitions.length+" definitions · "+definitions.filter(d=>d.kind==="chart").length+" charts"
     await open()
     addEventListener("hashchange",()=>{
-      if(location.hash==="#goals"||location.hash==="#architecturePlot")return
+      if(stopped||location.hash==="#goals"||location.hash==="#architecturePlot")return
       open()
     })
     for(const link of document.querySelectorAll("[data-arch-link]"))link.onclick=()=>by("Study").scrollIntoView()
@@ -534,7 +572,7 @@ const architectureStudies=/*ARCHITECTURE*/null
     by("SaveSvg").onclick=()=>{
       const svg=host.querySelector("svg").cloneNode(true)
       for(const g of svg.querySelectorAll("[data-index]")){
-        g.removeAttribute("role");g.removeAttribute("tabindex");g.removeAttribute("aria-pressed")
+        g.removeAttribute("role");g.removeAttribute("data-highlight");g.removeAttribute("tabindex");g.removeAttribute("aria-pressed")
       }
       svg.setAttribute("role","img")
       svg.setAttribute("aria-label",by("Title").textContent)
@@ -546,6 +584,5 @@ const architectureStudies=/*ARCHITECTURE*/null
       if(!state||Math.max(280,Math.floor(host.clientWidth))===lastWidth)return
       try{paint({...state,choice})}catch(e){error(e)}
     }).observe(host)
-    addEventListener("pagehide",e=>{if(!e.persisted)runtime.destroy()})
   }catch(e){error(e)}
 })()

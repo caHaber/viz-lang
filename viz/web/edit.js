@@ -114,6 +114,46 @@ function visualReviewPanel(parent,el,review,compatible,snapshot,download,loadReq
   }
 }
 
+// Send the original pinned JSON to the checked runtime. Comparing JS
+// numbers here would collapse wide integers and signed zero.
+export function reviewStudioData(compiler,before,after){
+  if(typeof before.inputJson!=="string"||typeof after.inputJson!=="string")
+    return {unavailable:"Row and category comparison is available for two JSON snapshots. Review other inputs in their original files."}
+  const limit=1_048_576
+  const tooLarge=json=>json.length>limit||
+    (json.length>limit/3&&new TextEncoder().encode(json).length>limit)
+  if(tooLarge(before.inputJson)||tooLarge(after.inputJson))
+    return {unavailable:"Data exceeds the review limit of 1 MiB per snapshot."}
+  const pinned=({inputJson:json,data_id})=>({json,data_id})
+  try{return compiler.reviewData(pinned(before),pinned(after))}
+  catch{return {unavailable:"The compiler could not verify the pinned JSON data for comparison."}}
+}
+
+function dataReviewDetails(record,review){
+  if(review.unavailable){
+    record("Pinned data comparison",review.unavailable,review.unavailable)
+    return
+  }
+  const show=({count,sample})=>count+(count?" · slots "+sample.join(", ")+(count>sample.length?", …":""):"")
+  const {rows,categories}=review
+  for(const [label,diff] of [["Pinned rows",rows],["Category slots",categories]]){
+    record(label,diff.before,diff.after)
+    record(label+" · changed at shared indices",show(diff.changed),show(diff.changed))
+    if(diff.removed.count)record(label+" · trailing slots removed",show(diff.removed),show(diff.removed))
+    if(diff.added.count)record(label+" · trailing slots added",show(diff.added),show(diff.added))
+  }
+  if(categories.keysRemoved.count){
+    const removed=show(categories.keysRemoved)
+    record("Category identities · removed (original slots)",removed,removed)
+  }
+  if(categories.keysAdded.count){
+    const added=show(categories.keysAdded)
+    record("Category identities · added (imported slots)",added,added)
+  }
+  const note="Zero-based input slots. Shifts can change following slots. The comparison uses compiler-canonical input JSON, including exact integers and signed zero. It compares inputs before filtering or layout. Cell values and category labels are hidden."
+  record("Comparison basis",note,note)
+}
+
 // A v1 Studio packet has no project ID. The caller must ask for explicit
 // confirmation before moving the private controls to a compatible snapshot.
 export function compareStudioRevision(compiler, base, next, draft, compatible){
@@ -130,6 +170,10 @@ export function compareStudioRevision(compiler, base, next, draft, compatible){
   record("Chart",before.name,after.name,"The chart names differ.")
   record("Checker",before.checker,after.checker,"The compiler changed.")
   record("Data",before.data_id,after.data_id,"The pinned dataset changed.")
+  if(before.data_id===after.data_id&&before.inputJson!==after.inputJson)
+    conflicts.push("The imported input does not match its unchanged data fingerprint.")
+  if(before.data_id!==after.data_id&&before.name===after.name&&before.checker===after.checker)
+    dataReviewDetails(record,reviewStudioData(compiler,before,after))
   record("Requirements",before.rules,after.rules,"The chart’s requirements changed.")
   record("Chart definition",before.id,after.id)
   const callers=snapshot=>Object.entries(snapshot.outside).sort(([a],[b])=>a.localeCompare(b))

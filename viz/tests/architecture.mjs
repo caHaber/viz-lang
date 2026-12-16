@@ -2,14 +2,13 @@ import assert from "node:assert/strict"
 import {readFileSync} from "node:fs"
 import {launchChrome} from "./chrome.mjs"
 
-// The page should be fully usable from disk with no server or WebGPU.
+// The page should be fully usable from disk with WebGPU and no server.
 const url=new URL(process.env.VIZ_ARCHITECTURE_URL??"../../target/viz/viz-lang-Architecture.html",import.meta.url)
 const browser=await launchChrome()
 const check=async width=>{
   const mobile=width<500
   const errors=[],requests=[]
   const page=await browser.newPage({viewport:{width,height:mobile?805:900},hasTouch:mobile,isMobile:mobile,acceptDownloads:true})
-  await page.addInitScript(()=>Object.defineProperty(navigator,"gpu",{value:undefined}))
   page.on("request",req=>{if(/^https?:/.test(req.url()))requests.push(req.url())})
   page.on("pageerror",e=>errors.push(e.message))
   const el=id=>page.locator("#architecture"+id)
@@ -31,6 +30,7 @@ const check=async width=>{
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
     assert.ok(await el("Error").isHidden())
     assert.equal(await page.locator("#architecturePlot [tabindex='0']").count(),1)
+    assert.ok(await page.locator('#architecturePlot[data-renderer="WebGPU"] canvas').evaluate(c=>!!c.getContext("webgpu")))
   }
   await page.goto(url.href)
   await open("")

@@ -16,27 +16,9 @@ pub(crate) struct Dataset {
     snapshot: Option<SnapshotInput>,
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct SnapshotInput {
-    json: String,
-    data_id: String,
-}
+pub(crate) use crate::data_revision::SnapshotInput;
 
 impl SnapshotInput {
-    fn checked_rows(&self) -> VizResult<(Vec<Value>, Vec<String>)> {
-        let invalid = |message| Diagnostic::new("E_SNAPSHOT_DATA", message);
-        let (format, rows, categories): (String, Vec<Value>, Vec<String>) =
-            serde_json::from_str(&self.json)
-                .map_err(|_| invalid("expected original Studio JSON input"))?;
-        if format != "viz-lang-data-1"
-            || expectation::dataset_id(&rows, &categories) != self.data_id
-        {
-            return Err(invalid("Studio snapshot data differs from its fingerprint"));
-        }
-        Ok((rows, categories))
-    }
-
     pub(crate) fn editor_data(&self) -> VizResult<Value> {
         #[derive(Serialize)]
         struct EditorData {

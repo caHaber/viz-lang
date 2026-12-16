@@ -8,7 +8,6 @@ const errors=[]
 try{
   const page=await browser.newPage({viewport:{width:1440,height:950}})
   page.on("pageerror",error=>errors.push(error.message))
-  await page.addInitScript(()=>Object.defineProperty(navigator,"gpu",{value:undefined}))
   await page.goto(url.href+"#missing-plot")
   const checked=async name=>{
     await page.waitForFunction(name=>document.querySelector("#statusText")?.textContent.startsWith("Checked "+name+" · "),name)

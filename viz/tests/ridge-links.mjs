@@ -14,7 +14,6 @@ const arrow=readFileSync("arrow/fixtures/normalized.arrows")
 const digest=createHash("sha256").update(arrow).digest("hex")
 const stream=resolve(root,"viz-lang-Stream.html"),studio=resolve(root,"viz-lang-Studio.html")
 const runtime=await createRuntime(readFileSync(resolve(root,"viz.wasm")),{compute:"wasm"})
-const adapterRequired=process.env.VIZ_RIDGE_GPU!=="0"
 const browser=await launchChrome()
 const errors=[]
 const link=async(page,id)=>new URL(await page.locator("#"+id).evaluate(a=>a.href))
@@ -35,12 +34,11 @@ const position=async(page,axis,ordinal)=>{
   assert.ok(label.includes(elevation_m.toLocaleString("en-US",{maximumSignificantDigits:7})+" m"),label)
   return target
 }
-async function open({gpu=false,mobile=false,bytes=arrow}={}){
+async function open({mobile=false,bytes=arrow}={}){
   const page=await browser.newPage({viewport:mobile?{width:373,height:823}:{width:1260,height:840},isMobile:mobile,hasTouch:mobile})
   page.on("pageerror",error=>errors.push(error.message))
-  await page.addInitScript(gpu=>{
+  await page.addInitScript(()=>{
     self.requests=[]
-    if(!gpu)Object.defineProperty(navigator,"gpu",{value:undefined})
     if(globalThis.GPUBuffer){
       const map=GPUBuffer.prototype.mapAsync
       GPUBuffer.prototype.mapAsync=function(mode,offset=0,size){
@@ -48,7 +46,7 @@ async function open({gpu=false,mobile=false,bytes=arrow}={}){
         return map.apply(this,arguments)
       }
     }
-  },gpu)
+  })
   await page.route(origin+"/**",route=>{
     const path=new URL(route.request().url()).pathname
     if(path==="/stream"||path==="/studio")
@@ -75,11 +73,10 @@ try{
   const info=await runtime.inspectArrow(arrow,{sha256:true})
   assert.equal(info.ipc_sha256,digest)
   assert.equal((await runtime.inspectArrow(arrow)).ipc_sha256,undefined)
-  const desktop=await open({gpu:adapterRequired})
-  const renderer=adapterRequired?"gpu":"cpu"
+  const desktop=await open()
   await desktop.goto(origin+"/stream?study=source-row")
-  await ready(desktop,renderer)
-  if(adapterRequired){
+  await ready(desktop,"gpu")
+  {
     const adapter=await webGpuAdapter(desktop)
     assert.ok(adapter&&(!adapter.software||process.env.VIZ_ALLOW_SOFTWARE_GPU==="1"))
     await desktop.locator("#stream-residency-report").evaluate(el=>{el.open=true})
@@ -105,24 +102,24 @@ try{
   await desktop.locator("#ridgeRecord").press("ArrowRight")
   const returned=await position(desktop,1,151)
   await desktop.locator("#toStream").press("Enter")
-  await ready(desktop,renderer)
+  await ready(desktop,"gpu")
   assert.equal(await desktop.inputValue("#stream-source-ordinal"),"151")
   assert.equal((await link(desktop,"stream-ridge-north")).hash,"#ridge_north")
   assert.deepEqual(await maps(desktop),[])
   await desktop.locator("#stream-source-inspect").click()
   await desktop.waitForFunction(()=>document.getElementById("stream-source-status").textContent.startsWith("Ordinal 151 ·"))
-  assert.deepEqual(await maps(desktop),adapterRequired?[4,16]:[])
+  assert.deepEqual(await maps(desktop),[4,16])
   const footprint={shape:"ellipse",east:49,north:11,width:91,height:39,min_cm:35,max_cm:84}
   await desktop.selectOption("#stream-shape",footprint.shape)
   for(const name of ["east","north","width","height"])await setStreamControl(desktop,name,footprint[name])
   await setStreamControl(desktop,"max",footprint.max_cm/100)
-  await ready(desktop,renderer)
+  await ready(desktop,"gpu")
   assert.equal(await desktop.textContent("#stream-east-value"),"-0.06 km")
   assert.equal(await desktop.getAttribute("#stream-width","aria-valuetext"),"5.46 km")
   const large=await link(desktop,"stream-ridge-east")
   assert.deepEqual(state(large).footprint,footprint)
   assert.equal(state(large).format,"viz-lang:ridge-link@2")
-  assert.deepEqual(await maps(desktop),adapterRequired?[4,16]:[])
+  assert.deepEqual(await maps(desktop),[4,16])
   const profile=runtime.ridgeProfile({axis:0,ordinal:151,footprint})
   const independent=profile.rows.map(([east,cm])=>{
     const f32=Math.fround
@@ -174,7 +171,7 @@ try{
   await desktop.locator("#ridgeResetSpan").press("Tab")
   assert.equal(await desktop.evaluate(()=>document.activeElement.id),"toStream")
   await desktop.locator("#toStream").press("Enter")
-  await ready(desktop,renderer)
+  await ready(desktop,"gpu")
   await readFootprint(desktop,footprint)
   assert.deepEqual(await maps(desktop),[])
   assert.match(await desktop.textContent("#stream-source-span-caption"),/E -2.875 to 2.875 km/)
@@ -197,7 +194,7 @@ try{
   const local=pathToFileURL(stream)
   local.search=span.search
   await phone.goto(local.href)
-  await ready(phone,"cpu")
+  await ready(phone,"gpu")
   await readFootprint(phone,footprint)
   assert.equal(await phone.inputValue("#stream-source-ordinal"),"151")
   await phone.locator("#stream-ridge-east").tap()
@@ -209,7 +206,7 @@ try{
   assert.notEqual(await phone.inputValue("#ridgeFrom"),"1")
   if(process.env.VIZ_RIDGE_SCREENSHOTS)await phone.screenshot({path:"target/ridge-profile-phone.png"})
   await phone.locator("#toStream").tap()
-  await ready(phone,"cpu")
+  await ready(phone,"gpu")
   assert.ok(await phone.locator("#stream-source-span-caption").isVisible())
   await phone.locator("#stream-ridge-north").tap()
   await loaded(phone,1)
@@ -241,12 +238,12 @@ try{
   const duplicate=new URL(returned)
   duplicate.searchParams.append("ridge",duplicate.searchParams.get("ridge"))
   await stale.goto(duplicate.href)
-  await ready(stale,"cpu")
+  await ready(stale,"gpu")
   assert.match(await stale.textContent("#stream-ridge-notice"),/invalid/)
   const badFootprint=new URL(span)
   badFootprint.searchParams.set("ridge",JSON.stringify({...state(span),footprint:{...footprint,width:1}}))
   await stale.goto(badFootprint.href)
-  await ready(stale,"cpu")
+  await ready(stale,"gpu")
   assert.match(await stale.textContent("#stream-ridge-notice"),/invalid/)
   assert.equal(await stale.inputValue("#stream-width"),"100")
   await stale.close()
@@ -258,7 +255,7 @@ try{
   changed[i]=83
   const mismatch=await open({bytes:changed})
   await mismatch.goto(span.href)
-  await ready(mismatch,"cpu")
+  await ready(mismatch,"gpu")
   assert.match(await mismatch.textContent("#stream-ridge-notice"),/differs from the published ridge/)
   assert.ok(await mismatch.locator("#stream-ridge-links").isHidden())
   assert.ok(await mismatch.locator("#stream-source-tools").isHidden())
@@ -266,5 +263,5 @@ try{
   assert.equal(await mismatch.inputValue("#stream-shape"),"box")
   await mismatch.close()
   assert.deepEqual(errors,[])
-  console.log("Ridge transects passed across",renderer,"and offline Canvas, with exact source identity, crossing, touch, private drafts and stale data checks")
+  console.log("Ridge transects passed across served and standalone WebGPU, with exact source identity, crossing, touch, private drafts and stale data checks")
 }finally{runtime.destroy();await browser.close()}

@@ -67,7 +67,6 @@ try{
   const page=await browser.newPage({viewport:{width:320,height:645},hasTouch:true,acceptDownloads:true})
   const pageErrors=[]
   page.on("pageerror",error=>pageErrors.push(error.message))
-  await page.addInitScript(()=>Object.defineProperty(navigator,"gpu",{value:undefined}))
   await page.goto(bundle.href)
   const checked=chart=>page.waitForFunction(name=>document.querySelector("#statusText").textContent.startsWith("Checked "+name+" · "),chart)
   await checked("summary")

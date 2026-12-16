@@ -91,22 +91,26 @@ async function warmFrames(page,backend){
   }
   return samples.map(n=>Number(n.toFixed(1)))
 }
-async function open({mobile=false,cpu=false,hash=""}={}){
+async function open({mobile=false,disableGpu=false,hash=""}={}){
   const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1280,height:900},
     isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1,reducedMotion:"reduce"})
   page.on("pageerror",error=>errors.push(error.message))
   page.on("console",message=>{if(message.type()==="error")errors.push(message.text())})
   page.on("request",request=>{if(url.startsWith("file:")&&/^https?:/.test(request.url()))errors.push(request.url())})
-  await page.addInitScript(cpu=>{
-    if(cpu)Object.defineProperty(navigator,"gpu",{value:undefined})
+  await page.addInitScript(disableGpu=>{
+    if(disableGpu)Object.defineProperty(navigator,"gpu",{value:undefined})
     window.flowMaps=0
     if(window.GPUBuffer){
       const map=GPUBuffer.prototype.mapAsync
       GPUBuffer.prototype.mapAsync=function(...args){flowMaps++;return map.apply(this,args)}
     }
-  },cpu)
+  },disableGpu)
   await page.goto(url+hash)
-  try{await ready(page,cpu?"canvas2d":"webgpu")}catch(error){
+  if(disableGpu){
+    await page.waitForSelector('#flowStage [role="alert"][data-webgpu-error]',{timeout:60_000})
+    return page
+  }
+  try{await ready(page,"webgpu")}catch(error){
     const debug=await page.evaluate(()=>({
       state:window.vizFlow?.snapshot,notice:document.getElementById("flowStatus")?.textContent,
     }))
@@ -243,18 +247,17 @@ try{
     {gyreMs,cellMs,residentBytes:opening.stats.storageBytes,seedUpload:opening.stats.seedUpload,automaticReadback:0})
   await desktop.close()
 
-  const mobile=await open({mobile:true,cpu:true,hash:"#cell"})
+  const mobile=await open({mobile:true,hash:"#cell"})
   const mobileOpening=await snapshot(mobile)
   assert.equal(mobileOpening.field,"cell")
-  assert.match(await mobile.textContent("#flowMode"),/Canvas 2D/)
-  assert.match(await mobile.textContent("#flowStatus"),/WebGPU is unavailable/)
-  assert.equal(mobileOpening.stats.seedUpload,0)
+  assert.equal(mobileOpening.backend,"webgpu")
+  assert.match(await mobile.textContent("#flowMode"),/WebGPU/)
   assert.ok(await mobile.evaluate(()=>document.body.scrollWidth<=innerWidth))
-  const mobileCanvasMs=await warmFrames(mobile,"canvas2d")
+  const mobileGpuMs=await warmFrames(mobile,"webgpu")
   const box=await mobile.locator("#flowOverlay").boundingBox()
   await mobile.touchscreen.tap(box.x+box.width*.44,box.y+box.height*.46)
   await mobile.waitForFunction(()=>vizFlow.snapshot.target&&vizFlow.snapshot.tick===0)
-  await ready(mobile,"canvas2d")
+  await ready(mobile,"webgpu")
   const released=await snapshot(mobile)
   close(released.reference.point,released.seed,0)
   await mobile.locator("#flowPhase").press("ArrowRight")
@@ -264,7 +267,17 @@ try{
   const stepped=await snapshot(mobile)
   close(stepped.reference.point,flowTrajectory(velocities.cell,stepped.seed,.25,1).point,2e-12)
   assert.equal(await mobile.evaluate(()=>flowMaps),0)
-  assert.deepEqual(errors,[])
-  console.log("Flow fallback", {mobileCanvasMs,particles:mobileOpening.count})
+  console.log("Flow mobile WebGPU", {mobileGpuMs,particles:mobileOpening.count})
   await mobile.close()
+
+  const noGpu=await open({disableGpu:true,hash:"#cell"})
+  const alert=noGpu.locator('#flowStage [role="alert"][data-webgpu-error]')
+  assert.match(await alert.textContent(),/WebGPU/i)
+  assert.equal(await noGpu.locator("#flowStage canvas").count(),0)
+  assert.equal((await snapshot(noGpu)).backend,undefined)
+  for(const id of ["#flowPlay","#flowStep","#flowReset","#flowRelease","#flowPhase","#flowSeed","#flowShare","#flowExport","#flowTrack"]){
+    assert.ok(await noGpu.locator(id).isDisabled(),`${id} should be disabled when WebGPU is unavailable`)
+  }
+  assert.deepEqual(errors,[])
+  await noGpu.close()
 }finally{await browser.close()}

@@ -39,11 +39,18 @@ async function loadScript(url) {
 }
 
 async function vizBackend(geometry, host, data, transport) {
-  const {canvas2D,createRuntime} = await import("/viz/engine.js")
+  const {camera,createRuntime,webGPU} = await import("/viz/engine.js")
   const runtime = await createRuntime(undefined, {compute: "wasm"})
-  const colors = [COLORS.base,COLORS.selected,null,null,null,null,COLORS.paper]
-  let renderer,scene,held
-  const draw = () => renderer.draw(scene, {width:geometry.width,height:geometry.height,project:xyz=>xyz})
+  const colors = [COLORS.base,COLORS.selected,COLORS.base,COLORS.base,COLORS.base,COLORS.base,COLORS.paper,COLORS.base]
+  const flat = camera(geometry.width,geometry.height,false,{yaw:0,pitch:0,zoom:1})
+  let renderer,scene,held,device,failure
+  function uncaptured(event) { failure = event.error.message }
+  async function draw() {
+    ensure(!failure,"WebGPU draw failed: "+failure)
+    renderer.draw(scene,flat)
+    await renderer.ready()
+    ensure(!failure,"WebGPU draw failed: "+failure)
+  }
   return {
     async first() {
       if(transport==="typed"){
@@ -66,19 +73,23 @@ async function vizBackend(geometry, host, data, transport) {
       canvas.width = geometry.width
       canvas.height = geometry.height
       host.append(canvas)
-      renderer = canvas2D(canvas,colors)
-      draw()
+      device = await runtime.device()
+      device.addEventListener("uncapturederror",uncaptured)
+      renderer = await webGPU(canvas,colors,reason=>{failure=reason},runtime)
+      await draw()
     },
     recolor(color) {
       colors[0] = color
-      draw()
+      return draw()
     },
     brush([lo,hi]) {
       for(let i=0;i<data.length/2;i++){
         const x = data[i*2]
         scene.dots[i*5+3] = Number(x>=lo&&x<=hi)
       }
-      draw()
+      // The GPU renderer reuses vertex buffers until the scene changes.
+      scene = {...scene}
+      return draw()
     },
     inspect() {
       ensure(scene.dots.length===data.length/2*5,"Wrong Viz dot count")
@@ -86,7 +97,23 @@ async function vizBackend(geometry, host, data, transport) {
     },
     memory() {return runtime.memoryBytes()},
     transportReport() {return held?.report()},
-    destroy() {renderer?.destroy();held?.destroy();runtime.destroy()},
+    identity() {
+      const checked=runtime.compiler.check(SOURCE)
+      return {name:NAME,checker:checked.checker,definition:checked.definitions[NAME].id}
+    },
+    adapter() {
+      if(!device?.adapterInfo)return null
+      const {vendor,architecture,device:id,description,isFallbackAdapter}=device.adapterInfo
+      const software=isFallbackAdapter||/swiftshader|llvmpipe|lavapipe|software/i.test(
+        [vendor,architecture,id,description].join(" "))
+      return {vendor,architecture,device:id,description,software}
+    },
+    destroy() {
+      device?.removeEventListener("uncapturederror",uncaptured)
+      renderer?.destroy()
+      held?.destroy()
+      runtime.destroy()
+    },
   }
 }
 
@@ -186,6 +213,8 @@ export async function start(system,geometry,transport="rows") {
       ensure(maxDelta<=0.0001,"Projected geometry diverged: "+maxDelta)
       return {rows:data.length/2,selected,maxDelta,wasmMemoryBytes:backend.memory(),layout:backend.transportReport?.()}
     },
+    identity:()=>backend.identity?.()??null,
+    adapter:()=>backend.adapter?.()??null,
     destroy:()=>backend.destroy(),
   }
 }

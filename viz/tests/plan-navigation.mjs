@@ -6,7 +6,6 @@ const plan = new URL("../../target/viz/viz-lang-Plan.html", import.meta.url)
 const browser = await launchChrome()
 try {
   const page = await browser.newPage()
-  await page.addInitScript(() => Object.defineProperty(navigator, "gpu", {value: undefined}))
   const html = readFileSync(plan)
   for (const [address, label, target] of [
     [plan.href, "viz-lang Studio", new URL("./viz-lang-Studio.html", plan).href],

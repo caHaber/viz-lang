@@ -1,9 +1,10 @@
-// Opt-in full browser journey. Use a current bundle and a CPU-only Chrome context.
+// Opt-in full browser journey. Use current bundles and an explicitly selected
+// WebGPU adapter. Keep just one page live at a time across the two viewports.
 import assert from "node:assert/strict"
 import {spawn} from "node:child_process"
 import {readFileSync} from "node:fs"
 import {fileURLToPath} from "node:url"
-import {launchChrome} from "./chrome.mjs"
+import {launchChrome,webGpuAdapter} from "./chrome.mjs"
 
 const root=new URL("../../",import.meta.url)
 const server=spawn(process.execPath,[fileURLToPath(new URL("viz/serve.mjs",root))],{
@@ -16,14 +17,12 @@ const viewports={
   desktop:{viewport:{width:1366,height:900}},
   phone:{viewport:{width:390,height:844},hasTouch:true,isMobile:true},
 }
-const studioGpu=new Set(["braid","spiral","surface","scatter","interference"])
 const comparisons={compare:150,station_shift:24}
 const studioAliases={normalize:"terrain",fixture_station:"station"}
 const cardsSelector="a.hero, a.tile, a.chart-link"
 const parse=url=>new URL(url)
-const limits={timeout:Number(process.env.VIZ_GALLERY_TIMEOUT||15_000)}
+const limits={timeout:Number(process.env.VIZ_GALLERY_TIMEOUT||60_000)}
 const mounted=(page,selector)=>page.waitForSelector(selector,limits)
-const paint=page=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
 
 function listen(){
   return new Promise((resolve,reject)=>{
@@ -46,6 +45,11 @@ async function verifyWidth(page,label){
 
 const atlasBody={placement:"local"}
 
+async function gpuCanvas(page,root){
+  assert.ok(await page.locator(root+" canvas").first().evaluate(canvas=>!!canvas.getContext("webgpu")),
+    root+" must use a WebGPU context")
+}
+
 async function verifyDestination(page,href){
   const {pathname,hash}=parse(href)
   const key=hash.slice(1)
@@ -58,25 +62,17 @@ async function verifyDestination(page,href){
         assert.equal(await page.inputValue("#compareStudy"),key)
         const dialogFits=await page.locator("#compareDialog").evaluate(dialog=>dialog.scrollWidth<=dialog.clientWidth+1)
         assert.ok(dialogFits,"Comparison dialog overflows horizontally")
-        return "paired Canvas"
-      }
-      if(studioGpu.has(key)){
-        await mounted(page,'#plot[data-availability="preview"]')
-        const menu=page.locator('#mobileMenu option[value="'+key+'"]')
-        assert.equal(await page.textContent("#chartTitle"),await menu.textContent())
-        assert.match(await page.textContent("#statusText"),/WebGPU required/)
-        assert.ok(await page.getByRole("button",{name:"Explore reference sample"}).isVisible())
-        return "explicit WebGPU preview"
+        return "Paired WebGPU"
       }
       await page.waitForFunction(name=>document.getElementById("statusText")?.textContent.startsWith("Checked "+name+" ·")&&
-        document.getElementById("plot").dataset.renderer==="Canvas 2D"&&
+        document.getElementById("plot").dataset.renderer==="WebGPU"&&
         document.getElementById("counts").textContent.length>0,studioAliases[key]||key.replace(/^std_/,""),limits)
       await mounted(page,"#plot canvas[role=img]")
       assert.equal(parse(page.url()).hash,"#"+key)
-      return "Studio Canvas"
+      return "Studio WebGPU"
     case "/atlas":
       await page.waitForFunction(body=>window.vizAtlas?.state.body===body&&
-        document.getElementById("loading").hidden,atlasBody[key]||key||"earth",limits)
+        document.getElementById("loading").hidden&&window.vizAtlas.renderer.backend==="WebGPU",atlasBody[key]||key||"earth",limits)
       if(key==="match")await mounted(page,'#match-panel[data-ready="true"]')
       if(key==="placement")await page.waitForFunction(()=>vizAtlas.placement?.drawn>0,null,limits)
       if(key==="local")await page.waitForFunction(()=>vizAtlas.scene&&document.getElementById("feature-count").textContent==="08",null,limits)
@@ -84,50 +80,56 @@ async function verifyDestination(page,href){
         assert.ok(await page.locator("#timeline").isVisible())
         assert.ok(await page.locator("#studio-study-links a:visible").count()>0)
       }
-      return "Atlas CPU"
+      return "Atlas WebGPU"
     case "/stream":
-      await mounted(page,'#stream-status[data-mode="cpu"][data-ready="true"]')
-      assert.match(await page.textContent("#stream-backend"),/CPU reference/)
-      return "Stream CPU reference"
+      await mounted(page,'#stream-status[data-mode="gpu"][data-ready="true"]')
+      assert.match(await page.textContent("#stream-backend"),/WebGPU/)
+      return "Stream WebGPU"
     case "/flow":
-      await mounted(page,'#flowStage[data-backend="canvas2d"][data-ready="true"]')
+      await mounted(page,'#flowStage[data-backend="webgpu"][data-ready="true"]')
       assert.equal(await page.evaluate(()=>vizFlow.snapshot.field),key||"gyre")
-      return "Flow Wasm and Canvas"
+      return "Flow WebGPU"
     case "/architecture":
       await mounted(page,'#architectureStudy[data-ready="true"][data-study="architecture'+(key?"-"+key:"")+'"]')
       await mounted(page,'#architecturePlot svg [role=button] .arch-box')
-      return "Wasm diagram"
+      await gpuCanvas(page,"#architecturePlot")
+      return "Architecture WebGPU"
     case "/motion":
       await mounted(page,'#motionStudy[data-ready="true"]')
       await mounted(page,"#heightPlot canvas[role=img]")
       await mounted(page,"#airspeedPlot canvas[role=img]")
       await page.locator("#toHighest").click()
       assert.equal(await page.inputValue("#motionTime"),"9")
-      return "Paired reference observations"
+      await gpuCanvas(page,"#heightPlot")
+      await gpuCanvas(page,"#airspeedPlot")
+      return "Motion WebGPU"
     case "/signal":
       await mounted(page,'#signalStudy[data-ready="true"]')
       await mounted(page,"#signalCurve canvas[role=img]")
       await mounted(page,"#signalAligned canvas[role=img]")
       assert.equal(await page.inputValue("#signalLag"),"8")
-      return "Signal Wasm and Canvas"
+      await gpuCanvas(page,"#signalCurve")
+      await gpuCanvas(page,"#signalAligned")
+      return "Signal WebGPU"
     case "/volume":
-      await mounted(page,'#volumeStage[data-backend="canvas"][data-ready="true"]')
+      await mounted(page,'#volumeStage[data-backend="webgpu"][data-ready="true"]')
       assert.equal(await page.inputValue("#volumeDataset"),key.replace(/-surface$/,"")||"plume")
       if(key.endsWith("-surface")){
         await mounted(page,'#volumeStage[data-style="surface"][data-ready="true"]')
-        await mounted(page,'#volumeContourStatus[data-state="ready"]')
-        return "Volume Canvas contour of the selected surface"
+        assert.equal(await page.evaluate(()=>vizVolume.receipt()?.request.style),"surface")
+        return "Volume WebGPU surface"
       }
-      return "Volume Canvas slice"
+      return "Volume WebGPU volume"
     case "/instruments":
       await mounted(page,'.workspace[data-ready="true"][data-scene="'+(key||"coastal")+'"]')
-      assert.equal(await page.textContent("#backend"),"Canvas 2D")
-      return "Instruments Canvas"
+      assert.equal(await page.textContent("#backend"),"WebGPU")
+      return "Instruments WebGPU"
     case "/proof":
       await mounted(page,"#stage canvas[role=img]")
       assert.equal(await page.textContent("#title"),"Capped latency")
       assert.match(await page.textContent("#summary"),/Wasm/)
-      return "Proof Wasm"
+      await gpuCanvas(page,"#stage")
+      return "Proof WebGPU"
     default:
       throw Error("Unclassified gallery route "+pathname)
   }
@@ -152,7 +154,10 @@ async function traceCycle(page,origin,mobile){
   const entries=await page.locator(cardsSelector).evaluateAll(items=>items.map(a=>({
     title:a.querySelector("h2,h3")?.textContent,href:a.href,
   })))
-  assert.ok(entries.length>=59)
+  const catalogue=await page.request.get(origin+"/gallery.json")
+  assert.ok(catalogue.ok())
+  assert.equal(entries.length,(await catalogue.json()).examples.length)
+  assert.ok(entries.length>=92)
   assert.equal(new Set(entries.map(item=>item.href)).size,entries.length)
   await verifyWidth(page,"Gallery")
   const targets={}
@@ -204,7 +209,7 @@ async function galleryHistory(page,origin){
   assert.equal(parse(page.url()).search,"")
 }
 
-async function draftAndReference(page,origin,mobile){
+async function draftAndBrush(page,origin,mobile){
   await page.goto(origin+"/studio#summary")
   await verifyDestination(page,origin+"/studio#summary")
   const editor=page.locator("#editor")
@@ -225,18 +230,18 @@ async function draftAndReference(page,origin,mobile){
   assert.equal(await editor.inputValue(),draft)
 
   await navigate("braid")
-  await page.getByRole("button",{name:"Explore reference sample"}).press("Enter")
-  await mounted(page,"#referenceDialog[open] #referenceProjection")
-  const projection=page.locator("#referenceProjection")
-  await projection.press("ArrowRight")
-  assert.match(await page.textContent("#referenceCount"),/sample/i)
+  await page.locator("#fraction-toggle").press("Enter")
+  await mounted(page,"#fraction-inspect:enabled")
+  await page.locator("#fraction-half").press("Enter")
+  await page.waitForFunction(()=>document.getElementById("selection").textContent==="Selection active",null,limits)
+  const bin=page.locator("#fraction-bin")
   if(mobile){
-    await projection.scrollIntoViewIfNeeded()
-    const rect=await projection.boundingBox()
-    await page.touchscreen.tap(rect.x+rect.width*.56,rect.y+rect.height*.43)
-  }
-  await page.keyboard.press("Escape")
-  assert.equal(await page.locator("#referenceDialog").isVisible(),false)
+    const rect=await bin.boundingBox()
+    await bin.tap({position:{x:rect.width*.7,y:rect.height/2}})
+  }else await bin.press("ArrowRight")
+  assert.match(await page.textContent("#fraction-index"),/^Bin /)
+  await page.locator("#fraction-close").press("Enter")
+  assert.ok(await page.locator("#fraction-panel").isHidden())
   const gallery=await verifiedReturn(page,origin+"/studio#braid")
   await gallery.press("Enter")
   await page.waitForURL(origin+"/examples")
@@ -324,7 +329,7 @@ async function publishedAndOffline(page){
   await page.goto(site+"index.html")
   const link=page.locator('a[href="./viz-lang-Flow.html#cell"]')
   await link.press("Enter")
-  await mounted(page,'#flowStage[data-backend="canvas2d"][data-ready="true"]')
+  await mounted(page,'#flowStage[data-backend="webgpu"][data-ready="true"]')
   assert.equal(page.url(),site+"viz-lang-Flow.html#cell")
   await page.locator("#flowGallery").press("Enter")
   await page.waitForURL(site+"index.html")
@@ -353,6 +358,28 @@ async function publishedAndOffline(page){
   assert.deepEqual(requests,[],"adjacent standalone pages must stay offline ("+requests.join(", ")+")")
 }
 
+async function noGPU(origin){
+  const page=await browser.newPage(viewports.phone)
+  try{
+    await page.addInitScript(()=>Object.defineProperty(navigator,"gpu",{value:undefined}))
+    for(const [path,visual] of [
+      ["/studio#summary","#plot"],["/studio#braid","#plot"],["/studio#compare","#compareLeftPlot, #compareRightPlot"],
+      ["/atlas",".canvas-wrap"],["/flow","#flowStage"],["/volume","#volumeApp"],
+      ["/instruments","#flightHost"],["/stream","#stream-chart-host"],["/architecture","#architecturePlot"],
+      ["/motion","#motionPlots"],["/signal","#signalCurve, #signalAligned"],["/proof","#stage"],
+    ]){
+      await page.goto(origin+path,{waitUntil:"domcontentloaded"})
+      for(const target of visual.split(", ")){
+        const root=page.locator(target)
+        const warning=root.locator("[role=alert][data-webgpu-error]").first()
+        await warning.waitFor(limits)
+        assert.match(await warning.textContent(),/WebGPU required/)
+        assert.equal(await root.locator("canvas,img,svg").count(),0,path+" displays a plot despite missing WebGPU")
+      }
+    }
+  }finally{await page.close()}
+}
+
 try{
   const origin=await listen()
   browser=await launchChrome()
@@ -361,11 +388,14 @@ try{
     if(selectedViewport&&name!==selectedViewport)continue
     const page=await browser.newPage({...viewport,reducedMotion:"reduce"})
     page.setDefaultTimeout(limits.timeout)
-    await page.addInitScript(()=>Object.defineProperty(navigator,"gpu",{value:undefined}))
+    await page.goto(origin+"/examples",{waitUntil:"domcontentloaded"})
+    const adapter=await webGpuAdapter(page)
+    assert.ok(adapter&&(!adapter.software||process.env.VIZ_ALLOW_SOFTWARE_GPU==="1"),
+      "Gallery journey requires WebGPU. Set VIZ_ALLOW_SOFTWARE_GPU=1 for an intentional SwiftShader run.")
     page.on("pageerror",error=>failures.push(name+" browser error on "+page.url()+": "+error.message))
     const mobile=name==="phone"
     const actions={catalogue:()=>traceCycle(page,origin,mobile),
-      galleryHistory:()=>galleryHistory(page,origin),draftAndReference:()=>draftAndReference(page,origin,mobile),
+      galleryHistory:()=>galleryHistory(page,origin),draftAndBrush:()=>draftAndBrush(page,origin,mobile),
       linkedAtlasJourney:()=>linkedAtlasJourney(page,origin,mobile),physicalJourney:()=>physicalJourney(page,origin,mobile)}
     if(mobile)actions.publishedAndOffline=()=>publishedAndOffline(page)
     if(process.env.VIZ_GALLERY_REPRESENTATIVE==="1")delete actions.catalogue
@@ -376,8 +406,9 @@ try{
     }
     await page.close()
   }
+  await noGPU(origin)
   assert.deepEqual(failures,[],"Gallery journey failures:\n"+failures.join("\n"))
-  console.log("Gallery journeys passed on desktop and phone with WebGPU disabled")
+  console.log("Gallery journeys passed with WebGPU plus a separate unavailable-renderer smoke test")
 }finally{
   await browser?.close()
   server.kill()

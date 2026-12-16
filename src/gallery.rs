@@ -271,6 +271,7 @@ impl<'a> Options<'a> {
                                     | "fraction"
                                     | "density-line"
                                     | "compare-lines"
+                                    | "compare-histogram"
                                     | "follow"
                                     | "review"
                                     | "match"
@@ -367,13 +368,15 @@ impl<'a> Options<'a> {
         for (port, requested) in [
             (
                 Companion::Histogram,
-                self.action == Some("fraction")
+                matches!(self.action, Some("fraction" | "compare-histogram"))
                     || matches!(self.capability, Some(Capability::HistogramChart)),
             ),
             (
                 Companion::DensityLine,
-                matches!(self.action, Some("density-line" | "compare-lines"))
-                    || matches!(self.capability, Some(Capability::DensityLine)),
+                matches!(
+                    self.action,
+                    Some("density-line" | "compare-lines" | "compare-histogram")
+                ) || matches!(self.capability, Some(Capability::DensityLine)),
             ),
         ] {
             if !requested {
@@ -398,6 +401,8 @@ impl<'a> Options<'a> {
                 if self.action == Some("compare-lines") {
                     let comparison = replay.get("comparison")?;
                     brief[key]["comparison"] = comparison.clone();
+                } else if self.action == Some("compare-histogram") {
+                    brief[key]["mixed"] = replay.get("mixed")?.clone();
                 }
             }
         }
@@ -582,22 +587,48 @@ impl Companion {
             }
             file
         };
-        let command =
-            format!("viz stream-review {producer}.viz {producer} {file}.arrows {rows} {options}");
+        let prefix = format!("viz stream-review {producer}.viz {producer} {file}.arrows {rows}");
+        let command = format!("{prefix} {options}");
         if self == Self::DensityLine {
             let paired = example.actions.iter().any(|a| a == "compare-lines");
+            let column = replay["direction"] == "column";
+            let other = if column { "row" } else { "column" };
             if paired || replay.get("comparison").is_some() {
-                let other = if replay["direction"] == "column" {
-                    "row"
-                } else {
-                    "column"
-                };
                 let params = format!("{query}&compareLine={other},{bin}");
                 let expected = json!({"direction":other,"index":bin,
                     "route":replay_route(&example.route, &params),
                     "offline":replay_route(&example.offline, &params),
                     "command":format!("{command} --compare-line {other} {bin}")});
                 if !paired || replay["comparison"] != expected {
+                    return None;
+                }
+            }
+            let mixed = example.actions.iter().any(|a| a == "compare-histogram");
+            if mixed || replay.get("mixed").is_some() {
+                let histogram = Self::Histogram.replay(example)?;
+                let [x, y]: [u64; 2] = serde_json::from_value(replay["cell"].clone()).ok()?;
+                let focus = if column { x } else { y };
+                let params = format!("density={x},{y}&line=histogram&compareLine={other},{bin}");
+                let expected = json!({"direction":other,"index":bin,"bin":focus,
+                    "brush":histogram["brush"],"slice":histogram["slice"],
+                    "route":replay_route(&example.route, &params),
+                    "offline":replay_route(&example.offline, &params),
+                    "command":format!("{prefix} --brush 0 0 0.5 1 --slice 0 1 --brush-fraction --compare-line {other} {bin} --fraction-bin {focus} --fraction-counts")});
+                if !mixed
+                    || replay["mixed"] != expected
+                    || focus >= histogram["bins"].as_u64()?
+                    || [
+                        "producer_chart",
+                        "producerRows",
+                        "producerCounted",
+                        "producerKernel",
+                        "definition",
+                        "consumerKernel",
+                        "asset",
+                    ]
+                    .iter()
+                    .any(|&k| histogram[k] != replay[k])
+                {
                     return None;
                 }
             }

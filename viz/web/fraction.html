@@ -35,6 +35,7 @@
         </div>
         <p id="fraction-result" role="status"></p>
         <button id="fraction-pin" type="button" aria-expanded="false" aria-controls="fraction-peer" hidden>Pin a line to compare</button>
+        <button id="fraction-add-line" type="button" aria-expanded="false" aria-controls="fraction-peer" hidden>Add a density line</button>
         <p id="fraction-peer-error" role="status"></p>
       </div>
       <section id="fraction-peer" aria-label="Comparison line" hidden>
@@ -55,12 +56,16 @@
           </div>
         </div>
         <p id="fraction-peer-label"></p>
+        <label id="fraction-peer-selector" class="fraction-selector" for="fraction-peer-bin" hidden>
+          <output id="fraction-peer-index" for="fraction-peer-bin"></output>
+          <input id="fraction-peer-bin" type="range" min="0" max="31" step="1" aria-label="Choose a density cell on the comparison line">
+        </label>
         <div class="fraction-buttons">
           <button id="fraction-peer-read" type="button">Read comparison</button>
           <button id="fraction-peer-close" type="button">Remove comparison</button>
         </div>
         <p id="fraction-peer-result" role="status"></p>
-        <p class="fraction-guide">Both guides follow the same index. Move this line independently. Reading one cell transfers 32 B.</p>
+        <p class="fraction-guide" id="fraction-peer-help">Both guides follow the same index. Move this line independently. Reading one cell transfers 32 B.</p>
       </section>
     </div>
     <p class="fraction-guide" id="fraction-help">Tap the plot or use the slider. An empty bin has no dot. Only Inspect bin reads a result from the GPU.</p>

@@ -7,7 +7,6 @@ bundle.hash="envelope"
 const browser=await launchChrome()
 try{
   const page=await browser.newPage({viewport:{width:1280,height:880}})
-  await page.addInitScript(()=>Object.defineProperty(navigator,"gpu",{value:undefined}))
   const errors=[]
   page.on("pageerror",e=>errors.push(e.message))
   await page.goto(bundle.href)
