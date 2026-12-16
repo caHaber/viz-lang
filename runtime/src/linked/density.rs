@@ -667,11 +667,35 @@ mod tests {
             runtime.inspect_all_density_for_test(&overflow).unwrap()[4],
             2
         );
-        assert!(
-            runtime
-                .inspect_linked_density_cell(&overflow, [0, 0], None)
-                .is_err()
-        );
+        let error = runtime
+            .inspect_linked_density_cell(&overflow, [0, 0], None)
+            .unwrap_err();
+        assert!(error.message.contains("normalization spans"));
+
+        // A finite span entirely above 1e30 must still begin at bin zero.
+        // The same is true below -1e30. Project y,z onto the cell plane.
+        for sign in [1.0f32, -1.0] {
+            let wide = [[0., sign * 2e32, 0., 1.], [1., sign * 3e32, 1., 1.]];
+            let input = runtime
+                .projection_from_upload(runtime.upload(bytemuck::cast_slice(&wide), 4).unwrap())
+                .unwrap();
+            let view = runtime
+                .render_linked_plan_with_density(&input, &plan, SIZE, ANGLES, options)
+                .unwrap();
+            for cell in if sign > 0. {
+                [[0, 0], [31, 31]]
+            } else {
+                [[31, 0], [0, 31]]
+            } {
+                assert_eq!(
+                    runtime
+                        .inspect_linked_density_cell(&view, cell, None)
+                        .unwrap()
+                        .all,
+                    1
+                );
+            }
+        }
 
         // A raw upload can change even though its capacity and buffer handle
         // match. The next brush command refreshes both planes for that input.

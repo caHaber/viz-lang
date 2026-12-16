@@ -684,7 +684,7 @@ try{
   await ready(cpu,"cpu")
   assert.equal(await cpu.locator("#stream-source-replay").isVisible(),true)
   assert.equal(await cpu.locator("#stream-replay-grid").isVisible(),true)
-  assert.ok(await cpu.getByRole("img",{name:"CPU reference source grid in projection order"}).isVisible())
+  assert.ok(await cpu.getByRole("img",{name:"CPU reference source grid, east right and north down"}).isVisible())
   await setReplayRange(cpu,"cpu",true)
   assert.equal(await countAt(cpu,"compacted"),reference.filter(r=>r[2]>=60).length)
   await setReplayRange(cpu,"cpu",false)

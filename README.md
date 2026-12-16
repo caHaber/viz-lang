@@ -2,7 +2,7 @@
 
 **An agent-first visualization language that runs alongside Rust and compiles in a browser.** Write a chart in a `.viz` file, call real Rust crates through Cargo, and inspect the checked computation before it runs. The compiler can emit Rust, scalar WebAssembly and WebGPU compute modules. The native GPU runtime uses wgpu.
 
-[Open the gallery](https://cahaber.github.io/viz-lang/) · [Edit a chart](https://cahaber.github.io/viz-lang/viz-lang-Studio.html#summary) · [Project handoff](HANDOFF.md) · [Roadmap](ROADMAP.md)
+[Open the gallery](https://cahaber.github.io/viz-lang/) · [Architecture and goals](https://cahaber.github.io/viz-lang/viz-lang-Architecture.html) · [Edit a chart](https://cahaber.github.io/viz-lang/viz-lang-Studio.html#summary) · [Project handoff](HANDOFF.md) · [Roadmap](ROADMAP.md)
 
 [![A million points in three linked views](docs/preview/linked.png)](https://cahaber.github.io/viz-lang/viz-lang-Studio.html#braid)
 
@@ -13,6 +13,8 @@ The [braided field](https://cahaber.github.io/viz-lang/viz-lang-Studio.html#brai
 | [![Earth and Moon on a modeled orbit](docs/preview/orbit.png)](https://cahaber.github.io/viz-lang/viz-lang-Atlas.html#orbit) | [![A spacecraft above Earth's limb](docs/preview/launch.png)](https://cahaber.github.io/viz-lang/viz-lang-Atlas.html#launch) | [![Density of an iterated map](docs/preview/attractor.png)](https://cahaber.github.io/viz-lang/viz-lang-Studio.html#scatter) |
 
 ## Try it locally
+
+Open [Architecture and goals](http://127.0.0.1:4173/architecture) to follow the compiler and review cycle, inspect a Sankey of selected rows or examine a dependency matrix. Each [diagram](docs/diagrams.md) includes editable .viz source and data, keyboard navigation and SVG export.
 
 A checkout includes the prebuilt examples. Search the [gallery](viz/docs/gallery.md) by name, topic or interaction, follow a dependency through the library, and try numeric functions in both the interpreter and generated Wasm. Studio includes [comparison across two independent tables](viz/docs/comparison.md) and [project snapshot editing](viz/docs/studio-edits.md). With Node installed, run the following from the repository root and open [the gallery](http://127.0.0.1:4173/examples). Use a WebGPU-enabled browser for resident charts. The planetary atlas has a software mode.
 
@@ -87,6 +89,8 @@ Try the [native review](docs/review.md), [transaction protocol](docs/transaction
 Use `viz_lang_compiler::build("pricing.viz")` in a Cargo build script. Keep a stable Rust API while moving one function at a time. [The migration example](examples/migration/README.md) tests the same consumer at three stages. [Direct crate calls](examples/direct) and [a typed statistical chart](examples/observatory) show the two integration paths. General Rust code is an opaque boundary to the verifier.
 
 ## Build and verify
+
+Run `npm --prefix viz run test:library` with Node and npm for offline feedback from a checkout. It checks the six source modules against the bundled Wasm compiler, inspects chart graphs, compiles the remaining definitions, tests bin boundaries and rejects a bad change. See the [Pi measurements](docs/local-performance.md) for timing and scope.
 
 Use recent stable Rust with the WebAssembly target, a current Node LTS release, npm, Python 3 and Chrome. Install the [Z3 executable](https://github.com/Z3Prover/z3/releases) on your path or set `VIZ_Z3` as described in the [proof guide](docs/verification.md). The browser compiles and checks programs locally. Solver-backed receipts are produced by the native toolchain.
 

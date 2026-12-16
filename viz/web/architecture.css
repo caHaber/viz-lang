@@ -1,0 +1,111 @@
+:root{--primary:#202d85;--ink:#161e4a;--light:#a6e6db;--accent:#de4500;--paper:#f7f6f1;--muted:#4d5870;--grid:#c8cece;--action-ink:white}
+.architecture-wrap{width:min(1440px,91%);margin:auto}
+.arch-skip{position:absolute;top:-150px;left:0;padding:12px;background:var(--light);z-index:3}
+.arch-skip:focus{top:0}
+.arch-header{min-height:76px;border-bottom:1px solid var(--grid)}
+.arch-header a{text-decoration:none}
+.arch-header nav,.arch-nav nav,.arch-controls,.arch-step{display:flex;align-items:center}
+.arch-header nav{gap:28px;font-size:14px}
+.arch-header nav a{padding:13px 0}
+.arch-header nav a:last-child{padding:11px 20px;border:1px solid var(--primary);color:var(--primary)}
+.arch-header nav a:last-child:hover,.arch-step button:hover{background:var(--primary);color:white}
+.arch-intro{display:grid;grid-template-columns:auto minmax(300px,35%);align-items:end;gap:28px;margin:clamp(28px,4vw,62px) 0 34px}
+.arch-intro h1{font-size:clamp(52px,5.9vw,94px);letter-spacing:-.058em}
+.arch-intro h1 em{color:var(--primary);font-weight:400}
+.arch-intro p{max-width:490px;font-size:clamp(15px,1.22vw,19px);color:var(--muted);padding-bottom:4px}
+.arch-nav{gap:0;font-size:14px;border-bottom:1px solid var(--primary)}
+.arch-nav nav{gap:clamp(14px,3vw,52px)}
+.arch-nav nav a{padding:17px 0 14px;text-decoration:none;display:inline-flex;gap:9px;align-items:baseline;font-weight:550;color:var(--muted);border-bottom:4px solid transparent}
+.arch-nav nav a span,.arch-top span,.arch-receipt{font:12px var(--mono);letter-spacing:.015em}
+.arch-nav nav a[aria-current]{border-color:var(--accent);color:var(--primary)}
+.arch-nav nav a[aria-current] span,.arch-nav nav a:hover{color:var(--accent)}
+.arch-figure{display:grid;grid-template-columns:minmax(0,1fr) minmax(265px,24%);border:1px solid var(--grid);border-top:0}
+.arch-stage{padding:24px 26px 20px;display:flex;flex-direction:column;min-width:0;background:#fffefa}
+.arch-top{gap:8px}
+.arch-top h2{font-size:clamp(24px,2.15vw,34px);letter-spacing:-.035em}
+.arch-top span{color:var(--muted);line-height:1.6}
+#architecturePlot{margin:16px 0 12px;position:relative;min-height:320px;flex:1;display:flex;align-items:center;background-image:radial-gradient(#d9dfdc 0.7px,transparent 0.8px);background-size:16px 16px}
+#architecturePlot svg{display:block;width:100%;overflow:visible}
+#architecturePlot svg [role=button]{cursor:pointer;outline:none}
+#architecturePlot svg [role=button]:is(:focus-visible,:hover) .arch-box{stroke:#de4500;stroke-width:3px}
+#architecturePlot svg [role=button]:is(:focus-visible,:hover) .arch-line{stroke:#de4500;opacity:1}
+#architecturePlot svg [role=button]:is(:focus-visible,:hover) .arch-ribbon{fill:#de4500;opacity:.88}
+#architecturePlot svg text{pointer-events:none;user-select:none}
+.arch-stage figcaption{color:var(--muted);font-size:13px;line-height:1.5;max-width:88ch}
+.arch-info{padding:21px clamp(17px,2vw,32px);background:#e9eee9;border-left:1px solid var(--grid);min-width:0}
+.arch-info small,.arch-goal-head small{color:var(--primary)}
+.arch-step{gap:5px}
+.arch-step button{width:37px;height:37px;border:1px solid #b2bfbd;font-size:18px}
+.arch-info h3{font:400 clamp(26px,2.3vw,34px)/1.1 var(--serif);margin:26px 0 15px;letter-spacing:-.036em;overflow-wrap:anywhere}
+.arch-info p,.arch-goals p,.arch-progress p,#architectureEditor p{font-size:15px;line-height:1.56;color:#3b4760}
+.arch-info dl{display:grid;grid-template-columns:1fr auto;gap:8px;font:13px var(--mono)}
+.arch-info dd{margin:0;overflow-wrap:anywhere}
+#architectureNeighbors{margin-top:24px;font-size:14px;overflow-wrap:anywhere}
+#architectureNeighbors>small{display:block;padding:0 0 8px}
+#architectureNeighbors button{border-top:1px solid #b9c6c2;min-height:42px;display:flex;text-align:left;width:100%;justify-content:space-between;overflow-wrap:anywhere}
+#architectureNeighbors ul{padding:0;list-style:none;max-height:158px;overflow:auto;margin:0;font:12px/1.6 var(--mono)}
+.arch-tools{margin:15px 0;gap:10px}
+.arch-receipt{color:var(--muted);display:flex;align-items:center;flex-wrap:wrap;gap:7px 16px}
+.arch-receipt code{font-size:12px}
+[data-ready=true] #architectureStatus::before{content:"";display:inline-block;border-radius:50%;background:#087968;width:8px;height:8px;margin-right:7px}
+.arch-controls,.arch-editor-actions>div{display:flex;gap:10px;flex-wrap:wrap}
+.arch-controls button,.arch-editor-actions button{padding:12px 17px;font-size:14px;border:1px solid var(--grid)}
+#architectureEdit{color:white;background:var(--primary);border-color:var(--primary)}
+#architectureEdit:hover,.arch-editor-actions button.action:hover{background:var(--ink);color:white}
+#architectureEditor{border:1px solid var(--grid);padding:20px;margin:16px 0}
+#architectureError{padding:14px;color:#792c0a;background:#ffe4ce;white-space:pre-wrap;overflow-wrap:anywhere}
+.arch-edit-grid{display:grid;grid-template-columns:1.2fr 1fr;gap:18px}
+.arch-edit-grid>div{min-width:0}
+.arch-edit-grid label{display:block;font-weight:600;font-size:14px;margin-bottom:9px}
+.arch-edit-grid label code{font-weight:400}
+.arch-edit-grid textarea{font:14px/1.55 var(--mono);resize:vertical;width:100%;padding:15px;color:var(--ink);border:1px solid #abc0c1;background:#fffefa}
+.arch-editor-actions,#architectureEditor p,#architectureCommand{margin-top:14px}
+.arch-goals{display:grid;grid-template-columns:minmax(265px,35%) 1fr;gap:11%;border-top:1px solid var(--grid);padding:55px 0;margin-top:62px}
+.arch-goals h2,.arch-progress h2{font-size:clamp(38px,4vw,64px)}
+.arch-goals h2{margin:15px 0}
+.arch-goals a,.arch-cases a{display:inline-block;font-size:14px;margin-top:21px;color:var(--primary)}
+.arch-goals a:hover,.arch-cases a:hover{color:var(--accent)}
+.arch-goals ol{list-style:none;margin:0;padding:0;counter-reset:goals}
+.arch-goals li{counter-increment:goals;position:relative;padding:0 0 22px 50px}
+.arch-goals li+li{padding-top:22px;border-top:1px solid var(--grid)}
+.arch-goals li::before{content:counter(goals,decimal-leading-zero);position:absolute;left:0;font:15px/1.6 var(--mono);color:var(--primary)}
+.arch-goals h3,.arch-cases h3{font-size:23px;margin-bottom:8px}
+.arch-progress{padding:38px 0 66px;border-top:1px solid var(--grid)}
+.arch-cases{display:grid;grid-template-columns:repeat(3,1fr);gap:5%;margin-top:36px}
+.arch-cases h3{margin:12px 0}
+footer.architecture-wrap{border-top:1px solid var(--grid);padding:28px 0;font-size:14px}
+@media(max-width:1000px){
+ .arch-intro{grid-template-columns:1fr}.arch-intro p{max-width:630px}
+ .arch-figure{grid-template-columns:1fr}
+ .arch-info{border:0;border-top:1px solid var(--grid);display:grid;grid-template-columns:1.6fr 1fr;gap:10px 30px}
+ .arch-info .spread{grid-column:1/-1}
+ .arch-info h3,#architectureNeighbors{margin-top:0}
+ .arch-goals{gap:5%}
+ .arch-nav nav{gap:16px}
+}
+@media(max-width:760px){
+ .arch-header{min-height:64px;gap:9px}
+ .arch-header .brand{font-size:21px;gap:6px}.arch-header svg{width:27px}
+ .arch-header nav{font-size:13px;gap:13px}.arch-header nav a:last-child{padding:10px}
+ .arch-intro{gap:12px;margin-bottom:13px}.arch-intro h1{font-size:clamp(38px,8.8vw,58px)}
+ .arch-nav nav{display:grid;grid-template-columns:1fr 1.25fr;gap:0 4%;width:100%}
+ .arch-nav nav a{padding:14px 0 11px;border-bottom-width:3px;font-size:14px;gap:6px}
+ .arch-nav button[data-related-studies]{margin:6px 0 6px auto}
+ .arch-info,.arch-goals,.arch-cases,.arch-edit-grid{grid-template-columns:1fr;gap:16px}
+ .arch-stage,.arch-info,#architectureEditor{padding:15px}
+ .arch-stage figcaption{font-size:13px}
+ .arch-info h3{margin-bottom:9px}
+ .arch-step button{width:44px;height:44px}
+ .arch-cases{gap:28px}
+ .arch-goals{gap:30px;margin-top:34px;padding:30px 0 16px}
+ .arch-goals li{padding-left:34px}
+ .arch-controls,.arch-controls button{flex:1}
+ .arch-controls{flex-basis:100%}
+ .arch-controls button{padding:12px 5px;font-size:13px;white-space:nowrap}
+ .arch-receipt{font-size:11px}
+ .arch-edit-grid textarea{font-size:16px}
+}
+@media(max-width:380px){
+ .arch-header nav a[href*=github]{display:none}
+ .arch-stage{padding-inline:7px}.arch-stage figcaption,.arch-top{padding-inline:5px}
+}

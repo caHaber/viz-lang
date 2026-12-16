@@ -13,6 +13,7 @@ const routes={
   "/plan":"docs/viz-lang-Plan.html","/proof":"docs/viz-lang-Proved-GPU.html",
   "/lab":"docs/viz-lang-Studio.html","/atlas":"docs/viz-lang-Atlas.html",
   "/volume":"docs/viz-lang-Volume.html","/stream":"docs/viz-lang-Stream.html","/flow":"docs/viz-lang-Flow.html",
+  "/architecture":"docs/viz-lang-Architecture.html",
   "/signal":"docs/viz-lang-Signal.html",
   "/instruments":"docs/viz-lang-Instruments.html","/examples":"viz/web/examples.html",
   "/gallery-inspect.js":"viz/web/gallery-inspect.js","/dense.js":"viz/web/dense.js",

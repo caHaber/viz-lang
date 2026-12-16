@@ -220,6 +220,9 @@ fn describe(
             "data_cached":false,
         }
     });
+    if let Some(diagram) = scene.diagram {
+        summary["diagram"] = json!(diagram);
+    }
     if let Some(sampling) = sampling {
         summary["sampling"] = json!(sampling);
     }

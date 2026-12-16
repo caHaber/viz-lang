@@ -22,6 +22,12 @@ try{
    const png=readFileSync(resolve("docs/preview/"+name+".png"))
    await preview(p,name,png,name==="linked"?{width:1120,quality:.94}:{})
  }
+ for(const hash of ["","review","population","dependencies"]){
+   await p.goto(path("Architecture")+(hash?"#"+hash:""))
+   const id="architecture"+(hash?"-"+hash:"")
+   await p.waitForSelector('#architectureStudy[data-ready="true"][data-study="'+id+'"]')
+   await capture(id,"#architecturePlot")
+ }
  await p.goto(path("Signal"))
  await p.waitForSelector('#signalStudy[data-ready="true"]')
  await p.waitForSelector("#signalAligned canvas[role=img]")

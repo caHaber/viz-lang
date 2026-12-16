@@ -4,6 +4,9 @@ Use a local gallery index to find studies before opening a checked project. Buil
 
 ```sh
 viz gallery target/viz/gallery.json --depends flow::gyre_u --param speed:f64
+viz gallery target/viz/gallery.json --mark flow
+viz gallery target/viz/gallery.json --mark sankey
+viz gallery target/viz/gallery.json --mark matrix
 viz gallery target/viz/gallery.json --module stats --mark line --unit m/s
 viz gallery target/viz/gallery.json --capability arrow-ipc --action brush
 viz gallery target/viz/gallery.json --capability volume-contours --action slice
@@ -23,6 +26,10 @@ viz gallery target/viz/gallery.json --capability density-line --action density-l
 - `--action` matches the gallery author’s recorded interaction label. Accepted identifiers are `brush`, `orbit`, `time`, `slice`, `local`, `match`, `review`, `trace`, `surface`, `density`, `fraction`, `density-line` and `follow`. Use `follow` to track a point between studies and `trace` for source ordinal lookup. Older indexes without action labels return no matches for this filter.
 
 Discovery accepts at most one value for each filter. Results stay compact and report `verification.scope: index_only`. `matched_programs` identifies signatures or charts that matched, and `matched_dependencies` lists matching entry-wide library keys. An entry can attach a library key or interaction to the entire study, so those filters do not attribute a feature to a particular sibling definition. Capability and action matches describe metadata and do not establish successful execution, asset integrity, or device eligibility. Discover first, then select an ID to verify checked source. Combine the detail query with `--assets` to verify published byte counts and SHA-256.
+
+## Inspect a diagram
+
+Use `--mark flow` to find [directed flowcharts](diagrams.md), `--mark sankey` for weighted flows and `--mark matrix` for directed cells. The **Flow** field viewer uses a separate vector-field simulation. For example, `viz gallery target/viz/gallery.json architecture-population --assets` verifies the row population input before replay.
 
 ## Inspect an isosurface
 

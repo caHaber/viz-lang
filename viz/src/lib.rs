@@ -72,6 +72,9 @@ pub struct Scene {
     pub spatial: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sign_bars: Option<space::BarSigns>,
+    /// The same routed edges used for drawing, with projection slots for picking.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub diagram: Option<plane::diagram::Diagram>,
 }
 impl Scene {
     pub fn triangle(&mut self, a: [f32; 3], b: [f32; 3], c: [f32; 3], color: u8) {
@@ -393,7 +396,7 @@ fn chart_shell(
 ) -> Chart {
     let categories = if plot.summary.is_some() {
         table.categories.clone()
-    } else if table.dropped != 0 && !categories.is_empty() {
+    } else if !plot.kind.diagram() && table.dropped != 0 && !categories.is_empty() {
         table
             .retained
             .iter()
@@ -448,7 +451,7 @@ impl Chart {
             || self.kind.single() && self.series.len() != 1
         {
             return Err(error(
-                "expected 1–4 series, or a single series for grids, histograms and donuts",
+                "expected 1–4 series, or a single series for grids, diagrams, histograms and donuts",
             ));
         }
         if self.series.iter().map(|s| s.points.len()).sum::<usize>() > MAX_POINTS {

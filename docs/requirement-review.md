@@ -75,3 +75,19 @@ viz --db "$db" preview "$work/bounds.json"
 ```
 
 For a negative test, set the proposed lower bound to 3.5. The required selection slots are unchanged, but the new interval loses the mark at sample 3. The native review includes both outcomes and the changed rectangle. The project preview rejects the change.
+
+## Transfer a private draft after publication
+
+Run `viz --db DB transfer-requirements PATCH CHART` with the original typed proposal and the same project. The command opens the store read-only. One transaction sees the historical base and a consistent current head. It validates the original hashes and reviews the original numeric proposal. The chart, checker, dataset, named fixture and noneditable context must still match.
+
+The `fields` object lists each drafted or changed assertion by its field ID, with base, head and proposed values. Signed zeros are compared by their exact bits. `fixture_changes` shows changes to other named fixtures for that chart. The context fingerprint includes the viewport, assertion structure, bounded coordinate frames, native-only checks and noneditable values. The dataset is guarded separately. An existing Studio packet without the context fingerprint still supports review at its own revision.
+
+A `ready` result includes a new guarded `proposal` and a complete native review. A `blocked` result includes the conflicts and a null proposal. An invalid historical guard is an error. Overlapping edits are blocked even if both authors chose the same new number. Disjoint bounds can still form an invalid interval, so the merged fixture is checked again. The transfer never commits or changes the original patch.
+
+```sh
+viz --db "$db" transfer-requirements "$work/bounds.json" station > "$work/transfer.json"
+jq -e 'select(.status=="ready") | .proposal' "$work/transfer.json" > "$work/candidate.json" &&
+  viz --db "$db" preview "$work/candidate.json"
+```
+
+Review the complete project preview before publishing the candidate with `apply`. A later publication makes its revision guard stale again. Studio's [transfer view](../viz/docs/studio-edits.md) performs the portable checks and preserves the original export separately.

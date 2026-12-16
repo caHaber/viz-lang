@@ -93,6 +93,10 @@ async function verifyDestination(page,href){
       await mounted(page,'#flowStage[data-backend="canvas2d"][data-ready="true"]')
       assert.equal(await page.evaluate(()=>vizFlow.snapshot.field),key||"gyre")
       return "Flow Wasm and Canvas"
+    case "/architecture":
+      await mounted(page,'#architectureStudy[data-ready="true"][data-study="architecture'+(key?"-"+key:"")+'"]')
+      await mounted(page,'#architecturePlot svg [role=button] .arch-box')
+      return "Wasm diagram"
     case "/signal":
       await mounted(page,'#signalStudy[data-ready="true"]')
       await mounted(page,"#signalCurve canvas[role=img]")
@@ -124,7 +128,7 @@ async function verifyDestination(page,href){
 
 function returnSelector(pathname){
   return {"/studio":"#galleryBack","/atlas":"#gallery","/stream":"#stream-gallery","/flow":"#flowGallery",
-    "/volume":"#volumeGallery","/instruments":"#gallery","/signal":"#signalGallery","/proof":"header a[href]"}[pathname]
+    "/volume":"#volumeGallery","/instruments":"#gallery","/signal":"#signalGallery","/architecture":"#architectureGallery","/proof":"header a[href]"}[pathname]
 }
 async function verifiedReturn(page,href){
   const name=returnSelector(parse(href).pathname)

@@ -222,7 +222,92 @@ fn valid_numbers(rule: &VisualRule) -> bool {
         && rule.hit_extent.as_ref().is_none_or(HitExtent::valid)
 }
 
+pub(crate) fn assertions(rule: Option<&VisualRule>) -> BTreeMap<String, Value> {
+    let Some(rule) = rule else {
+        return BTreeMap::new();
+    };
+    let VisualRule {
+        chart: _,
+        rows: _,
+        categories: _,
+        viewport: _,
+        device,
+        axes,
+        units,
+        axis_units,
+        kind,
+        missing,
+        dropped_rows,
+        retained_rows,
+        group_counts,
+        expected_categories,
+        series_counts,
+        gaps,
+        points,
+        data_bounds,
+        axis_ranges,
+        selections,
+        fixed_domains,
+        hit_extent,
+        camera_hit_extent,
+        provenance,
+    } = rule;
+    // Empty default collections assert nothing. An explicitly supplied empty
+    // retained_rows or expected_categories still asserts an exact empty list.
+    [
+        ("device", json!(device)),
+        ("axes", json!(axes)),
+        ("units", json!(units)),
+        ("axis_units", json!(axis_units)),
+        ("kind", json!(kind)),
+        ("missing", json!(missing)),
+        ("dropped_rows", json!(dropped_rows)),
+        ("retained_rows", json!(retained_rows)),
+        ("group_counts", json!(group_counts)),
+        ("expected_categories", json!(expected_categories)),
+        (
+            "series_counts",
+            json!((!series_counts.is_empty()).then_some(series_counts)),
+        ),
+        ("gaps", json!((!gaps.is_empty()).then_some(gaps))),
+        ("points", json!((!points.is_empty()).then_some(points))),
+        ("data_bounds", json!(data_bounds)),
+        (
+            "axis_ranges",
+            json!((!axis_ranges.is_empty()).then_some(axis_ranges)),
+        ),
+        (
+            "selections",
+            json!((!selections.is_empty()).then_some(selections)),
+        ),
+        ("fixed_domains", json!(fixed_domains)),
+        ("hit_extent", json!(hit_extent)),
+        ("camera_hit_extent", json!(camera_hit_extent)),
+        ("provenance", json!(provenance)),
+    ]
+    .into_iter()
+    .filter(|(_, value)| !value.is_null())
+    .map(|(name, value)| (name.into(), value))
+    .collect()
+}
+
 impl VisualRule {
+    /// Preserve every fixture assertion except the numeric leaves exposed by
+    /// the editor. Dataset identity and field values have separate guards.
+    pub(crate) fn context_id(&self) -> String {
+        let mut fixed = assertions(Some(self));
+        for group in ["points", "selections", "axis_ranges", "hit_extent"] {
+            fixed.remove(group);
+        }
+        hash(&(
+            "viz-lang:assertion-context@1",
+            &self.chart,
+            self.viewport,
+            fixed,
+            expectation::fields::structure_id(&self.portable_expectations()),
+        ))
+    }
+
     pub(crate) fn portable_expectations(&self) -> expectation::Expectations {
         expectation::Expectations {
             axis_units: self.axis_units.clone(),
@@ -294,6 +379,7 @@ pub fn fixture_review(
         fixtures.push(expectation::ReviewFixture {
             name: name.clone(),
             rule_id: rule.identity(),
+            context_id: Some(rule.context_id()),
             expected,
             native_only,
         });
@@ -312,6 +398,8 @@ fn geometry_key() -> &'static str {
             include_str!("../viz/src/lib.rs"),
             include_str!("../viz/src/reference_summary.rs"),
             include_str!("../viz/src/plane.rs"),
+            include_str!("../viz/src/plane/diagram.rs"),
+            include_str!("../viz/src/plane/diagram/layers.rs"),
             include_str!("../viz/src/space.rs"),
         ))
     });

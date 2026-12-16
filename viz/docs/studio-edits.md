@@ -76,6 +76,12 @@ On the unmodified station lesson or a compatible JSON project snapshot, open **V
 2. Set the bound to 3. The same two slots remain. Review the before and after values and choose **Export requirement**. Changing the reason or a value invalidates that review. For long fixtures, each page holds up to 16 editable fields and retains edits on the other pages.
 3. In the fresh project above, run the full [native requirement review](../../docs/requirement-review.md) and ordinary preview. Use `apply` only for the reviewed patch on the same checked head.
 
+### Transfer an open numeric draft
+
+In **Edit requirement**, open **Review on a newer snapshot** and choose a checked Studio JSON file. Confirm that both snapshots came from the project you intend to edit. **Review transfer** shows the old and new values for every changed numeric field in the selected fixture, along with the private proposals. It requires the same definition, checker, dataset, named fixture and checked noneditable context. If the newer snapshot changed a drafted field, the review stops, even when the proposed and newer values happen to match. Legacy snapshots without a checked context can still use the original editor.
+
+A successful review uses the newer revision’s independently checked field hashes and runs the portable fixture again on the merged draft. **Export transferred requirement** downloads a separate guarded patch for the newer revision. The original proposal, its field values and the reason stay open. Changes elsewhere in the project can still affect native validation. Run `viz review-requirements` and `viz preview` on the transferred file before publishing.
+
 ```sh
 "$viz" --db "$db" requirement-fields station station_gaps_and_scale
 "$viz" --db "$db" review-requirements ~/Downloads/station-requirements.json station

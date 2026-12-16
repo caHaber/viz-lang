@@ -8,6 +8,7 @@ mod ridge;
 mod stream_review;
 mod targets;
 mod volume;
+mod volume_column;
 mod web;
 use serde_json::{Value, json};
 use std::{
@@ -52,6 +53,8 @@ Usage: viz [--db PATH] COMMAND [ARGS...]
   volume-profile DATA SPEC Extract a checked line through a voxel on X, Y or Z
   ridge-profile REQUEST  Extract a checked East or North transect through a source ordinal
   signal-lag DATA REQUEST Compare paired signals at signed sample delays
+  volume-column-plan SCENE REQUEST  Inspect a resident voxel column plan
+  volume-column SCENE REQUEST [--inspect [INDEX]] [--png PATH]  Draw a column
   volume-plan DATA SPEC   Inspect a checked volume grid, view and memory plan
   volume DATA SPEC PNG    Render plume or a local volume JSON to a new PNG
   compare-png BASE PNG OPTIONS  Compare two local captures with declared tolerances
@@ -96,6 +99,7 @@ Usage: viz [--db PATH] COMMAND [ARGS...]
   apply PATCH            Revalidate and publish a JSON proposal atomically
   review PATCH CHART DATA [--cold-artifacts] Compare a proposal on native compilation and drawing
   review-fixtures PATCH CHART  Compare stored visual fixtures on a private candidate
+  transfer-requirements PATCH CHART  Review a disjoint assertion draft on a newer revision
   review-requirements PATCH CHART  Review visual fixture changes on the checked chart
   import BASE FILE       Replace a complete projection under implementation rules
   export [REV]           Write canonical viz-lang to stdout
@@ -310,6 +314,8 @@ fn cli() -> VizResult<String> {
             }
             return Ok(result(volume::contours(data, spec)?));
         }
+        ["volume-column-plan", rest @ ..] => return volume_column::run(rest, false),
+        ["volume-column", rest @ ..] => return volume_column::run(rest, true),
         ["volume-profile", data, spec] => {
             if *data == "-" && *spec == "-" {
                 return Err(usage());
@@ -458,7 +464,10 @@ fn cli() -> VizResult<String> {
         | ["eval", ..]
         | ["preview", ..]
         | ["apply", ..]
-        | ["review" | "review-fixtures" | "review-requirements", ..]
+        | [
+            "review" | "review-fixtures" | "review-requirements" | "transfer-requirements",
+            ..,
+        ]
         | ["import", ..]
         | ["export", ..]
         | ["diff", ..]
@@ -475,7 +484,11 @@ fn cli() -> VizResult<String> {
     }
     let mut store = match args {
         [
-            "review" | "review-fixtures" | "review-requirements" | "requirement-fields",
+            "review"
+            | "review-fixtures"
+            | "review-requirements"
+            | "transfer-requirements"
+            | "requirement-fields",
             ..,
         ] => Store::open_read_only(db)?,
         _ => Store::open(db)?,
@@ -549,6 +562,10 @@ fn cli() -> VizResult<String> {
         ["review-fixtures", patch_path, chart] => {
             let patch: Patch = serde_json::from_str(&read(patch_path)?).map_err(json_error)?;
             store.review_fixtures(&patch, chart)?
+        }
+        ["transfer-requirements", patch_path, chart] => {
+            let patch: Patch = serde_json::from_str(&read(patch_path)?).map_err(json_error)?;
+            store.transfer_requirements(&patch, chart)?
         }
         ["review-requirements", patch_path, chart] => {
             let patch: Patch = serde_json::from_str(&read(patch_path)?).map_err(json_error)?;

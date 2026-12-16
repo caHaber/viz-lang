@@ -1,4 +1,7 @@
+mod transfer;
+
 use super::{Snapshot, Store, check_rule, db, head, load};
+use crate::visual_rules::assertions;
 use crate::{AssertionEdits, Mode, Patch, VisualRule, visual_dataset_hash};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -49,7 +52,7 @@ impl Store {
         let fields = fields::describe(&rule.portable_expectations(), &guard.rule_id);
         Ok(json!({
             "format":"viz-lang:requirement-fields@1", "base":snapshot.revision,
-            "assertion_edits":guard, "fields":fields,
+            "assertion_edits":guard, "fields":fields, "context_id":rule.context_id(),
         }))
     }
 
@@ -68,7 +71,11 @@ impl Store {
             .details(json!({"base":patch.base,"head":revision}))
             .hint("Inspect the current rules and prepare a new requirements proposal"));
         }
-        let mut current = load(&tx, revision)?;
+        Self::review_at(load(&tx, revision)?, patch, chart)
+    }
+
+    fn review_at(mut current: Snapshot, patch: &Patch, chart: &str) -> VizResult<Value> {
+        let revision = current.revision;
         if current.checker != *CHECKER {
             return Err(Diagnostic::new(
                 "E_STALE",
@@ -318,75 +325,6 @@ fn change_kind<T>(before: Option<T>, after: Option<T>) -> &'static str {
         (_, None) => "removed",
         _ => "changed",
     }
-}
-
-fn assertions(rule: Option<&VisualRule>) -> BTreeMap<String, Value> {
-    let Some(rule) = rule else {
-        return BTreeMap::new();
-    };
-    let VisualRule {
-        chart: _,
-        rows: _,
-        categories: _,
-        viewport: _,
-        device,
-        axes,
-        units,
-        axis_units,
-        kind,
-        missing,
-        dropped_rows,
-        retained_rows,
-        group_counts,
-        expected_categories,
-        series_counts,
-        gaps,
-        points,
-        data_bounds,
-        axis_ranges,
-        selections,
-        fixed_domains,
-        hit_extent,
-        camera_hit_extent,
-        provenance,
-    } = rule;
-    // Empty default collections assert nothing. An explicitly supplied empty
-    // retained_rows or expected_categories still asserts an exact empty list.
-    [
-        ("device", json!(device)),
-        ("axes", json!(axes)),
-        ("units", json!(units)),
-        ("axis_units", json!(axis_units)),
-        ("kind", json!(kind)),
-        ("missing", json!(missing)),
-        ("dropped_rows", json!(dropped_rows)),
-        ("retained_rows", json!(retained_rows)),
-        ("group_counts", json!(group_counts)),
-        ("expected_categories", json!(expected_categories)),
-        (
-            "series_counts",
-            json!((!series_counts.is_empty()).then_some(series_counts)),
-        ),
-        ("gaps", json!((!gaps.is_empty()).then_some(gaps))),
-        ("points", json!((!points.is_empty()).then_some(points))),
-        ("data_bounds", json!(data_bounds)),
-        (
-            "axis_ranges",
-            json!((!axis_ranges.is_empty()).then_some(axis_ranges)),
-        ),
-        (
-            "selections",
-            json!((!selections.is_empty()).then_some(selections)),
-        ),
-        ("fixed_domains", json!(fixed_domains)),
-        ("hit_extent", json!(hit_extent)),
-        ("camera_hit_extent", json!(camera_hit_extent)),
-        ("provenance", json!(provenance)),
-    ]
-    .into_iter()
-    .filter(|(_, value)| !value.is_null())
-    .map(|(name, value)| (name.into(), value))
-    .collect()
 }
 
 fn assertion_changes(

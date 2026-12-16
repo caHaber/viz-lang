@@ -60,6 +60,13 @@ pub(crate) fn check_definition(p: &Program, d: &Def) -> VizResult<()> {
             .expr(e, &mut scope, Some(&d.ret))?;
         }
         Body::Chart(plot) => {
+            if plot.kind.diagram()
+                && (plot.gpu || plot.performance.is_some() || plot.summary.is_some())
+            {
+                return Err(Diagnostic::new("E_DIAGRAM",
+                    "flow, sankey and matrix require ungrouped edge rows and reference layout")
+                    .hint("Pass one source, target and weight triple per edge without a GPU or performance declaration"));
+            }
             plot.check_units()?;
             plot.check_sampling(&d.params)?;
             plot.check_line_layers(&d.params)?;

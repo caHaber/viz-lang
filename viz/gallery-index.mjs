@@ -8,7 +8,7 @@ import {readFileSync,writeFileSync,mkdirSync} from "node:fs"
 const read=file=>readFileSync(file,"utf8")
 const plain=s=>s.replace(/<[^>]*>/g,"").replaceAll("&amp;","&").replaceAll("&lt;","<").replaceAll("&gt;",">").trim()
 const digest=bytes=>createHash("sha256").update(bytes).digest("hex")
-const pageNames={proof:"Proved-GPU",flow:"Flow",stream:"Stream",volume:"Volume",instruments:"Instruments",atlas:"Atlas",studio:"Studio",signal:"Signal"}
+const pageNames={architecture:"Architecture",proof:"Proved-GPU",flow:"Flow",stream:"Stream",volume:"Volume",instruments:"Instruments",atlas:"Atlas",studio:"Studio",signal:"Signal"}
 function cards(html){
   const options=html.match(/<select id="gallery-action">([\s\S]*?)<\/select>/)?.[1]
   if(!options)throw Error("Missing gallery interaction filter")
@@ -62,6 +62,11 @@ const sequences=[
   "volume volume-plume-surface volume-strata-surface volume-strata",
   "flow studio-flow_speed flow-cell",
   "studio-profile signal studio-tide_watch",
+  "studio-std_flow_map architecture architecture-review studio-fixture_station",
+  "architecture-review architecture-dependencies studio-std_dependency_matrix",
+  "architecture architecture-population studio-std_row_flow stream",
+  "architecture-dependencies architecture studio-normalize",
+  "studio-std_flow_map studio-std_row_flow studio-std_dependency_matrix",
   "atlas-local atlas-match atlas",
   "atlas-local atlas atlas-moon studio-lunar_features studio-apollo_sites atlas-moon",
   "atlas atlas-placement instruments studio-coastal_speed studio-basin_path instruments-basin instruments",
@@ -92,7 +97,7 @@ const sources={
   proof:"Synthetic service latency in milliseconds. This portable example includes a native proof receipt for its integer cap.",
 }
 
-export async function writeGallery(runtime,studioModules,output,fixtureLesson){
+export async function writeGallery(runtime,studioModules,output,fixtureLesson,architecture){
   // The modules are trusted repository build inputs, before HTML wrapping.
   const code=studioModules.join("\n")+"\nexport {samples,studioCatalogue,denseExamples,standardExamples,projectExamples,stationDemo,comparisonDemo}"
   const data=await import("data:text/javascript;base64,"+Buffer.from(code).toString("base64"))
@@ -281,6 +286,18 @@ export async function writeGallery(runtime,studioModules,output,fixtureLesson){
   json(station,"Checked Studio snapshot · JSON","station-snapshot",packet)
   fixture(station,"Native visual fixture · JSON","examples/statistics/visual_fixture.json")
   station.command="viz plot station.viz station station-readings.json"
+  for(const study of architecture){
+    const e=card(study.id)
+    const p=program(e,study.source,study.name)
+    if(p.id!==study.definition||p.mark!==study.kind)throw Error("Diagram differs from checked definition "+study.id)
+    const chart=await runtime.prepare(p.source,p.name,study.data.rows,study.data.categories)
+    const plan=runtime.layout(chart,960,560).diagram
+    if(plan?.edges.length!==study.data.rows.length)throw Error("Incomplete diagram "+study.id)
+    e.context=study.context
+    json(e,"Directed edges and node labels · JSON",study.id,study.data)
+    e.input={kind:"rows",rows:plan.edges.length}
+    e.command="viz plot "+p.name+".viz "+p.name+" "+study.id+".json"
+  }
   const stream=card("stream")
   const ridge=read("viz/examples/stream-lab.viz")
   for(const name of ["streamed_ridge","ridge_reference"])program(stream,ridge,name)

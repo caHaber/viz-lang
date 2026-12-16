@@ -13,6 +13,9 @@ pub enum Kind {
     Histogram,
     Heatmap,
     Donut,
+    Flow,
+    Sankey,
+    Matrix,
     Surface,
     Line3d,
     Scatter3d,
@@ -20,6 +23,38 @@ pub enum Kind {
 }
 
 impl Kind {
+    pub const ALL: [Self; 15] = [
+        Self::Interval,
+        Self::Line,
+        Self::Area,
+        Self::Bar,
+        Self::Scatter,
+        Self::Histogram,
+        Self::Heatmap,
+        Self::Donut,
+        Self::Surface,
+        Self::Line3d,
+        Self::Scatter3d,
+        Self::Bar3d,
+        Self::Flow,
+        Self::Sankey,
+        Self::Matrix,
+    ];
+
+    /// An edge row uses the three projection slots for source ID, target ID
+    /// and magnitude. Node labels are indexed by ID rather than input row.
+    pub fn diagram(self) -> bool {
+        matches!(self, Self::Flow | Self::Sankey | Self::Matrix)
+    }
+
+    pub fn channels(self) -> [&'static str; 3] {
+        if self.diagram() {
+            ["source", "target", "weight"]
+        } else {
+            ["x", "y", "z"]
+        }
+    }
+
     pub fn spatial(self) -> bool {
         matches!(
             self,
@@ -38,6 +73,9 @@ impl Kind {
         match self {
             Self::Histogram => 1,
             Self::Heatmap
+            | Self::Flow
+            | Self::Sankey
+            | Self::Matrix
             | Self::Interval
             | Self::Surface
             | Self::Line3d
@@ -56,7 +94,13 @@ impl Kind {
     pub fn single(self) -> bool {
         matches!(
             self,
-            Self::Surface | Self::Heatmap | Self::Donut | Self::Histogram
+            Self::Surface
+                | Self::Heatmap
+                | Self::Donut
+                | Self::Histogram
+                | Self::Flow
+                | Self::Sankey
+                | Self::Matrix
         )
     }
     pub fn name(self) -> &'static str {
@@ -69,6 +113,9 @@ impl Kind {
             Self::Histogram => "histogram",
             Self::Heatmap => "heatmap",
             Self::Donut => "donut",
+            Self::Flow => "flow",
+            Self::Sankey => "sankey",
+            Self::Matrix => "matrix",
             Self::Surface => "surface",
             Self::Line3d => "line3d",
             Self::Scatter3d => "scatter3d",

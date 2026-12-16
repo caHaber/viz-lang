@@ -744,6 +744,12 @@ function renderFields(){
     host.replaceChildren()
     fieldEditor=createFieldEditor(host,{
       compiler:runtime.compiler,getDraft:fieldDraft,download,
+      async loadRequirementSnapshot(file){
+        let packet
+        try{packet=JSON.parse(await file.text())}catch{}
+        if(packet?.format!=="viz-studio-1")throw Error("Choose a checked Studio snapshot JSON file.")
+        return (await checkedStudioSnapshot(packet)).snapshot
+      },
       async preview(proposal){
         const target=doc
         const before=target.accepted?.model.execution

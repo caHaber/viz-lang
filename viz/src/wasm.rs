@@ -1182,6 +1182,7 @@ fn compute(b: &mut Exchange, request: Request, packed: bool) -> VizResult<Value>
             let mut output = json!({
                 "scope":before.scope, "fixture":fixture,"definition": entry.report.facts[&name].id,
                 "base_rule": selected.rule_id, "fields":fields, "native_only":selected.native_only,
+                "context_id":selected.context_id,
                 "before":before.fixtures[index],"after":null,
             });
             if !edits.is_empty() {

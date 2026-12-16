@@ -814,13 +814,13 @@ pub fn visual_graph(
                     node(
                         &id,
                         "channel",
-                        &format!("{} {c}", m.name),
+                        &format!("{} {}", m.name, plot.kind.channels()[j]),
                         (&ce, deps.clone()),
                         deps,
                         data_input.clone(),
                         vec![],
                         Some(render_expr(e)),
-                        serde_json::json!({"mark":m.name,"channel":c}),
+                        serde_json::json!({"mark":m.name,"channel":plot.kind.channels()[j]}),
                     ),
                 );
             }

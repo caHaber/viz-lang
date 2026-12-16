@@ -82,6 +82,19 @@
 #requirementOutcome pre{font-size:12px;max-height:156px;overflow:auto}
 #requirementEditor .requirement-pager{display:flex;align-items:center;flex-wrap:wrap;gap:0 14px}
 #requirementEditor .requirement-pager span{margin-right:auto}
+#requirementTransfer{border-top:1px solid var(--grid);padding:4px 0 16px;margin-top:14px}
+#requirementTransfer summary{min-height:44px;padding:10px 2px;cursor:pointer;color:var(--primary);font-weight:600}
+#requirementTransfer input[type=file]{display:block;margin-top:5px}
+#requirementTransfer .requirement-confirm{display:flex;align-items:center;gap:10px;min-height:44px}
+#requirementTransfer .requirement-confirm input{flex:0 0 19px;width:19px;min-height:19px;accent-color:var(--primary)}
+.requirement-transfer-actions{display:flex;gap:6px 16px;flex-wrap:wrap}
+#requirementTransfer #requirementTransferSave{margin:0}
+.requirement-transfer-diff{list-style:none;padding:0;margin:10px 0}
+.requirement-transfer-diff li{border-top:1px solid var(--grid);padding:8px 0}
+.requirement-transfer-diff code{display:block;color:var(--muted)}
+#requirementEditor .requirement-transfer-diff p{margin:3px 0}
+#requirementTransferOutcome[data-status=failed]>p,.requirement-transfer-diff b{color:var(--accent)}
+#requirementTransferOutcome[data-status=passed]>p{color:var(--primary)}
 #requirementEditor :is(input,textarea){scroll-margin:64px 0 126px}
 #requirementEditor .requirement-actions button:not(.action){color:var(--ink)}
 #requirementEditor .requirement-actions button:not(.action):enabled:hover{text-decoration:underline}

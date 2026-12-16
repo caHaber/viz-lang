@@ -247,7 +247,7 @@ try {
   assert.ok(bundle("Stream").includes(stream), "The Stream lab must use the original Arrow fixture")
 
   const standalone = new Map([
-    ["atlas", "/atlas"], ["flow", "/flow"], ["instruments", "/instruments"], ["plan", "/plan"],
+    ["architecture","/architecture"], ["atlas", "/atlas"], ["flow", "/flow"], ["instruments", "/instruments"], ["plan", "/plan"],
     ["stream-lab", "/stream"], ["studio", "/studio"], ["volume", "/volume"], ["signal","/signal"],
   ])
   for (const page of files("viz/web").filter(path => path.endsWith(".html") && read(path).includes("/*BUNDLE*/"))) {

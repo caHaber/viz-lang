@@ -32,10 +32,10 @@ See the [design review](docs/design.md) for a running example and limitations, a
 | Area | Working now | Limit to keep visible |
 | --- | --- | --- |
 | Authoring | Checked graph and typed field queries, incremental browser checks, guarded proposals and project snapshots, SQLite history, architecture policies, portable evidence replay and Cargo bindings | The checked store governs initialized projects. A Studio draft, generated binding, platform adapter or Git edit has no publication authority. |
-| Standard library | [63 definitions](compiler/std) across six modules, including 17 charts, 24 kernels and 22 ordinary functions. The library supplies linked predicates, binning, numeric scaling, Cartesian and spatial ticks, two vector fields and a scalar volume with checked contour interpolation and saddle decisions. | Z3 checks the integer clamp, integer-width histogram, snapped disk and linked decile-rank contracts on their declared domains. Floating device paths have separate runtime guards and conformance tests. Layout loops, shader scaffolding, primitive rasterization and interaction remain in the host. |
+| Standard library | [66 definitions](compiler/std) across six modules, including 20 charts, 24 kernels and 22 ordinary functions. The library supplies linked predicates, binning, numeric scaling, Cartesian and spatial ticks, two vector fields and a scalar volume with checked contour interpolation and saddle decisions. | Z3 checks the integer clamp, integer-width histogram, snapped disk and linked decile-rank contracts on their declared domains. Floating device paths have separate runtime guards and conformance tests. Layout loops, shader scaffolding, primitive rasterization and interaction remain in the host. |
 | Compute | Native wgpu and direct browser WebGPU support typed resident projections, bounds, reusable stable compaction, retained histogram passes, cumulative counts, equal-tail bin markers and indirect draw. Native and browser flow retain a circular history. Volume rendering reuses a 3D texture and retains an optional surface mesh across camera and clip changes. | Host work still includes schema matching, key construction, sorting, some reductions and reference layouts. Exact checks, screenshots and some axis views intentionally read specific payloads. A planned buffer count excludes driver memory. |
 | Data | Incremental uncompressed Arrow IPC streams, bounded Arrow export for dense numeric tables, file inputs, numeric and text columns, validity maps and metadata, dense typed arrays, keyed and geographic matching | The bounded streaming path requires a declared row count. Normalization, packing and initial device upload can still copy data. |
-| Visuals | [Gallery](viz/docs/gallery.md) with 78 interconnected studies, downloadable inputs, checked closures and a queryable index. Statistical distributions, facets, uncertainty and sampling, linked dense and keyed plots, volume and trajectory studies, globes, model orbits, placed geometry and flight instruments | The atlas uses a spherical display. The orbit is educational, the ascent and flight scenes are fictional and the supplied fields are synthetic. A frame label never performs a coordinate transformation. |
+| Visuals | [Gallery](viz/docs/gallery.md) with 85 interconnected studies, downloadable inputs, checked closures and a queryable index. Statistical distributions, facets, uncertainty and sampling, linked dense and keyed plots, [directed diagrams](docs/diagrams.md), volume and trajectory studies, globes, model orbits, placed geometry and flight instruments | The atlas uses a spherical display. The orbit is educational, the ascent and flight scenes are fictional and the supplied fields are synthetic. A frame label never performs a coordinate transformation. |
 | Measurement | Headless CLI and Wasm, first chart and gallery frame, queue-complete native drawing, per-stage transfer accounting, [parallel publication](docs/collaboration.md) and a [matched browser comparison](docs/benchmark-protocol.md) | Browser software adapters and native hardware have different performance. CPU RSS excludes dedicated device memory. Independent hardware reproduction remains open. |
 
 ## Acceptance tests and next work
@@ -88,7 +88,7 @@ The opt-in [source index](docs/source-index.md) maps between accepted projection
 
 The [checked histogram chart](docs/histogram-chart.md) consumes raw counters on device. An authored scatter can change its expression without rebuilding the producer. Both hosts run packing, projection and a guard before drawing, refresh on selection changes and reuse the chart on camera motion. [Native tests](runtime/tests/histogram_chart.rs) and [browser tests](viz/tests/histogram-chart.mjs) cover direct and compacted inputs, guard suppression, independent revisions and explicit inspection.
 
-[Density lines](docs/linked-density.md) bind a row or column of two GPU count planes to the checked scatter. Moving the line uploads a four-byte selector. A [volume column](compiler/src/volume/column.rs) reads an existing scalar texture and preserves sample-centre coordinates for inspection. Both retain their existing portable references.
+[Density lines](docs/linked-density.md) bind a row or column of two GPU count planes to the checked scatter. Moving the line uploads a four-byte selector. A [volume column](docs/volume-column.md) reads an existing scalar texture and preserves sample-centre coordinates for inspection. Both retain their existing portable references.
 
 **Next acceptance test.** Allow the same retained producer to serve two independently controlled chart consumers at once. Verify ownership, isolation on a failed chart, per-view telemetry and once-only accounting for shared storage.
 
@@ -113,7 +113,9 @@ The [portable layout review](docs/visual-fixtures.md) checks fixed scatter domai
 
 The separate [requirements workflow](docs/requirement-review.md) starts with a native field query or **Edit requirement** in Studio. Changes to tolerances, selection rectangles, axis ranges and hit extents preserve the chart, data and unrelated assertions. Native review compares the full fixture on both sides. Publication rejects stale or mixed changes.
 
-**Next acceptance test.** Show an agent exactly which fixture fields changed at a newer revision. Keep a private proposal intact, offer a reviewed transfer only for disjoint changes with identical input and unchanged chart, and reject overlapping edits, deleted fixtures and unsupported assertions.
+[Requirement transfer](docs/requirement-review.md#transfer-a-private-draft-after-publication) compares each draft and published field with the same base. Studio preserves the original export. Native transfer reads both revisions in one transaction and reviews a new guarded proposal. Overlaps, missing fixtures, changed data or context and disjoint edits that form an invalid interval all block transfer.
+
+**Next acceptance test.** Explain context changes to agents at the level of individual noneditable assertions, with exact old and new values and stable paths. Preserve the transfer guard when a changed check is native-only or unavailable to the browser.
 
 ### 4. Expand the scene library without losing portability
 
@@ -136,6 +138,8 @@ The [plume and shelf](viz/docs/volume.md#explore-a-level-surface) now support li
 
 [Two ridge transects](docs/ridge-profile.md) cross at one exact, original Arrow source cell. Stream Lab and Studio carry its ordinal, local ENU frame and input identity through the journey. Both can resolve the source on CPU. Edited, mismatched or private data cannot reuse the public link.
 
+[Architecture and goals](https://cahaber.github.io/viz-lang/viz-lang-Architecture.html) includes [checked diagrams](docs/diagrams.md) in native reference layout and Wasm. Two flowcharts explain compilation and review. A Sankey accounts for the synthetic ridge population. A matrix counts direct definition dependencies between modules. The page supports private source and data edits, touch and keyboard inspection, rejected changes and SVG export.
+
 The ridge measurement now carries the original footprint and interval through Studio and back, with explicit retained and excluded ticks. The signal study handles gaps and relates both source records at a selected delay.
 
 **Next acceptance test.** Make a second scene accept a guarded interval across axes, retain both endpoints and cover changed data, missing observations, reversed selection and return navigation with keyboard and touch.
@@ -148,6 +152,8 @@ The ridge measurement now carries the original footprint and interval through St
 - Acceptance requires independent reproduction on a second machine and a checked-in benchmark protocol. No claim of being the fastest follows from a single local run.
 
 [Portable manifests](docs/replay.md) check content and toolchain identities and recompute claims locally. [Architecture policy](docs/architecture.md) covers published signatures, dependency direction, project placement and duplicates. [Collaboration workloads](docs/collaboration.md) distinguish independent edits, contention on one field and disjoint edits coupled by a shared law. The [browser protocol](docs/benchmark-protocol.md) checks rendered output and completion boundaries before interpreting timing.
+
+The [offline library test](viz/tests/library-fast.mjs) checks the canonical source against the bundled Wasm compiler. The [library benchmark](bench/library.mjs) separates fresh and repeated checks, chart and module coverage, and native verification with Z3. [Pi results](docs/local-performance.md) state the tested revision and CPU load.
 
 The [reproduction tool](docs/reproduce-performance.md) checks complete sample sets, transport, workload fingerprints and parity before comparing. It reports incompatible inputs explicitly. Physical separation is caller-attested.
 

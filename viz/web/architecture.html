@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%23202d85' d='M1 13 20 2l19 11-19 11z'/%3E%3Cpath fill='%23de4500' d='M1 18v7l19 11-19 11z'/%3E%3C/svg%3E">
+<title>Architecture &amp; goals · viz-lang</title>
+<style>/*BASE*/</style><style>/*CSS*/</style>
+</head>
+<body>
+<a class="arch-skip" href="#architecturePlot">Skip to diagram</a>
+<header class="architecture-wrap arch-header spread">
+  <a class="brand" id="architectureHome" href="/examples"><!--MARK-->viz-lang</a>
+  <nav aria-label="Project">
+    <a href="#goals">Goals</a>
+    <a href="https://github.com/caHaber/viz-lang">GitHub ↗</a>
+    <a id="architectureGallery" href="/examples">Gallery</a>
+  </nav>
+</header>
+<main class="architecture-wrap" id="architectureStudy" data-ready="false">
+  <div class="arch-intro">
+    <h1>Architecture <em>&amp;</em> goals</h1>
+    <p>How a chart becomes a picture, how an agent can change it, and what stays on the GPU. Each diagram runs as a <code>.viz</code> chart.</p>
+  </div>
+  <div class="arch-nav spread">
+    <nav aria-label="Diagram">
+      <a href="#compiler" data-arch="architecture" aria-current="page"><span>01</span> Compiler</a>
+      <a href="#review" data-arch="architecture-review"><span>02</span> Revisions</a>
+      <a href="#population" data-arch="architecture-population"><span>03</span> Row flow</a>
+      <a href="#dependencies" data-arch="architecture-dependencies"><span>04</span> Dependencies</a>
+    </nav>
+    <button type="button" data-related-studies aria-haspopup="dialog">Related studies</button>
+  </div>
+  <figure class="arch-figure" aria-labelledby="architectureTitle">
+    <div class="arch-stage">
+      <div class="arch-top spread">
+        <h2 id="architectureTitle">From source to a frame</h2>
+        <span id="architectureKind">Checking source…</span>
+      </div>
+      <div id="architecturePlot" tabindex="-1" aria-busy="true"></div>
+      <figcaption id="architectureContext"></figcaption>
+    </div>
+    <aside class="arch-info" aria-label="Diagram inspector">
+      <div class="spread">
+        <small id="architectureNumber">Inspect</small>
+        <div class="arch-step">
+          <button type="button" id="architecturePrevious" aria-label="Previous item">←</button>
+          <button type="button" id="architectureNext" aria-label="Next item">→</button>
+        </div>
+      </div>
+      <div aria-live="polite" aria-atomic="true" id="architectureSelection">
+        <h3 id="architectureLabel">Checked graph</h3>
+        <p id="architectureNote">Select a node or link to follow its role in the pipeline.</p>
+        <dl id="architectureCounts"></dl>
+      </div>
+      <div id="architectureNeighbors"></div>
+    </aside>
+  </figure>
+  <div class="arch-tools spread">
+    <div class="arch-receipt"><span id="architectureStatus" role="status">Loading the local compiler</span><code id="architectureId"></code></div>
+    <div class="arch-controls">
+      <button id="architectureSaveSvg" type="button" disabled>Save SVG ↓</button>
+      <button id="architectureEdit" type="button" aria-expanded="false" aria-controls="architectureEditor" disabled>View &amp; edit .viz</button>
+    </div>
+  </div>
+  <p id="architectureError" role="alert" hidden></p>
+  <section id="architectureEditor" hidden aria-label="Edit this diagram">
+    <div class="arch-edit-grid">
+      <div><label for="architectureSource">Checked chart <code id="architectureFile"></code></label>
+        <textarea id="architectureSource" rows="10" spellcheck="false" autocapitalize="off"></textarea></div>
+      <div><label for="architectureData">Node labels and edge rows</label>
+        <textarea id="architectureData" rows="10" spellcheck="false" autocapitalize="off"></textarea></div>
+    </div>
+    <p>Each row contains a zero-based source ID, target ID and weight. Use <code>flow</code> for feedback, <code>sankey</code> for positive, acyclic flows or <code>matrix</code> for one value per cell. Changes stay in this tab.</p>
+    <div class="arch-editor-actions spread">
+      <div><button type="button" id="architectureRun" class="action">Check &amp; draw</button><button type="button" id="architectureReset">Reset example</button></div>
+      <div><button type="button" id="architectureSaveSource">Save .viz ↓</button><button type="button" id="architectureSaveData">Save data ↓</button></div>
+    </div>
+    <pre id="architectureCommand"></pre>
+  </section>
+  <section id="goals" class="arch-goals" aria-labelledby="goal-title">
+    <div class="arch-goal-head">
+      <small>Project goals</small>
+      <h2 id="goal-title">What the language should guarantee</h2>
+      <p>The chart, its dependencies and the rules it must preserve form a checked program. Agents can inspect that program before proposing an edit.</p>
+      <a href="https://github.com/caHaber/viz-lang/blob/main/ROADMAP.md">Read the roadmap ↗</a>
+    </div>
+    <ol>
+      <li><h3>Remember checked work</h3><p>The project store keeps revisions of resolved definitions. It reuses evidence only while the relevant code, inputs and checker still match.</p></li>
+      <li><h3>Ask precise questions</h3><p>Query a chart’s fields, callers, units and device plan. An edit names the field and the hash of the value the author inspected.</p></li>
+      <li><h3>Keep requirements enforceable</h3><p>Changing a formula cannot silently relax a contract. A change to a visual fixture, resource budget or rule needs its own reviewed proposal.</p></li>
+      <li><h3>Let agents work together</h3><p>Independent changes can share a starting revision. A conflicting assumption stops publication. A successful edit becomes one complete revision.</p></li>
+    </ol>
+  </section>
+  <section class="arch-progress" aria-labelledby="progress-title">
+    <h2 id="progress-title">What works today</h2>
+    <div class="arch-cases">
+      <article><small>Checked library</small><h3 id="architectureLibrary">Typed definitions</h3><p>Charts, kernels and numerical helpers are written in <code>.viz</code>. The runtime still handles graph routing, group traversal and device scheduling.</p><a data-arch-link href="#dependencies">Explore module calls →</a></article>
+      <article><small>Data movement</small><h3>Resident brushing</h3><p>The linked GPU path keeps point coordinates and histogram counts on the device during a brush. Asking for an exact count or image is a separate read.</p><a id="architectureBraid" href="/studio#braid">Brush a million points →</a></article>
+      <article><small>Evidence</small><h3>Measured boundaries</h3><p>A solver proof covers its stated domain. Runtime guards handle unsupported values. Image checks and benchmarks describe particular inputs and devices.</p><a href="https://github.com/caHaber/viz-lang/blob/main/docs/local-performance.md">See the Pi measurements ↗</a></article>
+    </div>
+  </section>
+</main>
+<footer class="architecture-wrap spread"><span>viz-lang · Architecture &amp; goals</span><a href="https://github.com/caHaber/viz-lang/blob/main/docs/diagrams.md">Diagram reference ↗</a></footer>
+<script type="module">
+/*BUNDLE*/
+</script>
+</body>
+</html>

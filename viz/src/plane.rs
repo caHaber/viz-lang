@@ -1,5 +1,7 @@
 //! Cartesian and radial geometry. All positions and mark sizes are CSS pixels.
 //! Scale calculations stay in f64 until the final projection into the viewport.
+pub mod diagram;
+
 use crate::{Chart, Kind, Scene};
 use std::f32::consts::{FRAC_PI_2, TAU};
 
@@ -325,6 +327,9 @@ pub fn layout(chart: &Chart, width: f32, height: f32) -> Result<Scene, String> {
         Kind::Histogram => histogram(&mut scene, chart, width, height)?,
         Kind::Heatmap => heatmap(&mut scene, chart, width, height)?,
         Kind::Donut => donut(&mut scene, chart, width, height)?,
+        Kind::Flow | Kind::Sankey | Kind::Matrix => {
+            diagram::draw(&mut scene, chart, width, height)?
+        }
         _ => return Err("Expected a 2D chart".into()),
     }
     Ok(scene)

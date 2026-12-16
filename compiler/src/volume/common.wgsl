@@ -39,4 +39,3 @@ fn volume_fraction(value:f32,low:f32,high:f32)->f32 {
     if (high<=low) { return 1.0; }
     return clamp((value-low)/(high-low),0.0,1.0);
 }
-

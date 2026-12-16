@@ -47,6 +47,7 @@ try {
   assert.ok(paths.includes("./viz-lang-Studio.html#braid"))
   assert.ok(paths.includes("./viz-lang-Atlas.html"))
   assert.ok(paths.includes("./viz-lang-Instruments.html"))
+  assert.ok(paths.includes("./viz-lang-Architecture.html"))
   assert.ok(paths.includes("./viz-lang-Signal.html"))
   assert.ok(paths.includes("./viz-lang-Proved-GPU.html"))
   assert.ok(paths.includes("https://github.com/caHaber/viz-lang/blob/main/docs/design.md"))
@@ -66,6 +67,7 @@ try {
   assert.deepEqual([...readFileSync(file).subarray(0, 4)], [0, 97, 115, 109])
   for (const [route,ready] of [
     ["viz-lang-Studio.html#summary",()=>document.querySelector("#statusText")?.textContent.startsWith("Checked summary")],
+    ["viz-lang-Architecture.html#dependencies",()=>document.querySelector("#architectureStudy")?.dataset.study==="architecture-dependencies"],
     ["viz-lang-Signal.html",()=>document.querySelector("#signalStudy")?.dataset.ready==="true"],
     ["viz-lang-Atlas.html#orbit",()=>window.vizAtlas?.state.body==="orbit"],
     ["viz-lang-Atlas.html#launch",()=>window.vizAtlas?.sample?.craft?.altitude>0],

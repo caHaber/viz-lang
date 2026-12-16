@@ -26,7 +26,7 @@ struct Study {
     expected_identity: Option<String>,
 }
 
-fn read_checked(path: &str, limit: usize) -> VizResult<Vec<u8>> {
+pub(super) fn read_checked(path: &str, limit: usize) -> VizResult<Vec<u8>> {
     let input: Box<dyn Read> = if path == "-" {
         Box::new(io::stdin())
     } else {

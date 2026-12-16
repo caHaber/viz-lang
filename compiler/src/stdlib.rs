@@ -93,7 +93,7 @@ impl LayoutOp {
 
     pub fn for_mark(kind: Kind) -> impl Iterator<Item = Self> {
         Self::ALL.into_iter().filter(move |op| match op {
-            Self::AxisFraction => kind != Kind::Donut,
+            Self::AxisFraction => kind != Kind::Donut && !kind.diagram(),
             Self::HistogramSlot => kind == Kind::Histogram,
             Self::CartesianStep | Self::CartesianDomain => kind.uses_cartesian_ticks(),
             Self::SpatialStep | Self::SpatialDomain => kind.spatial(),

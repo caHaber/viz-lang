@@ -44,3 +44,35 @@ cargo test --locked -p viz-gpu --test histogram_chart -- --ignored --exact check
 ```
 
 See the [profile measurements](volume-profile-performance.md) for repeated identical volume queries. A cache hit, a change of selector, a fresh dataset and an export have different costs.
+
+## Whole-library checks
+
+The [full-library benchmark](../bench/library.mjs) ran against the published 63-definition build `67f6bc6` on this Pi. Both runs used the same 3,143,708-byte Wasm compiler and the same release CLI. Each lane had two warmups. Each fresh check uses a new instance of a precompiled Wasm module and the entire canonical standard program. The repeat check uses the same instance and source. The native CLI starts a new process and checks the two applicable integer obligations, `clamp_i64` and `histogram_bin_i64`, using Z3 4.13.3. The other definitions did not receive these proofs.
+
+| Work in milliseconds | Other builds running, 11 samples p50 / p95 | No competing builds, 21 samples p50 / p95 |
+| --- | ---: | ---: |
+| Fresh Wasm instance and first full check | 45.48 / 68.77 | 24.92 / 33.99 |
+| Repeated full Wasm check | 2.61 / 6.06 | 1.54 / 2.25 |
+| Inspect 17 chart graphs, compile and validate 46 Wasm modules, exercise bin boundaries and reject a bad edit | 640.79 / 689.11 | 377.73 / 447.20 |
+| Native CLI plus proof gate | 146.30 / 181.56 | 77.94 / 107.86 |
+
+The compiled program and compiler have separate SHA-256 values in the machine-readable report. The artifact and checkout must match. These workloads exclude browser startup, GPU execution and the full test suite. They predate the three new diagram definitions. Repeat with the current checkout to measure the larger library.
+
+```sh
+npm --prefix viz run test:library
+cargo build --locked --release --bin viz
+npm --prefix viz run build
+node bench/library.mjs target/viz/viz.wasm target/release/viz 21
+```
+
+## Linked normalization
+
+The paired release benchmark used the same driver and locked dependencies in two intermediate builds, immediately before and after moving the coordinate fraction into a checked definition. It checked each full projection, the two complete brush histograms and both RGBA images after the timed region. All matched. It recorded zero automatic readback. Each row count used four process pairs in alternating order with 21 measured updates per process. Times include queue completion. The temperature rose from 80.4 °C during the preceding library run to above 83 °C and a soft temperature limit flag was active during the paired comparison.
+
+| Rows | Before p50 / p95 in ms | Checked normalization p50 / p95 in ms |
+| ---: | ---: | ---: |
+| 64 | 0.580 / 0.712 | 0.396 / 0.431 |
+| 65,536 | 3.790 / 7.565 | 3.773 / 7.536 |
+| 1,048,576 | 52.321 / 92.264 | 52.197 / 102.022 |
+
+The two larger medians were close. The million-row p95 increased. This comparison supports output parity and records a cost range on V3D. It cannot establish a general speedup. Run `python3 bench/linked-normalization.py BEFORE AFTER --samples 21 --pairs 4` with the same [driver](../examples/bench_linked.rs) built against each revision.

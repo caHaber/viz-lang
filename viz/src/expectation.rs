@@ -637,6 +637,9 @@ const EXTENDED_MODEL: &str = "viz-lang:reference-layout-fixture@2";
 pub struct ReviewFixture {
     pub name: String,
     pub rule_id: String,
+    /// Absent on older packets that can be reviewed but cannot be transferred.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context_id: Option<String>,
     pub expected: Expectations,
     pub native_only: Vec<String>,
 }

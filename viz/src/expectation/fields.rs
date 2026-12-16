@@ -90,6 +90,14 @@ fn visit(expected: &mut Expectations, mut field: impl FnMut(String, String, &mut
     }
 }
 
+/// Hash the portable structure with exactly the editable numeric slots
+/// masked. Positions, labels, predicates, expected indices and units remain.
+pub fn structure_id(expected: &Expectations) -> String {
+    let mut masked = expected.clone();
+    visit(&mut masked, |_, _, value, _| *value = 0.0);
+    hash(&("viz-lang:assertion-structure@1", masked))
+}
+
 pub fn describe(expected: &Expectations, rule_id: &str) -> Vec<AssertionField> {
     let mut result = Vec::new();
     visit(&mut expected.clone(), |id, label, value, tolerance| {

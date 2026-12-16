@@ -29,7 +29,7 @@ export function readFixtureReview(compiler,snapshot){
   return {record,before:check(source),check,requirements}
 }
 
-function visualReviewPanel(parent,el,review,compatible,snapshot,download){
+function visualReviewPanel(parent,el,review,compatible,snapshot,download,loadRequirementSnapshot){
   const section=el("details",parent)
   section.id="fixtureReview"
   section.hidden=!review
@@ -62,7 +62,8 @@ function visualReviewPanel(parent,el,review,compatible,snapshot,download){
     el("p",details,"Rule · "+fixture.rule_id)
     const issue=el("div",row)
     issue.className="fixture-issue"
-    const editor=review.requirements?requirementEditor(row,el,fixture,review,snapshot,download):null
+    const editor=review.requirements?
+      requirementEditor(row,el,fixture,review,snapshot,download,loadRequirementSnapshot):null
     return {beforeCell,afterCell,issue,original:before.fixtures[i],editor}
   })
   const reasons={different_dataset:"Different dataset",native_only:"Native checks only",non_json_input:"Arrow input requires native review"}
@@ -181,7 +182,7 @@ export function compareStudioRevision(compiler, base, next, draft, compatible){
   return {conflicts,details}
 }
 
-export function createFieldEditor(host,{compiler,getDraft,preview,apply,discard,undo,download}){
+export function createFieldEditor(host,{compiler,getDraft,preview,apply,discard,undo,download,loadRequirementSnapshot}){
   let fields=[],controls=new Map(),inspected=null,base=null,staged=false,busy=false,groupsOpen=new Set(["Presentation","Series","Implementation"])
   let visualReview,target="",outside=0,canUndo=false,generation=0
   const el=(tag,parent,text)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;parent.append(n);return n}
@@ -252,7 +253,7 @@ export function createFieldEditor(host,{compiler,getDraft,preview,apply,discard,
         }
       }
     }
-    visualReview=visualReviewPanel(groups,el,base?.fixtureReview,draft.compatible,base,download)
+    visualReview=visualReviewPanel(groups,el,base?.fixtureReview,draft.compatible,base,download,loadRequirementSnapshot)
     if(draft.targets.length>1){
       const row=el("label",groups);row.className="field-row field-definition"
       el("span",row,"Edit definition")

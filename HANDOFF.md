@@ -1,6 +1,6 @@
 # Resume viz-lang on another device
 
-[Gallery](https://cahaber.github.io/viz-lang/) · [Vision and priorities](ROADMAP.md) · [Design](docs/design.md) · [Source research](docs/research/links.md) · [Agent instructions](AGENTS.md)
+[Gallery](https://cahaber.github.io/viz-lang/) · [Architecture and goals](https://cahaber.github.io/viz-lang/viz-lang-Architecture.html) · [Vision and priorities](ROADMAP.md) · [Design](docs/design.md) · [Source research](docs/research/links.md) · [Agent instructions](AGENTS.md)
 
 ## Start in a fresh conversation
 
@@ -24,6 +24,7 @@ Open [localhost:4173/examples](http://127.0.0.1:4173/examples) on that computer.
 
 | Local route | What to exercise |
 | --- | --- |
+| [Architecture and goals](http://127.0.0.1:4173/architecture) | Follow a frame or a revision, trace a row population and inspect library dependencies. Edit the [diagram](docs/diagrams.md), reject a broken graph and export the last valid SVG. |
 | [Studio](http://127.0.0.1:4173/studio#summary) | Select a statistical chart, open Edit, preview a field, apply, undo and export the guarded patch. |
 | [Gallery](http://127.0.0.1:4173/examples) | Search for a field or library operation, inspect its inputs and checked closure in Details, and follow Related studies without fetching the compiler. |
 | [Station fixture](http://127.0.0.1:4173/studio#fixture_station) | Review a checked baseline, make a private edit that changes the selected rows and inspect the failed requirement before exporting a passing change. |
@@ -59,11 +60,12 @@ Open [localhost:4173/examples](http://127.0.0.1:4173/examples) on that computer.
 
 ## What is in this checkout
 
-The [gallery index](viz/docs/gallery.md) covers 78 studies, with 91 checked program entries and 81 distinct asset paths. Together they reach all 63 standard definitions. The [query guide](docs/gallery-query.md) shows how to combine actions, library dependencies and typed signatures. Studio opens 58 individual examples and two linked comparisons. Another 18 entries cover specialist scenes and the proof demo. Together they exercise all 17 standard charts and 40 project chart definitions plus a native visual fixture. The 202 related-study links are reciprocal. Source coverage checks compare actual checked closures, mark kinds and dependencies. Generated files live in `docs` and the local build under `target/viz`. The public Pages deployment can lag a local checkout.
+The [gallery index](viz/docs/gallery.md) covers 85 studies, with 98 checked program entries and 88 distinct asset paths. Together they reach all 66 standard definitions. The [query guide](docs/gallery-query.md) shows how to combine actions, library dependencies and typed signatures. Studio opens 61 individual examples and two linked comparisons. Another 22 entries cover specialist scenes and the proof demo. Together they exercise all 20 standard charts and 40 project chart definitions plus a native visual fixture. The 226 related-study links are reciprocal. Source coverage checks compare actual checked closures, mark kinds and dependencies. Generated files live in `docs` and the local build under `target/viz`. The public Pages deployment can lag a local checkout.
 
 Open a gallery closure as a new private project after building native and Wasm from the same sources. The first query only filters metadata. The second checks the example, its dependencies and local asset bytes before writing source to stdout.
 
 ```sh
+target/debug/viz gallery target/viz/gallery.json --mark sankey
 target/debug/viz gallery target/viz/gallery.json --mark line --unit m/s
 target/debug/viz gallery target/viz/gallery.json --capability projection-density --action density
 target/debug/viz gallery target/viz/gallery.json --capability density-line
@@ -151,6 +153,8 @@ On Linux ARM64, the native runtime keeps one Vulkan instance per process and req
 See the [Pi measurements](docs/local-performance.md) for the matched release and intermediate workloads, including queue-complete resident updates, Wasm memory and wire costs. Public pages are generated from the same sources with `npm --prefix viz run site`. Select an unused loopback port with `PORT=4174 npm --prefix viz start` if the default port already serves another project. A visitor on a different machine needs an HTTPS origin for WebGPU.
 
 ```sh
+npm --prefix viz run test:library
+node viz/tests/library-fast.mjs target/viz/viz.wasm
 target/debug/viz check viz/examples/normalize.viz
 target/debug/viz fields viz/examples/normalize.viz terrain
 target/debug/viz graph viz/examples/normalize.viz terrain
@@ -159,11 +163,16 @@ target/debug/viz bench --quick --save target/bench/before.json
 target/debug/viz bench --quick --baseline target/bench/before.json --save target/bench/after.json
 ```
 
+The offline library test compares every checked source definition with the bundled compiler in `docs/viz.wasm`. Run the second command after rebuilding to check the local artifact. For fresh and warm timings, chart and executable coverage and separate release CLI checks with Z3, use `node bench/library.mjs target/viz/viz.wasm target/release/viz 21` after building both artifacts.
+
 A full run also works with `--samples 15` or `--cold-build`. `--cpu-only` skips GPU and browser work. For a standalone headless run, first build `cargo build --release --locked --bin viz` and `node viz/build.mjs`, then run `node bench/headless.mjs 31`. See [measurement scope](docs/performance.md) and [the latest reference run](docs/measurements.md). Establish a fresh comparison on each machine. Do not compare cross-device numbers as a regression gate.
 
 ### Other focused checks
 
 ```sh
+cargo test --locked -p viz-lang-compiler --test diagrams
+cargo test --locked -p viz-runtime --test diagrams
+cargo test --locked --test requirement_transfer --test volume_column -- --include-ignored
 cargo test --locked --test linked_proposal --test architecture --test replay --test visual_fixture --test requirement_review -- --include-ignored
 cargo test --locked -p viz-lang-compiler --test checkpoint --test links --test histogram_consumer --test histogram_bin --test histogram_proof -- --include-ignored
 cargo test --locked -p viz-gpu --test linked --test compact --test linked_brush --test equal_tail --test histogram_chart --test linked_density -- --include-ignored
@@ -173,6 +182,9 @@ cargo test --locked -p viz-lang-compiler --test graph_dependencies --test axis_l
 node viz/tests/graph-dependencies.mjs target/debug/viz
 VIZ_GALLERY_FULL=1 VIZ_GALLERY_GPU=1 node viz/tests/gallery-index.mjs target/debug/viz
 node viz/tests/gallery-values.mjs target/debug/viz
+VIZ_BIN=target/debug/viz node viz/tests/diagram-parity.mjs
+node viz/tests/architecture.mjs
+VIZ_BIN=target/debug/viz node viz/tests/requirements-transfer.mjs
 node viz/tests/arrow-export.mjs
 node viz/tests/flight-plan.mjs target/debug/viz
 node viz/tests/volume-profile.mjs target/debug/viz
@@ -217,6 +229,8 @@ VIZ_ATLAS_URL=https://cahaber.github.io/viz-lang/viz-lang-Atlas.html node viz/te
 
 ## Where work continues
 
+The [architecture page](viz/web/architecture.html) uses checked [flow, Sankey and matrix charts](docs/diagrams.md). The generator in [viz/architecture.mjs](viz/architecture.mjs) derives the population and dependency data from the ridge fixture and standard library. Keep the two explanatory maps and progress notes aligned with the implementation. [Native volume columns](docs/volume-column.md) have a replayable plan and an explicit inspection command.
+
 [Signal delay](viz/docs/signal.md) uses observed pairs at integer sample offsets and a checked Pearson finalizer. [Linked normalization](viz/docs/linked-normalization.md) and the [bounded Flow step](viz/docs/flow.md) expose their helper identities. In Stream Lab and Studio, compare [rows and columns](docs/linked-density.md) directly on the resident density map. Ridge profiles preserve a measured interval and the original footprint. Volume can draw a live column through the selected voxel from the same 3D texture. Run `node viz/tests/volume-column.mjs` with browser WebGPU enabled to check both renderers.
 
 Use [graph dependency groups](docs/graph-dependencies.md) to scope edits and keep exact definition, checker and input guards for publication. [Checked comparisons](docs/multiview.md) export a `compare-db` packet with rows, chart fields and fixture evidence. Studio checks the original serialized fixture, previews both edits and exports a patch for `viz preview` and `viz apply`. Use the newer-packet review to keep private work, inspect changed assumptions and decide which conflicting edits to keep. The native guard can opt in to a checked rebase of the untouched peer. For an individual JSON snapshot, Studio rechecks the [portable visual assertions](docs/visual-fixtures.md) on both the original and proposed chart. This includes fixed scatter domains, declared axis ranges, provenance and explicit matrix bounds on CPU hit centres. Live camera state, device behavior and pixel comparisons need separate evidence. Exact packet projection preserves large signed i64 values and negative zero. Use `viz --db DB review-fixtures PATCH CHART` to check the full native requirements. Review transfers only after checking that the newer snapshot belongs to the same project. Keep private packets outside Git.
@@ -225,7 +239,7 @@ Use [graph dependency groups](docs/graph-dependencies.md) to scope edits and kee
 
 The [layout operations](docs/cartesian-ticks.md), [type-7 interpolation](docs/quantiles.md) and [sample SD and SE](docs/deviation.md) finalizers are generated from checked source. Ordered quantiles, [facets and uncertainty](docs/line-layers.md) and [sampling](docs/sampling.md) execute on the reference path. [Dense tables](viz/docs/dense.md) expose an explicit reference layout path and a separate GPU planner. [Flow](viz/docs/flow.md) and [volume](viz/docs/volume.md) each have native plan and render commands plus standalone browser studies. The [surface plan](docs/volume-surface.md) generates its crossing rule and lighting from checked helpers. The [native benchmark](docs/volume-benchmark.md) times reuse and re-extraction separately. The [contour API](docs/contours.md) extracts isolines in physical sample-centre coordinates. The [lunar charts](viz/docs/lunar.md) keep each feature in its named catalogue.
 
-A [guarded requirements patch](docs/requirement-review.md) can change existing numeric assertions in a pinned JSON fixture. Use `viz requirement-fields CHART FIXTURE` or Studio’s **Edit requirement** to obtain the exact field identities, review the change in isolation and run `viz preview` on the whole project. Reinspect after any publication.
+A [guarded requirements patch](docs/requirement-review.md) can change existing numeric assertions in a pinned JSON fixture. Use `viz requirement-fields CHART FIXTURE` or Studio’s **Edit requirement** to obtain the exact field identities, review the change in isolation and run `viz preview` on the whole project. After a publication, use `viz --db DB transfer-requirements PATCH CHART` or **Review on a newer snapshot**. Review the changed fields and context, keep the original and preview the replacement separately. A successful transfer does not publish it.
 
 The [checked histogram consumer](docs/histogram-chart.md) binds a named scatter chart to an existing raw GPU histogram. The [browser controls](viz/docs/histogram-chart.md) work in both Studio and Stream Lab. The [ridge profiles](docs/ridge-profile.md) use an independent, immutable Arrow source, and open only with the matching definition, asset, grid and ordinal.
 

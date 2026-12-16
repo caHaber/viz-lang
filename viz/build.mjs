@@ -1,6 +1,7 @@
 import {ridgeFractionFixture} from "./web/fraction-reference.js"
 import {createRuntime} from "./web/engine.js"
 import {attachStudyLinks} from "./study-links.mjs"
+import {architectureStudies} from "./architecture.mjs"
 import {writeGallery} from "./gallery-index.mjs"
 import {stationFixtureLesson} from "./fixture-lesson.mjs"
 import {execFileSync} from "node:child_process"
@@ -28,7 +29,9 @@ const runtime=await createRuntime(wasm,{compute:"wasm"})
 const compiler=runtime.compiler
 const fractionFixture=await ridgeFractionFixture(runtime,readFileSync("viz/examples/stream-lab.viz","utf8"),
   readFileSync("arrow/fixtures/normalized.arrows"))
-const studioCatalogue={definitions:compiler.library().definitions.filter(d=>d.module==="charts")
+const library=compiler.library()
+const architecture=architectureStudies(library,fractionFixture)
+const studioCatalogue={definitions:library.definitions.filter(d=>d.module==="charts")
   .map(({module,name,mark,linked_source,id})=>({module,name,mark,linked_source,id}))}
 
 // Bind links to the checked charts and the exact public Arrow fixture.
@@ -70,7 +73,7 @@ function exampleSource(){
     .replace("/*EXAMPLES*/{}",()=>inline(programs))
 }
 let gallery
-for(const page of ["plan","studio","atlas","instruments","volume","stream-lab","flow","signal"]){
+for(const page of ["plan","studio","atlas","instruments","volume","stream-lab","flow","signal","architecture"]){
   if(!existsSync("viz/web/"+page+".html") || !existsSync("viz/web/"+page+".js"))continue
   const modules=["engine","stream","compact","histogram-chart","palettes","view"]
   if(page==="studio"||page==="stream-lab")modules.push("projection-density","fraction","studio-ridge")
@@ -86,6 +89,7 @@ for(const page of ["plan","studio","atlas","instruments","volume","stream-lab","
   modules.push(page)
   const sources=modules.map(file=>{
     let source=file==="samples"?exampleSource():get(file+".js")
+    if(file==="architecture")source=source.replace("/*ARCHITECTURE*/null",()=>inline(architecture))
     if(file==="signal"){
       const input=name=>inline(JSON.parse(readFileSync("viz/examples/signal/"+name+".json","utf8")))
       source=source.replace("/*SIGNAL_INPUT*/null",()=>input("delayed"))
@@ -127,7 +131,7 @@ for(const page of ["plan","studio","atlas","instruments","volume","stream-lab","
     }
     return source.replace(/^import .*$/gm,"").replace(/^export /gm,"")
   })
-  if(page==="studio")gallery=await writeGallery(runtime,["instruments-scene","samples"].map(name=>sources[modules.indexOf(name)]),out,fixtureLesson)
+  if(page==="studio")gallery=await writeGallery(runtime,["instruments-scene","samples"].map(name=>sources[modules.indexOf(name)]),out,fixtureLesson,architecture)
   const bundle=`function wasmBytes(){return decodeBase64Bytes("${wasm.toString('base64')}")}\n`+sources.join("\n")
   const html=get(page+".html")
     .replace("/*DENSITY_CSS*/",()=>get("projection-density.css")+"\n"+get("fraction.css"))

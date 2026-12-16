@@ -101,7 +101,7 @@ try{
   await page.getByRole("button",{name:"Restore full range"}).press("Enter")
   await ready(page)
   await checkedRow(page,101,true,original)
-  const canvas=page.getByRole("img",{name:"CPU reference source grid in projection order"})
+  const canvas=page.getByRole("img",{name:"CPU reference source grid, east right and north down"})
   await canvas.press("ArrowRight")
   assert.equal(await page.inputValue("#stream-source-ordinal"),"102")
   await canvas.press("Enter")
@@ -130,7 +130,7 @@ try{
   await phone.page.waitForFunction(()=>document.querySelector("#stream-status").textContent==="Range applied · CPU reference")
   await ready(phone.page)
   assert.deepEqual(await color(phone.page,101),filteredColor)
-  const map=phone.page.getByRole("img",{name:"CPU reference source grid in projection order"})
+  const map=phone.page.getByRole("img",{name:"CPU reference source grid, east right and north down"})
   await map.scrollIntoViewIfNeeded()
   const [x,y]=await map.evaluate(canvas=>{
     const {left,top,width,height}=canvas.getBoundingClientRect()

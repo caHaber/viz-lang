@@ -183,3 +183,27 @@ pub chart brush_fraction(bin: f64, bins: f64, total: f64, selected: f64) {
     }
     scatter((bin + 0.5) / bins, selected / total) as "Selected fraction" when total > 0.0;
 }
+
+// Directed edges share zero-based node IDs and one dictionary of node labels.
+// Flow permits feedback. Sankey widths use the nonnegative row population.
+// Matrix puts sources down the rows and targets across the columns.
+pub chart flow_map(source: f64, target: f64, weight: f64) {
+    missing reject;
+    title "Directed flow";
+    axes "Source", "Target", "Weight";
+    flow(source, target, weight) as "Links";
+}
+
+pub chart row_flow(source: f64, target: f64, rows: f64) {
+    missing reject;
+    title "Row flow";
+    axes "Source", "Target", "Rows";
+    sankey(source, target, rows) as "Population";
+}
+
+pub chart dependency_matrix(caller: f64, dependency: f64, calls: f64) {
+    missing reject;
+    title "Module dependencies";
+    axes "Caller", "Dependency", "Calls";
+    matrix(caller, dependency, calls) as "Direct calls";
+}

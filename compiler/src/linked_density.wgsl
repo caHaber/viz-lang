@@ -10,15 +10,16 @@ fn density_gain(frequency:f32,selected_share:f32)->f32 {
 }
 
 fn density_status()->u32 {
-    if (domain.high.w!=0.0) { return 1u; }
-    if (domain.low.w==0.0) { return 0u; }
+    // The producer folds unusable normalization spans into its general
+    // failure flag. Keep the more specific inspection reason when possible.
+    let projection=select(0u,1u,domain.high.w!=0.0);
+    if (domain.low.w==0.0) { return projection; }
     let span=domain.high.xyz-domain.low.xyz;
-    // Reject non-positive widths and all exponent-255 patterns before
-    // normalizing. Even finite endpoints can have a non-finite difference.
-    if (any(span<=vec3f(0)) || any((bitcast<vec3u>(span)&vec3u(0x7f800000u))==vec3u(0x7f800000u))) {
+    let exponent=bitcast<vec3u>(span)&vec3u(0x7f800000u);
+    if (any(span<=vec3f(0)) || any(exponent==vec3u(0u)) || any(exponent==vec3u(0x7f800000u))) {
         return 2u;
     }
-    return 0u;
+    return projection;
 }
 
 fn accumulate_density(start:u32,stride:u32,full:bool) {

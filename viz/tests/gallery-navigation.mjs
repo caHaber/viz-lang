@@ -14,6 +14,7 @@ const pagesHTML=source.replaceAll('href="/studio','href="./viz-lang-Studio.html'
   .replaceAll('href="/stream','href="./viz-lang-Stream.html')
   .replaceAll('href="/volume','href="./viz-lang-Volume.html')
   .replaceAll('href="/signal','href="./viz-lang-Signal.html')
+  .replaceAll('href="/architecture','href="./viz-lang-Architecture.html')
   .replaceAll('src="/preview/','src="./preview/')
 const publicOrigin="https://gallery.test"
 const browser=await launchChrome()

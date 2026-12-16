@@ -254,6 +254,12 @@ export function standardExamples(library) {
   const sequence=(n,make)=>Array.from({length:n},(_,i)=>make(i))
   const grid=(n,make)=>sequence(n*n,i=>make(i%n-(n-1)/2,Math.floor(i/n)-(n-1)/2))
   const fixtures={
+    flow_map:["Feedback loop","A synthetic editing workflow. A rejected draft returns for another edit. Follow the orange feedback link.",
+      ()=>[[0,1,1],[1,2,1],[2,3,1],[2,4,1],[4,1,1]],["Read","Edit","Check","Apply","Revise"]],
+    row_flow:["Filter balance","A synthetic table of 100 rows. Ribbon widths show how many rows reach each branch.",
+      ()=>[[0,1,72],[0,2,28],[1,3,48],[1,4,24]],["All rows","Retained","Excluded","Selected","Outside"]],
+    dependency_matrix:["Module calls","Synthetic direct calls from the module on each row to the module in each column. A diagonal cell is an internal dependency.",
+      ()=>[[0,1,3],[0,2,7],[1,1,2],[1,2,4],[2,2,1],[3,1,2],[3,2,5]],["Chart","Stats","Math","Flow"]],
     brush_fraction:["Selected fraction","The western half of a synthetic ridge, including the centre column. Each dot shows its share of one elevation bin. The reference chart omits empty bins.",
       ()=>/*FRACTION*/[]],
     profile:["Tide gauge","Simulated water height in metres over 48 hours. A missing reading interrupts the curve.",

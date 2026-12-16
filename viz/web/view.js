@@ -215,11 +215,13 @@ export async function createView(root,runtime,options={}) {
     }
     const {kind,axes,series,categories}=chart
     const panel=facetRows?.[hit.index]
-    const header=panel?.label||categories?.[hit.index]||series[hit.series]?.name||""
+    const diagram=scene.diagram
+    const edgeName=id=>diagram.nodes[id]?.label??String(id)
+    const header=diagram?edgeName(hit.value[0])+" → "+edgeName(hit.value[1]):panel?.label||categories?.[hit.index]||series[hit.series]?.name||""
     const labels=kind==="histogram"?["Midpoint","Count","Bin width"]:axes
     const n=cam.spatial||kind==="heatmap"||kind==="histogram"?3:2
     const values=hit.value.slice(0,n).map((v,i)=>(labels[i]||"XYZ"[i])+"  "+number(v))
-    const detail = kind==="interval"
+    const detail = diagram?[(labels[2]||"Weight")+"  "+number(hit.value[2])]:kind==="interval"
       ? [values[1]+" ± "+number(hit.value[2]),series[hit.series]?.name]
       : kind==="donut"?values.slice(1):values
     const band=chart.uncertainty?.[hit.index]

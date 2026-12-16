@@ -146,7 +146,7 @@ a[data-example]{scroll-margin-block:14px}
 <body>
 <a class="skip" href="#main">Skip to examples</a>
 <header><a class="brand" href="/studio"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#202d85" d="M1 13 20 2l19 11-19 11z"/><path fill="#de4500" d="M1 18v7l19 11v-7z"/><path fill="#d99e73" d="M39 18v7L20 36v-7z"/></svg>viz-lang</a>
-<nav aria-label="Gallery"><a href="#studies">Field studies</a><a href="#charts">Chart examples</a><a href="#projects">Projects</a><a href="#standard">Standard charts</a><a href="#library">Library</a><a href="#compiler">Compiler</a><a class="studio-link" href="/studio">Plot Studio</a></nav></header>
+<nav aria-label="Gallery"><a href="/architecture">Architecture &amp; goals</a><a href="#studies">Field studies</a><a href="#charts">Chart examples</a><a href="#projects">Projects</a><a href="#standard">Standard charts</a><a href="#library">Library</a><a href="#compiler">Compiler</a><a class="studio-link" href="/studio">Plot Studio</a></nav></header>
 <main id="main" tabindex="-1">
 <section class="lede"><h1>Field studies</h1><p>Explore live plots and the viz-lang definitions behind them. The examples run locally in your browser.</p></section>
 <div id="gallery-find" class="find" role="search" hidden>
@@ -154,6 +154,7 @@ a[data-example]{scroll-margin-block:14px}
 <label for="topic">Topic<select id="topic" aria-label="Filter by topic">
 <option value="">All topics</option>
 <option value="linked">Linked views</option>
+<option value="diagrams">Diagrams</option>
 <option value="statistics">Statistics</option>
 <option value="large">Large datasets</option>
 <option value="patterns">Patterns and form</option>
@@ -191,6 +192,10 @@ a[data-example]{scroll-margin-block:14px}
 <a class="tile" href="/studio#compare" data-example="studio-compare" data-actions="brush local follow"><img src="/preview/paired.webp" width="640" height="224" loading="lazy" decoding="async" alt=""><div><small>Linked scatter plots</small><h3>One flower, two measurements</h3><p>Brush a cluster of irises in the sepal plot. Find the same specimens in the petal plot and compare their dimensions in centimetres.</p></div></a>
 <a class="tile" href="/studio#station_shift" data-example="studio-station_shift" data-actions="brush local"><img src="/preview/stations.webp" width="640" height="224" loading="lazy" decoding="async" alt=""><div><small>Linked plots · Checked pair</small><h3>Across the coast</h3><p>Pick one of 24 synthetic stations to follow the change in temperature. Edit both charts while preserving their keys and units.</p></div></a>
 <a class="tile" href="/signal" data-example="signal" data-actions="time follow"><img src="/preview/signal.webp" width="640" height="336" loading="lazy" decoding="async" alt=""><div><small>Signal alignment</small><h3>A delayed sensor pulse</h3><p>Slide two voltage traces into alignment. Read the strongest correlation and follow each pair back to its original timestamps.</p></div></a>
+<a class="tile" href="/architecture" data-example="architecture" data-actions="follow"><img src="/preview/architecture.webp" width="640" height="320" loading="lazy" decoding="async" alt=""><div><small>Architecture</small><h3>From source to a frame</h3><p>Trace a checked graph into Rust, Wasm and WebGPU. Inspect each step and run the flowchart source.</p></div></a>
+<a class="tile" href="/architecture#review" data-example="architecture-review" data-actions="follow"><img src="/preview/architecture-review.webp" width="640" height="320" loading="lazy" decoding="async" alt=""><div><small>Guarded changes</small><h3>From draft to revision</h3><p>Follow a private edit through review. See why a failed change returns to the author.</p></div></a>
+<a class="tile" href="/architecture#population" data-example="architecture-population" data-actions="follow"><img src="/preview/architecture-population.webp" width="640" height="320" loading="lazy" decoding="async" alt=""><div><small>Sankey diagram</small><h3>Where the rows go</h3><p>Follow 2,401 synthetic ridge samples through a brush and compare the two elevation bands.</p></div></a>
+<a class="tile" href="/architecture#dependencies" data-example="architecture-dependencies" data-actions="follow"><img src="/preview/architecture-dependencies.webp" width="640" height="320" loading="lazy" decoding="async" alt=""><div><small>Dependency matrix</small><h3>Inside the standard library</h3><p>Pick a cell to see each direct call between two checked modules.</p></div></a>
 <a class="tile" href="/studio#surface" data-example="studio-surface" data-actions="orbit"><img src="/preview/ridge.webp" width="640" height="455" loading="lazy" decoding="async" alt=""><div><small>Surface</small><h3>Ridge study</h3><p>Choose a grid of up to 1,024 × 1,024 samples. The GPU builds the mesh and computes its bounds.</p></div></a>
 <a class="tile" href="/studio#scatter" data-example="studio-scatter" data-actions="orbit"><img src="/preview/attractor.webp" width="640" height="455" loading="lazy" decoding="async" alt=""><div><small>Scatter</small><h3>Attractor</h3><p>Zoom around a million points and pick an individual observation from the density field.</p></div></a>
 <a class="tile" href="/studio#spiral" data-example="studio-spiral" data-kernels="linked_bin linked_selected linked_density_gain spiral_phase spiral_lift wave_turn" data-actions="brush orbit slice density fraction density-line"><img src="/preview/spiral.webp" width="640" height="455" loading="lazy" decoding="async" alt=""><div><small>Linked scatter · WebGPU</small><h3>Spiral arms</h3><p>Brush a synthetic disk and slice its height distribution to separate the central cloud from the four arms.</p></div></a>
@@ -279,6 +284,9 @@ a[data-example]{scroll-margin-block:14px}
 <li><a class="chart-link" href="/studio#std_path" data-example="studio-std_path" data-kernels="spatial_tick_step" data-actions="orbit"><img src="/preview/chart-std_path.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>3D path</small><h3>Torus knot</h3><p>Turn a closed path to follow it across crossings.</p></a></li>
 <li><a class="chart-link" href="/studio#std_cloud" data-example="studio-std_cloud" data-actions="orbit"><img src="/preview/chart-std_cloud.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>3D scatter</small><h3>Fibonacci sphere</h3><p>Orbit 1,600 points distributed on a unit sphere.</p></a></li>
 <li><a class="chart-link" href="/studio#std_columns" data-example="studio-std_columns" data-actions="orbit"><img src="/preview/chart-std_columns.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>3D columns</small><h3>Radial pulse</h3><p>Look down on a signed wave or tilt to see the height.</p></a></li>
+<li><a class="chart-link" href="/studio#std_flow_map" data-example="studio-std_flow_map"><img src="/preview/chart-std_flow_map.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Flowchart</small><h3>Feedback loop</h3><p>See how a failed check returns to an earlier step.</p></a></li>
+<li><a class="chart-link" href="/studio#std_row_flow" data-example="studio-std_row_flow"><img src="/preview/chart-std_row_flow.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Sankey diagram</small><h3>Filter balance</h3><p>Follow the branches of a 100-row table.</p></a></li>
+<li><a class="chart-link" href="/studio#std_dependency_matrix" data-example="studio-std_dependency_matrix"><img src="/preview/chart-std_dependency_matrix.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Dependency matrix</small><h3>Module calls</h3><p>Compare calls within and between four modules.</p></a></li>
 <li><a class="chart-link" href="/studio#std_polar" data-example="studio-std_polar" data-kernels="polar_x polar_y wave_turn"><img src="/preview/chart-std_polar.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Polar scatter</small><h3>Sunflower</h3><p>Explore phyllotaxis generated with the golden angle.</p></a></li>
 </ul>
 </section>
@@ -404,6 +412,7 @@ a[data-example]{scroll-margin-block:14px}
   const labels=new Map([...action.options].slice(1).map(option=>[option.value,option.textContent]))
   const sections=["studies","charts","projects","standard"].map(id=>document.getElementById(id))
   const families={
+    diagrams:"architecture review population dependencies std_flow_map std_row_flow std_dependency_matrix",
     linked:"signal ridge_east ridge_north flow_speed flow cell plume_profile shelf_profile volume strata plume-surface strata-surface orbit_depth braid spiral compare station_shift lunar_features apollo_sites stream instruments basin coastal_speed basin_path launch orbit",
     statistics:"signal fixture_station iris_scores mean_error latency_classes summary station_shift faceted_bands tide_watch percentiles quartiles means petals lengths shares flowers compare iris_row iris_summary std_histogram std_interval std_proportions",
     large:"braid scatter surface spiral interference stream envelope tide_watch",
@@ -415,6 +424,10 @@ a[data-example]{scroll-margin-block:14px}
     standard:"braid scatter surface spiral interference"
   }
   const visualTerms={
+    architecture:"diagram flowchart goals compiler graph runtime webgpu wasm",
+    review:"diagram flowchart agent proposals requirements revisions",
+    population:"diagram sankey arrows population row counts",
+    dependencies:"diagram matrix dependency library callers callees",
     match:"dateline nearest neighbours radius ambiguity tie longitude geography distance",
     fixture_station:"test agent edits fixture requirements selection gaps guarded revision snapshot",
     stream:"source grid trace row ordinal heatmap bin density transect",

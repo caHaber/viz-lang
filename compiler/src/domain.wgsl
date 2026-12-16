@@ -6,13 +6,16 @@ struct Domain { low: vec4f, high: vec4f }
 @group(0) @binding(1) var<storage,read_write> domains: array<Domain>;
 var<workgroup> work: array<Domain,64>;
 fn empty_domain() -> Domain {
-  return Domain(vec4f(1e30,1e30,1e30,0), vec4f(-1e30,-1e30,-1e30,0));
+  // The raw projection adapter accepts the entire finite f32 range.
+  let limit=bitcast<f32>(0x7f7fffffu);
+  return Domain(vec4f(vec3f(limit),0), vec4f(vec3f(-limit),0));
 }
 fn join(a: Domain, b: Domain) -> Domain {
   return Domain(vec4f(min(a.low.xyz,b.low.xyz),a.low.w+b.low.w),
                 vec4f(max(a.high.xyz,b.high.xyz),a.high.w+b.high.w));
 }
 fn finish(v: Domain) -> Domain {
+  if(v.low.w==0.0){return v;}
   let delta=select(vec3f(0),max(vec3f(1),abs(v.low.xyz)*0.05),v.low.xyz==v.high.xyz);
   let low=v.low.xyz-delta;
   let high=v.high.xyz+delta;
@@ -20,8 +23,8 @@ fn finish(v: Domain) -> Domain {
   let exponent=bitcast<vec3u>(span)&vec3u(0x7f800000u);
   // Nonempty normalized ranges must survive f32 division, including on
   // adapters that flush subnormal arithmetic. Preserve the empty sentinel.
-  let invalid=v.low.w>0.0 && (any(span<=vec3f(0.0))
-      || any(exponent==vec3u(0u)) || any(exponent==vec3u(0x7f800000u)));
+  let invalid=any(span<=vec3f(0.0))
+      || any(exponent==vec3u(0u)) || any(exponent==vec3u(0x7f800000u));
   return Domain(vec4f(low,v.low.w),vec4f(high,max(v.high.w,select(0.0,1.0,invalid))));
 }
 fn reduce(lane:u32, v:Domain) -> Domain {

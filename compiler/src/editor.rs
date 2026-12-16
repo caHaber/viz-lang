@@ -72,26 +72,6 @@ fn s(v: &str) -> Value {
 fn expr_source(e: &Expr) -> String {
     render_expr(e)
 }
-fn kinds() -> Vec<String> {
-    [
-        "interval",
-        "line",
-        "area",
-        "bar",
-        "scatter",
-        "histogram",
-        "heatmap",
-        "donut",
-        "surface",
-        "line3d",
-        "scatter3d",
-        "bar3d",
-    ]
-    .iter()
-    .map(|x| x.to_string())
-    .collect()
-}
-
 pub fn fields(p: &Program, facts: &BTreeMap<String, Fact>, name: &str) -> VizResult<Vec<Field>> {
     let d = p
         .get(name)
@@ -122,28 +102,17 @@ pub fn fields(p: &Program, facts: &BTreeMap<String, Fact>, name: &str) -> VizRes
             );
         }
     };
-    let kind_choices = kinds()
+    let kind_choices = Kind::ALL
         .into_iter()
-        .filter(|name| {
-            let k = match name.as_str() {
-                "interval" => Kind::Interval,
-                "line" => Kind::Line,
-                "area" => Kind::Area,
-                "bar" => Kind::Bar,
-                "scatter" => Kind::Scatter,
-                "histogram" => Kind::Histogram,
-                "heatmap" => Kind::Heatmap,
-                "donut" => Kind::Donut,
-                "surface" => Kind::Surface,
-                "line3d" => Kind::Line3d,
-                "scatter3d" => Kind::Scatter3d,
-                _ => Kind::Bar3d,
-            };
+        .filter(|k| {
             plot.marks
                 .iter()
                 .all(|m| m.coordinates.len() == k.dimensions())
                 && (!k.single() || plot.marks.len() == 1)
+                && (!k.diagram()
+                    || (!plot.gpu && plot.performance.is_none() && plot.summary.is_none()))
         })
+        .map(|kind| kind.name().to_owned())
         .collect();
     let mut out = vec![
         field(
@@ -170,7 +139,11 @@ pub fn fields(p: &Program, facts: &BTreeMap<String, Fact>, name: &str) -> VizRes
             "Compute target",
             "select",
             s(if plot.gpu { "gpu" } else { "reference" }),
-            vec!["gpu".into(), "reference".into()],
+            if plot.kind.diagram() {
+                vec!["reference".into()]
+            } else {
+                vec!["gpu".into(), "reference".into()]
+            },
             "Choose GPU compute or the reference implementation.",
         ),
         field(
@@ -353,7 +326,7 @@ pub fn fields(p: &Program, facts: &BTreeMap<String, Fact>, name: &str) -> VizRes
             out.push(field(
                 &format!("marks/{i}/{c}"),
                 "Series",
-                &format!("{} {c} expression", m.name),
+                &format!("{} {} expression", m.name, plot.kind.channels()[j]),
                 "expression",
                 s(&expr_source(e)),
                 choices,
@@ -538,21 +511,10 @@ pub fn edit(
                 }
             }
             "presentation/kind" => {
-                plot.kind = match val {
-                    "interval" => Kind::Interval,
-                    "line" => Kind::Line,
-                    "area" => Kind::Area,
-                    "bar" => Kind::Bar,
-                    "scatter" => Kind::Scatter,
-                    "histogram" => Kind::Histogram,
-                    "heatmap" => Kind::Heatmap,
-                    "donut" => Kind::Donut,
-                    "surface" => Kind::Surface,
-                    "line3d" => Kind::Line3d,
-                    "scatter3d" => Kind::Scatter3d,
-                    "bar3d" => Kind::Bar3d,
-                    _ => return Err(bad("unknown chart kind")),
-                }
+                plot.kind = Kind::ALL
+                    .into_iter()
+                    .find(|kind| kind.name() == val)
+                    .ok_or_else(|| bad("unknown chart kind"))?;
             }
             "facet/column" => plot.facet = e.value.as_str().map(str::to_owned),
             "uncertainty/bounds" => {
