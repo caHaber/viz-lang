@@ -1,0 +1,8 @@
+// Synthetic finite observations grouped in first-occurrence order.
+chart limits(g: i64, x: f64) {
+    missing drop;
+    compute gpu;
+    data rows |> group_by(g) |> summarize(low=min(x), high=max(x));
+    line(group_index, low) as "Minimum";
+    line(group_index, high) as "Maximum";
+}
