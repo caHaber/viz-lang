@@ -1,5 +1,9 @@
 //! Bootstrap a sealed compiler decision into one immutable process-local table.
-use crate::{Body, Diagnostic, Program, Type, VizResult, run, stdlib, verify};
+use crate::{
+    Body, Diagnostic, Program, Type, VizResult,
+    eval::{PolicyInterpreter, PolicyValue},
+    stdlib, verify,
+};
 use std::sync::OnceLock;
 
 pub(crate) const SYMBOL: &str = "gpu_lowering";
@@ -62,20 +66,21 @@ impl Policy {
         }
         let mut report = verify(program)?;
         let id = report.facts.remove(SYMBOL).ok_or_else(bad)?.id;
+        let mut evaluator = PolicyInterpreter::new(program, def)?;
         let mut routes = [[Route::Unsupported; FLAG_SETS]; BODY_CLASSES];
         for (body, row) in routes.iter_mut().enumerate() {
             for (flags, route) in row.iter_mut().enumerate() {
-                let args = vec![
-                    (body as i64).into(),
-                    (flags & 1 != 0).into(),
-                    (flags & 2 != 0).into(),
-                    (flags & 4 != 0).into(),
-                    (flags & 8 != 0).into(),
+                let args = [
+                    PolicyValue::Int(body as i64),
+                    PolicyValue::Bool(flags & 1 != 0),
+                    PolicyValue::Bool(flags & 2 != 0),
+                    PolicyValue::Bool(flags & 4 != 0),
+                    PolicyValue::Bool(flags & 8 != 0),
                 ];
-                *route = run(program, SYMBOL, args)?
-                    .as_i64()
-                    .and_then(Route::decode)
-                    .ok_or_else(bad)?;
+                let PolicyValue::Int(code) = evaluator.run(&args)? else {
+                    return Err(bad());
+                };
+                *route = Route::decode(code).ok_or_else(bad)?;
             }
         }
         Ok(Self { id, routes })
