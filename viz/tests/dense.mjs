@@ -4,8 +4,8 @@ import {readFileSync} from "node:fs"
 import {fileURLToPath} from "node:url"
 import {execFileSync} from "node:child_process"
 const root=new URL("../../",import.meta.url)
-if(!process.env.VIZ_SERVER)execFileSync(process.execPath,["viz/build.mjs"],{cwd:fileURLToPath(root),stdio:"inherit"})
-const pageURL=process.env.VIZ_SERVER?process.env.VIZ_SERVER+"/studio":new URL("target/viz/viz-lang-Studio.html",root).href
+if(!process.env.VIZ_SERVER&&!process.env.VIZ_STUDIO_URL)execFileSync(process.execPath,["viz/build.mjs"],{cwd:fileURLToPath(root),stdio:"inherit"})
+const pageURL=process.env.VIZ_STUDIO_URL||(process.env.VIZ_SERVER?process.env.VIZ_SERVER+"/studio":new URL("target/viz/viz-lang-Studio.html",root).href)
 const browser=await chromium.launch({channel:"chrome",headless:true})
 try{
  const page=await browser.newPage({viewport:{width:1440,height:940}})
