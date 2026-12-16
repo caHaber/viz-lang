@@ -54,7 +54,10 @@ try {
 
   const input=[[0,12],[1,1000],[2,1300],[3,60000]]
   const source=readFileSync(new URL("examples/statistics/latency.viz",root),"utf8")
-  const result=await page.evaluate(async({wasm,receipt,source,input})=>{
+  const range=readFileSync(new URL("viz/examples/extrema.viz",root),"utf8")
+  const iris=JSON.parse(readFileSync(new URL("viz/examples/iris.json",root)))
+  const limits=readFileSync(new URL("bench/fixtures/extrema.viz",root),"utf8")
+  const result=await page.evaluate(async({wasm,receipt,source,input,range,iris,limits})=>{
     const {createRuntime}=await import("./engine.js")
     const bytes=Uint8Array.from(atob(wasm),c=>c.charCodeAt(0))
     const runtime=await createRuntime(bytes,{receipts:[receipt]})
@@ -74,8 +77,17 @@ try {
     let precondition
     try { await runtime.prepare(source,"latency",[[0,60001]]) }
     catch(e) { precondition={code:e.code,message:e.message} }
+    const intervals=await runtime.prepare(range,"extrema",iris)
+    const compact=chart=>({execution:chart.execution,points:chart.series.map(s=>s.points)})
+    const rows=Array.from({length:270},(_,i)=>[i%2,i===15?null:i-128])
+    rows.push([9,null],[2,0],[3,2**40],[3,-(2**40)],[4,2**-40],[4,-(2**-40)])
+    rows.push([5,1+1e-12],[5,1],[6,-0],[6,0])
+    const bounds=await runtime.prepare(limits,"limits",rows)
+    const exact=runtime.bind(limits,"limits",rows)
+    const outside=await runtime.prepare(limits,"limits",[[0,2**41],[0,-(2**41)]])
     runtime.destroy()
     return {
+      intervals:compact(intervals),bounds:compact(bounds),exact:compact(exact),outside:compact(outside),
       gpu:{execution:gpu.execution,points:gpu.series.map(s=>s.points)},
       reference:reference.series.map(s=>s.points),
       stale:{execution:stale.execution,points:stale.series.map(s=>s.points),reference:staleReference.series.map(s=>s.points)},
@@ -83,13 +95,36 @@ try {
       rejectedProof:{execution:rejectedProof.execution,points:rejectedProof.series.map(s=>s.points)},
       precondition,
     }
-  },{wasm:wasm.toString("base64"),receipt:latency.receipt,source,input})
+  },{wasm:wasm.toString("base64"),receipt:latency.receipt,source,input,range,iris,limits})
   const {gpu,reference}=result
   assert.equal(gpu.execution.target,"WebGPU compute",JSON.stringify(gpu.execution))
   assert.equal(gpu.execution.precision,"i32")
   assert.deepEqual(gpu.points,reference)
   assert.deepEqual(gpu.points[0],[[0,12,0],[1,1000,0],[2,1000,0],[3,1000,0]])
   assert.ok(gpu.execution.workgroups>0)
+
+  for(const reduced of [result.intervals,result.bounds]){
+    assert.equal(reduced.execution.target,"WebGPU compute",JSON.stringify(reduced.execution))
+    assert.equal(reduced.execution.precision,"f32")
+    assert.equal(reduced.execution.workgroups,reduced.execution.groups.length)
+    assert.equal(reduced.execution.transfers.readback,2*16*reduced.execution.groups.length)
+    assert.equal(reduced.execution.transfers.upload,8*reduced.execution.groups.reduce((a,b)=>a+b,0))
+  }
+  assert.deepEqual(result.intervals.execution.groups,[50,50,50])
+  for(const [group,center,radius] of result.intervals.points[0]){
+    const species=["setosa","versicolor","virginica"][group]
+    const values=iris.filter(row=>row.species===species).map(row=>row.petal)
+    assert.ok(Math.abs(center-radius-Math.min(...values))<1e-6)
+    assert.ok(Math.abs(center+radius-Math.max(...values))<1e-6)
+  }
+  assert.deepEqual(result.bounds.execution.groups,[135,134,1,2,2,2,2])
+  // The f32 device can collapse a narrow interval and choose either zero sign.
+  assert.deepEqual(result.exact.points.map(points=>points[5][1]),[1,1+1e-12])
+  assert.deepEqual(result.bounds.points.map(points=>points.map(point=>point[1]+0)),[
+    [-128,-127,0,-(2**40),-(2**-40),1,0],[140,141,0,2**40,2**-40,1,0]])
+  assert.equal(result.outside.execution.target,"Wasm")
+  assert.match(result.outside.execution.reason,/outside the safe f32 reduction range/)
+  assert.deepEqual(result.outside.points.map(points=>points[0][1]),[-(2**41),2**41])
 
   // A receipt is bound to the checked function body and solver query. Stale
   // edits and proof tampering must take the regular Wasm path.

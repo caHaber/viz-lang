@@ -1,6 +1,12 @@
 use std::viz::axis_fraction;
 
 // Statistical transforms shared by checked charts, Wasm and Rust.
+// Nonempty groups start with the first retained measure. The reference
+// fold keeps its left argument on a tie, including opposite signed zeros.
+pub kernel minimum_pair(left: f64, right: f64) -> f64 { fmin(left, right) }
+
+pub kernel maximum_pair(left: f64, right: f64) -> f64 { fmax(left, right) }
+
 kernel z_score(x: f64, center: f64, sigma: f64) -> f64 {
     (x - center) / sigma
 }

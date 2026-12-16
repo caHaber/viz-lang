@@ -206,6 +206,7 @@ fn chart_data_node(node: &VisualNode) -> bool {
             | "summary_sort"
             | "summary_interpolation"
             | "summary_deviation_finalizer"
+            | "summary_extremum"
             | "arrange"
             | "mark_filter"
             | "channel"
@@ -234,7 +235,11 @@ fn kernel_inputs(nodes: &BTreeMap<String, VisualNode>, stage: Stage) -> Vec<Stri
             ),
             Stage::Reduce => matches!(
                 node.kind.as_str(),
-                "schema" | "missing_policy" | "group_partition" | "summary_reducer"
+                "schema"
+                    | "missing_policy"
+                    | "group_partition"
+                    | "summary_reducer"
+                    | "summary_extremum"
             ),
         })
         .map(|node| node.id.clone())
@@ -356,6 +361,11 @@ fn dependency_groups(
                 roots.extend(fact.calls.iter().cloned());
             }
             let mut definitions = named_definitions(roots, facts);
+            if k.stage == Stage::Reduce
+                && let Some(summary) = chart.and_then(|plot| plot.summary.as_ref())
+            {
+                definitions.extend(stdlib::reduction_helpers(summary)?);
+            }
             if let Some(link) = chart.and_then(|plot| plot.links.as_ref()) {
                 definitions.insert(
                     link.normalization
@@ -672,6 +682,26 @@ pub fn visual_graph(
                     );
                 }
             }
+            for (kind, symbol, id) in stdlib::EXTREMA {
+                if let Some(helper) = data_helpers.get(symbol) {
+                    let label = if kind == Statistic::Min {
+                        "Minimum of two measures"
+                    } else {
+                        "Maximum of two measures"
+                    };
+                    nodes.insert(id.into(), node(
+                        id, "summary_extremum", label, (helper, stdlib::EXTREMA_IMPLEMENTATION),
+                        vec![], vec![], vec!["f64".into()], None,
+                        serde_json::json!({
+                            "symbol":symbol, "definition_id":helper, "implementation":stdlib::EXTREMA_IMPLEMENTATION,
+                            "implementations":["checked_interpreter","generated_rust","generated_wgsl"],
+                            "reference_precision":"f64","device_precision":"f32",
+                            "reference_order":"first retained value, then source order",
+                            "device_order":"segmented tree"
+                        }),
+                    ));
+                }
+            }
             let part = "summary/partition".to_string();
             let group_input = s
                 .group
@@ -732,6 +762,13 @@ pub fn visual_graph(
                 let mut dependencies = ins.clone();
                 if probability.is_some() {
                     dependencies.push(INTERPOLATION.into());
+                }
+                if let Some((_, _, step)) =
+                    stdlib::EXTREMA.iter().find(|(kind, _, _)| *kind == a.kind)
+                {
+                    dependencies.push((*step).into());
+                    metadata["reference_implementation"] =
+                        serde_json::json!(stdlib::EXTREMA_IMPLEMENTATION);
                 }
                 let deviation = match a.kind {
                     Statistic::Sd => Some(SAMPLE_SD),

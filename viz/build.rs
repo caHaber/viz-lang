@@ -138,6 +138,8 @@ fn main() {
         ("TYPE7_ID", "type7_interpolate"),
         ("SAMPLE_SD_ID", "sample_sd_from_norm"),
         ("SAMPLE_SE_ID", "sample_se_from_norm"),
+        ("MINIMUM_ID", "minimum_pair"),
+        ("MAXIMUM_ID", "maximum_pair"),
     ];
     let mut summary = viz_lang_compiler::Program::new();
     for (_, symbol) in helpers {

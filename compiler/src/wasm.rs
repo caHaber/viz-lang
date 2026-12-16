@@ -320,7 +320,7 @@ impl Gen<'_> {
                         "ceil" => self.emit([F64Ceil]),
                         "fabs" => self.emit([F64Abs]),
                         "to_float" => self.emit([F64ConvertI64S]),
-                        "fmin" | "fmax" => {
+                        name if let Some(pair) = OrderedPair::builtin(name) => {
                             let (x, y) = (self.local(F64), self.local(F64));
                             // viz-lang preserves the left operand on signed-zero ties.
                             self.emit([
@@ -330,7 +330,10 @@ impl Gen<'_> {
                                 LocalGet(y),
                                 LocalGet(x),
                                 LocalGet(y),
-                                if n == "fmin" { F64Le } else { F64Ge },
+                                match pair {
+                                    OrderedPair::Minimum => F64Le,
+                                    OrderedPair::Maximum => F64Ge,
+                                },
                                 Select,
                             ]);
                         }

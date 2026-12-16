@@ -77,6 +77,8 @@ export const samples = (() => {
     {name:"summary",kind:"interval",label:"Mean ± SD",rows:iris,
       source:source.summary,
       info:"Each dot marks the average petal length of 50 flowers. Whiskers extend one sample standard deviation in each direction."},
+    {name:"extrema",kind:"interval",label:"Petal range",rows:iris,source:source.extrema,
+      info:"Fisher’s Iris · UCI, CC BY 4.0. The ends show the shortest and longest petals among 50 flowers of each species. Each dot is halfway between the two extremes."},
     {name:"mean_error",kind:"interval",label:"Mean ± SE",rows:iris,source:source.mean_error,
       info:"Fisher’s Iris · UCI, CC BY 4.0. Each whisker spans one standard error of the sample mean, calculated as sample SD divided by the square root of the species count. Compare with Mean ± SD."},
     {name:"iris_scores",kind:"scatter",label:"Iris scores",rows:iris,source:source.iris_scores,

@@ -1,5 +1,7 @@
 //! Deterministic input normalization and grouped statistics shared by Rust and Wasm.
+mod extrema;
 use crate::*;
+pub use extrema::CompiledExtrema;
 use serde_json::{Value, json};
 use std::collections::btree_map::Entry;
 
@@ -135,7 +137,7 @@ pub fn decode_table(d: &Def, rows: &[Value]) -> VizResult<Table> {
 
 impl Table {
     pub fn summarize_if_needed(&mut self, d: &Def) -> VizResult<()> {
-        self.summarize_with(d, None, stdlib::type7_interpolate, None)
+        self.summarize_with(d, None, stdlib::type7_interpolate, None, None)
     }
 
     /// Use a trusted, compiled scalar from the named checked type-7 closure.
@@ -152,6 +154,7 @@ impl Table {
             Some(helper_id),
             |a, b, t, opposite| Ok(interpolate(a, b, t, opposite)),
             None,
+            None,
         )
     }
 
@@ -160,12 +163,24 @@ impl Table {
         d: &Def,
         compiled: &CompiledSummary<'_>,
     ) -> VizResult<()> {
+        self.summarize_with_reducers(d, compiled, None)
+    }
+
+    /// Extend the generated reference path with optional checked pair folds.
+    /// Existing callers can continue to provide just CompiledSummary.
+    pub fn summarize_with_reducers(
+        &mut self,
+        d: &Def,
+        compiled: &CompiledSummary<'_>,
+        extrema: Option<&CompiledExtrema<'_>>,
+    ) -> VizResult<()> {
         let (id, interpolate) = compiled.type7;
         self.summarize_with(
             d,
             Some(id),
             |a, b, t, opposite| Ok(interpolate(a, b, t, opposite)),
             Some(compiled),
+            extrema,
         )
     }
 
@@ -175,6 +190,7 @@ impl Table {
         helper_id: Option<&str>,
         interpolate: impl Fn(f64, f64, f64, bool) -> VizResult<f64> + Copy,
         compiled: Option<&CompiledSummary<'_>>,
+        extrema: Option<&CompiledExtrema<'_>>,
     ) -> VizResult<()> {
         if let Body::Chart(plot) = &d.body
             && let Some(plan) = &plot.summary
@@ -207,7 +223,7 @@ impl Table {
                     }
                 }
             }
-            self.summarize(d, plan, interpolate, compiled)
+            self.summarize(d, plan, interpolate, compiled, extrema)
                 .map_err(|e| e.at(&d.name))?;
         }
         Ok(())
@@ -261,7 +277,9 @@ impl Table {
         plan: &Summary,
         interpolate: impl Fn(f64, f64, f64, bool) -> VizResult<f64> + Copy,
         compiled: Option<&CompiledSummary<'_>>,
+        extrema: Option<&CompiledExtrema<'_>>,
     ) -> VizResult<()> {
+        let mut extrema = extrema::bind(plan, extrema)?;
         let partitions = self.partitions(d, plan)?;
         let col = |name: &str| {
             d.params
@@ -278,27 +296,35 @@ impl Table {
             .count()
             == 2;
         for (label, partition) in partitions {
+            for fold in extrema.values_mut() {
+                fold.reset();
+            }
             let mut fields = vec![0.0];
             let mut ordered = BTreeMap::new();
             let mut deviations = BTreeMap::new();
             for op in &plan.aggregates {
                 let value = if let Some(name) = op.column.as_deref() {
                     let n = col(name)?;
-                    let values = || {
-                        partition
-                            .iter()
-                            .map(|i| {
-                                self.rows[*i].get(n).and_then(Value::as_f64).ok_or_else(|| {
-                                    Diagnostic::new(
-                                        "E_SUMMARY",
-                                        "expected a finite measure in input table",
-                                    )
-                                    .details(json!({"row":i,"column":name}))
-                                })
+                    let measure = |i: &usize| {
+                        self.rows[*i]
+                            .get(n)
+                            .and_then(Value::as_f64)
+                            .filter(|v| v.is_finite())
+                            .ok_or_else(|| {
+                                Diagnostic::new(
+                                    "E_SUMMARY",
+                                    "expected a finite measure in input table",
+                                )
+                                .details(json!({"row":i,"column":name}))
                             })
-                            .collect::<VizResult<Vec<_>>>()
                     };
-                    let summary = if matches!(op.kind, Statistic::Sd | Statistic::Se) {
+                    let values = || partition.iter().map(measure).collect::<VizResult<Vec<_>>>();
+                    let summary = if matches!(op.kind, Statistic::Min | Statistic::Max) {
+                        extrema
+                            .get_mut(name)
+                            .expect("bound extremum column")
+                            .value(op.kind, partition.iter().map(measure))
+                    } else if matches!(op.kind, Statistic::Sd | Statistic::Se) {
                         let state = if share_deviations {
                             match deviations.entry(n) {
                                 Entry::Occupied(entry) => Ok(*entry.get()),
@@ -391,8 +417,7 @@ fn statistic(
                 mean_from_total(x, total, n)
             }
         }
-        Min => x.iter().copied().fold(f64::INFINITY, f64::min),
-        Max => x.iter().copied().fold(f64::NEG_INFINITY, f64::max),
+        Min | Max => unreachable!("extrema share a checked pair fold"),
         Q1 | Median | Q3 | Quantile(_) => quantile(x, kind.probability().unwrap(), interpolate)?,
         Sd | Se => unreachable!("sample deviations share their own accumulator"),
     };

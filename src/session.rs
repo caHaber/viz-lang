@@ -179,8 +179,13 @@ impl Session {
         // Semantic IDs alone omit names. Export names, helper order and the
         // named call sites are significant in the generated binary.
         let closure = compiler::stdlib::closure(&entry.program, name)?;
+        let helpers = match target {
+            Target::Webgpu => compiler::stdlib::device_reduction_helpers(&entry.program[name])?,
+            Target::Wasm => BTreeMap::new(),
+        };
         let key = hash(&(
             "viz-lang:session-artifact@1",
+            helpers,
             &*CHECKER,
             compiler::webgpu::HOST_MODULE,
             target,

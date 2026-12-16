@@ -141,3 +141,20 @@ The [in-process Wasm benchmark](../bench/direct.mjs) also compared a fresh verif
 python3 bench/session.py target/release/viz --isolate --samples 501 --out target/bench/session.json
 cargo test --locked --test session -- --include-ignored
 ```
+
+## Checked extrema
+
+The [extrema workload](extrema.md) uses two synthetic shapes and matches the source and expected-output digests across all four paths. Measurements below are p50 / p95 milliseconds on the same ARM64 Raspberry Pi 5 with V3D 7.1.10.2 Vulkan. Each lane has 31 samples after eight warmups. The current throttle flags were clear at the sampling boundaries. The first column uses [the frozen workload before the change](https://github.com/caHaber/viz-lang/commit/81a5edb).
+
+| Path and group shape | Original | Checked pairs |
+| --- | ---: | ---: |
+| Decoded table, interpreter, 1,024 × 2 | 1.046 / 1.094 | 1.011 / 1.029 |
+| Decoded table, interpreter, 64 × 256 | 3.980 / 4.292 | 4.144 / 4.839 |
+| Decoded table, generated native, 1,024 × 2 | 1.055 / 1.149 | 1.025 / 1.117 |
+| Decoded table, generated native, 64 × 256 | 4.029 / 4.415 | 4.110 / 4.493 |
+| Full chart with Wasm and JSON, 1,024 × 2 | 7.523 / 8.242 | 7.368 / 8.085 |
+| Full chart with Wasm and JSON, 64 × 256 | 26.915 / 29.355 | 26.550 / 28.405 |
+| Retained input through GPU queue completion, 1,024 × 2 | 3.712 / 3.869 | 3.644 / 3.735 |
+| Retained input through GPU queue completion, 64 × 256 | 0.457 / 0.514 | 0.411 / 0.417 |
+
+An initial implementation called the JSON interpreter for every pair. It took 20.689 ms at the median on 64 × 256 in an 11-sample trial. Decoding the exact checked pair operation once removed most of that cost. The larger decoded CPU table still shows a small median increase and a higher interpreter tail. This single set of paired runs cannot establish a general speedup. The GPU workgroup count scales with groups. Reducing more rows across fewer groups can therefore take less time on this device. See the [separate transfer accounting](extrema.md#what-the-checked-program-controls) before comparing against an interactive chart.

@@ -23,6 +23,27 @@ impl Summary {
             cols.len() + 1,
             include_str!("reduce.wgsl")
         );
+        // An unused field never enters a later calculation. Forward the
+        // left value there, avoiding an implicit dependency on a helper
+        // that the source never requested.
+        for (kind, key, field) in [(Min, "__MIN_PAIR__", "low"), (Max, "__MAX_PAIR__", "high")] {
+            let left = format!("a.{field}");
+            let value = if self.aggregates.iter().any(|a| a.kind == kind) {
+                let (symbol, (program, fact)) = stdlib::extremum_definition(kind)?;
+                let expression = resident_expression::lower(
+                    program,
+                    symbol,
+                    &[&left, &format!("b.{field}")],
+                    Type::F64,
+                    |_| 2.0_f64.powi(40),
+                    "E_GPU_SUBSET",
+                )?;
+                format!("/* {symbol} {} */ {expression}", fact.id)
+            } else {
+                left
+            };
+            s = s.replace(key, &value);
+        }
         for i in 0..cols.len() {
             writeln!(s, "  let c{i} = moments(start, end, {}u, lane);", i + 1).unwrap();
         }

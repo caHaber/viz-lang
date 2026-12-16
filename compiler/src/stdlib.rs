@@ -177,6 +177,55 @@ const SE_SYMBOL: &str = "sample_se_from_norm";
 pub(crate) const SE_QUALIFIED: &str = "std::stats::sample_se_from_norm";
 pub(crate) const DEVIATION_IMPLEMENTATION: &str = "viz-lang:reference-deviation@1";
 
+pub(crate) const EXTREMA_IMPLEMENTATION: &str = "viz-lang:extrema-fold@1";
+pub(crate) const EXTREMA: [(Statistic, &str, &str); 2] = [
+    (
+        Statistic::Min,
+        "std::stats::minimum_pair",
+        "summary/minimum_pair",
+    ),
+    (
+        Statistic::Max,
+        "std::stats::maximum_pair",
+        "summary/maximum_pair",
+    ),
+];
+
+pub(crate) fn extremum_definition(
+    kind: Statistic,
+) -> VizResult<(&'static str, &'static (Program, Fact))> {
+    static MIN: std::sync::OnceLock<VizResult<(Program, Fact)>> = std::sync::OnceLock::new();
+    static MAX: std::sync::OnceLock<VizResult<(Program, Fact)>> = std::sync::OnceLock::new();
+    let (cache, symbol) = match kind {
+        Statistic::Min => (&MIN, "minimum_pair"),
+        Statistic::Max => (&MAX, "maximum_pair"),
+        _ => unreachable!("extremum combiners serve min and max"),
+    };
+    Ok((symbol, checked_statistic(cache, symbol)?))
+}
+
+/// Only helpers consumed by the reduction shader participate in its key.
+pub fn device_reduction_helpers(def: &Def) -> VizResult<BTreeMap<String, String>> {
+    if let Body::Chart(plot) = &def.body
+        && plot.gpu
+        && let Some(summary) = &plot.summary
+    {
+        return reduction_helpers(summary);
+    }
+    Ok(BTreeMap::new())
+}
+
+pub(crate) fn reduction_helpers(summary: &Summary) -> VizResult<BTreeMap<String, String>> {
+    let mut helpers = BTreeMap::new();
+    for (kind, name, _) in EXTREMA {
+        if summary.aggregates.iter().any(|a| a.kind == kind) {
+            let (_, (_, fact)) = extremum_definition(kind)?;
+            helpers.insert(name.into(), fact.id.clone());
+        }
+    }
+    Ok(helpers)
+}
+
 fn type7_definition() -> VizResult<&'static (Program, Fact)> {
     static CHECKED: std::sync::OnceLock<VizResult<(Program, Fact)>> = std::sync::OnceLock::new();
     checked_statistic(&CHECKED, TYPE7_SYMBOL)
@@ -229,6 +278,7 @@ pub(crate) fn deviation_from_norm(
 pub fn reference_data_helpers(plot: &Plot) -> VizResult<BTreeMap<String, String>> {
     let mut helpers = BTreeMap::new();
     if let Some(summary) = &plot.summary {
+        helpers.extend(reduction_helpers(summary)?);
         if summary
             .aggregates
             .iter()

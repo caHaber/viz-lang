@@ -1,0 +1,14 @@
+// Fisher's Iris dataset, UCI. Petal lengths are measured in centimetres.
+// A symmetric interval about the midrange reaches the two observed ends.
+pub chart extrema(species: String, petal: f64) {
+    missing reject;
+    compute gpu;
+    title "Shortest and longest petals";
+    axes "Species", "Length (cm)";
+    data rows
+        |> group_by(species)
+        |> summarize(low=min(petal), high=max(petal))
+        |> arrange(low);
+    interval(group_index, (low + high) / 2.0, (high - low) / 2.0)
+        as "Observed range";
+}

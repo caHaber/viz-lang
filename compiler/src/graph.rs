@@ -208,6 +208,7 @@ fn check_program(
                 cfg!(target_arch = "wasm32"),
                 n,
                 &report.facts[n].id,
+                stdlib::device_reduction_helpers(d)?,
             ));
             if !cache.contains(&key)? {
                 let k = gpu_kernel(p, &report.facts, n).map_err(|e| {

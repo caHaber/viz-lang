@@ -45,6 +45,19 @@ for(const [name,project] of Object.entries(studies)){
   }
 }
 
+const rangeStudy=gallery.examples.find(example=>example.id==="studio-extrema")
+assert.ok(rangeStudy.context.includes("CC BY"))
+const rangeProgram=rangeStudy.programs.find(p=>p.name==="extrema")
+assert.deepEqual(Object.keys(rangeProgram.dependencies.eligible_device.definitions),["std::stats::maximum_pair","std::stats::minimum_pair"])
+const ranges=await runtime.prepare(rangeProgram.source,"extrema",iris)
+for(const [index,species] of ranges.categories.entries()){
+  const petals=iris.filter(row=>row.species===species).map(row=>row.petal)
+  const [group,center,half]=ranges.series[0].points[index]
+  assert.equal(group,index)
+  assert.ok(Math.abs(center-half-Math.min(...petals))<1e-12)
+  assert.ok(Math.abs(center+half-Math.max(...petals))<1e-12)
+}
+assert.deepEqual(ranges.execution.groups,[50,50,50])
 const browser=await launchChrome()
 const errors=[]
 const overlay=page=>page.locator("#plot canvas[role=img]")
@@ -141,6 +154,22 @@ try{
   await desktop.reload()
   await selected(desktop,"petals",start)
 
+  await desktop.selectOption("#irisStudy","extrema")
+  await desktop.locator("#irisOpen").press("Enter")
+  await selected(desktop,"extrema",start)
+  assert.match(await desktop.textContent("#irisDetails"),/Observed range 3–5.1 cm/)
+  await desktop.locator("#irisMinimum").press("Enter")
+  await selected(desktop,"extrema",98)
+  await desktop.locator("#irisMaximum").press("Space")
+  await selected(desktop,"extrema",83)
+  await desktop.selectOption("#irisStudy","petals")
+  await desktop.locator("#irisOpen").press("Enter")
+  await selected(desktop,"petals",83)
+  assert.ok(await desktop.locator("#irisMinimum").isHidden())
+  await desktop.goBack()
+  await selected(desktop,"extrema",83)
+  await desktop.goBack()
+  await selected(desktop,"petals",start)
   await desktop.selectOption("#irisStudy","compare")
   await desktop.locator("#irisOpen").press("Enter")
   await checkComparison(desktop,start)
@@ -195,7 +224,7 @@ try{
   await desktop.locator("#irisLinks").waitFor({state:"hidden"})
   assert.equal(specFrom(desktop),null,"an explicitly imported table remains private even if its bytes match the example")
 
-  for(const [name,query] of [["iris_scores","?specimen=Iris-000"],
+  for(const [name,query] of [["extrema","?specimen="+key(44)+"&iris=i1-1234567890123456"],["iris_scores","?specimen=Iris-000"],
     ["iris_scores","?specimen="+key(start)+"&iris=i1-0000000000000000"],
     ["compare","?specimen="+key(start)+"&iris="+guard+"&iris="+guard],["petals","?specimen="+key(0)+"&specimen="+key(1)],
     ["means","?specimen="+key(start)],["station_shift","?specimen="+key(start)]]){
@@ -210,6 +239,35 @@ try{
   const phone=await open(true)
   const hosted="https://iris.test/project/viz-lang-Studio.html"
   await phone.route(hosted+"*",handler=>handler.fulfill({path:fileURLToPath(studio),contentType:"text/html"}))
+  await phone.goto(route(hosted,"extrema"))
+  await selected(phone,"extrema",null)
+  const canvas=overlay(phone)
+  await canvas.scrollIntoViewIfNeeded()
+  const rect=await canvas.boundingBox()
+  const hits=runtime.layout(ranges,Math.round(rect.width),Math.round(rect.height)).hits
+  const first=hits.find(hit=>hit.index===0)
+  await phone.touchscreen.tap(rect.x+first.pos[0],rect.y+first.bounds[1]+3)
+  await selected(phone,"extrema",24)
+  await canvas.scrollIntoViewIfNeeded()
+  const moved=await canvas.boundingBox()
+  const again=runtime.layout(ranges,Math.round(moved.width),Math.round(moved.height)).hits.find(hit=>hit.index===0)
+  await phone.touchscreen.tap(moved.x+again.pos[0],moved.y+again.bounds[3]-3)
+  await selected(phone,"extrema",22)
+  assert.match(await phone.textContent("#irisMaximum"),/1.9 cm · 2 tied/)
+  for(const i of [24,44,24]){
+    await phone.locator("#irisMaximum").tap()
+    await selected(phone,"extrema",i)
+  }
+  if(process.env.VIZ_IRIS_CAPTURE)await phone.screenshot({path:"target/iris-range-phone.png"})
+  await phone.selectOption("#irisStudy","iris_scores")
+  await phone.locator("#irisOpen").tap()
+  await selected(phone,"iris_scores",24)
+  await phone.goBack()
+  await selected(phone,"extrema",24)
+  await phone.locator("#live").uncheck()
+  await phone.locator("#editor").fill(rangeProgram.source+"\n// private")
+  await phone.locator("#irisLinks").waitFor({state:"hidden"})
+  assert.equal(specFrom(phone),null)
   await phone.goto(route(hosted,"petals","?specimen="+key(start)))
   await selected(phone,"petals",start)
   const isolated=await isolatedPetal(phone,start)

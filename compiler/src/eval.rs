@@ -1,5 +1,5 @@
 //! Interpreter for the pure, type-checked fragment. No Rust code is executed.
-use crate::{Body, Def, Diagnostic, Expr, Program, Type, VizResult};
+use crate::{Body, Def, Diagnostic, Expr, OrderedPair, Program, Type, VizResult};
 use serde_json::Value as Json;
 use std::{collections::BTreeMap, rc::Rc};
 
@@ -363,19 +363,10 @@ impl<'a> Interpreter<'a> {
                     ("floor", [Val::Float(x)]) => x.floor(),
                     ("ceil", [Val::Float(x)]) => x.ceil(),
                     ("fabs", [Val::Float(x)]) => x.abs(),
-                    ("fmin", [Val::Float(x), Val::Float(y)]) => {
-                        if x <= y {
-                            *x
-                        } else {
-                            *y
-                        }
-                    }
-                    ("fmax", [Val::Float(x), Val::Float(y)]) => {
-                        if x >= y {
-                            *x
-                        } else {
-                            *y
-                        }
+                    (n, [Val::Float(x), Val::Float(y)])
+                        if let Some(op) = OrderedPair::builtin(n) =>
+                    {
+                        op.select(*x, *y)
                     }
                     ("to_float", [Val::Int(x)]) => *x as f64,
                     _ => {

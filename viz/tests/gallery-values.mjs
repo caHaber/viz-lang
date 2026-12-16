@@ -82,6 +82,25 @@ async function checkMeanError(){
   }
 }
 
+async function checkExtrema(){
+  const {example,entry,raw}=study("extrema","interval",".json")
+  assert.deepEqual(JSON.parse(raw),iris)
+  assert.match(example.context,/Fisher.*Iris.*UCI.*CC BY 4\.0/s)
+  for(const id of ["stats::minimum_pair","stats::maximum_pair"])assert.ok(example.library.includes(id))
+  const chart=await reference(entry,iris),scene=sceneFor(chart,3)
+  assert.deepEqual(chart.categories,["setosa","versicolor","virginica"])
+  assert.deepEqual(chart.execution.groups,[50,50,50])
+  assert.deepEqual(chart.axes,["Species","Length (cm)",""])
+  for(const [i,name] of chart.categories.entries()){
+    const values=iris.filter(r=>r.species===name).map(r=>r.petal).sort((a,b)=>a-b)
+    const [slot,midpoint,half]=chart.series[0].points[i]
+    assert.equal(slot,i)
+    near(midpoint-half,values[0],1e-12,"shortest petal of "+name)
+    near(midpoint+half,values.at(-1),1e-12,"longest petal of "+name)
+    assert.ok(scene.ranges[1][0]<=values[0]&&scene.ranges[1][1]>=values.at(-1))
+  }
+}
+
 async function checkIrisScores(){
   const {example,entry,raw}=study("iris_scores","scatter",".json")
   const rows=JSON.parse(raw)
@@ -259,6 +278,7 @@ async function checkTideWatch(){
 
 try{
   await checkMeanError()
+  await checkExtrema()
   await checkIrisScores()
   await checkCalibration()
   await checkLatencyBands()
@@ -276,5 +296,5 @@ try{
     }
     console.log(`Native source and asset checks passed for ${index.examples.length} gallery studies`)
   }
-  console.log("Independent numeric and scene checks passed for six gallery examples")
+  console.log("Independent numeric and scene checks passed for seven gallery examples")
 }finally{runtime.destroy()}

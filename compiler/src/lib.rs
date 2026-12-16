@@ -117,6 +117,8 @@ pub use chart::*;
 mod check;
 mod eval;
 mod graph;
+mod numeric;
+use numeric::OrderedPair;
 mod resident_expression;
 mod rust;
 mod syntax;

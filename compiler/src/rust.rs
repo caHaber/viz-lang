@@ -273,9 +273,12 @@ fn lower_expr(e: &Expr, floats: &Cell<bool>) -> TokenStream {
             let a = expr(&args[0]);
             match n.as_str() {
                 "to_float" => quote!((#a) as ::core::primitive::f64),
-                "fmin" | "fmax" => {
+                name if let Some(pair) = OrderedPair::builtin(name) => {
                     let b = expr(&args[1]);
-                    let op = if n == "fmin" { quote!(<=) } else { quote!(>=) };
+                    let op = match pair {
+                        OrderedPair::Minimum => quote!(<=),
+                        OrderedPair::Maximum => quote!(>=),
+                    };
                     quote!({
                         let __first=#a;
                         let __second=#b;

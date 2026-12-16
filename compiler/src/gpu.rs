@@ -1,6 +1,6 @@
 //! Checked chart projection. One generator maintains evaluation order for
 //! approximate f32 and range-guarded i32. A -1 status always means CPU retry.
-use crate::{Body, Def, Diagnostic, Expr, Mark, Program, Type, VizResult};
+use crate::{Body, Def, Diagnostic, Expr, Mark, OrderedPair, Program, Type, VizResult};
 use std::{collections::BTreeMap, fmt::Write as _};
 
 const MAX_NODES: usize = 4096;
@@ -478,9 +478,12 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {{
                 };
                 self.bind(Number, format_args!("{f}({})", a.id))
             }
-            ("fmin" | "fmax", [a, b]) if !self.integer => {
+            (name, [a, b])
+                if !self.integer
+                    && let Some(pair) = OrderedPair::builtin(name) =>
+            {
                 let (x, y) = (&a.id, &b.id);
-                let op = if n == "fmin" { "<=" } else { ">=" };
+                let op = pair.comparison();
                 self.bind(Number, format_args!("select({y}, {x}, {x} {op} {y})"))
             }
             _ => {

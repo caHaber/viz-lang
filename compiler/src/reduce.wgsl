@@ -22,7 +22,7 @@ fn combine(a: Moments, b: Moments) -> Moments {
   let weight = f32(b.n) / f32(n);
   let avg = a.mean + delta * weight;
   let m2 = a.m2 + b.m2 + delta * delta * (f32(a.n) * weight);
-  return Moments(n, avg, m2, a.total + b.total, min(a.low,b.low), max(a.high,b.high));
+  return Moments(n, avg, m2, a.total + b.total, __MIN_PAIR__, __MAX_PAIR__);
 }
 
 fn moments(start: u32, end: u32, col: u32, lane: u32) -> Moments {

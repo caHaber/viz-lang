@@ -7,6 +7,10 @@ The inspector loads its module and generated catalogue on demand. Search and fil
 Download the selected definition with **Download .viz**. Where the catalogue lists original inputs, their links preserve the published file and show its length and SHA-256 fingerprint. For dense studies, choose a row count and use **Generate Arrow IPC** to download the deterministic Float32 input columns for the checked chart. The exporter runs in a browser worker and uses Wasm to write an Arrow IPC stream with the generator recipe and checked definition identity. This step does not project the chart or dispatch a GPU workload. The finished control shows the row count, file size and a `viz plan` command for the downloaded inputs and source. Closing the panel or moving to a related study cancels in-progress generation. **Download example JSON** writes a `viz-lang:gallery-example@1` record with the checker fingerprint, example metadata, checked source and input references. The record describes the published study and does not carry live interaction state or verify a run.
 
 
+## Trace an observed range
+
+Open [Petal range](https://cahaber.github.io/viz-lang/viz-lang-Studio.html?specimen=Iris-025#extrema) to see the shortest and longest observed petals in each species. Follow either end back to a flower and carry its [specimen key](iris.md) to the other Iris studies. The [checked reducers](../../docs/extrema.md) are also available from the compiler-backed library.
+
 ## Inspect a diagram
 
 Choose **Diagrams** to see the [architecture and goals](https://cahaber.github.io/viz-lang/viz-lang-Architecture.html) studies and the three standard charts. Follow the current compilation path, review a revision cycle, trace the retained ridge rows or select a dependency matrix cell to see the callers. [Trace a chart](https://cahaber.github.io/viz-lang/viz-lang-Architecture.html#trace) draws real compiler dependencies. The [CPU roadmap](https://cahaber.github.io/viz-lang/viz-lang-Architecture.html#targets) shows the planned comparison of Cranelift and LLVM. The [diagram guide](../../docs/diagrams.md) covers the checked data format and native commands.

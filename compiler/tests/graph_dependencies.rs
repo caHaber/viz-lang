@@ -223,3 +223,49 @@ fn existing_serialized_graphs_remain_readable() {
     assert_eq!(old.nodes, graph.nodes);
     assert_eq!(old.dependency_groups, None);
 }
+
+#[test]
+fn changing_a_reducer_invalidates_only_its_checked_data_and_device_dependencies() {
+    const SRC: &str = "chart c(g:String,x:f64) { compute gpu; missing reject; data rows |> group_by(g) |> summarize(a=min(x)); scatter(group_index,a); }";
+    let before = graph(SRC, "c");
+    let id = "summary/reducers/a/statistic";
+    let (after, patch) = guarded(SRC, id, json!("max"));
+    let (a, b) = (groups(&before), groups(&after));
+    assert_ne!(a.data.key, b.data.key);
+    assert_ne!(
+        a.eligible_device.dependencies.key,
+        b.eligible_device.dependencies.key
+    );
+    assert_eq!(a.presentation, b.presentation);
+    for (graph, symbol, other) in [
+        (&before, "minimum_pair", "maximum_pair"),
+        (&after, "maximum_pair", "minimum_pair"),
+    ] {
+        let group = groups(graph);
+        let node = format!("summary/{symbol}");
+        assert!(
+            graph.nodes["summary/reducers/a"]
+                .dependencies
+                .contains(&node)
+        );
+        assert!(!graph.nodes.contains_key(&format!("summary/{other}")));
+        assert!(
+            group
+                .eligible_device
+                .dependencies
+                .upstream_nodes
+                .contains(&node)
+        );
+        assert_eq!(
+            group.data.definitions,
+            group.eligible_device.dependencies.definitions
+        );
+    }
+    let (retitled, _) = guarded(SRC, "presentation/title", json!("Lowest temperature"));
+    assert_eq!(groups(&retitled).eligible_device, a.eligible_device);
+    assert_eq!(groups(&retitled).data, a.data);
+    let changed = parse(&SRC.replace("min(x)", "max(x)")).unwrap();
+    let report = verify(&changed).unwrap();
+    let rejected = edit(&changed, &report.facts, "c", &[patch]).unwrap_err();
+    assert_eq!(rejected.code, "E_EDIT");
+}

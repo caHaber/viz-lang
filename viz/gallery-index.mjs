@@ -50,7 +50,7 @@ const sequences=[
   "studio-ridge_north studio-plume_profile",
   "studio-compare studio-iris_scores studio-petals studio-flowers studio-iris_row studio-iris_summary studio-means studio-compare",
   "studio-compare studio-station_shift studio-faceted_bands studio-tide_watch studio-envelope studio-profile studio-std_profile",
-  "studio-summary studio-mean_error studio-std_interval studio-std_histogram studio-lengths studio-percentiles studio-quartiles studio-summary",
+  "studio-summary studio-mean_error studio-std_interval studio-std_histogram studio-lengths studio-percentiles studio-quartiles studio-extrema studio-summary",
   "studio-field studio-std_heatmap studio-terrain studio-normalize studio-surface",
   "studio-std_area studio-area_plot studio-calibration studio-profile studio-std_profile studio-std_area",
   "studio-std_bars studio-means studio-shares studio-std_proportions studio-std_bars",
@@ -77,7 +77,7 @@ const sequences=[
   "studio-latency studio-latency_classes proof studio-iris_summary",
   "studio-station_shift studio-fixture_station proof",
 ]
-const irisNames=new Set("iris_scores mean_error summary means petals lengths shares flowers quartiles percentiles compare iris_row iris_summary".split(" "))
+const irisNames=new Set("iris_scores mean_error extrema summary means petals lengths shares flowers quartiles percentiles compare iris_row iris_summary".split(" "))
 const realData="Fisher’s Iris · UCI Machine Learning Repository · CC BY 4.0."
 const flightCommand=name=>"viz flight-plan "+name+".json "+name+"-request.json"
 const sources={

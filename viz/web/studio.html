@@ -241,7 +241,9 @@ body.expanded #footer{grid-column:1/-1;margin-top:8px;padding:10px 0}
   <label>Show in <select id="irisStudy"></select></label>
   <a id="irisOpen" hidden>Open study ↗</a>
   <output id="irisDetails" for="irisSpecimen" role="status"></output>
-  <small>Keys follow UCI table order. Enter keeps an inspected mark.</small>
+  <button type="button" hidden id="irisMinimum">Shortest petal</button>
+  <button type="button" hidden id="irisMaximum">Longest petal</button>
+  <small id="irisHint">Keys follow UCI table order. Enter keeps an inspected mark.</small>
 </section>
 <div id="instrumentLinks" hidden>
   <label>Flight record <input id="flightRecord" type="range" min="0" step="1" value="0"></label>

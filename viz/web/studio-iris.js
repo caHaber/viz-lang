@@ -2,6 +2,7 @@ import {irisSpecimenKey,publicIrisRows} from "./samples.js"
 
 const irisStudies = {
   petals:"Petal dimensions",
+  extrema:"Petal range",
   flowers:"Iris morphology",
   iris_scores:"Iris scores",
   iris_row:"Sepals and petals",
@@ -88,13 +89,50 @@ function irisHits(model,scene){
   return hits
 }
 
+// An interval index is a group, never a specimen ordinal. Validate the
+// checked chart against the public rows and retain every tied endpoint.
+function irisRanges(model,scene){
+  const rows=publicIrisRows()
+  if(model.kind!=="interval"||model.resident||model.series.length!==1||
+    !model.categories?.length||model.categories.length!==scene.hits.length||
+    new Set(model.categories).size!==model.categories.length)return null
+  const members=new Map(),groups=new Map()
+  for(const {index,series,value} of scene.hits){
+    const species=model.categories[index],point=model.series[0].points[index]
+    if(series!==0||!species||!point||groups.has(index)||point[0]!==index||
+      !value.every((x,k)=>x===point[k]))return null
+    const indices=rows.flatMap((r,i)=>r.species===species?[i]:[])
+    if(!indices.length||indices.length!==model.execution?.groups?.[index])return null
+    const lengths=indices.map(i=>rows[i].petal)
+    const low=Math.min(...lengths),high=Math.max(...lengths)
+    // The device returns f32 endpoints. The reference path uses f64.
+    const tolerance=model.execution.target==="WebGPU compute"?1e-6:1e-12
+    if(!(Math.abs(point[1]-point[2]-low)<=tolerance&&Math.abs(point[1]+point[2]-high)<=tolerance))return null
+    const group={index,low,high,shortest:indices.filter(i=>rows[i].petal===low),
+      longest:indices.filter(i=>rows[i].petal===high)}
+    groups.set(index,group)
+    for(const i of indices)members.set(i,group)
+  }
+  return members.size===rows.length?{members,groups}:null
+}
+
 export function studioIrisLinks({read,write,jump}){
   const $=id=>document.getElementById(id)
   const strip=$("irisLinks"),plot=$("plot"),select=$("irisSpecimen"),target=$("irisStudy"),link=$("irisOpen")
   const output=$("irisDetails")
-  let view,study,hits,candidate,chosen,gesture
+  const shortest=$("irisMinimum"),longest=$("irisMaximum"),hint=$("irisHint")
+  const originalHint=hint.textContent
+  let view,study,hits,candidate,chosen,gesture,ranges
+  function stepEndpoint(end,group=ranges?.members.get(chosen)){
+    const indices=group?.[end]
+    if(indices?.length)choose(indices[(indices.indexOf(chosen)+1)%indices.length],true)
+  }
+  shortest.onclick=()=>stepEndpoint("shortest")
+  longest.onclick=()=>stepEndpoint("longest")
 
   function describe(){
+    const group=ranges?.members.get(chosen)
+    shortest.hidden=longest.hidden=!group
     link.hidden=chosen==null
     if(chosen==null){
       link.removeAttribute("href")
@@ -105,13 +143,23 @@ export function studioIrisLinks({read,write,jump}){
     link.href=irisSpecimenURL(target.value,key)
     output.textContent=key+" · "+row.species+" · UCI row "+(chosen+1)+
       " · Sepal "+row.sepal+" × "+row.sepal_width+" cm · Petal "+row.petal+" × "+row.petal_width+" cm"
+    if(group){
+      output.textContent+=" · Observed range "+group.low+"–"+group.high+" cm"
+      for(const [button,label,indices] of [[shortest,"Shortest",group.shortest],[longest,"Longest",group.longest]]){
+        const position=indices.indexOf(chosen)
+        button.textContent=label+" · "+publicIrisRows()[indices[0]].petal+" cm"+(indices.length>1?" · "+indices.length+" tied":"")
+        if(position!==-1)output.textContent+=" · "+label.toLowerCase()+
+          (indices.length>1?" "+(position+1)+" of "+indices.length:"")
+      }
+    }
   }
 
   function choose(index,updateURL=false){
     chosen=hits?.has(index)?index:null
     select.value=chosen==null?"":irisSpecimenKey(chosen)
-    view?.emphasize(chosen==null?[]:[chosen])
-    if(chosen!=null)view.inspectMark(chosen,hits.get(chosen))
+    const mark=ranges?.members.get(chosen)?.index??chosen
+    view?.emphasize(mark==null?[]:[mark])
+    if(mark!=null)view.inspectMark(mark,hits.get(chosen))
     describe()
     if(updateURL)write(chosen==null?null:irisSpecimenKey(chosen))
   }
@@ -139,7 +187,15 @@ export function studioIrisLinks({read,write,jump}){
   plot.addEventListener("pointerup",event=>{
     if(event.pointerId!==gesture?.id)return
     if(hits&&!gesture.moved&&canvasEvent(event)&&Math.hypot(event.clientX-gesture.x,event.clientY-gesture.y)<=5&&candidate!=null){
-      choose(candidate,true)
+      const group=ranges?.members.get(candidate)
+      if(group){
+        // Whisker positions are in layout coordinates and can change after
+        // every resize. Read the current hit instead of retaining a pixel.
+        const hit=view.scene.hits.find(hit=>hit.index===group.index)
+        const rect=event.target.getBoundingClientRect()
+        const y=(event.clientY-rect.top)*view.layoutSize[1]/rect.height
+        if(hit)stepEndpoint(y<hit.pos[1]-1?"longest":"shortest",group)
+      }else choose(candidate,true)
     }
     gesture=undefined
   })
@@ -154,7 +210,9 @@ export function studioIrisLinks({read,write,jump}){
   function hide(clear=false){
     if(view&&view.scene&&!view.scene.resident)view.emphasize([])
     if(clear)write(null)
-    view=study=hits=candidate=chosen=gesture=undefined
+    view=study=hits=candidate=chosen=gesture=ranges=undefined
+    shortest.hidden=longest.hidden=true
+    hint.textContent=originalHint
     strip.hidden=true
     link.hidden=true
     link.removeAttribute("href")
@@ -168,7 +226,9 @@ export function studioIrisLinks({read,write,jump}){
       const name=doc.sample.name
       const eligible=isIrisStudy(name)&&name!=="compare"&&!doc.sample.snapshot&&!doc.changed&&!doc.arrow&&!doc.privateIrisInput&&
         !result.preview&&result.source===doc.sample.source&&result.data===doc.originalData&&!result.hidden.size
-      const nextHits=eligible?irisHits(result.model,plotView.scene):null
+      ranges=eligible&&name==="extrema"?irisRanges(result.model,plotView.scene):null
+      const nextHits=ranges?new Map([...ranges.members.keys()].map(index=>[index,0])):
+        eligible?irisHits(result.model,plotView.scene):null
       if(!nextHits){hide(name===location.hash.slice(1));return}
       view=plotView
       hits=nextHits
@@ -178,11 +238,13 @@ export function studioIrisLinks({read,write,jump}){
         fillIrisStudies(target,name)
       }
       fillIrisSpecimens(select)
+      hint.textContent=ranges?"Select the top or bottom of a whisker to follow a flower. Press the same end again to cycle through ties.":originalHint
       strip.hidden=false
       choose(irisSpecimenIndex(read()))
     },
     pick(hit){
-      candidate=hits?.get(hit?.index)===hit?.series?hit?.index:undefined
+      if(ranges)candidate=hit?.series===0?ranges.groups.get(hit.index)?.shortest[0]:undefined
+      else candidate=hits?.get(hit?.index)===hit?.series?hit?.index:undefined
     },
   }
 }

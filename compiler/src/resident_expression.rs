@@ -87,10 +87,10 @@ pub(crate) fn lower_with_arithmetic_limit(
                     let (a, bound) = sub(x)?;
                     (format!("{n}({a})"), bound.ceil())
                 }
-                ("fmin" | "fmax", [x, y]) => {
+                (name, [x, y]) if let Some(op) = OrderedPair::builtin(name) => {
                     let (a, left) = sub(x)?;
                     let (b, right) = sub(y)?;
-                    (format!("{}({a}, {b})", &n[1..]), left.max(right))
+                    (format!("{}({a}, {b})", op.resident_op()), left.max(right))
                 }
                 _ => return None,
             },
