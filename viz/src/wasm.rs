@@ -68,7 +68,7 @@ struct Exchange {
     linked_normalization_output: Vec<[f32; 3]>,
     arrow_output: Vec<u8>,
     words: Vec<u32>,
-    cpu: Vec<u8>,
+    cpu: std::rc::Rc<[u8]>,
     blocks: std::collections::BTreeMap<u32, prepare::Dense>,
     streams: std::collections::BTreeMap<u32, Vec<u8>>,
     arrow_streams: stream::Streams,
@@ -1067,10 +1067,9 @@ fn compute(b: &mut Exchange, request: Request, packed: bool) -> VizResult<Value>
                 result["cache"]["module"] = json!(hit);
                 result["binary"] = json!([compiled.bytes.as_ptr() as usize, compiled.bytes.len()]);
             } else {
-                b.cpu = viz_lang_compiler::emit_scalar_wasm(
-                    &entry.program,
-                    std::slice::from_ref(&name),
-                )?;
+                let (bytes, hit) = entry.scalar(&name)?;
+                b.cpu = bytes;
+                result["cache"]["module"] = json!(hit);
                 result["target"] = json!("wasm");
                 result["binary"] = json!([b.cpu.as_ptr() as usize, b.cpu.len()]);
             }
@@ -1082,7 +1081,6 @@ fn compute(b: &mut Exchange, request: Request, packed: bool) -> VizResult<Value>
             gpu,
             receipts,
         } => {
-            use viz_lang_compiler::emit_scalar_wasm;
             let (entry, _) = session::checked(&source)?;
             let p = &entry.program;
             let report = &entry.report;
@@ -1096,7 +1094,7 @@ fn compute(b: &mut Exchange, request: Request, packed: bool) -> VizResult<Value>
                 )
                 .at(&name));
             }
-            b.cpu = emit_scalar_wasm(p, std::slice::from_ref(&name))?;
+            b.cpu = entry.scalar(&name)?.0;
             let mut meta = json!({"name":name,"id":report.facts[&name].id,"parameters":def.params,
                                  "result":def.ret,"cpu":[b.cpu.as_ptr() as usize,b.cpu.len()]});
             if gpu {

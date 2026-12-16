@@ -118,3 +118,26 @@ The [incremental benchmark](../bench/direct.mjs) used one in-process compiler wi
 | 4,096 scalar invocations from JavaScript | 0.112 | 0.151 |
 
 Each combined time sums the corresponding check and emission samples before taking percentiles. The GPU path runs after CPU emission on the same checked program and includes no adapter, pipeline, draw or queue wait. These tests establish the sub-millisecond warm-check goal for this small program. They make no native JIT, AOT, x86-64 speed or whole-compiler self-hosting claim.
+
+## Persistent compiler session
+
+The [agent client](../bench/session.py) drove one [`viz session`](session.md) process on the same Pi 5. It replayed eight warmups and 501 canonical gain edits against the three-definition fixture, including Python 3.13.5 JSON encoding, both pipes, base64 in the reply and JSON decoding. SHA-256 prefixes were `86b90db4f04e` for the 25,814,992-byte release executable and `7959c07aa15b` for the input. Linux reported a peak process RSS of 9.875 MiB during the run. The Pi had no active thermal or frequency limit flags immediately before or after the measurements.
+
+| Request or pair of requests | p50, ms | p95, ms |
+| --- | ---: | ---: |
+| Check unchanged source | 0.043 | 0.082 |
+| Check one coefficient edit | 0.482 | 0.725 |
+| Check edit and emit scalar Wasm bytes | 0.549 | 0.855 |
+| Check edit and emit WGSL plus WebGPU launch module | 0.962 | 1.361 |
+| Repeat scalar compilation | 0.037 | 0.073 |
+| Repeat WebGPU compilation | 0.138 | 0.205 |
+| Interpret one scalar call | 0.026 | 0.060 |
+
+For each edit, sum the measured check and emission latencies before computing percentiles. The CPU and GPU requests used the same checked handle. A module hit still returns all the bytes. No GPU, Wasm engine or Z3 process was involved in this timed workload. Separate tests executed the scalar Wasm, compared byte-for-byte CLI output, replayed solver obligations and rejected changed contracts. Both the fresh-process and persistent correctness tests passed with Linux filesystem isolation. In a separate 31-sample run with the same executable and shared-memory scratch files, fresh CLI checks took **1.932 / 2.303 ms**, and fresh CLI scalar compilation took **2.297 / 2.659 ms**. The fresh process reads the original file and writes a separate output file. The warm client retains checked definitions.
+
+The [in-process Wasm benchmark](../bench/direct.mjs) also compared a fresh verification on each scalar request (`0de00581d058`) with emission from an immutable checkpoint and a bounded byte cache (`85e09281d2dd`). With 501 samples per image, the new image measured **0.685 / 1.092 ms** from edit to host-compiled scalar module, down from **0.823 / 1.351 ms**. Repeated scalar requests took **0.071 / 0.163 ms**, down from **0.285 / 0.499 ms**. Median check-only time for a new edit rose from 0.486 to 0.530 ms. The WebGPU path measured 0.822 versus 0.781 ms median for check and host compilation. The optimization targets scalar code generation. Keep this comparison separate from the pipe protocol, which ends when the client receives the module bytes.
+
+```sh
+python3 bench/session.py target/release/viz --isolate --samples 501 --out target/bench/session.json
+cargo test --locked --test session -- --include-ignored
+```

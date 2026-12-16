@@ -1,0 +1,311 @@
+//! A bounded, process-local JSON lines interface for agents. Only successful
+//! checks receive handles. A failed edit never replaces an accepted program.
+use super::{io_error, json_error};
+use base64::{Engine, engine::general_purpose::STANDARD};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use std::{
+    collections::{BTreeMap, VecDeque},
+    io::{self, BufRead, Read, Write},
+    rc::Rc,
+};
+use viz_lang_compiler::{self as compiler, CHECKER, Diagnostic, VizResult, hash, prove};
+use viz_runtime::session::{self, Module, ProgramEntry};
+
+const MAX_LINE: usize = 4 * 1024 * 1024;
+const PROGRAMS: usize = 8;
+const ARTIFACTS: usize = 24;
+const CACHE_BYTES: usize = 8 * 1024 * 1024;
+
+#[derive(Deserialize)]
+#[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
+enum Request {
+    Check {
+        source: String,
+        #[serde(default)]
+        canonical: bool,
+    },
+    Run {
+        program: String,
+        name: String,
+        args: Vec<Value>,
+    },
+    Fields {
+        program: String,
+        name: String,
+    },
+    Graph {
+        program: String,
+        name: String,
+    },
+    Flow {
+        program: String,
+        name: String,
+        focus: Option<String>,
+    },
+    Compile {
+        program: String,
+        name: String,
+        target: Target,
+    },
+}
+
+#[derive(Clone, Copy, Deserialize, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+enum Target {
+    Wasm,
+    Webgpu,
+}
+
+struct Accepted {
+    id: String,
+    entry: Rc<ProgramEntry>,
+    proofs: prove::ProofReport,
+}
+
+#[derive(Clone)]
+enum Artifact {
+    Scalar(Rc<[u8]>),
+    Gpu(Rc<Module>),
+}
+impl Artifact {
+    fn bytes(&self) -> &[u8] {
+        match self {
+            Self::Scalar(bytes) => bytes,
+            Self::Gpu(module) => &module.bytes,
+        }
+    }
+    fn size(&self) -> usize {
+        self.bytes().len()
+            + match self {
+                Self::Scalar(_) => 0,
+                Self::Gpu(module) => module.kernel.wgsl.len(),
+            }
+    }
+}
+
+#[derive(Default)]
+struct Session {
+    programs: VecDeque<Rc<Accepted>>,
+    // This second cache allows unrelated source edits to reuse a closure.
+    // It owns no solver receipts, inputs, queue state or live GPU resources.
+    artifacts: VecDeque<(String, Artifact)>,
+}
+
+// Only a proof established by this process can satisfy a new obligation.
+// chart_gate rebuilds the key from the current solver, model and graph.
+impl compiler::Evidence for Session {
+    fn contains(&self, key: &str) -> VizResult<bool> {
+        Ok(self
+            .programs
+            .iter()
+            .any(|p| p.proofs.proved.values().any(|evidence| evidence.key == key)))
+    }
+}
+
+impl Session {
+    fn check(&mut self, source: &str, canonical: bool) -> VizResult<Value> {
+        let previous = self.programs.iter().map(|p| Rc::clone(&p.entry)).collect();
+        let (entry, hit) = session::check_against(source, &previous)?;
+        if entry.program.is_empty() {
+            return Err(Diagnostic::new("E_EMPTY", "no definitions"));
+        }
+        let facts = &entry.report.facts;
+        // Never infer a solver proof from the incremental type-check cache.
+        let proofs = prove::chart_gate(&entry.program, facts, self)?;
+        let id = self
+            .programs
+            .iter()
+            .find(|p| Rc::ptr_eq(&p.entry, &entry))
+            .map(|p| p.id.clone())
+            .unwrap_or_else(|| hash(&("viz-lang:session@1", &*CHECKER, &entry.program)));
+        let defs: BTreeMap<_, _> = facts
+            .iter()
+            .map(|(k, f)| {
+                (
+                    k,
+                    json!({
+                        "id":f.id,"kind":entry.program[k].kind(),"signature":f.signature
+                    }),
+                )
+            })
+            .collect();
+        let mut laws = entry.report.laws.clone();
+        if hit {
+            for law in laws.values_mut() {
+                law.reused = true;
+            }
+        }
+        let mut report = json!({"program":id,"checker":&*CHECKER,"definitions":defs,
+            "cache":{"program":hit},"proofs":proofs,"laws":laws,
+            "checked":if hit {&[][..]} else {entry.report.checked.as_slice()},
+            "reused_types":if hit {entry.program.len()} else {entry.report.reused.len()}});
+        // Keep exact boundaries for the next incremental parse.
+        let text = entry.canonical();
+        if canonical {
+            report["canonical"] = json!(text);
+        }
+        self.programs.retain(|p| p.id != id);
+        self.programs.truncate(PROGRAMS - 1);
+        self.programs
+            .push_front(Rc::new(Accepted { id, entry, proofs }));
+        Ok(report)
+    }
+    fn lookup(&mut self, id: &str) -> VizResult<Rc<Accepted>> {
+        let i = self
+            .programs
+            .iter()
+            .position(|p| p.id == id)
+            .ok_or_else(|| {
+                Diagnostic::new("E_SESSION", "No active program with this handle")
+                    .hint("Check the source again in this session.")
+            })?;
+        let accepted = self
+            .programs
+            .remove(i)
+            .expect("position belongs to this session");
+        self.programs.push_front(Rc::clone(&accepted));
+        Ok(accepted)
+    }
+    fn compile(&mut self, program: &str, name: &str, target: Target) -> VizResult<Value> {
+        let accepted = self.lookup(program)?;
+        let entry = &accepted.entry;
+        let id = &entry
+            .report
+            .facts
+            .get(name)
+            .ok_or_else(|| Diagnostic::new("E_UNKNOWN", "no such definition").at(name))?
+            .id;
+        // Semantic IDs alone omit names. Export names, helper order and the
+        // named call sites are significant in the generated binary.
+        let closure = compiler::stdlib::closure(&entry.program, name)?;
+        let key = hash(&(
+            "viz-lang:session-artifact@1",
+            &*CHECKER,
+            compiler::webgpu::HOST_MODULE,
+            target,
+            name,
+            id,
+            &closure,
+        ));
+        let (artifact, hit) = if let Some(i) = self.artifacts.iter().position(|(k, _)| *k == key) {
+            (self.artifacts.remove(i).unwrap().1, true)
+        } else {
+            match target {
+                Target::Wasm => {
+                    let (bytes, hit) = entry.scalar(name)?;
+                    (Artifact::Scalar(bytes), hit)
+                }
+                Target::Webgpu => {
+                    let (gpu, hit) = entry.module(name)?;
+                    (Artifact::Gpu(gpu), hit)
+                }
+            }
+        };
+        let bytes = artifact.bytes();
+        let mut result = json!({"name":name,"id":id,"program":program,"target":target,
+            "cache":{"module":hit,"key":key},"module_hash":hash(&bytes),
+            "bytes":bytes.len(),"binary":STANDARD.encode(bytes)});
+        if let Artifact::Gpu(module) = &artifact {
+            let kernel = &module.kernel;
+            let receipt = kernel.receipt(&entry.program, &entry.report.facts, &accepted.proofs)?;
+            result["receipt"] = json!(receipt);
+            result["abi"] = json!(kernel.abi());
+            result["wgsl"] = json!(kernel.wgsl);
+        }
+        if artifact.size() <= CACHE_BYTES {
+            while self.artifacts.len() >= ARTIFACTS
+                || self.artifacts.iter().map(|(_, a)| a.size()).sum::<usize>() + artifact.size()
+                    > CACHE_BYTES
+            {
+                self.artifacts.pop_back();
+            }
+            self.artifacts.push_front((key, artifact));
+        }
+        Ok(result)
+    }
+    fn reply(&mut self, line: &[u8]) -> VizResult<Value> {
+        let req = serde_json::from_slice(line)
+            .map_err(|e| Diagnostic::new("E_REQUEST", e.to_string()))?;
+        match req {
+            Request::Check { source, canonical } => self.check(&source, canonical),
+            Request::Run {
+                program,
+                name,
+                args,
+            } => {
+                let entry = &self.lookup(&program)?.entry;
+                let value = compiler::run(&entry.program, &name, args)?;
+                Ok(
+                    json!({"value":value,"id":entry.report.facts[&name].id,"execution":"interpreter"}),
+                )
+            }
+            Request::Fields { program, name } => {
+                let entry = &self.lookup(&program)?.entry;
+                Ok(json!(compiler::editor::fields(
+                    &entry.program,
+                    &entry.report.facts,
+                    &name
+                )?))
+            }
+            Request::Graph { program, name } => {
+                let entry = &self.lookup(&program)?.entry;
+                Ok(json!(compiler::visual_graph(
+                    &entry.program,
+                    &entry.report.facts,
+                    &name
+                )?))
+            }
+            Request::Flow {
+                program,
+                name,
+                focus,
+            } => {
+                let entry = &self.lookup(&program)?.entry;
+                let graph = compiler::visual_graph(&entry.program, &entry.report.facts, &name)?;
+                Ok(json!(viz_runtime::graph_flow(&graph, focus.as_deref())?))
+            }
+            Request::Compile {
+                program,
+                name,
+                target,
+            } => self.compile(&program, &name, target),
+        }
+    }
+}
+
+pub fn serve() -> VizResult<String> {
+    let mut input = io::stdin().lock();
+    let mut output = io::stdout().lock();
+    let mut state = Session::default();
+    let mut line = Vec::new();
+    loop {
+        line.clear();
+        let size = input
+            .by_ref()
+            .take((MAX_LINE + 1) as u64)
+            .read_until(b'\n', &mut line)
+            .map_err(io_error)?;
+        if size == 0 {
+            break;
+        }
+        let reply = if size > MAX_LINE {
+            if !line.ends_with(b"\n") {
+                input.skip_until(b'\n').map_err(io_error)?;
+            }
+            Err(Diagnostic::new("E_LIMIT", "Session request exceeds 4 MiB"))
+        } else {
+            state.reply(&line)
+        };
+        let value = match reply {
+            Ok(v) => json!({"ok":v}),
+            Err(e) => json!({"error":e}),
+        };
+        serde_json::to_writer(&mut output, &value).map_err(json_error)?;
+        output
+            .write_all(b"\n")
+            .and_then(|_| output.flush())
+            .map_err(io_error)?;
+    }
+    Ok(String::new())
+}

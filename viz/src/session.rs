@@ -12,6 +12,7 @@ pub struct ProgramEntry {
     checkpoint: Checkpoint,
     canonical: OnceCell<Canonical>,
     modules: RefCell<BTreeMap<String, VizResult<Rc<Module>>>>,
+    scalars: RefCell<BTreeMap<String, Rc<[u8]>>>,
 }
 impl std::ops::Deref for ProgramEntry {
     type Target = Resolution;
@@ -23,54 +24,65 @@ pub struct Module {
     pub kernel: GpuKernel,
     pub bytes: Vec<u8>,
 }
-thread_local! {static PROGRAMS:RefCell<VecDeque<Rc<ProgramEntry>>>=const {RefCell::new(VecDeque::new())};}
-
-pub fn checked(source: &str) -> VizResult<(Rc<ProgramEntry>, bool)> {
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn checked(source: &str) -> VizResult<(Rc<ProgramEntry>, bool)> {
+    thread_local! {static PROGRAMS:RefCell<VecDeque<Rc<ProgramEntry>>>=const {RefCell::new(VecDeque::new())};}
     PROGRAMS.with_borrow_mut(|entries| {
-        if let Some(i) = entries.iter().position(|p| p.source == source) {
-            let program = entries
-                .remove(i)
-                .expect("position came from the same deque");
-            entries.push_front(program.clone());
-            return Ok((program, true));
+        let (program, hit) = check_against(source, entries)?;
+        if hit {
+            entries.retain(|p| !Rc::ptr_eq(p, &program));
         }
-        if source.len() > 2 * 1024 * 1024 {
-            return Err(Diagnostic::new("E_LIMIT", "chart source exceeds 2 MiB"));
-        }
-        let program = match entries
-            .front()
-            .and_then(|previous| previous.reparse(source))
-        {
-            Some(changed) => changed,
-            None => parse(source)?,
-        };
-        // Evidence is taken only from successful checked entries in this
-        // instance. A changed semantic dependency gets a different key.
-        struct Cached<'a>(&'a VecDeque<Rc<ProgramEntry>>);
-        impl Evidence for Cached<'_> {
-            fn contains(&self, key: &str) -> VizResult<bool> {
-                Ok(self.0.iter().any(|entry| {
-                    entry.report.facts.values().any(|f| f.check_key == key)
-                        || entry.report.laws.values().any(|l| l.key == key)
-                        || entry.report.portability.values().any(|p| p == key)
-                }))
-            }
-        }
-        let checkpoint = Checkpoint::check(
-            program,
-            &Cached(entries),
-            entries.front().map(|p| &p.checkpoint),
-        )?;
-        let value = Rc::new(ProgramEntry {
-            source: source.into(),
-            checkpoint,
-            canonical: OnceCell::new(),
-            modules: RefCell::default(),
-        });
         entries.truncate(7);
-        entries.push_front(value.clone());
-        Ok((value, false))
+        entries.push_front(Rc::clone(&program));
+        Ok((program, hit))
     })
+}
+
+/// Check against immutable, recent entries in most-recent-first order. The
+/// caller controls admission, so a failed native proof never displaces an
+/// accepted program or supplies cache evidence to a subsequent check.
+pub fn check_against(
+    source: &str,
+    entries: &VecDeque<Rc<ProgramEntry>>,
+) -> VizResult<(Rc<ProgramEntry>, bool)> {
+    if let Some(program) = entries.iter().find(|p| p.source == source) {
+        return Ok((Rc::clone(program), true));
+    }
+    if source.len() > 2 * 1024 * 1024 {
+        return Err(Diagnostic::new("E_LIMIT", "chart source exceeds 2 MiB"));
+    }
+    let program = match entries
+        .front()
+        .and_then(|previous| previous.reparse(source))
+    {
+        Some(changed) => changed,
+        None => parse(source)?,
+    };
+    // Evidence is taken only from successful checked entries in this
+    // instance. A changed semantic dependency gets a different key.
+    struct Cached<'a>(&'a VecDeque<Rc<ProgramEntry>>);
+    impl Evidence for Cached<'_> {
+        fn contains(&self, key: &str) -> VizResult<bool> {
+            Ok(self.0.iter().any(|entry| {
+                entry.report.facts.values().any(|f| f.check_key == key)
+                    || entry.report.laws.values().any(|l| l.key == key)
+                    || entry.report.portability.values().any(|p| p == key)
+            }))
+        }
+    }
+    let checkpoint = Checkpoint::check(
+        program,
+        &Cached(entries),
+        entries.front().map(|p| &p.checkpoint),
+    )?;
+    let value = Rc::new(ProgramEntry {
+        source: source.into(),
+        checkpoint,
+        canonical: OnceCell::new(),
+        modules: RefCell::default(),
+        scalars: RefCell::default(),
+    });
+    Ok((value, false))
 }
 
 struct Canonical {
@@ -140,6 +152,26 @@ impl ProgramEntry {
         let mut program = self.program.clone();
         program.insert(name.clone(), changed);
         Some(program)
+    }
+
+    /// Scalar Wasm bytes belong to this checked program. The host only sees
+    /// an independent copy. Skip retention for unusually large artifacts.
+    pub fn scalar(&self, name: &str) -> VizResult<(Rc<[u8]>, bool)> {
+        const BUDGET: usize = 1024 * 1024;
+        let mut cache = self.scalars.borrow_mut();
+        if let Some(bytes) = cache.get(name) {
+            return Ok((Rc::clone(bytes), true));
+        }
+        let bytes: Rc<[u8]> = self.checkpoint.scalar_wasm(name)?.into();
+        if bytes.len() <= BUDGET {
+            while cache.len() >= 24
+                || cache.values().map(|b| b.len()).sum::<usize>() + bytes.len() > BUDGET
+            {
+                cache.pop_first();
+            }
+            cache.insert(name.to_owned(), Rc::clone(&bytes));
+        }
+        Ok((bytes, false))
     }
 
     pub fn module(&self, name: &str) -> VizResult<(Rc<Module>, bool)> {

@@ -51,6 +51,8 @@ viz wgsl standalone.viz scale > scale.wgsl
 viz web standalone.viz profile standalone.json profile.html
 ```
 
+For repeated edits, keep [`viz session`](docs/session.md) open. Its JSON Lines protocol checks source, runs a function, emits Wasm or WGSL and exposes chart fields and graph data. Each accepted program has an immutable handle. A failed edit leaves the last successful one available.
+
 The scalar result is `3.0`. Open `profile.html` in a browser. The [distribution checks](docs/research/direct-compilation.md) explain how to verify a standalone executable, which commands need a device or solver, and how to measure an edit.
 
 ## Build from source

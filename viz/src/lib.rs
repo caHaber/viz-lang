@@ -521,8 +521,7 @@ impl Chart {
 
 #[cfg(target_arch = "wasm32")]
 mod prepare;
-#[cfg(target_arch = "wasm32")]
-mod session;
+pub mod session;
 #[cfg(target_arch = "wasm32")]
 mod stream;
 #[cfg(target_arch = "wasm32")]

@@ -5,6 +5,7 @@ mod gallery;
 mod plot;
 mod review;
 mod ridge;
+mod session;
 mod stream_review;
 mod targets;
 mod volume;
@@ -25,6 +26,7 @@ const HELP: &str = r#"viz — viz-lang compiler and local definition store
 Usage: viz [--db PATH] COMMAND [ARGS...]
 
   bench [FLAGS]          Run compiler, GPU, rendering and memory verification
+  session                Reuse checked programs and compiled artifacts over JSON lines
   fields FILE NAME       Describe hash-guarded editing controls
   graph FILE NAME        Query named visual nodes, expressions and dependencies
   graph FILE NAME --flow [NODE]   Emit a flow_map edge table, optionally focused on one node
@@ -234,6 +236,7 @@ fn cli() -> VizResult<String> {
     match args {
         [] | ["help"] | ["--help"] | ["-h"] => return Ok(HELP.to_owned()),
         ["--version"] | ["-V"] => return Ok(format!("viz {}\n", env!("CARGO_PKG_VERSION"))),
+        ["session"] => return session::serve(),
         ["bench", flags @ ..] => {
             let runner = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("bench/verify.py");
             let status = std::process::Command::new("python3")

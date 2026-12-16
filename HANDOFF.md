@@ -19,10 +19,14 @@ The installed path now covers file checks, scalar interpretation, portable Wasm,
 ```sh
 npm --prefix viz run site
 cargo build --release --locked --bin viz
+python3 bench/session.py target/release/viz --isolate --samples 501 --out target/bench/session.json
+cargo test --locked --test session -- --include-ignored
 python3 bench/standalone.py target/release/viz --isolate --samples 31 --scratch /dev/shm --out target/bench/standalone.json
 VIZ_BIN=target/release/viz node viz/tests/standalone.mjs
 node bench/direct.mjs docs/viz.wasm 501 > target/bench/direct.json
 ```
+
+Use [`viz session`](docs/session.md) for incremental native JSON Lines requests. Eight immutable accepted programs can coexist. On `E_SESSION`, recheck the desired source. The `run` operation interprets scalars. `compile` emits bytes and target metadata. The solver test above requires Z3. Recheck exact artifact equality, fresh and rejected contracts, recovery, independent edits and named helper ordering when changing cache keys. The session stays local and never publishes to a project.
 
 The [pre-backend results](docs/local-performance.md#standalone-tool-and-incremental-compilation) include fresh CLI and warm compiler timings. Isolation uses Linux bubblewrap. Keep the benchmark outside the measured process. Extend the shared typed numeric path with rejected cases and measure the same fixture before and after each new backend. Keep the diagram of candidate targets marked as planned until executable evidence changes.
 

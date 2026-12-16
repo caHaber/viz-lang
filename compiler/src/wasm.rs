@@ -27,6 +27,15 @@ pub fn emit_scalar_wasm(p: &Program, names: &[String]) -> VizResult<Vec<u8>> {
     emit_checked(p, names, &report)
 }
 
+impl Checkpoint {
+    /// Emit from an immutable, already checked AST and its own resolution.
+    /// Callers cannot pair arbitrary facts with a different program.
+    pub fn scalar_wasm(&self, name: &str) -> VizResult<Vec<u8>> {
+        let checked = self.resolution();
+        emit_checked(&checked.program, &[name.to_owned()], &checked.report)
+    }
+}
+
 pub(crate) fn emit_checked(p: &Program, names: &[String], report: &Report) -> VizResult<Vec<u8>> {
     let exports: BTreeSet<_> = if names.is_empty() {
         p.values()

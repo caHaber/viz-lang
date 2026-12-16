@@ -9,6 +9,18 @@ const wasm=readFileSync(process.argv[2] ?? new URL("../../target/viz/viz.wasm",i
 const runtime=await createRuntime(wasm,{compute:"wasm"})
 const compiler=runtime.compiler
 try {
+  const expr="pub fn twice(x:f64)->f64{x*2.0}"
+  const firstModule=compiler.compile(expr,"twice","wasm")
+  assert.equal(firstModule.cache.module,false)
+  firstModule.bytes.fill(0)
+  const secondModule=compiler.compile(expr,"twice","wasm")
+  assert.equal(secondModule.cache.module,true)
+  assert.equal(new WebAssembly.Instance(secondModule.module).exports.twice(3),6)
+  const nextModule=compiler.compile(expr.replace("2.0","3.0"),"twice","wasm")
+  assert.equal(nextModule.cache.module,false)
+  assert.equal(new WebAssembly.Instance(nextModule.module).exports.twice(3),9)
+  assert.throws(()=>compiler.compile(expr.replace("2.0","true"),"twice","wasm"),{code:"E_TYPE"})
+  assert.equal(compiler.compile(expr,"twice","wasm").cache.module,true)
   const source="use std::charts::spiral;"
   const cold=compiler.check(source)
   assert.equal(cold.cache_hit,false)

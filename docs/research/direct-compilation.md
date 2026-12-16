@@ -7,6 +7,7 @@ The [standing directive](../../ROADMAP.md#6-direct-compilation-and-compiler-inde
 | Command | Execution and evidence | Runtime requirement |
 | --- | --- | --- |
 | `viz check`, `fields`, `graph` | Parse, resolve, type-check and report dependencies. The native proof gate applies where required. | The executable and normal OS libraries. Z3 for solver-backed obligations. |
+| [`viz session`](../session.md) | Incremental checks, scalar interpretation, direct module emission, graph queries and guarded evidence reuse over JSON lines. | One local process, plus Z3 when a solver obligation applies. |
 | `viz run`, `plot` | Interpret supported functions or produce reference geometry. Contracts and finite arithmetic can reject inputs. | No build tool. Rust-only adapters need an opted-in host. |
 | `viz wasm` on a pure function | [Direct scalar emission](../../compiler/src/wasm.rs) with checked traps. A Wasm host can instantiate the module without imports. | A Wasm engine to execute the output. |
 | `viz wgsl`, `gpu` | [WGSL](../../compiler/src/kernel.rs) and a [launch module](../../compiler/src/webgpu.rs) with a typed host ABI. A chart passed to `wasm` also uses this host ABI. | Emission needs no GPU. Execution needs the declared GPU imports and a compatible adapter. |
@@ -22,6 +23,7 @@ From a checkout, pass an already built executable. The Python and Node commands 
 
 ```sh
 python3 bench/standalone.py target/release/viz --isolate --samples 31 --scratch /dev/shm --out target/bench/standalone.json
+python3 bench/session.py target/release/viz --isolate --samples 501 --out target/bench/session.json
 node bench/direct.mjs docs/viz.wasm 501 > target/bench/direct.json
 VIZ_BIN=target/release/viz node viz/tests/standalone.mjs
 ```
@@ -29,6 +31,8 @@ VIZ_BIN=target/release/viz node viz/tests/standalone.mjs
 The isolation test uses Linux and bubblewrap. It mounts the executable, system library directories, a device directory and a fresh fixture directory, with a new network namespace. Only `viz` is available on PATH. It checks both the successful operations and contract and type failures. On other systems omit `--isolate` and select a local scratch directory. An empty PATH alone is weaker evidence because absolute build-tool paths can still work. Use `--samples 0` for a correctness run. `--core-only` exists for legacy baselines that cannot export HTML without Cargo. Such a run does not pass the full distribution criterion.
 
 Fresh-process timing runs outside the isolation wrapper. Rotate the command order and keep output storage identical across revisions. Linux memory trials use a separate BusyBox or GNU time invocation so the Python controller's peak does not become the child's memory measurement. The in-process experiment checks every changed value, retained independent definition and affected chart. It times cached checks, novel coefficient edits, direct CPU and GPU emission, first scalar invocation and repeated calls. The GPU compilation measurement ends before adapter selection. A chart proof, shader validation, code generation, a physical GPU run and an image comparison are separate observations. See [Pi measurements](../local-performance.md) and the [residency protocol](../linked-density.md).
+
+The [session benchmark](../../bench/session.py) drives one installed executable through two pipes. Its small canonical edits use the same coefficient sequence as the in-process Wasm benchmark. The two measurements have different boundaries. Native requests include Python JSON and binary transfer in base64. Browser emission includes host compilation of the Wasm module. Test a changed callee, an unrelated change, rejection and recovery, eviction, equal semantic IDs under different names and a stale contract before trusting a cache hit.
 
 ## Shared representation and reuse
 
