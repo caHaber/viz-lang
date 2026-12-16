@@ -163,6 +163,7 @@ mod implementation {
                 "viz-lang:jit@1",
                 &*CHECKER,
                 viz_lang_compiler::numeric_guard_policy_id()?,
+                viz_lang_compiler::numeric_class_policy_id()?,
                 info,
                 &fact.id,
                 name,

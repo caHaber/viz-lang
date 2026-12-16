@@ -1,39 +1,22 @@
 //! Bootstrap the checked finite-result guard policy. The table controls only
 //! guard retention. Operand evaluation order, division-by-zero checks, and
 //! IEEE-754 arithmetic (including signed zero) are unchanged.
-use super::{Arithmetic, MAX_STEPS, NumericCode, NumericOp, NumericStep};
+use super::{
+    Arithmetic, MAX_STEPS, NumericCode, NumericOp,
+    class::{self, CLASSES, Operand, OperandClasses, Transfer},
+};
 use crate::{Body, Diagnostic, Program, Type, VizResult, run, stdlib, verify};
 use serde::Serialize;
 use std::sync::OnceLock;
 
 pub(crate) const SYMBOL: &str = "numeric_guard";
+pub(super) const QUALIFIED: &str = "std::compiler::numeric_guard";
 const OPERATIONS: [Arithmetic; 4] = [
     Arithmetic::Add,
     Arithmetic::Subtract,
     Arithmetic::Multiply,
     Arithmetic::Divide,
 ];
-const CLASSES: [Operand; 3] = [Operand::General, Operand::Zero, Operand::Unit];
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-#[repr(u8)]
-enum Operand {
-    General = 0,
-    Zero = 1,
-    Unit = 2,
-}
-
-impl Operand {
-    fn classify(literal: Option<f64>) -> Option<Self> {
-        Some(match literal {
-            Some(value) if !value.is_finite() => return None,
-            Some(value) if value == 0.0 => Self::Zero,
-            Some(value) if value.abs() == 1.0 => Self::Unit,
-            _ => Self::General,
-        })
-    }
-}
-
 /// Independent bootstrap oracle for the finite descriptor domain. Use it
 /// only to admit the standard decision into the immutable table.
 fn retain(kind: Arithmetic, left: Operand, right: Operand) -> bool {
@@ -45,7 +28,7 @@ fn retain(kind: Arithmetic, left: Operand, right: Operand) -> bool {
     !omittable
 }
 
-fn index(kind: Arithmetic) -> usize {
+pub(super) fn index(kind: Arithmetic) -> usize {
     match kind {
         Arithmetic::Add => 0,
         Arithmetic::Subtract => 1,
@@ -112,10 +95,19 @@ impl Policy {
 
     /// Pass Some only for a direct or directly negated literal. Unknown
     /// finite operands use the general class. Invalid literals fail closed.
-    pub(crate) fn check(&self, kind: Arithmetic, left: Option<f64>, right: Option<f64>) -> bool {
-        let (Some(left), Some(right)) = (Operand::classify(left), Operand::classify(right)) else {
+    #[cfg(test)]
+    fn check(&self, kind: Arithmetic, left: Option<f64>, right: Option<f64>) -> bool {
+        let classify = |value| match value {
+            Some(value) => Operand::literal(value),
+            None => Some(Operand::General),
+        };
+        let (Some(left), Some(right)) = (classify(left), classify(right)) else {
             return true;
         };
+        self.required(kind, left, right)
+    }
+
+    fn required(&self, kind: Arithmetic, left: Operand, right: Operand) -> bool {
         self.guards[index(kind)][left as usize][right as usize]
     }
 }
@@ -144,6 +136,8 @@ pub(crate) struct FiniteGuards {
     operations: Vec<Decision>,
     #[serde(skip)]
     required: [u64; MAX_STEPS.div_ceil(64)],
+    #[serde(skip)]
+    pub(crate) operand_classes: OperandClasses,
 }
 
 impl FiniteGuards {
@@ -155,25 +149,10 @@ impl FiniteGuards {
 }
 
 impl NumericCode {
-    // A literal or its immediate negation is the only statically known
-    // value. Never infer the result of a nested expression, or elide it.
-    fn literal(predecessors: &[NumericStep], slot: usize) -> VizResult<Option<f64>> {
-        let invalid = || {
-            Diagnostic::new(
-                "E_NUMERIC_POLICY",
-                "numeric operand must name an earlier step",
-            )
-        };
-        Ok(match predecessors.get(slot).ok_or_else(invalid)?.op {
-            NumericOp::Literal { value } => Some(value),
-            NumericOp::Negate { input } => {
-                match predecessors[..slot].get(input).ok_or_else(invalid)?.op {
-                    NumericOp::Literal { value } => Some(-value),
-                    _ => None,
-                }
-            }
-            _ => None,
-        })
+    pub(crate) fn uses_numeric_policies(&self) -> bool {
+        self.steps
+            .iter()
+            .any(|step| matches!(step.op, NumericOp::Binary { .. }))
     }
 
     pub(crate) fn finite_guards(&self) -> VizResult<Option<FiniteGuards>> {
@@ -183,36 +162,71 @@ impl NumericCode {
                 "numeric guard budget exceeded",
             ));
         }
-        let mut guards = None;
-        for (slot, step) in self.steps.iter().enumerate() {
-            let NumericOp::Binary { kind, left, right } = step.op else {
-                continue;
-            };
-            let policy = policy()?;
-            let plan = guards.get_or_insert_with(|| FiniteGuards {
-                symbol: "std::compiler::numeric_guard",
-                definition_id: &policy.id,
-                operations: Vec::new(),
-                required: [0; MAX_STEPS.div_ceil(64)],
-            });
-            let predecessors = &self.steps[..slot];
-            let (a, b) = (
-                Self::literal(predecessors, left)?,
-                Self::literal(predecessors, right)?,
-            );
-            let required = policy.check(kind, a, b);
-            if required {
-                plan.required[slot / 64] |= 1 << (slot % 64);
-            }
-            plan.operations.push(Decision {
-                slot,
-                op: index(kind),
-                left: Operand::classify(a).unwrap_or(Operand::General) as u8,
-                right: Operand::classify(b).unwrap_or(Operand::General) as u8,
-                required,
-            });
+        if !self.uses_numeric_policies() {
+            return Ok(None);
         }
-        Ok(guards)
+        let guard = policy()?;
+        let class = class::policy()?;
+        let invalid_operand = || {
+            Diagnostic::new(
+                "E_NUMERIC_POLICY",
+                "numeric operand must name an earlier finite step",
+            )
+        };
+        let mut classes = Vec::with_capacity(self.steps.len());
+        let mut required = [0; MAX_STEPS.div_ceil(64)];
+        let mut operations = Vec::new();
+
+        // Postorder guarantees every operand already has a class. Transfer
+        // facts apply only on the successful continuation of the instruction.
+        // The pass cannot fold or reorder steps, even when a class is exact.
+        for (slot, step) in self.steps.iter().enumerate() {
+            let at = |index| {
+                classes
+                    .get(index)
+                    .copied()
+                    .flatten()
+                    .ok_or_else(invalid_operand)
+            };
+            let value = match step.op {
+                NumericOp::Argument { .. } => Some(Operand::General),
+                NumericOp::Literal { value } => {
+                    Some(Operand::literal(value).ok_or_else(invalid_operand)?)
+                }
+                NumericOp::Negate { input } | NumericOp::Result { slot: input } => Some(at(input)?),
+                NumericOp::Guard { left, right, .. } => {
+                    at(left)?;
+                    at(right)?;
+                    None
+                }
+                NumericOp::Select { kind, left, right } => {
+                    Some(class.transfer(Transfer::Select(kind), at(left)?, at(right)?))
+                }
+                NumericOp::Binary { kind, left, right } => {
+                    let (left, right) = (at(left)?, at(right)?);
+                    let retain = guard.required(kind, left, right);
+                    if retain {
+                        required[slot / 64] |= 1 << (slot % 64);
+                    }
+                    operations.push(Decision {
+                        slot,
+                        op: index(kind),
+                        left: left as u8,
+                        right: right as u8,
+                        required: retain,
+                    });
+                    Some(class.transfer(Transfer::Arithmetic(kind), left, right))
+                }
+            };
+            classes.push(value);
+        }
+        Ok(Some(FiniteGuards {
+            symbol: QUALIFIED,
+            definition_id: &guard.id,
+            operations,
+            required,
+            operand_classes: OperandClasses::from_slots(class, classes),
+        }))
     }
 }
 

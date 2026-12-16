@@ -39,6 +39,8 @@ pub struct NumericPlan {
     locations: Vec<Location>,
     #[serde(skip_serializing_if = "Option::is_none")]
     finite_guards: Option<FiniteGuards>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    operand_classes: Option<class::OperandClasses>,
     #[serde(flatten)]
     code: NumericCode,
 }
@@ -130,6 +132,10 @@ impl NumericPlan {
         let locations = spans(d, &source, &code).ok_or_else(|| {
             Diagnostic::new("E_IR", "cannot recover canonical operation locations").at(name)
         })?;
+        let finite_guards = code.finite_guards()?;
+        let operand_classes = finite_guards
+            .as_ref()
+            .map(|guards| guards.operand_classes.clone());
         Ok(Self {
             format: "viz-lang:numeric-ir@1",
             checker: &CHECKER,
@@ -141,7 +147,8 @@ impl NumericPlan {
             policy: "finite-f64-left-tie-ordered@1",
             source,
             locations,
-            finite_guards: code.finite_guards()?,
+            finite_guards,
+            operand_classes,
             code,
         })
     }
