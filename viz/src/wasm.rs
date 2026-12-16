@@ -1203,7 +1203,15 @@ fn compute(b: &mut Exchange, request: Request, packed: bool) -> VizResult<Value>
                 "context_id":selected.context_id,
                 "before":before.fixtures[index],"after":null,
             });
-            if !edits.is_empty() {
+            if edits.is_empty() {
+                // Send canonical JSON text for each leaf, so JavaScript need
+                // not round a large integer or erase the sign of a zero.
+                let context = expectation::context::portable(&selected.expected)
+                    .into_iter()
+                    .map(|(path, value)| (path, Value::String(value.to_string())))
+                    .collect();
+                output["context_values"] = Value::Object(context);
+            } else {
                 expectation::fields::edit(&mut selected.expected, &selected.rule_id, &edits)?;
                 let candidate = expectation::FixtureReview::new(
                     &name,

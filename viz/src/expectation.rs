@@ -7,6 +7,7 @@ use viz_lang_compiler::{
     Axis, Body, CHECKER, Def, Diagnostic, Kind, Program, Table, VizResult, hash,
 };
 
+pub mod context;
 pub mod fields;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

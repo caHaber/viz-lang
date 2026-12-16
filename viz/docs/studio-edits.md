@@ -80,6 +80,8 @@ On the unmodified station lesson or a compatible JSON project snapshot, open **V
 
 In **Edit requirement**, open **Review on a newer snapshot** and choose a checked Studio JSON file. Confirm that both snapshots came from the project you intend to edit. **Review transfer** shows the old and new values for every changed numeric field in the selected fixture, along with the private proposals. It requires the same definition, checker, dataset, named fixture and checked noneditable context. If the newer snapshot changed a drafted field, the review stops, even when the proposed and newer values happen to match. Legacy snapshots without a checked context can still use the original editor.
 
+When a fixed assertion changes, the comparison shows its path and the exact old and new values available in each portable snapshot. For example, `/viewport/0` names the width in pixels. Signed zeros remain distinct. Native-only checks stay private. To see their actual values, run [`transfer-requirements`](../../docs/requirement-review.md#transfer-a-private-draft-after-publication) against the original database and inspect `context_changes`. An incomplete explanation never unlocks transfer.
+
 A successful review uses the newer revision’s independently checked field hashes and runs the portable fixture again on the merged draft. **Export transferred requirement** downloads a separate guarded patch for the newer revision. The original proposal, its field values and the reason stay open. Changes elsewhere in the project can still affect native validation. Run `viz review-requirements` and `viz preview` on the transferred file before publishing.
 
 ```sh

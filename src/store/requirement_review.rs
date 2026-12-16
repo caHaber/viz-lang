@@ -331,8 +331,13 @@ fn assertion_changes(
     before: Option<&VisualRule>,
     after: Option<&VisualRule>,
 ) -> BTreeMap<String, Value> {
-    let before = assertions(before);
-    let after = assertions(after);
+    value_changes(assertions(before), assertions(after))
+}
+
+fn value_changes(
+    before: BTreeMap<String, Value>,
+    after: BTreeMap<String, Value>,
+) -> BTreeMap<String, Value> {
     let keys: BTreeSet<_> = before.keys().chain(after.keys()).collect();
     keys.into_iter()
         .filter_map(|key| {

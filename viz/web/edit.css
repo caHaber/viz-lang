@@ -90,7 +90,7 @@
 .requirement-transfer-actions{display:flex;gap:6px 16px;flex-wrap:wrap}
 #requirementTransfer #requirementTransferSave{margin:0}
 .requirement-transfer-diff{list-style:none;padding:0;margin:10px 0}
-.requirement-transfer-diff li{border-top:1px solid var(--grid);padding:8px 0}
+.requirement-transfer-diff li{border-top:1px solid var(--grid);padding:8px 0;overflow-wrap:anywhere}
 .requirement-transfer-diff code{display:block;color:var(--muted)}
 #requirementEditor .requirement-transfer-diff p{margin:3px 0}
 #requirementTransferOutcome[data-status=failed]>p,.requirement-transfer-diff b{color:var(--accent)}

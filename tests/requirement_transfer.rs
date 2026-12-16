@@ -100,6 +100,7 @@ fn transfers_disjoint_numeric_and_unrelated_fixture_changes() {
     let transferred: Patch = serde_json::from_value(report["proposal"].clone()).unwrap();
     assert_eq!(transferred.base, 3);
     assert_eq!(report["fields"]["points/1/tolerance"]["head"], 0.15);
+    assert_eq!(report["context_changes"], json!({}));
     assert_eq!(report["fields"]["points/0/tolerance"]["draft"], 0.2);
     assert_eq!(report["fixture_changes"]["signal"]["change"], "changed");
     assert_eq!(report["review"]["status"], "passed");
@@ -309,4 +310,89 @@ fn requires_newer_revision_and_rejects_malformed_historical_guards() {
 
     assert_eq!(store.history().unwrap(), history);
     assert_eq!(store.apply(&original).unwrap_err().code, "E_STALE");
+}
+
+#[test]
+fn explains_signed_zero_and_native_only_changes_separately_from_drafts() {
+    // 1. Concurrent head changes a noneditable point coordinate (0.0 -> -0.0),
+    //    adds a native-only assertion (dropped_rows: None -> Some(0)),
+    //    and also changes an editable tolerance (points/1/tolerance: 0.25 -> 0.15).
+    let mut store = setup(0.25);
+    let original = assertion_patch(&store, "trace", "signal", &[("points/0/tolerance", 0.2)]);
+
+    let mut updated = fixture(0.15);
+    updated.points[0].value[2] = -0.0;
+    updated.dropped_rows = Some(0);
+    assert_eq!(
+        store
+            .apply(&requirement(2, "signal", Some(updated)))
+            .unwrap()
+            .committed,
+        Some(3)
+    );
+
+    let history = store.history().unwrap();
+    let report = store.transfer_requirements(&original, "trace").unwrap();
+    assert_blocked(&report);
+    assert!(
+        report["conflicts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|c| c["reason"] == "context_changed")
+    );
+
+    let context_changes = report["context_changes"]
+        .as_object()
+        .expect("context_changes object");
+
+    // Exact signed-zero change on noneditable point coordinate (RFC 6901 pointer).
+    let z = &context_changes["/points/0/value/2"];
+    assert_eq!(z["change"], "changed");
+    assert_eq!(z["before"].as_f64().unwrap().to_bits(), 0.0_f64.to_bits());
+    assert_eq!(z["after"].as_f64().unwrap().to_bits(), (-0.0_f64).to_bits());
+
+    // Native-only assertion added.
+    assert_eq!(
+        context_changes["/dropped_rows"],
+        json!({"change": "added", "before": null, "after": 0})
+    );
+
+    // Editable tolerance is reported in `fields`, never in `context_changes`.
+    assert!(!context_changes.contains_key("/points/1/tolerance"));
+    assert_eq!(context_changes.len(), 2);
+    assert_eq!(report["fields"]["points/1/tolerance"]["head"], 0.15);
+
+    assert_eq!(store.history().unwrap(), history);
+    assert_eq!(store.apply(&original).unwrap_err().code, "E_STALE");
+
+    // 2. Removing a native-only assertion blocks transfer and reports "removed".
+    let mut store = Store::open(":memory:").unwrap();
+    store.init(SOURCE).unwrap();
+    let mut with_native = fixture(0.25);
+    with_native.dropped_rows = Some(0);
+    assert_eq!(
+        store
+            .apply(&requirement(1, "signal", Some(with_native)))
+            .unwrap()
+            .committed,
+        Some(2)
+    );
+    let original = assertion_patch(&store, "trace", "signal", &[("points/0/tolerance", 0.2)]);
+    assert_eq!(
+        store
+            .apply(&requirement(2, "signal", Some(fixture(0.25))))
+            .unwrap()
+            .committed,
+        Some(3)
+    );
+
+    let report = store.transfer_requirements(&original, "trace").unwrap();
+    assert_blocked(&report);
+    assert_eq!(
+        report["context_changes"],
+        json!({
+            "/dropped_rows": {"change": "removed", "before": 0, "after": null}
+        })
+    );
 }

@@ -9,6 +9,15 @@ fn editable(rule: Option<&VisualRule>) -> BTreeMap<String, fields::AssertionFiel
         .collect()
 }
 
+fn fixed(rule: Option<&VisualRule>) -> BTreeMap<String, Value> {
+    let mut groups = assertions(rule);
+    if let Some(rule) = rule {
+        groups.insert("viewport".into(), json!(rule.viewport));
+        groups.insert("chart".into(), json!(rule.chart));
+    }
+    viz_runtime::expectation::context::leaves(groups)
+}
+
 fn named_changes(base: &Snapshot, current: &Snapshot, chart: &str) -> BTreeMap<String, Value> {
     let names: BTreeSet<_> = base.rules.keys().chain(current.rules.keys()).collect();
     names
@@ -105,6 +114,13 @@ impl Store {
             }
         }
         let rules = current.chart_rules_id(chart);
+        // The existing context guard remains authoritative. Explain the
+        // difference only when necessary and never include the input rows.
+        let context_changes = if context != next_context {
+            value_changes(fixed(original), fixed(target))
+        } else {
+            BTreeMap::new()
+        };
         let changes = named_changes(&base, &current, chart);
         let source_review = Self::review_at(base, patch, chart)?;
         if source_review["status"] != "passed" {
@@ -117,7 +133,7 @@ impl Store {
             "data_id":{"before":guard.data_id,"after":data},
             "context_id":{"before":context,"after":next_context},
             "rules":{"before":guard.rules,"after":rules},
-            "fixture_changes":changes,"fields":deltas,
+            "context_changes":context_changes,"fixture_changes":changes,"fields":deltas,
             "source_review":source_review, "review":null, "proposal":null, "committed":null,
         });
         if conflicts.is_empty() {

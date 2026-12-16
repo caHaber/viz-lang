@@ -119,7 +119,9 @@ The separate [requirements workflow](docs/requirement-review.md) starts with a n
 
 [Requirement transfer](docs/requirement-review.md#transfer-a-private-draft-after-publication) compares each draft and published field with the same base. Studio preserves the original export. Native transfer reads both revisions in one transaction and reviews a new guarded proposal. Overlaps, missing fixtures, changed data or context and disjoint edits that form an invalid interval all block transfer.
 
-**Next acceptance test.** Explain context changes to agents at the level of individual noneditable assertions, with exact old and new values and stable paths. Preserve the transfer guard when a changed check is native-only or unavailable to the browser.
+[Fixed assertion differences](docs/requirement-review.md#transfer-a-private-draft-after-publication) use stable JSON Pointer paths and exact values. Studio reports the portable changes and directs agents to native review when a value is private. A changed guard still blocks transfer. Native and mobile tests cover edited and untouched fields, signed zero, missing checks, a changed viewport and a native-only assertion.
+
+**Next acceptance test.** Give agents a way to review a new data revision independently of a requirements change. Explain which pinned rows and category keys differ, keep the original draft intact and reject any attempt to transfer it across a changed dataset. Bound both the report size and the amount of private data included by default.
 
 ### 4. Expand the scene library without losing portability
 

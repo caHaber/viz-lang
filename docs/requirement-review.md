@@ -82,6 +82,21 @@ Run `viz --db DB transfer-requirements PATCH CHART` with the original typed prop
 
 The `fields` object lists each drafted or changed assertion by its field ID, with base, head and proposed values. Signed zeros are compared by their exact bits. `fixture_changes` shows changes to other named fixtures for that chart. The context fingerprint includes the viewport, assertion structure, bounded coordinate frames, native-only checks and noneditable values. The dataset is guarded separately. An existing Studio packet without the context fingerprint still supports review at its own revision.
 
+For the named fixture, `context_changes` explains a changed guard at the level of fixed values. Keys are JSON Pointers into the original rule. A slash inside a series name becomes `~1`, and a tilde becomes `~0`. Each change has `before`, `after` and a `change` of `added`, `removed` or `changed`. Array positions are zero-based. A required empty list remains visible. Numeric draft fields stay in `fields`, while source rows and categories have their own dataset guard.
+
+A viewport change and a new count requirement can appear together in a blocked result.
+
+```json
+{
+  "context_changes": {
+    "/viewport/0": {"change": "changed", "before": 960, "after": 940},
+    "/dropped_rows": {"change": "added", "before": null, "after": 1}
+  }
+}
+```
+
+Studio obtains canonical JSON text for each portable value from Wasm. This retains signed zero and integer precision. For the example above Studio can show both viewport widths and identify the native-only dropped-row check. Its private value is available through native review. If a difference is hidden or a fixture or context fingerprint is missing, the transfer remains blocked. Keep the original draft and inspect the full result in its source project.
+
 A `ready` result includes a new guarded `proposal` and a complete native review. A `blocked` result includes the conflicts and a null proposal. An invalid historical guard is an error. Overlapping edits are blocked even if both authors chose the same new number. Disjoint bounds can still form an invalid interval, so the merged fixture is checked again. The transfer never commits or changes the original patch.
 
 ```sh

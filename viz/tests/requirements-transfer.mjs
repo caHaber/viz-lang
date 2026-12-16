@@ -40,6 +40,18 @@ function checkMissingContext(){
     next:{...envelope,revision:3,fixtureReview:review}})
   assert.match(result.error,/context differs or is unavailable/)
   assert.equal(result.patch,undefined)
+  // A matching supplied fingerprint cannot hide a difference the checked
+  // projections actually expose. Keep decimal representations exact.
+  const checked=values=>({...review.requirements(),context_id:"same",context_values:values})
+  const record=checked({"/points/1/value/0":"-0.0","/retained_rows/0":"9007199254740992"})
+  const head=checked({"/points/1/value/0":"0.0","/retained_rows/0":"9007199254740993"})
+  const exact=transferRequirementDraft({fixture,record,edits:[{id:"field",hash:"base-field",value:1}],
+    reason:"Review fixed values",snapshot:{...envelope,revision:2,fixtureReview:review},
+    next:{...envelope,revision:3,fixtureReview:{...review,requirements:()=>head}}})
+  assert.equal(exact.patch,undefined)
+  assert.equal(exact.contextMatches,false)
+  assert.deepEqual(exact.fixed.map(({id,base,head})=>[id,base,head]),[
+    ["/points/1/value/0","-0.0","0.0"],["/retained_rows/0","9007199254740992","9007199254740993"]])
 }
 let browser
 try{
@@ -76,6 +88,7 @@ try{
   const outcome=modal.locator("#requirementTransferOutcome")
   const baseURL=page.url()
   const capture=async button=>{
+    assert.ok(await button.isEnabled())
     const transfer=page.waitForEvent("download")
     await button.tap()
     const item=await transfer
@@ -132,6 +145,9 @@ try{
   await reason.fill("Keep the same slots")
   assert.ok(await save.isDisabled())
   await reason.fill("Keep both audited slots")
+  assert.ok(await originalSave.isDisabled())
+  await proposal.tap()
+  assert.ok(await originalSave.isEnabled())
   await review.tap()
   assert.ok(await save.isEnabled())
   await ack.press("Space")
@@ -155,7 +171,32 @@ try{
   await load(packet())
   await compare()
   assert.match(await outcome.textContent(),/noneditable fixture context/)
+  const viewport=outcome.locator('[data-context-diff="/viewport/0"]')
+  assert.match(await viewport.textContent(),/Base 960 · Head 940/)
+  assert.equal(await outcome.locator("[data-context-diff]").count(),1)
+  const changed=native(["transfer-requirements","-",chart],oldBytes)
+  assert.deepEqual(changed.context_changes,{"/viewport/0":{before:960,after:940,change:"changed"}})
+  assert.equal(changed.proposal,null)
   assert.ok(await save.isDisabled())
+  assert.equal(await capture(originalSave),oldBytes)
+  assert.ok(await modal.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+
+  const hidden={...fixture.rule,dropped_rows:1}
+  rulePatch(6,{[name]:hidden})
+  const privatePacket=packet()
+  const hiddenCheck=JSON.parse(privatePacket.fixture_review_json).fixtures.find(f=>f.name===name)
+  assert.ok(hiddenCheck.native_only.includes("dropped_rows"))
+  assert.equal(hiddenCheck.expected.dropped_rows,undefined)
+  await load(privatePacket)
+  await compare()
+  assert.match(await outcome.textContent(),/Only native review has the values for .*dropped_rows/)
+  assert.match(await outcome.textContent(),/viz transfer-requirements/)
+  assert.equal(await outcome.locator("[data-context-diff]").count(),0)
+  const nativeOnly=native(["transfer-requirements","-",chart],oldBytes)
+  assert.deepEqual(nativeOnly.context_changes,{"/dropped_rows":{before:null,after:1,change:"added"}})
+  assert.equal(nativeOnly.proposal,null)
+  assert.ok(await save.isDisabled())
+  assert.equal(await capture(originalSave),oldBytes)
 
   const corrupted=structuredClone(current)
   const brokenReview=JSON.parse(corrupted.fixture_review_json)
@@ -166,7 +207,7 @@ try{
   assert.ok(await ack.isDisabled())
   assert.ok(await save.isDisabled())
 
-  rulePatch(6,{[name]:null})
+  rulePatch(7,{[name]:null})
   await load(packet())
   await compare()
   assert.match(await outcome.textContent(),/named fixture is unavailable/)
@@ -190,9 +231,9 @@ try{
   const empty=structuredClone(fixture.rule)
   empty.selections[0].rectangle.bounds[0]=[-10,-1]
   empty.selections[0].slots=[]
-  rulePatch(7,{empty_gate:empty})
+  rulePatch(8,{empty_gate:empty})
   const coupledBase=packet()
-  assert.equal(editField("selections/0/x_high",-4,"empty_gate").committed,9)
+  assert.equal(editField("selections/0/x_high",-4,"empty_gate").committed,10)
   const coupledHead=packet()
   await page.goto(bundle.href)
   await checked("summary")
@@ -211,7 +252,7 @@ try{
   assert.ok(coupledNative.conflicts.some(conflict=>conflict.reason==="invalid_combination"))
   await modal.locator("#requirementTransfer summary").press("Enter")
   await select.setInputFiles(jsonFile(coupledHead))
-  await page.waitForFunction(()=>document.querySelector("#requirementTransferCandidate")?.textContent.includes("→ 9"))
+  await page.waitForFunction(()=>document.querySelector("#requirementTransferCandidate")?.textContent.includes("→ 10"))
   await compare()
   assert.equal(await outcome.getAttribute("data-status"),"failed")
   assert.match(await outcome.locator('[data-assertion-diff="'+id+'"]').textContent(),/Base -10 · Head -10 · Draft -2/)

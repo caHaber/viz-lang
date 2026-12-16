@@ -24,6 +24,19 @@ function outsideFixtures(before,after,name){
   return [...new Set([...a.keys(),...b.keys()])].sort().filter(id=>a.get(id)!==b.get(id))
 }
 
+// The Wasm checker returns each fixed value as canonical JSON text. Comparing
+// the text also distinguishes -0.0 and integers outside JS's exact range.
+function fixedDifferences(before,after){
+  if(!before||!after)return []
+  const old=new Map(Object.entries(before)),current=new Map(Object.entries(after))
+  return [...new Set([...old.keys(),...current.keys()])].sort().flatMap(id=>{
+    const base=old.get(id),head=current.get(id)
+    if(base===head)return []
+    const label=base===undefined?"Added check":head===undefined?"Removed check":"Changed check"
+    return [{id,base,head,label,fixed:true}]
+  })
+}
+
 export function transferRequirementDraft({snapshot,fixture,record,edits,reason,next}){
   if(next.revision<=snapshot.revision)throw Error("Select a snapshot from a newer revision.")
   if(snapshot.name!==next.name||snapshot.id!==next.id||snapshot.checker!==next.checker)
@@ -51,8 +64,11 @@ export function transferRequirementDraft({snapshot,fixture,record,edits,reason,n
       proposed:privateEdit?.value,drift,overlap:drift&&!!privateEdit}]:[]
   })
   const outside=outsideFixtures(snapshot.fixtureReview.record,targetReview.record,fixture.name)
-  const contextMatches=typeof record.context_id==="string"&&!!record.context_id.trim()&&record.context_id===head.context_id
-  const matches={deltas,outside,contextMatches,rulesChanged:snapshot.rules!==next.rules}
+  const fixed=fixedDifferences(record.context_values,head.context_values)
+  const contextMatches=typeof record.context_id==="string"&&!!record.context_id.trim()&&
+    record.context_id===head.context_id&&!fixed.length
+  const nativeOnly=[...new Set([...(record.native_only??[]),...(head.native_only??[])])].sort()
+  const matches={deltas,fixed,nativeOnly,outside,contextMatches,rulesChanged:snapshot.rules!==next.rules}
   if(fields.size!==old.size||fields.size!==current.size)
     return {...matches,error:"The editable field IDs changed in the newer fixture."}
   if(!contextMatches)return {...matches,error:"The noneditable fixture context differs or is unavailable. Transfer requires matching checked context in both snapshots."}
@@ -220,10 +236,11 @@ export function requirementEditor(row,el,fixture,review,snapshot,download,loadSn
         list.replaceChildren()
         for(const change of deltas.slice(currentPage*size,(currentPage+1)*size)){
           const item=el("li",list)
-          item.dataset.assertionDiff=change.id
+          if(change.fixed)item.dataset.contextDiff=change.id
+          else item.dataset.assertionDiff=change.id
           el("strong",item,change.label)
           el("code",item,change.id)
-          const shown=value=>value===undefined?"Absent":number(value)
+          const shown=value=>value===undefined?"Absent":change.fixed?value:number(value)
           el("p",item,"Base "+shown(change.base)+" · Head "+shown(change.head)+
             (change.proposed===undefined?"":" · Draft "+number(change.proposed)))
           if(change.overlap)el("b",item,"Overlap")
@@ -321,7 +338,11 @@ export function requirementEditor(row,el,fixture,review,snapshot,download,loadSn
         const result=transferRequirementDraft({snapshot,fixture,record,edits:collect(),reason:reason.value,next:candidate})
         if(result.outside.length)el("p",transferDiff,"Other reported fixture changes · "+result.outside.join(", "))
         else if(result.rulesChanged)el("p",transferDiff,"The full requirements fingerprint changed. This review covers the named fixture.")
-        showDifferences(result.deltas)
+        if(!result.contextMatches){
+          if(result.nativeOnly.length)el("p",transferDiff,"Only native review has the values for "+result.nativeOnly.join(", ")+".")
+          if(!result.fixed.length)el("p",transferDiff,"No portable value explains this guard. Run viz transfer-requirements on the original project to inspect all checks.")
+        }
+        showDifferences([...result.fixed,...result.deltas])
         if(result.error)throw Error(result.error)
         approved={candidate,original:serialize(),bytes:requirementBytes(result.patch)}
         transferOutcome.dataset.status="passed"

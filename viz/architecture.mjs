@@ -16,7 +16,7 @@ export function architectureStudies(library,bins,query,ridgeSource){
     [".viz source","Checked graph","Evaluate","Wasm","WGSL","Optional Rust","CPU layout","Portable CPU","WebGPU","Cargo"],
     [
       "A chart names typed columns, its missing-data policy and expressions for each mark. Agents can ask which fields they may edit.",
-      "The checker resolves names, types, contracts and dependencies. Each semantic ID identifies checked work that a later change may invalidate.",
+      "The checker resolves names, types, contracts and dependencies. With viz session, an agent can retain a checked program, try an edit and reuse unchanged compiled functions.",
       "The installed viz executable interprets supported functions with viz run and computes reference chart geometry with viz plot.",
       "viz wasm emits a portable scalar WebAssembly module directly. A WebGPU launch module has a different ABI and needs a GPU host.",
       "Eligible projections and kernels lower directly to WGSL. viz wgsl validates the shader with Naga. Device plans record precision, limits and transfers.",
@@ -47,7 +47,7 @@ export function architectureStudies(library,bins,query,ridgeSource){
       "An implementation proposal changes how a chart computes a result. Its existing contracts, fixtures and device budgets still apply.",
       "A requirement proposal states a reason and is reviewed separately. Numeric fixture edits bind the exact chart, dataset, rule and current assertion values.",
       "Preview checks affected definitions and fixtures. The report distinguishes solver proofs, runtime checks and observations on supplied inputs.",
-      "A conflict or failed assertion leaves the project intact. Inspect the differences, revise the draft, then submit it for a fresh review.",
+      "A conflict or failed assertion leaves the project intact. Studio shows which fixed checks changed. Native review also explains checks that stay private to the project.",
       "Apply rechecks the current head and publishes the complete checked revision atomically. Independent changes can share a base when their assumptions still hold."
     ],[[0,1],[1,2],[1,3],[2,4],[3,4],[4,5],[4,6],[5,1]],4)
   const split=Math.floor(bins.length/2)
