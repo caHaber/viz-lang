@@ -1,0 +1,26 @@
+// A teaching animation, not telemetry. The ascent interpolation is symbolic.
+pub kernel ascent_height(progress: f64) -> f64 {
+    let t = fmin(fmax(progress, 0.0), 1.0);
+    400.0 * t * t * (3.0 - 2.0 * t)
+}
+
+pub chart altitude(minute: f64, progress: f64) {
+    missing reject;
+    title "Illustrated ascent";
+    axes "Elapsed minutes", "Altitude · km";
+    rows |> mutate(height = ascent_height(progress))
+         |> line(minute, height) as "Altitude";
+}
+
+pub chart lunar_range(day: f64, km: f64) {
+    missing reject;
+    title "Earth–Moon distance";
+    axes "Model day", "Centre distance · km";
+    line(day, km) as "Distance";
+}
+
+pub chart orbit_path(x: f64, y: f64, z: f64) {
+    missing reject;
+    axes "X · km", "Y · km", "Z · km";
+    line3d(x, y, z) as "Orbit";
+}

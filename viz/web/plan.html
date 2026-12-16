@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>viz-lang · Language design plan</title>
+<style>/*BASE*/</style>
+<style>
+:root{--margin:clamp(22px,5.5vw,108px);--pad:clamp(28px,3.3vw,65px)}
+.wrap{padding-inline:var(--margin);max-width:1740px;margin-inline:auto}
+header{border-bottom:1px solid var(--grid)}
+header .wrap{height:74px}
+header nav{font-size:13px;display:flex;gap:28px}
+header a{text-decoration:none}
+.intro{display:grid;grid-template-columns:1.35fr 1fr;gap:5vw;align-items:end;padding-block:42px 35px}
+.intro h1{font-size:clamp(50px,5.3vw,96px)}
+.intro .eyebrow{display:block;margin-bottom:15px;color:var(--primary)}
+.intro p{max-width:530px;color:var(--muted);font-size:clamp(15px,1.24vw,20px);padding-bottom:.25em;letter-spacing:-.012em}
+#syntax{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--grid)}
+#syntax button{padding:19px 18px;align-items:center;justify-content:flex-start;font-weight:500;min-width:0;gap:12px;font-size:clamp(15px,1.34vw,23px);letter-spacing:-.028em;border-right:1px solid var(--grid)}
+#syntax button:first-child{border-left:1px solid var(--grid)}
+#syntax button small{font-size:12px;letter-spacing:.035em}
+#syntax button[aria-pressed=true]{background:var(--primary);color:var(--major);border-color:var(--primary)}
+#syntax button[aria-pressed=true] .check{margin-left:auto;color:var(--ink);background:var(--light)}
+#syntax button[aria-pressed=false] .check{visibility:hidden;margin-left:auto}
+.compare{display:grid;grid-template-columns:minmax(0,46%) 1fr;min-height:485px;border-bottom:1px solid var(--grid)}
+.code{padding:var(--pad);display:flex;flex-direction:column}
+.code .status{color:var(--light);font-size:12px}
+.code h3{font-family:var(--serif);font-size:clamp(30px,2.35vw,43px);margin:23px 0 10px}
+.code p{max-width:530px;font-size:15px}
+.code pre{margin:25px 0;font-size:clamp(12px,1.05vw,17px)}
+.code .kw{color:var(--light);font-weight:600}
+.code .str{color:var(--major)}
+.code .num{color:var(--light)}
+.trade{display:flex;gap:15px;align-items:baseline;margin-top:auto}
+.trade p{font-size:14px}
+.trade .eyebrow{color:var(--light);flex-shrink:0}
+.figure{display:flex;flex-direction:column;padding:22px 0 18px var(--pad)}
+.figure .plot{height:clamp(310px,27vw,500px);flex:1}
+.figure h3{font-size:20px;font-weight:600}
+.figure .status{color:var(--muted);font-size:11px}
+#graphFoot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#graphFoot button{padding-inline:12px;font-size:13px}
+.scale{display:inline-flex;align-items:center;gap:9px;font-size:12px}
+.scale i{width:25px;height:11px;display:inline-block}
+.scale span{display:flex}
+.info{font-size:14px;line-height:1.5;color:var(--muted);padding-block:19px 38px}
+.band{padding-block:45px}
+.band .wrap{display:grid;grid-template-columns:1fr 1.5fr;align-items:center;gap:8%}
+h2{font-size:clamp(37px,3.7vw,69px)}
+.band p{max-width:780px;font-size:17px}
+.section-title{display:flex;justify-content:space-between;align-items:baseline;gap:18px;padding-block:60px 32px}
+.section-title .eyebrow{color:var(--muted)}
+.group{display:grid;grid-template-columns:22% 1fr;gap:4%;padding-block:29px;border-top:1px solid var(--grid)}
+.group h3{font-size:23px;margin-bottom:10px}
+.group p{font-size:14px;color:var(--muted);max-width:300px}
+.choices{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+.choices button{display:flex;justify-content:flex-start;flex-direction:column;align-items:flex-start;text-align:left;gap:8px;line-height:1.4}
+.choices .label{display:flex;align-items:baseline;gap:9px;font-size:16px;letter-spacing:-.02em;font-weight:600}
+.choices .description{font-size:14px;font-weight:400;color:var(--muted);max-width:30ch;margin-left:27px}
+.choices button[aria-pressed=true] .label{color:var(--primary)}
+.chips{display:flex;margin:6px 0 8px 27px}
+.chips i{display:block;width:36px;height:30px}
+#visual{scroll-margin-top:12px}
+#visual .group{padding-block:36px}
+#next{padding-block:56px;margin-top:30px}
+#next .wrap{display:grid;grid-template-columns:1fr 1fr;gap:6%}
+#next h2{max-width:470px}
+#next p{margin-block:20px 28px;max-width:440px;line-height:1.6}
+#next .secondary{border-color:var(--light);color:var(--major)}
+#next .secondary:hover{background:var(--light);color:var(--ink)}
+#next .action{background:var(--light);color:var(--ink)}
+#next .action:hover{background:var(--paper)}
+#notes{padding:15px 17px;background:var(--paper);color:var(--ink);display:block;margin:9px 0 17px;resize:vertical;min-height:94px;width:100%;border:0;font:15px/1.45 inherit}
+#summary{margin-top:20px;font-size:13px;color:var(--light)}
+#feedback{min-height:20px;display:block;margin:10px 0}
+.roadmap{display:grid;grid-template-columns:repeat(3,1fr);gap:48px;margin-bottom:45px}
+.roadmap h3{font-size:21px;margin:10px 0 14px}
+.roadmap p{font-size:15px;color:var(--muted)}
+footer{font-size:13px;border-top:1px solid var(--grid);padding-block:26px}
+details{border-top:1px solid var(--grid);padding-block:19px}
+summary{cursor:pointer;font-size:17px;letter-spacing:-.02em;font-weight:550}
+details p{font-size:15px;margin-top:14px;max-width:800px}
+details pre{margin-block:20px}
+@media(max-width:1030px){.intro{grid-template-columns:1fr 1fr;gap:4%}.compare{grid-template-columns:50% 50%}.figure{padding-left:20px}.figure h3{font-size:16px}#syntax button{padding:16px 9px;gap:6px}.group{grid-template-columns:1fr;gap:20px}.group p{max-width:none}header nav{display:none}.choices{gap:17px}}
+@media(max-width:800px){.intro,.compare,.band .wrap,#next .wrap{grid-template-columns:1fr;gap:0}.intro{padding-block:30px}.intro h1,.band h2{margin-bottom:18px}#syntax{grid-template-columns:repeat(2,1fr)}#syntax button{border:1px solid var(--grid);border-top:0}.figure{padding:22px 0}.figure .plot{flex:auto;height:360px}.code{padding:23px}.code pre{font-size:14px}.code h3{margin-top:14px}.choices{grid-template-columns:1fr}.choices .description{max-width:none}.choices button{gap:3px}.section-title{padding-top:35px;flex-wrap:wrap}.roadmap{grid-template-columns:1fr;gap:25px}.band{padding-block:30px}.wordmark>span{display:none}#next{padding-block:34px}.intro h1{font-size:45px}.wrap{padding-inline:20px}.compare{border-bottom:1px solid var(--grid)}#syntax button small{display:none}header .wrap{height:62px}.info{padding-bottom:25px}#next .wrap{gap:25px}.trade{display:block}.code pre{font-size:13px}.figure .plot{height:320px}.figure .spread{gap:6px}.segment button{padding:8px}.figure h3{font-size:16px}#graphFoot{gap:10px}.section-title h2{max-width:100%}}
+@media print{header,.actions,#feedback,.plot-tools{display:none}.choices button[aria-pressed=false]{display:none}*{print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<header><div class="wrap spread">
+<div class="wordmark"><div class="brand"><!--MARK-->viz-lang</div><span>Language design plan</span></div>
+<nav><a href="#syntax">Syntax</a> <a href="#visual">Preferences</a> <a href="#roadmap">Roadmap</a></nav>
+<button class="action" id="jump">Review choices <span aria-hidden="true">↓</span></button>
+</div></header>
+<main>
+<div class="wrap">
+<div class="intro">
+<div><span class="eyebrow">01 / 04 &nbsp; Language direction</span><h1>How should a<br>chart read?</h1></div>
+<p>Choose how you want to describe a visualization. Chart blocks are the recommended drawing syntax, with Rust handling types and crates, and R inspiring how data flows into graphics.</p>
+</div>
+<div id="syntax" aria-label="Syntax choice"></div>
+<div class="compare">
+<section class="ink code">
+<div class="spread"><small id="file">terrain.viz</small><span class="status" id="support"></span></div>
+<h3 id="styleTitle"></h3><p id="synopsis"></p>
+<pre><code id="example"></code></pre>
+<div class="trade"><span class="eyebrow">Trade-off</span><p id="tradeoff"></p></div>
+</section>
+<section class="figure" aria-label="Chart comparison">
+<div class="spread"><h3 id="sceneTitle">Cross section at y = 0</h3>
+<div class="segment" id="dimension"><button data-dim="3" aria-pressed="false">3D surface</button><button data-dim="2" aria-pressed="true">2D slice</button></div></div>
+<div id="graph" class="plot" aria-live="off"></div>
+<div id="graphFoot"><span class="status" id="plotInfo" aria-live="polite">Preparing the chart…</span>
+<div class="plot-tools"><button id="resetCamera">Reset view</button><button id="look">Change colors ↓</button></div></div>
+</section>
+</div>
+<p class="info" id="story"></p>
+</div>
+<section class="band light"><div class="wrap">
+<h2>My pick is<br>chart blocks.</h2>
+<p>Use typed columns and a short chart block for marks, with pipes and verbs for data preparation. Require an explicit missing-value rule. Start in Cargo, keep supported transforms proved, and prioritize statistical charts with groups and summaries.</p>
+</div></section>
+<div class="wrap" id="visual">
+<div class="section-title"><h2>Set the defaults</h2><span class="eyebrow">02 / 04 &nbsp; Choose one per row</span></div>
+<div id="choices"></div>
+</div>
+<section class="ink" id="next"><div class="wrap">
+<div><h2>Your design brief</h2>
+<p>Download the brief or copy it into the conversation. It records these preferences for the next compiler and agent design work.</p>
+<div class="actions"><button class="action" id="save">Save Markdown ↓</button><button class="secondary" id="copy">Copy brief</button><button class="secondary" id="clear">Use defaults</button></div>
+<span class="status" id="feedback" role="status"></span>
+</div>
+<div><small>03 / 04 &nbsp; Your selection</small><pre id="summary"></pre>
+<label for="notes">Anything you would change?</label>
+<textarea id="notes" placeholder="For example, use pipes for data and blocks for drawing."></textarea>
+</div></div></section>
+<div class="wrap" id="roadmap">
+<div class="section-title"><h2>What comes next</h2><span class="eyebrow">04 / 04 &nbsp; Build order</span></div>
+<div class="roadmap">
+<div><small>Now · Compiler</small><h3>Compile across targets</h3><p>The compiler generates scalar Wasm and WGSL, validates output with wasmparser and naga, and uses the versioned <code>viz-lang:webgpu@1</code> ABI. Rust Cargo remains the integration path.</p></div>
+<div><small>Next · Language semantics</small><h3>Prove useful transforms</h3><p>Shape the agent-focused core semantics around typed columns, pipes, verbs and explicit missing-data choices. The current proved i64 path is guarded through i32; opt-in compute GPU f64 uses approximate f32.</p></div>
+<div><small>Later · Statistics</small><h3>Build grouped charts</h3><p>Develop groups and statistical examples, then measure correctness and performance on realistic data. Keep 2D as the opening view while retaining 3D and a user switch between dimensions.</p></div>
+</div>
+<details><summary>How will a coding agent work with a plot?</summary><p>The current compiler generates scalar Wasm and WGSL and validates them with wasmparser and naga. Agent-focused semantic edits for channels and graph review are planned work. The selected direction is to make data shape, transformations and chart behavior reviewable, then add statistical examples.</p><pre>viz show terrain
+viz preview changes.json
+viz plot terrain.viz terrain rows.json
+viz apply changes.json</pre></details>
+<details><summary>What does Rust compatibility include?</summary><p>Cargo runs the viz-lang compiler as a build dependency. Rust can call the resulting functions, and viz-lang can call matching Rust functions or adapters. The compiler checks declared types and effects. Rust checks the actual imported crate signature. Native-only dependencies still need a Wasm alternative. R syntax here is inspiration and does not require an R runtime.</p></details>
+<details><summary>Why these four styles?</summary><p>We borrowed the left-to-right <a href="https://stat.ethz.viz/R-manual/R-devel/library/base/html/pipeOp.html">R pipe</a>, the <a href="https://ggplot2.tidyverse.org/reference/aes.html">ggplot2 mapping model</a>, <a href="https://dplyr.tidyverse.org/reference/summarise.html">dplyr’s grouped summaries</a> and <a href="https://doc.rust-lang.org/book/ch05-03-method-syntax.html">Rust methods</a>. <a href="https://www.unison-lang.org/docs/the-big-idea/">Unison</a> and <a href="https://blood-lang.org/">Blood</a> informed the graph and checking model. These are viz-lang designs, so examples are not R or Rust source files.</p></details>
+</div>
+</main>
+<footer><div class="wrap spread"><span>viz-lang · Visualization language plan</span><a href="#">Back to top ↑</a></div></footer>
+<script type="module">/*BUNDLE*/</script>
+</body></html>

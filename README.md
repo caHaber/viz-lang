@@ -1,0 +1,101 @@
+# viz-lang
+
+**An agent-first visualization language that runs alongside Rust and compiles in a browser.** Write a chart in a `.viz` file, call real Rust crates through Cargo, and inspect the checked computation before it runs. The compiler can emit Rust, scalar WebAssembly and WebGPU compute modules. The native GPU runtime uses wgpu.
+
+[Open the gallery](https://cahaber.github.io/viz-lang/) · [Edit a chart](https://cahaber.github.io/viz-lang/viz-lang-Studio.html#summary) · [Project handoff](HANDOFF.md) · [Roadmap](ROADMAP.md)
+
+[![A million points in three linked views](docs/preview/linked.png)](https://cahaber.github.io/viz-lang/viz-lang-Studio.html#braid)
+
+The [braided field](https://cahaber.github.io/viz-lang/viz-lang-Studio.html#braid) links a 3D view, a brushable projection and a histogram. Drag across a companion chart to highlight matching points. The resident path redraws without fetching the point cloud. Asking for the exact count or a picked point is an explicit readback.
+
+| [Lunar orbit](https://cahaber.github.io/viz-lang/viz-lang-Atlas.html#orbit) | [Illustrated launch](https://cahaber.github.io/viz-lang/viz-lang-Atlas.html#launch) | [Attractor](https://cahaber.github.io/viz-lang/viz-lang-Studio.html#scatter) |
+| --- | --- | --- |
+| [![Earth and Moon on a modeled orbit](docs/preview/orbit.png)](https://cahaber.github.io/viz-lang/viz-lang-Atlas.html#orbit) | [![A spacecraft above Earth's limb](docs/preview/launch.png)](https://cahaber.github.io/viz-lang/viz-lang-Atlas.html#launch) | [![Density of an iterated map](docs/preview/attractor.png)](https://cahaber.github.io/viz-lang/viz-lang-Studio.html#scatter) |
+
+## Try it locally
+
+A checkout includes the prebuilt examples. With Node installed, run the following from the repository root and open [the gallery](http://127.0.0.1:4173/examples). Use a WebGPU-enabled browser for resident charts. The planetary atlas has a software mode.
+
+```sh
+node viz/serve.mjs
+```
+
+To compile your first program, install stable Rust with Cargo and use the checked-in example. Its rows can come from JSON or uncompressed Arrow IPC.
+
+```rust
+pub kernel normalize(x: f64, max: f64) -> f64 {
+    x / max
+}
+
+pub chart terrain(x: f64, y: f64, z: f64) {
+    compute gpu;
+    missing reject;
+
+    rows
+        |> mutate(height = normalize(z, 100.0))
+        |> surface(x, y, height);
+}
+```
+
+```sh
+cargo build --locked
+target/debug/viz check viz/examples/normalize.viz
+target/debug/viz graph viz/examples/normalize.viz terrain
+target/debug/viz plan viz/examples/normalize.viz terrain arrow/fixtures/normalized.arrows
+target/debug/viz render viz/examples/normalize.viz terrain arrow/fixtures/normalized.arrows target/terrain.png
+```
+
+The last command needs a compatible GPU. A declared `f64` column retains its source type. The current portable GPU path uses checked narrowing to `f32` and reports the precision boundary. For the semantics, see [language syntax](docs/syntax.md) and [GPU lowering](docs/gpu-lowering.md).
+
+## Change one checked definition
+
+The CLI accepts files and standard input for drafts. Inside a project initialized with `viz init`, SQLite holds the checked revisions. The following example creates a scratch database, adds a residency requirement and previews a change to one channel.
+
+```sh
+db=target/tutorial-$$.sqlite
+target/debug/viz --db "$db" init viz/examples/normalize.viz
+target/debug/viz --db "$db" apply examples/residency/require.json
+target/debug/viz --db "$db" show terrain
+target/debug/viz --db "$db" preview examples/residency/propose.json
+target/debug/viz --db "$db" apply examples/residency/propose.json
+target/debug/viz --db "$db" diff 2 3
+```
+
+- **Remember work.** Hash resolved definitions and reuse type, law, proof, shader and Wasm evidence when the corresponding inputs still match.
+- **Query and edit meaning.** Inspect signatures, callers, columns, chart channels, compute stages and compiler-generated editing controls. Preview a guarded field change before committing.
+- **Enforce requirements.** Keep a requirement change separate from implementation work. Check contracts, visual assertions and device budgets against named inputs. A supported integer proof uses Z3. Runtime guards and finite examples carry different evidence.
+- **Work in parallel.** Independent changes based on the same revision can land. A conflicting edit fails with a diagnostic and leaves the shared head intact.
+
+Try the [native review](docs/review.md), [transaction protocol](docs/transactions.md) and [swarm tests](docs/swarm.md). The store is local. Browser drafts and direct Cargo builds do not automatically join a shared database.
+
+## Bring a Rust project
+
+Use `viz_lang_compiler::build("pricing.viz")` in a Cargo build script. Keep a stable Rust API while moving one function at a time. [The migration example](examples/migration/README.md) tests the same consumer at three stages. [Direct crate calls](examples/direct) and [a typed statistical chart](examples/observatory) show the two integration paths. General Rust code is an opaque boundary to the verifier.
+
+## Build and verify
+
+Use recent stable Rust with the WebAssembly target, a current Node LTS release, npm, Python 3 and Chrome. Install the [Z3 executable](https://github.com/Z3Prover/z3/releases) on your path or set `VIZ_Z3` as described in the [proof guide](docs/verification.md). The browser compiles and checks programs locally. Solver-backed receipts are produced by the native toolchain.
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo fetch --locked
+npm --prefix viz ci
+npm --prefix viz run build
+cargo test --workspace --locked
+npm --prefix viz test
+cargo run --locked --bin viz -- bench --quick
+```
+
+The full GPU and proof checks, build instructions for Pages and headless commands are in [HANDOFF.md](HANDOFF.md). Benchmark reports in `target/bench/` record inputs, environment, raw samples, medians, tail latency and memory measurements. Use [the performance guide](docs/performance.md) for baseline comparisons.
+
+## Explore the implementation
+
+| Area | Entry points |
+| --- | --- |
+| Language design and trade-offs | [Four principles](docs/design.md), [research index](docs/research/links.md), [Blood](docs/research/blood.md), [handwired](docs/research/handwired.md) |
+| Compiler and standard library | [Compiler](compiler/src), [checked charts and kernels](compiler/std), [Wasm and WebGPU](docs/research/wasm-webgpu.md) |
+| Native and browser runtimes | [wgpu](runtime), [Wasm interface](viz/src/wasm.rs), [browser host](viz/web/engine.js), [Arrow IPC](arrow) |
+| Visual tools | [Editor](viz/docs/studio-edits.md), [linked views](viz/docs/dense.md), [atlas](viz/docs/atlas.md), [instruments](viz/docs/instruments.md), [matching](viz/docs/data-matching.md) |
+| Data provenance | [Planet imagery](docs/research/planet-maps.md), [atlas records](docs/research/atlas-data.md), [Arrow fixtures](arrow/fixtures/README.md), [mesh](viz/docs/gltf.md) |
+
+This is an experimental language. Standard chart definitions and portable kernels are progressively moving into viz-lang. Rust, WGSL and JavaScript still implement core lowering, layout, rendering and host integration. See [what remains](ROADMAP.md).

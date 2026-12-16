@@ -1,0 +1,18 @@
+pub chart flowers(
+    sepal: f64, petal: f64,
+    petal_width: f64, species: String
+) {
+    missing reject;
+    title "Iris morphology";
+    axes "Sepal length", "Petal length",
+         "Petal width";
+    rows |> filter(species == "setosa")
+         |> scatter3d(sepal, petal,
+                      petal_width) as "Setosa";
+    rows |> filter(species == "versicolor")
+         |> scatter3d(sepal, petal,
+                      petal_width) as "Versicolor";
+    rows |> filter(species == "virginica")
+         |> scatter3d(sepal, petal,
+                      petal_width) as "Virginica";
+}

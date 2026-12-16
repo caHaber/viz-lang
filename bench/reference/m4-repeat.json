@@ -1,0 +1,1555 @@
+{
+  "schema_version": 1,
+  "generated_at_utc": "2026-12-16T07:34:23.427186+00:00",
+  "environment": {
+    "os": "macOS-27.2.1-arm64-arm-64bit",
+    "arch": "arm64",
+    "python": "3.9.6",
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+    "cargo": "cargo 1.100.1 (3acc79c0c 2026-11-05)",
+    "solver": "Z3 version 5.5.0 - 64 bit - build hashcode a73b5d76aeb833b3e5a7cc4be0d5d4a300994b6c",
+    "release_binary_sha256": "49df6803d78e7ce4d60be3f54f303c42b7da2b4da8ee048af13ca514db6f6c82",
+    "browser": "Chrome",
+    "browser_version": "159.0.8154.59",
+    "platform": "darwin",
+    "architecture": "arm64",
+    "viewport": "900x550",
+    "device_pixel_ratio": 1,
+    "renderer": "Canvas 2D and WebGPU",
+    "headless_node": "v25.9.0",
+    "compiler_wasm_sha256": "9b33b539a98bca143b5aec4e2d44c80d08c5374ffb1e76976ed9b6be6774e35a",
+    "adapter": {
+      "backend": "Metal",
+      "device": 0,
+      "device_type": "IntegratedGpu",
+      "name": "Apple M4",
+      "vendor": 0
+    },
+    "node": "v25.9.0"
+  },
+  "datasets": {
+    "latency": {
+      "path": "examples/statistics/latency.json",
+      "bytes": 405,
+      "sha256": "dc2ea0b1ada2e19b57a218f19ff518c05479ed02c6b31597fea5ac889a5bc828"
+    },
+    "iris": {
+      "path": "viz/examples/iris.json",
+      "bytes": 14303,
+      "sha256": "8a2df3d272590836747f0553aff65c8aaeacf4507ab76d249879ba855d43af68"
+    },
+    "terrain": {
+      "path": "target/bench/native-terrain.json",
+      "bytes": 51452,
+      "sha256": "a273ac43705c02e4955fe3e7d589d211d78348ea6d6fadcb2471396c3380aa50"
+    },
+    "arrow_0": {
+      "bytes": 8072,
+      "rows": 150
+    },
+    "arrow_1": {
+      "bytes": 19584,
+      "rows": 2401
+    },
+    "scatter_1048576": {
+      "rows": 1048576,
+      "columns": 2,
+      "element_type": "f32",
+      "input_bytes": 8388608
+    },
+    "headless_definitions": 27,
+    "generated_grid": {
+      "bytes": 524288,
+      "columns": 2,
+      "height": 256,
+      "range": [
+        -3,
+        3
+      ],
+      "rows": 65536,
+      "width": 256
+    },
+    "terrain_arrows": {
+      "bytes": 19584,
+      "path": "arrow/fixtures/terrain.arrows",
+      "rows": 2401
+    },
+    "terrain_source": {
+      "bytes": 515,
+      "path": "viz/examples/terrain.viz"
+    },
+    "browser_fixture_sha256": {
+      "viz/examples/terrain.viz": "19778c7491496bd68367fcbcc7b45c28c223ec61160571817ba2c09b5984dc69",
+      "arrow/fixtures/iris.arrows": "a158fe94f11d0f8de3e5719826d1283ff69d0f05828390ad1191544428b7fe76",
+      "arrow/fixtures/terrain.arrows": "2a35372d1822f965882bacb59727cd072eafab56ec7c211b744a2c5f509badcb",
+      "examples/statistics/latency.viz": "46e041c57642eb9fe1e1d10c0c3e42d0153af26ff5bc18ac154eea6464020c86"
+    }
+  },
+  "metrics": {
+    "viz-lang.check.latency": {
+      "unit": "ms",
+      "raw": [
+        191.5334,
+        17.6288,
+        14.949,
+        13.7284,
+        13.124,
+        12.7653,
+        12.5247
+      ],
+      "median": 13.7284,
+      "p95": 191.5334,
+      "max": 191.5334,
+      "peak_rss_bytes": {
+        "raw": [
+          35700736,
+          35684352,
+          35700736,
+          35667968,
+          35700736,
+          35667968,
+          35700736
+        ],
+        "median": 35700736,
+        "p95": 35700736,
+        "max": 35700736
+      }
+    },
+    "viz-lang.emit.latency": {
+      "unit": "ms",
+      "raw": [
+        13.1316,
+        13.1407,
+        13.1562,
+        12.9264,
+        12.8121,
+        12.7764,
+        12.6579
+      ],
+      "median": 12.9264,
+      "p95": 13.1562,
+      "max": 13.1562,
+      "peak_rss_bytes": {
+        "raw": [
+          35700736,
+          35700736,
+          35684352,
+          35717120,
+          35717120,
+          35684352,
+          35700736
+        ],
+        "median": 35700736,
+        "p95": 35717120,
+        "max": 35717120
+      }
+    },
+    "viz-lang.wasm.scalar.latency": {
+      "unit": "ms",
+      "raw": [
+        12.912,
+        13.4512,
+        13.315,
+        13.0698,
+        13.4165,
+        13.5637,
+        12.9584
+      ],
+      "median": 13.315,
+      "p95": 13.5637,
+      "max": 13.5637,
+      "peak_rss_bytes": {
+        "raw": [
+          35684352,
+          35700736,
+          35667968,
+          35700736,
+          35667968,
+          35667968,
+          35700736
+        ],
+        "median": 35684352,
+        "p95": 35700736,
+        "max": 35700736
+      }
+    },
+    "viz-lang.check.summary": {
+      "unit": "ms",
+      "raw": [
+        4.9522,
+        4.4503,
+        4.432,
+        4.3921,
+        4.3255,
+        4.3861,
+        4.3158
+      ],
+      "median": 4.3921,
+      "p95": 4.9522,
+      "max": 4.9522,
+      "peak_rss_bytes": {
+        "raw": [
+          8355840,
+          8388608,
+          8372224,
+          8388608,
+          8388608,
+          8372224,
+          8388608
+        ],
+        "median": 8388608,
+        "p95": 8388608,
+        "max": 8388608
+      }
+    },
+    "viz-lang.plot.summary.iris": {
+      "unit": "ms",
+      "raw": [
+        4.8001,
+        4.5431,
+        4.631,
+        4.5786,
+        4.5106,
+        4.4683,
+        4.561
+      ],
+      "median": 4.561,
+      "p95": 4.8001,
+      "max": 4.8001,
+      "peak_rss_bytes": {
+        "raw": [
+          9125888,
+          9076736,
+          9043968,
+          9043968,
+          9060352,
+          9060352,
+          9076736
+        ],
+        "median": 9060352,
+        "p95": 9125888,
+        "max": 9125888
+      }
+    },
+    "viz-lang.wasm.gpu.summary": {
+      "unit": "ms",
+      "raw": [
+        4.7972,
+        4.9139,
+        4.9242,
+        5.1958,
+        4.9802,
+        4.9671,
+        4.899
+      ],
+      "median": 4.9242,
+      "p95": 5.1958,
+      "max": 5.1958,
+      "peak_rss_bytes": {
+        "raw": [
+          10223616,
+          10158080,
+          10190848,
+          10158080,
+          10207232,
+          10158080,
+          10207232
+        ],
+        "median": 10190848,
+        "p95": 10223616,
+        "max": 10223616
+      }
+    },
+    "viz-lang.check.terrain": {
+      "unit": "ms",
+      "raw": [
+        4.7332,
+        4.5069,
+        4.4527,
+        4.6209,
+        4.5698,
+        4.5906,
+        4.5957
+      ],
+      "median": 4.5906,
+      "p95": 4.7332,
+      "max": 4.7332,
+      "peak_rss_bytes": {
+        "raw": [
+          8896512,
+          8896512,
+          8912896,
+          8896512,
+          8912896,
+          8880128,
+          8912896
+        ],
+        "median": 8896512,
+        "p95": 8912896,
+        "max": 8912896
+      }
+    },
+    "viz-lang.wgsl.terrain": {
+      "unit": "ms",
+      "raw": [
+        5.0687,
+        5.0733,
+        4.8649,
+        5.3095,
+        5.2622,
+        5.0784,
+        4.9694
+      ],
+      "median": 5.0733,
+      "p95": 5.3095,
+      "max": 5.3095,
+      "peak_rss_bytes": {
+        "raw": [
+          10387456,
+          10387456,
+          10371072,
+          10371072,
+          10420224,
+          10403840,
+          10436608
+        ],
+        "median": 10387456,
+        "p95": 10436608,
+        "max": 10436608
+      }
+    },
+    "viz-lang.gpu.terrain": {
+      "unit": "ms",
+      "raw": [
+        5.0498,
+        5.1653,
+        5.2328,
+        5.3213,
+        5.196,
+        5.2801,
+        5.3485
+      ],
+      "median": 5.2328,
+      "p95": 5.3485,
+      "max": 5.3485,
+      "peak_rss_bytes": {
+        "raw": [
+          10829824,
+          10878976,
+          10846208,
+          10878976,
+          10829824,
+          10928128,
+          10862592
+        ],
+        "median": 10862592,
+        "p95": 10928128,
+        "max": 10928128
+      }
+    },
+    "viz-lang.plot.terrain": {
+      "unit": "ms",
+      "raw": [
+        14.6379,
+        14.1093,
+        14.004,
+        14.0834,
+        14.0481,
+        13.9753,
+        13.8063
+      ],
+      "median": 14.0481,
+      "p95": 14.6379,
+      "max": 14.6379,
+      "peak_rss_bytes": {
+        "raw": [
+          12369920,
+          12288000,
+          12402688,
+          12320768,
+          12369920,
+          12419072,
+          12304384
+        ],
+        "median": 12369920,
+        "p95": 12419072,
+        "max": 12419072
+      }
+    },
+    "cargo.build.noop": {
+      "unit": "ms",
+      "raw": [
+        60.4243,
+        59.0149,
+        59.6165,
+        60.2317,
+        60.615,
+        60.4548,
+        60.4787
+      ],
+      "median": 60.4243,
+      "p95": 60.615,
+      "max": 60.615,
+      "peak_rss_bytes": {
+        "raw": [
+          66961408,
+          67076096,
+          66945024,
+          66977792,
+          67141632,
+          66863104,
+          67043328
+        ],
+        "median": 66977792,
+        "p95": 67141632,
+        "max": 67141632
+      }
+    },
+    "browser.render.canvas.first_ready_ms": {
+      "unit": "ms",
+      "raw": [
+        10
+      ],
+      "median": 10,
+      "p95": 10,
+      "max": 10
+    },
+    "browser.render.canvas.redraw_ready_ms": {
+      "unit": "ms",
+      "raw": [
+        3,
+        1.800000011920929,
+        2,
+        2.399999976158142,
+        1.5,
+        1.600000023841858,
+        2
+      ],
+      "median": 2,
+      "p95": 3,
+      "max": 3
+    },
+    "browser.render.webgpu.first_ready_ms": {
+      "unit": "ms",
+      "raw": [
+        8
+      ],
+      "median": 8,
+      "p95": 8,
+      "max": 8
+    },
+    "browser.render.webgpu.redraw_ready_ms": {
+      "unit": "ms",
+      "raw": [
+        1.699999988079071,
+        0.9000000357627869,
+        1.199999988079071,
+        0.8999999761581421,
+        1.100000023841858,
+        1.199999988079071,
+        0.800000011920929
+      ],
+      "median": 1.100000023841858,
+      "p95": 1.699999988079071,
+      "max": 1.699999988079071
+    },
+    "browser.scatter.1048576.storage_bytes": {
+      "unit": "bytes",
+      "raw": [
+        25174016
+      ],
+      "median": 25174016,
+      "p95": 25174016,
+      "max": 25174016
+    },
+    "browser.scatter.1048576.metadata_bytes": {
+      "unit": "bytes",
+      "raw": [
+        0
+      ],
+      "median": 0,
+      "p95": 0,
+      "max": 0
+    },
+    "browser.scatter.1048576.compile_webgpu_cold_ms": {
+      "unit": "ms",
+      "raw": [
+        3.899999976158142
+      ],
+      "median": 3.899999976158142,
+      "p95": 3.899999976158142,
+      "max": 3.899999976158142
+    },
+    "browser.scatter.1048576.compile_webgpu_hot_ms": {
+      "unit": "ms",
+      "raw": [
+        0.03437500074505806,
+        0.02812499925494194,
+        0.02812500111758709,
+        0.02812499925494194,
+        0.02812499925494194,
+        0.02812500111758709,
+        0.02500000037252903
+      ],
+      "median": 0.02812499925494194,
+      "p95": 0.03437500074505806,
+      "max": 0.03437500074505806
+    },
+    "browser.scatter.1048576.prepare_ms": {
+      "unit": "ms",
+      "raw": [
+        8.199999988079071,
+        0.40000003576278687,
+        0.2999999523162842,
+        0.3999999761581421,
+        0.3999999761581421,
+        0.3999999761581421,
+        0.30000001192092896
+      ],
+      "median": 0.3999999761581421,
+      "p95": 8.199999988079071,
+      "max": 8.199999988079071
+    },
+    "browser.scatter.1048576.render_first_ready_ms": {
+      "unit": "ms",
+      "raw": [
+        21.600000023841858,
+        7.800000011920929,
+        9.300000011920929,
+        7.5,
+        6.800000011920929,
+        7.300000011920929,
+        6.100000023841858
+      ],
+      "median": 7.5,
+      "p95": 21.600000023841858,
+      "max": 21.600000023841858
+    },
+    "browser.scatter.1048576.redraw_hot_ready_ms": {
+      "unit": "ms",
+      "raw": [
+        15.099999964237213,
+        7,
+        6.600000023841858,
+        6.100000023841858,
+        6,
+        8.199999988079071,
+        5.699999988079071
+      ],
+      "median": 6.600000023841858,
+      "p95": 15.099999964237213,
+      "max": 15.099999964237213
+    },
+    "browser.scatter.1048576.input_bytes": {
+      "unit": "bytes",
+      "raw": [
+        8388608
+      ],
+      "median": 8388608,
+      "p95": 8388608,
+      "max": 8388608
+    },
+    "browser.scatter.1048576.wasm_linear_bytes": {
+      "unit": "bytes",
+      "raw": [
+        10813440
+      ],
+      "median": 10813440,
+      "p95": 10813440,
+      "max": 10813440
+    },
+    "browser.scatter.1048576.initial_upload_bytes": {
+      "unit": "bytes",
+      "raw": [
+        8388608
+      ],
+      "median": 8388608,
+      "p95": 8388608,
+      "max": 8388608
+    },
+    "browser.scatter.1048576.initial_prepare_ms": {
+      "unit": "ms",
+      "raw": [
+        8.199999988079071
+      ],
+      "median": 8.199999988079071,
+      "p95": 8.199999988079071,
+      "max": 8.199999988079071
+    },
+    "browser.scatter.1048576.reused_upload_bytes": {
+      "unit": "bytes",
+      "raw": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "median": 0,
+      "p95": 0,
+      "max": 0
+    },
+    "browser.scatter.1048576.reused_prepare_ms": {
+      "unit": "ms",
+      "raw": [
+        0.40000003576278687,
+        0.2999999523162842,
+        0.3999999761581421,
+        0.3999999761581421,
+        0.3999999761581421,
+        0.30000001192092896
+      ],
+      "median": 0.3999999761581421,
+      "p95": 0.40000003576278687,
+      "max": 0.40000003576278687
+    },
+    "browser.scatter.1048576.readback_bytes": {
+      "unit": "bytes",
+      "raw": [
+        0
+      ],
+      "median": 0,
+      "p95": 0,
+      "max": 0
+    },
+    "browser.wasm.compile_ms": {
+      "unit": "ms",
+      "raw": [
+        1.5,
+        1.199999988079071,
+        1.100000023841858,
+        1,
+        1.199999988079071,
+        1.0999999642372131,
+        1.100000023841858
+      ],
+      "median": 1.100000023841858,
+      "p95": 1.5,
+      "max": 1.5
+    },
+    "browser.wasm.instantiate_ms": {
+      "unit": "ms",
+      "raw": [
+        0.09999996423721313,
+        0,
+        0.10000002384185791,
+        0,
+        0.09999996423721313,
+        0,
+        0
+      ],
+      "median": 0,
+      "p95": 0.10000002384185791,
+      "max": 0.10000002384185791
+    },
+    "browser.viz-lang.kernel_compile_first_ms": {
+      "unit": "ms",
+      "raw": [
+        8.800000011920929
+      ],
+      "median": 8.800000011920929,
+      "p95": 8.800000011920929,
+      "max": 8.800000011920929
+    },
+    "browser.viz-lang.kernel_compile_cached_ms": {
+      "unit": "ms",
+      "raw": [
+        0.00039062497671693563,
+        0.00039062497671693563,
+        0.00039062497671693563,
+        0.00019531254656612873,
+        0.00019531254656612873,
+        0.0001953124301508069,
+        0.00019531254656612873
+      ],
+      "median": 0.00019531254656612873,
+      "p95": 0.00039062497671693563,
+      "max": 0.00039062497671693563
+    },
+    "browser.compute.cpu_wasm_prepare_ms": {
+      "unit": "ms",
+      "raw": [
+        7.099999964237213,
+        3.5,
+        3.200000047683716,
+        2.899999976158142,
+        2.899999976158142,
+        2.700000047683716,
+        2.699999988079071
+      ],
+      "median": 2.899999976158142,
+      "p95": 7.099999964237213,
+      "max": 7.099999964237213
+    },
+    "browser.compute.webgpu_prepare_ms": {
+      "unit": "ms",
+      "raw": [
+        9.800000011920929,
+        1.600000023841858,
+        1.399999976158142,
+        1.5,
+        1.4000000357627869,
+        1.399999976158142,
+        1.399999976158142
+      ],
+      "median": 1.4000000357627869,
+      "p95": 9.800000011920929,
+      "max": 9.800000011920929
+    },
+    "browser.layout.direct_ms": {
+      "unit": "ms",
+      "raw": [
+        5.800000011920929,
+        3.799999952316284,
+        3.800000011920929,
+        3.400000035762787,
+        3.5,
+        3.299999952316284,
+        3.200000047683716
+      ],
+      "median": 3.5,
+      "p95": 5.800000011920929,
+      "max": 5.800000011920929
+    },
+    "browser.memory.wasm_linear_bytes": {
+      "unit": "bytes",
+      "raw": [
+        5111808
+      ],
+      "median": 5111808,
+      "p95": 5111808,
+      "max": 5111808
+    },
+    "browser.gpu.upload_bytes": {
+      "unit": "bytes",
+      "raw": [
+        16384
+      ],
+      "median": 16384,
+      "p95": 16384,
+      "max": 16384
+    },
+    "browser.gpu.readback_bytes": {
+      "unit": "bytes",
+      "raw": [
+        32768
+      ],
+      "median": 32768,
+      "p95": 32768,
+      "max": 32768
+    },
+    "browser.memory.js_heap_used_bytes": {
+      "unit": "bytes",
+      "raw": [
+        7977892
+      ],
+      "median": 7977892,
+      "p95": 7977892,
+      "max": 7977892
+    },
+    "browser.headless.cli.check.terrain": {
+      "unit": "ms",
+      "median": 3.765,
+      "p95": 3.9015,
+      "raw": [
+        3.765041999999994,
+        3.6901249999999948,
+        3.7742079999999874,
+        3.8596670000000017,
+        3.6605419999999924,
+        3.6683749999999975,
+        3.9015420000000063
+      ],
+      "n": 7
+    },
+    "browser.headless.cli.check.braid": {
+      "unit": "ms",
+      "median": 6.0535,
+      "p95": 6.3286,
+      "raw": [
+        6.3285829999999805,
+        5.904457999999977,
+        6.079915999999969,
+        5.993959000000018,
+        6.012583999999947,
+        6.05354200000005,
+        6.06879200000003
+      ],
+      "n": 7
+    },
+    "browser.headless.cli.check.library_with_solver": {
+      "unit": "ms",
+      "median": 15.2626,
+      "p95": 15.7941,
+      "raw": [
+        15.794125000000008,
+        15.518750000000011,
+        15.212833999999987,
+        15.43874999999997,
+        15.083833999999968,
+        15.072999999999979,
+        15.262583000000006
+      ],
+      "n": 7
+    },
+    "browser.headless.cli.sqlite.preview_field": {
+      "unit": "ms",
+      "median": 8.2926,
+      "p95": 8.56,
+      "raw": [
+        8.560000000000002,
+        8.428625000000011,
+        8.285042000000033,
+        8.209166000000039,
+        8.292583000000036,
+        8.209666999999968,
+        8.408832999999959
+      ],
+      "n": 7
+    },
+    "browser.headless.wasm.warm.terrain": {
+      "unit": "ms",
+      "median": 0.0617,
+      "p95": 0.0722,
+      "raw": [
+        0.07037500000001273,
+        0.06829099999993105,
+        0.06766600000003109,
+        0.06900000000007367,
+        0.06654200000002675,
+        0.08829100000002654,
+        0.06633400000009715,
+        0.0645000000000664,
+        0.0650829999999587,
+        0.064583999999968,
+        0.0634579999999687,
+        0.08220800000003692,
+        0.07216699999992215,
+        0.06375000000002728,
+        0.06266599999992195,
+        0.06512500000008004,
+        0.06270800000004328,
+        0.06245799999999235,
+        0.06170899999995072,
+        0.06174999999996089,
+        0.06179199999996854,
+        0.06170899999995072,
+        0.060500000000047294,
+        0.06437499999992724,
+        0.06595800000002328,
+        0.06379099999992377,
+        0.07150000000001455,
+        0.06337499999995089,
+        0.06108300000005329,
+        0.07033400000000256,
+        0.060875000000010004,
+        0.06241699999998218,
+        0.061458000000016,
+        0.06183299999997871,
+        0.060334000000011656,
+        0.060207999999988715,
+        0.06037500000002183,
+        0.059750000000008185,
+        0.05933299999992414,
+        0.05929100000003018,
+        0.06495899999993071,
+        0.07158300000003237,
+        0.06054099999994378,
+        0.060665999999969245,
+        0.06641700000000128,
+        0.061249999999972715,
+        0.06316700000002129,
+        0.20466699999997218,
+        0.06583299999999781,
+        0.060875000000010004,
+        0.06008299999996325,
+        0.05795799999998508,
+        0.054666999999994914,
+        0.05416700000000674,
+        0.05737499999997908,
+        0.060582999999951426,
+        0.0533340000000635,
+        0.05262500000003456,
+        0.05200000000002092,
+        0.05329200000005585,
+        0.05316599999991922,
+        0.052500000000009095,
+        0.0599170000000413,
+        0.05187499999999545,
+        0.05341699999996763,
+        0.051458000000025095,
+        0.0510829999999487,
+        0.051791999999977634,
+        0.05629199999998491,
+        0.04937500000005457
+      ],
+      "n": 70
+    },
+    "browser.headless.wasm.warm.library": {
+      "unit": "ms",
+      "median": 0.2455,
+      "p95": 0.275,
+      "raw": [
+        0.2750420000000986,
+        0.2744589999999789,
+        0.28270800000007057,
+        0.28912500000001273,
+        0.2746670000000222,
+        0.2710419999999658,
+        0.26300000000003365,
+        0.2648750000000746,
+        0.2746669999999085,
+        0.26175000000000637,
+        0.2579170000000204,
+        0.2730830000000424,
+        0.26424999999994725,
+        0.26820900000006986,
+        0.2598750000000791,
+        0.25716700000009496,
+        0.2545830000000251,
+        0.25062500000001364,
+        0.2576249999999618,
+        0.2628750000000082,
+        0.26366699999994125,
+        0.264458999999988,
+        0.2517080000000078,
+        0.25529199999994034,
+        0.24937499999998636,
+        0.2476249999999709,
+        0.24525000000005548,
+        0.26083299999993415,
+        0.25241700000003675,
+        0.25587500000006,
+        0.24774999999999636,
+        0.24254099999996015,
+        0.2443749999999909,
+        0.24045799999998962,
+        0.247208999999998,
+        0.24016599999993105,
+        0.23887500000000728,
+        0.24220800000000509,
+        0.24229200000002038,
+        0.23879199999998946,
+        0.23862499999995634,
+        0.3301250000000664,
+        0.2369579999999587,
+        0.2379999999999427,
+        0.23500000000001364,
+        0.235541000000012,
+        0.23583400000006804,
+        0.23508299999991777,
+        0.23541599999998652,
+        0.23625000000004093,
+        0.23545799999999417,
+        0.2383749999999054,
+        0.2364580000000842,
+        0.2359160000000884,
+        0.2349579999998923,
+        0.23470900000006623,
+        0.24554200000000037,
+        0.2373330000000351,
+        0.2347499999999627,
+        0.25541599999996834,
+        0.23841700000002675,
+        0.23508399999991525,
+        0.2347500000000764,
+        0.239708999999948,
+        0.23520799999994324,
+        0.23525000000006457,
+        0.24654100000009294,
+        0.24675000000002,
+        0.2403749999999718,
+        0.24516700000003766
+      ],
+      "n": 70
+    },
+    "browser.headless.wasm.warm.braid": {
+      "unit": "ms",
+      "median": 0.0605,
+      "p95": 0.0699,
+      "raw": [
+        0.08329200000002857,
+        0.075458000000026,
+        0.06987500000002456,
+        0.06600000000003092,
+        0.06595800000002328,
+        0.06266699999991943,
+        0.0648750000000291,
+        0.060875000000010004,
+        0.06279200000005858,
+        0.06329199999993307,
+        0.06712500000003274,
+        0.06174999999996089,
+        0.06008299999996325,
+        0.06112499999994725,
+        0.06016700000009223,
+        0.06904200000008132,
+        0.05987500000003365,
+        0.06037500000002183,
+        0.06041699999991579,
+        0.05920800000001236,
+        0.06062499999995907,
+        0.059166000000004715,
+        0.060124999999970896,
+        0.059082999999986896,
+        0.06037500000002183,
+        0.05916599999989103,
+        0.06195900000000165,
+        0.06425000000001546,
+        0.05966699999999037,
+        0.05966699999999037,
+        0.05912499999999454,
+        0.06037500000002183,
+        0.05941700000005312,
+        0.06266700000003311,
+        0.060500000000047294,
+        0.059041000000092936,
+        0.06100000000003547,
+        0.06745899999998528,
+        0.06770899999992253,
+        0.05970800000000054,
+        0.060875000000010004,
+        0.060332999999900494,
+        0.06166700000005676,
+        0.06924999999989723,
+        0.05958299999997507,
+        0.060417000000029475,
+        0.059375000000045475,
+        0.060083000000076936,
+        0.06024999999999636,
+        0.0588750000000573,
+        0.060083999999960724,
+        0.059416999999939435,
+        0.06012500000008458,
+        0.059000000000082764,
+        0.06045799999992596,
+        0.06529100000000199,
+        0.061583000000041466,
+        0.06112499999994725,
+        0.06024999999999636,
+        0.06070799999997689,
+        0.06004199999995308,
+        0.2641670000000431,
+        0.06112499999994725,
+        0.062041000000021995,
+        0.06204099999990831,
+        0.06070799999997689,
+        0.06191599999999653,
+        0.06037500000002183,
+        0.06129199999998036,
+        0.060124999999970896
+      ],
+      "n": 70
+    },
+    "browser.headless.wasm.edited.braid": {
+      "unit": "ms",
+      "median": 0.7414,
+      "p95": 0.8841,
+      "raw": [
+        0.7448329999999714,
+        0.7390420000000404,
+        0.8840829999999187,
+        0.8450000000000273,
+        0.7324169999999413,
+        0.7413749999999482,
+        0.7264170000000831
+      ],
+      "n": 7
+    },
+    "browser.headless.wasm.warm.preview_field": {
+      "unit": "ms",
+      "median": 0.3075,
+      "p95": 0.3204,
+      "raw": [
+        0.3139169999999467,
+        0.3129999999999882,
+        0.3093750000000455,
+        0.3222089999999298,
+        0.3176250000000209,
+        0.30891699999995126,
+        0.3077500000000555,
+        0.3071669999999358,
+        0.3694590000000062,
+        0.3154170000000249,
+        0.3055419999999458,
+        0.30366700000001856,
+        0.31533300000000963,
+        0.3077500000000555,
+        0.3159580000000233,
+        0.3072499999999536,
+        0.31704100000001745,
+        0.30608299999994415,
+        0.3071669999999358,
+        0.3075410000000147,
+        0.30662500000005366,
+        0.30733299999997143,
+        0.30895799999996143,
+        0.3060409999999365,
+        0.32029099999999744,
+        0.30833400000005895,
+        0.3161250000000564,
+        0.31037500000002183,
+        0.3166249999999309,
+        0.3381660000000011,
+        0.3127909999999474,
+        0.3078330000000733,
+        0.3078329999999596,
+        0.310292000000004,
+        0.3098339999999098,
+        0.3137500000000273,
+        0.31825000000003456,
+        0.3195420000000695,
+        0.31308400000000347,
+        0.3069590000000062,
+        0.3073340000000826,
+        0.3100419999999531,
+        0.3089999999999691,
+        0.3143750000000409,
+        0.3091660000000047,
+        0.30741599999998925,
+        0.30483300000003055,
+        0.30224999999995816,
+        0.3204170000000204,
+        0.3082090000000335,
+        0.3065000000000282,
+        0.3016659999999547,
+        0.29937500000005457,
+        0.2987080000000333,
+        0.29849999999999,
+        0.297333999999978,
+        0.2978339999999662,
+        0.29837499999996453,
+        0.2992500000000291,
+        0.3052910000000111,
+        0.30074999999999363,
+        0.3069160000000011,
+        0.2998330000000351,
+        0.2986670000000231,
+        0.300707999999986,
+        0.299541999999974,
+        0.2982079999999314,
+        0.2988750000000664,
+        0.3000839999999698,
+        0.2974169999999958
+      ],
+      "n": 70
+    },
+    "native.compile_and_emit": {
+      "max": 1.488958,
+      "median": 0.740833,
+      "p95": 1.488958,
+      "raw": [
+        1.488958,
+        0.9285,
+        0.86925,
+        0.740833,
+        0.711583,
+        0.699875,
+        0.687041
+      ],
+      "unit": "ms"
+    },
+    "native.emit": {
+      "max": 0.376208,
+      "median": 0.055624999999999994,
+      "p95": 0.376208,
+      "raw": [
+        0.376208,
+        0.061833,
+        0.059958,
+        0.054083,
+        0.052666,
+        0.052292,
+        0.055624999999999994
+      ],
+      "unit": "ms"
+    },
+    "native.gpu.dispatch_completion": {
+      "max": 1.332083,
+      "median": 1.318041,
+      "p95": 1.332083,
+      "raw": [
+        1.330208,
+        1.318041,
+        1.286375,
+        1.3,
+        1.332083,
+        1.323583,
+        1.2966250000000001
+      ],
+      "unit": "ms"
+    },
+    "native.gpu.export_bytes": {
+      "max": 1048576.0,
+      "median": 1048576.0,
+      "p95": 1048576.0,
+      "raw": [
+        1048576.0,
+        1048576.0,
+        1048576.0,
+        1048576.0,
+        1048576.0,
+        1048576.0,
+        1048576.0
+      ],
+      "unit": "bytes"
+    },
+    "native.gpu.pixel_readback": {
+      "max": 1.502375,
+      "median": 1.3803750000000001,
+      "p95": 1.502375,
+      "raw": [
+        1.502375,
+        1.39375,
+        1.3855,
+        1.3803750000000001,
+        1.379125,
+        1.377709,
+        1.379458
+      ],
+      "unit": "ms"
+    },
+    "native.gpu.redraw_completion": {
+      "max": 1.355833,
+      "median": 1.345125,
+      "p95": 1.355833,
+      "raw": [
+        1.3091249999999999,
+        1.355833,
+        1.345125,
+        1.350625,
+        1.347334,
+        1.3272080000000002,
+        1.296583
+      ],
+      "unit": "ms"
+    },
+    "native.gpu.render_completion": {
+      "max": 3.9763339999999996,
+      "median": 2.6342079999999997,
+      "p95": 3.9763339999999996,
+      "raw": [
+        3.9763339999999996,
+        2.652167,
+        2.6365,
+        2.6342079999999997,
+        1.317666,
+        1.3203749999999999,
+        1.323083
+      ],
+      "unit": "ms"
+    },
+    "native.parse": {
+      "max": 0.189042,
+      "median": 0.162208,
+      "p95": 0.189042,
+      "raw": [
+        0.189042,
+        0.166,
+        0.16425,
+        0.159917,
+        0.161875,
+        0.162208,
+        0.153291
+      ],
+      "unit": "ms"
+    },
+    "native.typecheck": {
+      "max": 0.0555,
+      "median": 0.047667,
+      "p95": 0.0555,
+      "raw": [
+        0.0555,
+        0.049583,
+        0.048291,
+        0.047667,
+        0.045709,
+        0.045375,
+        0.045416
+      ],
+      "unit": "ms"
+    },
+    "native.benchmark_process_peak_rss_bytes": {
+      "unit": "bytes",
+      "raw": [
+        29605888
+      ],
+      "median": 29605888,
+      "p95": 29605888,
+      "max": 29605888
+    }
+  },
+  "notes": [
+    "Each CLI sample is a fresh process; stdout and stderr are redirected to temporary files, and JSON output parsing is outside the timed interval.",
+    "Peak RSS is child-process ru_maxrss normalized to bytes (macOS reports bytes; Linux reports KiB). It excludes descendants and is unavailable where wait4 is unsupported.",
+    "Cold build uses a fresh temporary Cargo target directory; Cargo registry/source caches and OS filesystem caches may remain warm.",
+    "Wasm modules are emitted/validated, not executed; GPU timings do not include browser GPU execution or JIT.",
+    "Terrain input is a deterministic 49 by 49 grid spanning [-3, 3] on both axes.",
+    "samples=7; cold compile, hot compile, prepare, first ready draw, and hot redraw are separate",
+    "Scatter uses one reused interleaved f32 input buffer; input creation is outside timed regions",
+    "JS heap is V8 heap usedSize; Wasm linear memory is runtime.memoryBytes(); neither reports GPU VRAM",
+    "GPU upload/readback values are runtime execution telemetry; no automatic readback is requested",
+    "Headless warm compiler timings run in one persistent Wasm instance; CLI timings spawn a fresh process.",
+    "Headless compiler fixture contains 27 definitions; proved: clamp_i64.",
+    "Same-process native timings use one Runtime, adapter, device, queue, uploaded typed input, and verified terrain kernel.",
+    "Dispatch timing includes host encode/submit and device completion; render timing includes offscreen surface setup/encode/submit and completion.",
+    "Pixel readback/export is separately measured and excluded from render timing. Pipeline is warmed before GPU samples.",
+    "Generated grid is deterministic 256 by 256 f32 x/y terrain input. Correctness guard checks output length and guarded status.",
+    "Hot benchmark binary elapsed: 243.678 ms; process RSS excludes GPU VRAM."
+  ],
+  "comparison": {
+    "comparable": true,
+    "mismatches": [],
+    "metrics": {
+      "browser.compute.cpu_wasm_prepare_ms": {
+        "median_delta_percent": 0.0,
+        "p95_delta_percent": 2.898550561886082
+      },
+      "browser.compute.webgpu_prepare_ms": {
+        "median_delta_percent": -6.6666642824808715,
+        "p95_delta_percent": 4.25531954018441
+      },
+      "browser.gpu.readback_bytes": {
+        "median_delta_percent": 0.0,
+        "p95_delta_percent": 0.0
+      },
+      "browser.gpu.upload_bytes": {
+        "median_delta_percent": 0.0,
+        "p95_delta_percent": 0.0
+      },
+      "browser.headless.cli.check.braid": {
+        "median_delta_percent": -2.5938500651680685,
+        "p95_delta_percent": -0.5406254911205499
+      },
+      "browser.headless.cli.check.library_with_solver": {
+        "median_delta_percent": -0.9931433538535317,
+        "p95_delta_percent": -0.4318333690567777
+      },
+      "browser.headless.cli.check.terrain": {
+        "median_delta_percent": 0.9518702238906052,
+        "p95_delta_percent": -2.0584912765156282
+      },
+      "browser.headless.cli.sqlite.preview_field": {
+        "median_delta_percent": -0.7147731762508491,
+        "p95_delta_percent": -0.7674294590897524
+      },
+      "browser.headless.wasm.edited.braid": {
+        "median_delta_percent": 2.036884117808957,
+        "p95_delta_percent": 0.5573248407643394
+      },
+      "browser.headless.wasm.warm.braid": {
+        "median_delta_percent": 1.680672268907557,
+        "p95_delta_percent": 1.7467248908296984
+      },
+      "browser.headless.wasm.warm.library": {
+        "median_delta_percent": 1.153687680263693,
+        "p95_delta_percent": 0.21865889212828726
+      },
+      "browser.headless.wasm.warm.preview_field": {
+        "median_delta_percent": 0.8858267716535417,
+        "p95_delta_percent": -0.0935453695041999
+      },
+      "browser.headless.wasm.warm.terrain": {
+        "median_delta_percent": 3.177257525083621,
+        "p95_delta_percent": 1.404494382022481
+      },
+      "browser.layout.direct_ms": {
+        "median_delta_percent": 2.9411771924438,
+        "p95_delta_percent": 1.7543863868596077
+      },
+      "browser.memory.js_heap_used_bytes": {
+        "median_delta_percent": -14.031039762206078,
+        "p95_delta_percent": -14.031039762206078
+      },
+      "browser.memory.wasm_linear_bytes": {
+        "median_delta_percent": 0.0,
+        "p95_delta_percent": 0.0
+      },
+      "browser.render.canvas.first_ready_ms": {
+        "median_delta_percent": -21.875000072759576,
+        "p95_delta_percent": -21.875000072759576
+      },
+      "browser.render.canvas.redraw_ready_ms": {
+        "median_delta_percent": 5.2631592156154205,
+        "p95_delta_percent": -45.45454545454546
+      },
+      "browser.render.webgpu.first_ready_ms": {
+        "median_delta_percent": 1.2658230904259993,
+        "p95_delta_percent": 1.2658230904259993
+      },
+      "browser.render.webgpu.redraw_ready_ms": {
+        "median_delta_percent": 37.50000093132255,
+        "p95_delta_percent": 30.769228653089552
+      },
+      "browser.scatter.1048576.compile_webgpu_cold_ms": {
+        "median_delta_percent": 8.3333319535962,
+        "p95_delta_percent": 8.3333319535962
+      },
+      "browser.scatter.1048576.compile_webgpu_hot_ms": {
+        "median_delta_percent": 0.0,
+        "p95_delta_percent": 10.000002384185791
+      },
+      "browser.scatter.1048576.initial_prepare_ms": {
+        "median_delta_percent": -13.684210651799255,
+        "p95_delta_percent": -13.684210651799255
+      },
+      "browser.scatter.1048576.initial_upload_bytes": {
+        "median_delta_percent": 0.0,
+        "p95_delta_percent": 0.0
+      },
+      "browser.scatter.1048576.input_bytes": {
+        "median_delta_percent": 0.0,
+        "p95_delta_percent": 0.0
+      },
+      "browser.scatter.1048576.prepare_ms": {
+        "median_delta_percent": 33.33334657881206,
+        "p95_delta_percent": -13.684210651799255
+      },
+      "browser.scatter.1048576.redraw_hot_ready_ms": {
+        "median_delta_percent": 20.00000043348833,
+        "p95_delta_percent": -5.031446979409992
+      },
+      "browser.scatter.1048576.render_first_ready_ms": {
+        "median_delta_percent": 15.384615384615374,
+        "p95_delta_percent": 14.285714556030138
+      },
+      "browser.scatter.1048576.reused_prepare_ms": {
+        "median_delta_percent": 33.33334657881206,
+        "p95_delta_percent": -19.999992847442627
+      },
+      "browser.scatter.1048576.storage_bytes": {
+        "median_delta_percent": 0.0,
+        "p95_delta_percent": 0.0
+      },
+      "browser.scatter.1048576.wasm_linear_bytes": {
+        "median_delta_percent": 0.0,
+        "p95_delta_percent": 0.0
+      },
+      "browser.viz-lang.kernel_compile_cached_ms": {
+        "median_delta_percent": -49.99998509883792,
+        "p95_delta_percent": -2.9802315282267955e-05
+      },
+      "browser.viz-lang.kernel_compile_first_ms": {
+        "median_delta_percent": -1.123595768989083,
+        "p95_delta_percent": -1.123595768989083
+      },
+      "browser.wasm.compile_ms": {
+        "median_delta_percent": 0.0,
+        "p95_delta_percent": 0.0
+      },
+      "browser.wasm.instantiate_ms": {
+        "median_delta_percent": -100.0,
+        "p95_delta_percent": 0.0
+      },
+      "cargo.build.noop": {
+        "median_delta_percent": 1.0080021664524264,
+        "p95_delta_percent": -8.40321023212377,
+        "peak_rss_bytes_median_delta_percent": 0.04894762604013003,
+        "peak_rss_bytes_p95_delta_percent": -0.024396194193709864
+      },
+      "native.benchmark_process_peak_rss_bytes": {
+        "median_delta_percent": 0.0,
+        "p95_delta_percent": 0.0
+      },
+      "native.compile_and_emit": {
+        "median_delta_percent": -27.002537258283045,
+        "p95_delta_percent": -39.98760219323489
+      },
+      "native.emit": {
+        "median_delta_percent": -21.238938053097346,
+        "p95_delta_percent": -11.105650176745252
+      },
+      "native.gpu.dispatch_completion": {
+        "median_delta_percent": -1.5009061186361472,
+        "p95_delta_percent": -1.7879090164436118
+      },
+      "native.gpu.export_bytes": {
+        "median_delta_percent": 0.0,
+        "p95_delta_percent": 0.0
+      },
+      "native.gpu.pixel_readback": {
+        "median_delta_percent": -0.36393374702343717,
+        "p95_delta_percent": -0.5214368482039489
+      },
+      "native.gpu.redraw_completion": {
+        "median_delta_percent": -0.2255656944322948,
+        "p95_delta_percent": -0.2697315189407745
+      },
+      "native.gpu.render_completion": {
+        "median_delta_percent": -0.18317253003173883,
+        "p95_delta_percent": -0.23103507628322584
+      },
+      "native.parse": {
+        "median_delta_percent": -30.87737091282542,
+        "p95_delta_percent": -28.663396226415106
+      },
+      "native.typecheck": {
+        "median_delta_percent": -19.774134913154708,
+        "p95_delta_percent": -23.624203558699264
+      },
+      "viz-lang.check.latency": {
+        "median_delta_percent": 9.318214393782554,
+        "p95_delta_percent": -28.104427469454397,
+        "peak_rss_bytes_median_delta_percent": 0.0,
+        "peak_rss_bytes_p95_delta_percent": -0.04587155963302614
+      },
+      "viz-lang.check.summary": {
+        "median_delta_percent": -3.099766138640081,
+        "p95_delta_percent": 0.2124774875043034,
+        "peak_rss_bytes_median_delta_percent": 0.0,
+        "peak_rss_bytes_p95_delta_percent": 0.0
+      },
+      "viz-lang.check.terrain": {
+        "median_delta_percent": -2.027488475328665,
+        "p95_delta_percent": -1.3258839226150787,
+        "peak_rss_bytes_median_delta_percent": -0.18382352941176405,
+        "peak_rss_bytes_p95_delta_percent": -0.18348623853210455
+      },
+      "viz-lang.emit.latency": {
+        "median_delta_percent": 0.04876123249819564,
+        "p95_delta_percent": -0.3355933487367846,
+        "peak_rss_bytes_median_delta_percent": -0.04587155963302614,
+        "peak_rss_bytes_p95_delta_percent": 0.0
+      },
+      "viz-lang.gpu.terrain": {
+        "median_delta_percent": -2.2710294337367376,
+        "p95_delta_percent": -3.038378564565547,
+        "peak_rss_bytes_median_delta_percent": -0.3007518796992459,
+        "peak_rss_bytes_p95_delta_percent": -1.0385756676557834
+      },
+      "viz-lang.plot.summary.iris": {
+        "median_delta_percent": 0.07679648930334348,
+        "p95_delta_percent": 0.10636079249217723,
+        "peak_rss_bytes_median_delta_percent": 0.0,
+        "peak_rss_bytes_p95_delta_percent": 0.17985611510791255
+      },
+      "viz-lang.plot.terrain": {
+        "median_delta_percent": -0.7867509445955045,
+        "p95_delta_percent": 1.812579552488991,
+        "peak_rss_bytes_median_delta_percent": -0.26420079260237594,
+        "peak_rss_bytes_p95_delta_percent": 0.0
+      },
+      "viz-lang.wasm.gpu.summary": {
+        "median_delta_percent": 1.0506874615226591,
+        "p95_delta_percent": -1.393000835041358,
+        "peak_rss_bytes_median_delta_percent": 0.16103059581320522,
+        "peak_rss_bytes_p95_delta_percent": -0.16000000000000458
+      },
+      "viz-lang.wasm.scalar.latency": {
+        "median_delta_percent": 1.446846119267664,
+        "p95_delta_percent": -16.093731635045426,
+        "peak_rss_bytes_median_delta_percent": -0.045892611289577445,
+        "peak_rss_bytes_p95_delta_percent": -0.04587155963302614
+      },
+      "viz-lang.wgsl.terrain": {
+        "median_delta_percent": 1.136295676095922,
+        "p95_delta_percent": 4.796210401657963,
+        "peak_rss_bytes_median_delta_percent": 0.0,
+        "peak_rss_bytes_p95_delta_percent": 0.0
+      }
+    },
+    "missing_in_baseline": [],
+    "missing_in_current": []
+  }
+}

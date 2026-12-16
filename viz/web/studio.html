@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>viz-lang · Plot studio</title>
+<style>/*BASE*/</style>
+<style>
+:root{--edge:clamp(18px,2.2vw,44px)}
+body{height:100dvh;min-height:660px;display:grid;grid-template-rows:74px 1fr}
+header{border-bottom:1px solid var(--grid);padding-inline:var(--edge)}
+header .secondary{border-color:var(--grid)}
+#workbench{display:grid;grid-template-columns:clamp(155px,14.5vw,240px) minmax(0,1fr) clamp(340px,31vw,620px);min-height:0}
+#nav{border-right:1px solid var(--grid);padding-block:17px;overflow:auto}
+#nav h2{font:500 11px/1.4 var(--mono);text-transform:uppercase;letter-spacing:.13em;color:var(--muted);margin:19px 0 9px var(--edge)}
+#nav h2:first-child{margin-top:9px}
+#nav button{display:flex;gap:15px;padding:11px 8px 11px var(--edge);justify-content:flex-start;font-size:14px;letter-spacing:-.01em;width:100%}
+#nav svg{width:24px;height:22px}
+#nav button[aria-pressed=true]{background:var(--light);color:var(--ink);font-weight:650}
+#mobileMenu{display:none}
+#display{display:flex;min-height:0;flex-direction:column;padding:var(--edge) var(--edge) 0;overflow:auto}
+#display h1{font-size:clamp(38px,3.5vw,68px);margin-block:10px 12px;overflow-wrap:anywhere}
+#display .heading{display:flex;justify-content:space-between;gap:12px;align-items:center}
+#about{max-width:620px;font-size:14px;color:var(--muted);overflow-wrap:anywhere}
+#plot{min-height:295px;flex:1;margin-block:16px}
+#legend{display:flex;gap:10px 20px;flex-wrap:wrap;min-height:24px;margin-top:18px;font-size:13px;overflow-wrap:anywhere}
+#legend button{padding-block:5px;max-width:100%;overflow-wrap:anywhere;text-align:left}
+#legend button[aria-pressed=false]{text-decoration:line-through;color:var(--muted)}
+#legend button[aria-pressed=false] i{opacity:.35}
+#legend i{display:inline-block;width:11px;height:11px;flex-shrink:0}
+#legend .ramp i{width:27px;height:12px}
+.ramp{display:inline-flex;gap:0;align-items:center}
+.ramp span:first-child{padding-right:11px}
+.ramp span:last-child{padding-left:11px}
+#instructions,.renderer{font-size:12px;color:var(--muted)}
+#instructions{min-height:20px}
+#hints{min-height:24px}
+@media(max-width:480px){#hints{gap:8px}#selection{font-size:11px}#instructions{font-size:11px;line-height:20px}}
+#palette{display:inline-flex;align-items:center;gap:10px}
+#palette button{width:30px;height:22px;display:flex;gap:0}
+#palette button[aria-pressed=true]{outline:1px solid var(--ink);outline-offset:3px}
+#palette button span{height:100%;flex:1}
+#footer{padding:16px 0 20px;border-top:1px solid var(--grid);margin-top:20px;font:11px/1.5 var(--mono);color:var(--muted)}
+#footer b{color:var(--ink);font-weight:600}
+#panel{display:grid;grid-template-rows:auto auto minmax(200px,1fr) auto auto;min-height:0}
+#panel .bar{padding:0 var(--edge);gap:12px}
+#panel .file{gap:8px}
+#panel button:focus-visible{outline-color:var(--light)}
+#filename{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+#toolbar label{display:inline-flex;align-items:center;gap:5px;font-size:13px;cursor:pointer}
+#toolbar input[type=checkbox]{margin:0;accent-color:var(--light);width:15px;height:15px}
+#toolbar .run{gap:7px}
+#compute{font:11px/1.5 var(--mono)}
+#compute{cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+#compute:focus-visible{outline:2px solid var(--light);outline-offset:3px}
+#inspector{width:min(900px,96vw);max-width:900px;max-height:90dvh;overflow:auto;background:var(--paper);color:var(--ink);border:1px solid var(--grid);padding:clamp(18px,3vw,34px)}
+#inspector::backdrop{background:var(--ink);opacity:.55}
+#inspector h2{font-size:clamp(28px,4vw,42px);margin:0}
+#inspectBody{display:grid;gap:16px;margin-top:20px}
+#inspectBody section{border-top:1px solid var(--grid);padding-top:12px}
+#inspectBody h3{font:12px var(--mono);text-transform:uppercase;letter-spacing:.1em;margin:0 0 9px;color:var(--muted)}
+#inspectBody pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 var(--mono);margin:0}
+#inspector .quiet{color:var(--muted);font-size:13px}
+#footer{gap:7px 15px}
+#runStatus{white-space:pre-line}
+#legend .single{display:inline-flex;align-items:center;gap:9px;overflow-wrap:anywhere}
+#legend .single i{display:inline-block}
+#legend .estimate{display:flex;flex-direction:column;gap:4px;flex:1;min-width:86px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.estimate span{color:var(--muted);font-style:italic}
+.estimate b{font-weight:600}
+#legend:has(.estimate){gap:12px}
+.editor:focus-within{box-shadow:inset 0 0 0 1px var(--light)}
+.editor pre em{font-style:italic;color:var(--light)}
+#help p:last-child{font-size:13px;color:var(--muted)}
+#nav button:focus-visible{outline-offset:-4px}
+#nav button:focus-visible[aria-pressed=true]{outline-color:var(--ink)}
+#nav button svg{flex-shrink:0}
+#display .heading{flex-wrap:wrap}
+#cameraTools button{font-family:var(--mono)}
+#statusText{display:block}
+#undo{margin-top:9px;text-decoration:underline;text-underline-offset:4px}
+#panel #undo{color:inherit}
+#panel button{color:var(--major);font-size:13px}
+#panel button:hover{color:var(--light)}
+#panel .tabs{display:flex;gap:26px}
+#panel .tabs button{height:65px;color:var(--light);border-bottom:3px solid transparent;font-size:15px}
+#panel .tabs button[aria-selected=true]{border-color:var(--light);color:var(--major)}
+#panel .file{padding:18px var(--edge);font:12px var(--mono);color:var(--light)}
+#nav button svg{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#nav button.draft:after{content:"*";margin-left:auto;margin-right:8px;color:var(--accent)}
+#panel #reset{font-weight:400}
+#panel .bar{border-bottom:1px solid var(--light)}
+#panel .run{background:var(--light);color:var(--ink);font-weight:600;padding:14px 22px;font-size:15px}
+#panel .run:hover{color:var(--ink);background:var(--paper)}
+.editor{position:relative;min-height:0;overflow:hidden}
+.editor textarea,.editor pre{margin:0;position:absolute;inset:0;resize:none;background:transparent;white-space:pre;font:normal 13px/1.68 var(--mono);tab-size:4;padding:5px var(--edge) 36px;letter-spacing:0;border:none;width:100%;height:100%;overflow:auto;word-break:normal;overflow-wrap:normal}
+.editor pre{pointer-events:none;overflow:hidden}
+.editor textarea{color:transparent;caret-color:var(--major);outline:none;scrollbar-color:var(--light) var(--primary)}
+.editor textarea::selection{background:var(--ink);color:var(--major)}
+.editor pre span{color:var(--light)}
+.editor pre b{font-weight:normal;color:var(--major)}
+#runStatus{padding:15px var(--edge) 20px;background:var(--ink);font:12px/1.55 var(--mono);overflow-wrap:anywhere;max-height:150px;overflow:auto}
+#runStatus.error{background:var(--accent);color:var(--action-ink)}
+#toolbar{padding:18px var(--edge);align-items:center;gap:8px}
+#toolbar .run{padding:13px 17px}
+kbd{font-size:12px;font-weight:400}
+#help{background:var(--paper);color:var(--ink);border:1px solid var(--grid);padding:34px;max-width:min(620px,90vw);max-height:85dvh}
+#help::backdrop{background:var(--ink);opacity:.45}
+#help h2{font-size:38px}
+#help p{font-size:15px;margin:15px 0}
+#help pre{font-size:13px;background:var(--light);padding:15px}
+#help a{color:var(--primary)}
+#selection{font:12px var(--mono);color:var(--muted)}
+#downloadSource{font-weight:400}
+@media(max-width:1120px){#workbench{grid-template-columns:145px minmax(0,1fr) 340px}#nav button{gap:9px;padding-left:15px}#display .heading{align-items:start;flex-wrap:wrap}#nav h2{margin-left:15px}.editor textarea,.editor pre{font-size:12px}#toolbar{padding:14px 15px}#panel .run{padding-inline:14px}}
+@media(max-width:940px){#workbench{grid-template-columns:minmax(0,1fr) 340px}#nav{display:none}#mobileMenu{display:block;border:1px solid var(--grid);font-size:13px;padding:8px;background:var(--paper);max-width:145px}.wordmark>span{display:none}#chartType{display:none}}
+@media(max-width:740px){body{min-height:100%;height:auto;display:block}header{padding:12px 18px;gap:12px}#workbench{display:block}#display{padding-top:16px}#display h1{font-size:38px}#display .heading{align-items:center}#display .heading h1{margin-block:5px 9px}#plot{flex:none;height:clamp(310px,48dvh,490px);margin-block:12px}#legend{margin-top:12px}#panel{min-height:600px;grid-template-rows:auto auto 410px auto auto}#panel .tabs button{height:56px}#footer{margin-top:15px}#about{font-size:13px}.actions{gap:7px}.brand{font-size:21px}#openHelp{font-size:13px;padding:11px}#toolbar{padding-inline:18px}#runStatus{padding:18px}.editor textarea,.editor pre{font-size:13px}}
+@media(max-width:420px){#toolbar .run{padding:13px}#palette button{width:24px}#mobileMenu{max-width:132px}#openHelp{padding:5px;border:none}#png{padding:10px}header{padding-inline:13px}}
+@media(max-width:350px){#legend .estimate{font-size:12px}#display h1{font-size:34px}#toolbar kbd{display:none}#mobileMenu{max-width:118px}#palette button{width:19px}header{gap:8px}.brand{font-size:19px}}
+@supports (-webkit-touch-callout:none){.editor textarea,.editor pre{font-size:16px}}
+@media(forced-colors:active){.editor pre{display:none}.editor textarea{color:CanvasText;caret-color:CanvasText}}
+#sceneTools{display:flex;gap:9px 16px;flex-wrap:wrap;align-items:center;font:12px var(--mono);padding:12px 0 0}
+#sceneTools[hidden],#legend[hidden],#nav[hidden]{display:none}
+#sceneTools select{background:var(--paper);color:var(--ink);font:600 12px var(--mono);padding:6px;border:1px solid var(--grid)}
+#sceneTools button{font-family:inherit;font-weight:600;text-decoration:underline;text-underline-offset:4px}
+#sceneTime{font-variant-numeric:tabular-nums;color:var(--muted);margin-left:auto}
+#plot[data-linked=true]{min-height:370px;background:var(--ink)}
+#nav [data-sample="braid"]{font-weight:650;color:var(--primary)}
+#nav h2{margin-block:14px 6px}
+#nav button{padding-block:9px}
+body.expanded #workbench{grid-template-columns:1fr}
+body.expanded #panel,body.expanded #nav{display:none}
+body.expanded #display{display:grid;grid-template-columns:minmax(260px,1fr) auto;grid-template-rows:auto auto 1fr auto auto;padding-top:12px;column-gap:20px}
+body.expanded #display>.spread:first-child{display:none}
+body.expanded #display h1{font-size:34px;margin:0}
+body.expanded #display .heading{grid-column:1;grid-row:1}
+body.expanded #display #sceneTools{grid-column:2;grid-row:1;padding-top:0}
+body.expanded #display #about{display:none}
+body.expanded #legend{grid-column:1/-1;grid-row:2;margin:6px 0 0}
+body.expanded #plot{grid-column:1/-1;grid-row:3;min-height:320px;margin-block:12px}
+body.expanded #hints{grid-column:1/-1;grid-row:4}
+body.expanded #footer{grid-column:1/-1;grid-row:5;margin-top:8px;padding:10px 0}
+#footer{flex-wrap:wrap}
+#hints{gap:8px;align-items:baseline}
+#selection{flex-shrink:0}
+@media(max-width:940px){body.expanded #display{display:flex}body.expanded #sceneTools{padding-top:13px}body.expanded #plot{min-height:480px}}
+@media(max-width:740px){#expand{display:none}#sceneTools{gap:13px}#sceneTime{margin:0}#plot[data-linked=true]{height:clamp(420px,62dvh,640px)}#hints{flex-wrap:wrap}header .actions a{font-size:12px;padding:6px!important}#footer{margin-top:12px}#counts{font-size:10px}}
+@media(max-width:480px){header .actions a{display:none!important}#sceneTools button,#sceneTools select{font-size:11px}}
+/*EDITOR_CSS*/
+#panel .tabs{gap:18px}
+#panel:has(#editTab[aria-selected=true]){grid-template-rows:auto minmax(340px,1fr) auto}
+#panel:has(#editTab[aria-selected=true]) .file,#panel:has(#editTab[aria-selected=true]) #toolbar{display:none}
+#fieldEditor input,#fieldEditor select{color:var(--major)}
+@media(max-width:740px){#panel:has(#editTab[aria-selected=true]){grid-template-rows:auto minmax(520px,1fr) auto}}
+@media(max-width:420px){#panel .tabs{gap:14px}}
+</style>
+</head>
+<body>
+<header class="spread">
+<div class="wordmark"><div class="brand"><!--MARK-->viz-lang</div><span>Plot studio</span></div>
+<div class="actions"><button id="expand" class="secondary" aria-pressed="false">Expand plot</button><button class="secondary" id="openHelp">Guide</button><button class="action" id="png">Save PNG ↓</button></div>
+</header>
+<main id="workbench">
+<nav id="nav" aria-label="Chart types"></nav>
+<section id="display">
+<div class="spread"><span id="chartType" class="eyebrow"></span>
+<select id="mobileMenu" aria-label="Chart type"></select>
+<div id="palette" aria-label="Plot palette"></div></div>
+<div class="heading"><h1 id="chartTitle">Plot studio</h1>
+<div class="plot-tools" id="cameraTools" aria-label="Camera controls">
+<button id="zoomOut" aria-label="Zoom out">−</button>
+<button id="zoomIn" aria-label="Zoom in">+</button>
+<button id="home" aria-label="Reset view">↺</button>
+</div></div>
+<p id="about"></p>
+<div id="legend" aria-label="Legend"></div>
+<div id="sceneTools" hidden>
+<label>Rows <select id="density" aria-label="Input rows"><option value="65536">65,536</option><option value="262144">262,144</option><option value="1048576">1,048,576</option></select></label>
+<button id="spin" aria-pressed="false">Rotate</button>
+<button id="clearBrush">Clear</button>
+<button id="measureBrush" title="Read twelve bytes of GPU selection counters">Count selected</button>
+<span id="sceneTime"></span>
+</div>
+<div id="plot" class="plot"></div>
+<div class="spread" id="hints"><span id="instructions"></span><span id="selection" aria-live="polite"></span></div>
+<div id="footer" class="spread"><button id="compute" aria-label="Open performance inspector"></button><span id="backend">Starting WebAssembly…</span><span id="counts"></span></div>
+</section>
+<section id="panel" class="ink">
+<div class="bar spread"><div class="tabs" role="tablist" aria-label="Editor"><button id="sourceTab" role="tab" data-tab="source" aria-controls="buffer" aria-selected="true">Source</button><button id="dataTab" role="tab" data-tab="data" aria-controls="buffer" aria-selected="false" tabindex="-1">Data</button><button id="editTab" role="tab" data-tab="edit" aria-controls="buffer" aria-selected="false" tabindex="-1">Edit</button></div>
+<button id="reset" title="Restore this example">Restore</button></div>
+<div class="file spread"><span id="filename"></span><button id="downloadSource">Save file ↓</button></div>
+<div class="editor" id="buffer" role="tabpanel" aria-labelledby="sourceTab">
+<div id="fieldEditor" hidden></div>
+<pre id="mirror" aria-hidden="true"></pre>
+<textarea id="editor" aria-label="viz-lang source" autocorrect="off" autocomplete="off" autocapitalize="off" wrap="off" spellcheck="false"></textarea>
+</div>
+<div id="toolbar" class="spread">
+<input type="file" id="file" accept=".json,.viz,.csv,.arrow,.arrows,.ipc" multiple hidden>
+<button id="openFile">Open file ↑</button>
+<label title="Run after a pause in editing"><input type="checkbox" id="live" checked> Live</label>
+<button class="run" id="run">Run plot <kbd>⌘ ↵</kbd></button>
+</div>
+<div id="runStatus" role="status" aria-live="polite"><span id="statusText">Loading examples…</span><button id="undo" hidden>Undo restore</button></div>
+</section>
+</main>
+<dialog id="help">
+<div class="spread"><h2>Working with plots</h2><button class="secondary" id="closeHelp">Close</button></div>
+<p>Choose a chart and edit its source or data. <b>Live</b> runs the current draft after a short pause. Choose <b>Run plot</b> or press <kbd>Ctrl / ⌘ + Enter</kbd> to run immediately. The last successful plot stays visible if an edit fails.</p>
+<p>The compiler runs locally in WebAssembly. Each example keeps its draft while this page is open. Save each tab separately before closing or reloading. <b>Restore</b> resets both tabs for the current example.</p>
+<pre>pub chart test(x: f64, y: f64) {
+    title "Measurements";
+    axes "Time", "Value";
+    missing gap;
+    rows |> line(x, y) as "Reading";
+}</pre>
+<p>In <b>Data</b>, try <code>[[0,1],[1,2],[2,null],[3,4]]</code>. A row can also be an object with matching column names. Open a CSV with headers, a JSON array of rows, or a JSON object containing <code>rows</code> and optional <code>categories</code>. Use one chart per source file. Select a <code>.viz</code> and a data file together to open a pair.</p>
+<p>Each chart declares a missing value policy. Use <code>missing gap;</code> to break a path, <code>missing drop;</code> to omit incomplete rows, or <code>missing reject;</code> to flag them. The editor leaves your input unchanged.</p>
+<p>Under the plot, <b>Compute</b> shows where viz-lang evaluated your chart. <b>Draw</b> shows which renderer painted the result. A browser can run the calculations in WebAssembly and still draw using WebGPU.</p>
+<p>CSV files become named rows in the Data tab. Unquoted numeric fields and booleans keep their types. Empty fields become null, and quoted fields stay text. For exact integers in the browser, stay within ±(2⁵³ − 1).</p>
+<p>Try <code>missing reject;</code> on the Line example to see the first incomplete row. Return to <code>missing gap;</code> to plot the two paths. In the editor, Tab indents, Shift + Tab leaves the field and Escape focuses its tab.</p>
+<p>Use the arrow keys on a 2D chart to inspect observations. Drag a 3D view to orbit. Use the keyboard arrows to rotate, + or − to zoom and Home to reset. Use Shift and the arrows to inspect points. Toggle the names in a multi-series legend to change the visible groups.</p>
+<p>Flower data comes from R. A. Fisher (1936), <a href="https://doi.org/10.24432/C56C76" target="_blank" rel="noreferrer">Iris, UCI Machine Learning Repository</a>, under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>. We converted names and rows to JSON and calculated means and intervals. The remaining examples use mathematical functions.</p>
+</dialog>
+<dialog id="inspector" aria-labelledby="inspectTitle"><div class="spread"><div><h2 id="inspectTitle">Performance inspector</h2><p class="quiet">Observed execution details for the current accepted plot.</p></div><button class="secondary" id="closeInspector">Close</button></div><div id="inspectBody"></div><div class="spread" style="margin-top:20px"><span class="quiet">Report contains the visible execution facts.</span><button id="saveReport">Save report ↓</button></div></dialog>
+<script type="module">/*BUNDLE*/</script>
+</body>
+</html>

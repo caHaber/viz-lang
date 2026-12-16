@@ -1,0 +1,129 @@
+// Public charts are checked definitions. Their leaves are intrinsic marks.
+pub chart scatter(x: f64, y: f64) {
+    compute gpu;
+    missing reject;
+    title "Scatter";
+    axes "X", "Y";
+    performance {
+        resident gpu;
+        max_readback 0.bytes;
+        max_allocations 3;
+        complexity linear;
+    }
+    points(x, y) as "Observations";
+}
+
+pub chart profile(x: f64, y: f64) {
+    compute gpu;
+    missing gap;
+    title "Profile";
+    axes "X", "Y";
+    line(x, y) as "Signal";
+}
+
+pub chart area(x: f64, y: f64) {
+    missing gap;
+    axes "X", "Y";
+    area(x, y);
+}
+
+pub chart bars(category: f64, value: f64) {
+    missing reject;
+    axes "Category", "Value";
+    bar(category, value);
+}
+
+pub chart histogram(value: f64) {
+    missing drop;
+    bins 24;
+    axes "Value", "Count";
+    histogram(value);
+}
+
+pub chart heatmap(x: f64, y: f64, value: f64) {
+    missing reject;
+    axes "X", "Y", "Value";
+    heatmap(x, y, value);
+}
+
+pub chart proportions(category: f64, value: f64) {
+    missing reject;
+    donut(category, value);
+}
+
+pub chart interval(group: String, value: f64) {
+    missing drop;
+    compute gpu;
+    title "Mean and variation";
+    axes "Group", "Value";
+    data rows |> group_by(group) |> summarize(center = mean(value), spread = sd(value)) |> arrange(center);
+    interval(group_index, center, spread) as "Mean ± SD";
+}
+
+pub chart surface(x: f64, y: f64, z: f64) {
+    compute gpu;
+    missing reject;
+    title "Relief";
+    axes "East", "North", "Height";
+    performance {
+        resident gpu;
+        max_readback 32.bytes;
+        max_allocations 3;
+        complexity linear;
+    }
+    surface(x, y, z) as "Elevation";
+}
+
+pub chart path(x: f64, y: f64, z: f64) {
+    missing gap;
+    compute gpu;
+    axes "X", "Y", "Z";
+    line3d(x, y, z);
+}
+
+pub chart cloud(x: f64, y: f64, z: f64) {
+    compute gpu;
+    missing reject;
+    axes "X", "Y", "Z";
+    scatter3d(x, y, z);
+}
+
+pub chart columns(x: f64, y: f64, height: f64) {
+    missing reject;
+    axes "X", "Y", "Height";
+    bar3d(x, y, height);
+}
+
+use std::geometry::polar_x;
+use std::geometry::polar_y;
+use std::geometry::braid_radius;
+use std::geometry::braid_height;
+
+pub chart polar(turn: f64, distance: f64) {
+    compute gpu;
+    missing reject;
+    axes "X", "Y";
+    scatter(polar_x(turn, distance), polar_y(turn, distance));
+}
+
+// A (2,3) torus knot with independent, twisting fibres. No precomputed
+// Cartesian points reach the host. Each row contains three input parameters.
+pub chart braid(t: f64, strand: f64, offset: f64) {
+    compute gpu;
+    missing reject;
+    title "Braided field";
+    axes "X", "Y", "Z";
+    link {
+        projection x, y;
+        histogram z, 72;
+    }
+    performance {
+        resident gpu;
+        max_readback 0.bytes;
+        max_allocations 4;
+        complexity linear;
+    }
+    rows
+        |> mutate(r = braid_radius(t, strand, offset))
+        |> scatter3d(polar_x(2.0*t, r), polar_y(2.0*t, r), braid_height(t, strand, offset)) as "Filaments";
+}

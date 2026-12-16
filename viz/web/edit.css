@@ -1,0 +1,33 @@
+#fieldEditor{position:absolute;inset:0;min-width:0;min-height:0;background:var(--ink);color:var(--major);font:13px/1.4 var(--mono);overflow:hidden;z-index:2}
+.field-shell{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;min-height:0}
+.field-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px var(--edge);border-bottom:1px solid color-mix(in srgb,var(--light),transparent 45%)}
+.field-title{display:grid;gap:2px}.field-title strong{font:600 15px/1.2 "Helvetica Neue",Helvetica,Arial,sans-serif}.field-title span{font:11px var(--mono);color:var(--light)}
+.field-top button,.field-actions button{font:600 12px var(--mono);padding:8px 10px;border:1px solid var(--light);border-radius:2px;color:var(--major);background:transparent;white-space:nowrap}
+.field-top button:hover,.field-actions button:hover:not(:disabled){background:var(--light);color:var(--ink)}
+.field-groups{overflow:auto;overscroll-behavior:contain;padding:4px var(--edge) 16px;scrollbar-color:var(--light) var(--ink)}
+.field-group{border-bottom:1px solid color-mix(in srgb,var(--light),transparent 55%)}
+.field-group-head{width:100%;display:flex;justify-content:space-between;align-items:center;padding:13px 0 9px;color:var(--major);font:600 13px "Helvetica Neue",Helvetica,Arial,sans-serif;text-align:left}
+.field-group-head span{color:var(--light);transition:transform .15s}.field-group-head[aria-expanded="true"] span{transform:rotate(180deg)}
+.field-row{display:grid;grid-template-columns:minmax(110px,1fr) minmax(130px,1fr);gap:12px;align-items:center;padding:5px 0 9px;color:var(--major);font:12px/1.3 "Helvetica Neue",Helvetica,Arial,sans-serif}
+.field-row input,.field-row select{min-width:0;width:100%;padding:8px 9px;border:1px solid color-mix(in srgb,var(--light),transparent 35%);border-radius:2px;background:var(--paper);color:var(--ink);font:12px var(--mono)}
+.field-row input:focus,.field-row select:focus,.field-group-head:focus-visible,.field-actions button:focus-visible,.field-top button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.field-row .field-expression{font-size:11px}
+.field-actions{display:flex;flex-wrap:wrap;gap:7px;padding:11px var(--edge);border-top:1px solid color-mix(in srgb,var(--light),transparent 45%)}
+.field-actions button:first-child{background:var(--light);color:var(--ink)}
+.field-actions button:disabled,.field-top button:disabled{opacity:.38;cursor:not-allowed}
+.field-actions button:nth-child(2):not(:disabled){border-color:var(--accent);color:var(--accent)}
+.field-message{min-height:31px;padding:3px var(--edge) 9px;color:var(--light);font:11px/1.45 var(--mono);overflow-wrap:anywhere}
+.field-message.error{color:var(--accent)}
+#fieldEditor.is-staged .field-message:not(.error){color:var(--accent)}
+@media(max-width:420px){.field-row{grid-template-columns:1fr;gap:5px}.field-top{align-items:flex-start}.field-actions{gap:5px}.field-actions button{padding:8px 7px;font-size:11px}}
+@media(forced-colors:active){.field-row input,.field-row select,.field-actions button,.field-top button{border:1px solid ButtonText}}
+.field-shell{grid-template-rows:auto minmax(0,1fr) auto auto auto}
+.field-revision{display:flex;align-items:center;gap:5px;color:var(--light);font:10px var(--mono);white-space:nowrap}
+.field-revision input{width:48px;padding:5px 3px;background:var(--paper);color:var(--ink);border:1px solid var(--light);font:12px var(--mono)}
+.field-preview-info{padding:8px var(--edge);border-top:1px solid color-mix(in srgb,var(--light),transparent 55%);font:10px/1.4 var(--mono);max-height:104px;overflow:auto}
+.field-change,.field-timings{display:flex;justify-content:space-between;gap:12px;padding:2px 0}
+.field-change span{color:var(--light);text-align:right;overflow-wrap:anywhere}
+.field-timings{color:var(--accent);flex-wrap:wrap;margin-top:5px}
+@media(max-width:420px){.field-top{gap:7px}.field-revision{font-size:9px}.field-revision input{width:43px}.field-top button{font-size:10px;padding:7px 6px}}
+#fieldEditor .field-row input,#fieldEditor .field-row select{color:var(--ink)}
+@media(max-width:420px){.field-title span{display:none}.field-title strong{white-space:nowrap}.field-revision{font-size:0}.field-revision input{font-size:12px}}

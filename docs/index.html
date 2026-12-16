@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>viz-lang · Examples and compiler</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#161e4a;background:#f7f6f1;font:16px "Helvetica Neue",Arial,sans-serif}
+:root{--blue:#202d85;--ink:#161e4a;--orange:#de4500;--sea:#a6e6db;--line:#c6ccc9;--mono:ui-monospace,"SFMono-Regular",monospace}
+a{color:inherit;text-decoration:none}a:hover,button:hover{color:var(--orange)}
+a:focus-visible,button:focus-visible,textarea:focus-visible{outline:3px solid var(--orange);outline-offset:4px}
+main,header,footer{max-width:1500px;margin:auto;padding:0 clamp(18px,5vw,88px)}
+header,nav,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:24px}
+header{height:80px;border-bottom:1px solid var(--line)}nav{font-size:14px;gap:clamp(12px,3vw,42px)}
+.brand{letter-spacing:-.055em;font-size:27px;font-weight:600;display:flex;align-items:center;gap:10px}
+.brand svg{width:32px;height:32px}p{line-height:1.55;margin:12px 0}h1,h2,h3{font-family:Georgia,serif;font-weight:400;letter-spacing:-.05em;line-height:1.02;margin:0}
+h1{font-size:clamp(54px,6vw,110px)}h2{font-size:clamp(40px,4.4vw,72px)}h3{font-size:clamp(33px,3vw,46px)}
+small,.tag{font:500 11px/1.4 var(--mono);letter-spacing:.085em;text-transform:uppercase}
+.lede{display:grid;grid-template-columns:2fr 1fr;align-items:end;padding:48px 0 30px;gap:32px}
+.lede p,.desc{color:#4d5870;max-width:465px;margin:0 0 3px}
+.hero{display:grid;grid-template-columns:minmax(0,2.4fr) 1fr;background:var(--ink);color:#fff;align-items:center}
+.hero:hover{color:var(--sea)}img{width:100%;display:block}
+.pitch{padding:clamp(20px,3vw,52px);border-left:1px solid #4d5870}
+.pitch h2{margin:23px 0}.pitch p{font:16px/1.6 Georgia,serif;max-width:340px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:14px;font:600 14px Arial,sans-serif;padding:14px 21px;border:none;background:var(--sea);color:var(--ink);cursor:pointer;border-radius:0}
+.pitch .btn{margin-top:14px}.btn:hover{background:#fff;color:var(--ink)}
+.section{margin:64px 0 26px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:40px 30px}
+.tile{display:grid;grid-template-columns:36% 1fr;align-items:center;gap:20px;padding-top:16px;border-top:1px solid var(--line)}
+.tile img{height:172px;object-fit:cover;object-position:50% 50%;background:#e6e7e3}
+.tile h3{margin:12px 0 8px}.tile p{font-size:14px;color:#4d5870;margin:0}
+.compile{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:#4d5870}
+.compile>div{min-width:0;background:var(--blue);color:#fff;padding:24px;display:flex;gap:16px;flex-direction:column}
+.compile>div+div{background:var(--ink)}
+textarea,pre{font:13px/1.56 var(--mono);tab-size:4;color:inherit;background:none;border:none;display:block;width:100%;height:325px;overflow:auto;resize:vertical;padding:8px 0;margin:0;white-space:pre}
+#status{font:12px/1.6 var(--mono);color:var(--sea)}button:disabled{opacity:.4;cursor:default}#stats{font:12px/1.55 var(--mono)}
+footer{margin-top:58px;padding-block:25px 45px;border-top:1px solid var(--line);font-size:14px;flex-wrap:wrap}footer a{text-decoration:underline;text-underline-offset:4px}
+@media(max-width:990px){.grid{grid-template-columns:1fr}.hero{grid-template-columns:minmax(0,1.6fr) 1fr}.pitch{padding:21px}.pitch h2{margin:10px 0;font-size:36px}.tile img{height:188px}}
+@media(max-width:740px){.lede,.hero,.compile{grid-template-columns:1fr}.lede{gap:14px;padding:30px 0 23px}.pitch{border:none}.tile{grid-template-columns:32% 1fr;gap:13px}.tile img{height:135px}.tile h3{font-size:28px}.grid{gap:20px}.section{margin-top:40px}.section.row{align-items:start;gap:12px;flex-direction:column}.brand{font-size:23px;gap:5px}.brand svg{width:24px}header{height:64px;gap:10px}nav{font-size:13px}nav a:nth-child(2){display:none}.tile p{font-size:13px}.compile>div{padding:16px}.row{flex-wrap:wrap}}
+</style>
+</head>
+<body>
+<header><a class="brand" href="./viz-lang-Studio.html"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#202d85" d="M1 13 20 2l19 11-19 11z"/><path fill="#de4500" d="M1 18v7l19 11v-7z"/><path fill="#d99e73" d="M39 18v7L20 36v-7z"/></svg>viz-lang</a>
+<nav><a href="#compiler">Compiler</a><a href="https://github.com/caHaber/viz-lang/blob/main/docs/design.md">Principles</a><a href="./viz-lang-Studio.html">Plot studio ↗</a></nav></header>
+<main>
+<section class="lede"><h1>Field studies</h1><p>Explore live plots and the viz-lang definitions behind them. All computation runs locally in your browser.</p></section>
+<a class="hero" href="./viz-lang-Studio.html#braid">
+<img src="./preview/linked.png" alt="One million particles tracing a braided torus knot with a linked projection and histogram">
+<div class="pitch"><small>01 &nbsp; / &nbsp; Linked views</small><h2>Braided field</h2><p>Orbit 1,048,576 points. Drag in either companion plot and watch the same filaments light up in three dimensions.</p><p>Requires WebGPU.</p><span class="btn">Open in Studio ↗</span></div></a>
+<div class="section row"><h2>Explore the collection</h2><small>02 — 09</small></div>
+<div class="grid">
+<a class="tile" href="./viz-lang-Studio.html#surface"><img src="./preview/ridge.png" alt="Perspective terrain mesh"><div><small>02 &nbsp; / &nbsp; Surface</small><h3>Ridge study</h3><p>Choose a grid of up to 1,024 × 1,024 samples. The GPU builds the mesh and computes its bounds.</p></div></a>
+<a class="tile" href="./viz-lang-Studio.html#scatter"><img src="./preview/attractor.png" alt="A nonlinear point distribution"><div><small>03 &nbsp; / &nbsp; Scatter</small><h3>Attractor</h3><p>Zoom around a million points and pick an individual observation from the density field.</p></div></a>
+<a class="tile" href="./viz-lang-Atlas.html"><img src="./preview/atlas.png" alt="Orthographic Earth"><div><small>04 &nbsp; / &nbsp; Coordinates</small><h3>Earth and Moon</h3><p>Zoom to craters and landing sites. Compare Earth and Moon imagery with a flat map.</p></div></a>
+<a class="tile" href="./viz-lang-Instruments.html"><img src="./preview/flight.png" alt="A synthetic flight dashboard"><div><small>05 &nbsp; / &nbsp; Mesh and instruments</small><h3>Coastal transect</h3><p>Scrub a simulated altitude trace and move linked instruments around an original glTF model.</p></div></a>
+<a class="tile" href="./viz-lang-Studio.html#summary"><img src="./preview/interval.png" alt="Mean and spread of iris petal lengths"><div><small>06 &nbsp; / &nbsp; Statistics</small><h3>Flower measurements</h3><p>Group 150 measurements by species. Compare the mean and sample standard deviation.</p></div></a>
+<a class="tile" href="./viz-lang-Proved-GPU.html"><img src="./preview/latency.png" alt="A capped latency series"><div><small>07 &nbsp; / &nbsp; Contracts</small><h3>Guarded latency</h3><p>Inspect a checked integer transform on Arrow data and compare its WebGPU and Wasm outputs.</p></div></a>
+<a class="tile" href="./viz-lang-Atlas.html#orbit"><img src="./preview/orbit.png" alt="Moon moving on an ellipse around Earth"><div><small>08 &nbsp; / &nbsp; Orbital mechanics</small><h3>Lunar orbit</h3><p>Track the Moon through a modeled month. Scrub the distance chart or switch to true scale.</p></div></a>
+<a class="tile" href="./viz-lang-Atlas.html#launch"><img src="./preview/launch.png" alt="Illustrated spacecraft over Earth's curved horizon"><div><small>09 &nbsp; / &nbsp; Linked timeline</small><h3>To low orbit</h3><p>Follow a fictional research flight. A checked altitude curve moves the vehicle toward a circular orbit.</p></div></a>
+</div>
+<section id="compiler">
+<div class="section row"><h2>Try the compiler</h2><p class="desc">Edit a kernel or a chart and compile it locally. The result includes a scalar Wasm function and a WebGPU shader.</p></div>
+<div class="compile">
+<div><div class="row"><small>normalize.viz</small><button class="btn" id="compile" disabled>Compile ↗</button></div><textarea aria-label="viz-lang source" id="source" spellcheck="false"></textarea><div id="status" role="status">Loading the Wasm compiler…</div></div>
+<div><div class="row"><small>Generated WGSL</small><button class="btn" id="save" disabled>Save Wasm ↓</button></div><pre id="shader"></pre><div id="stats"></div></div>
+</div>
+</section>
+</main>
+<footer><a href="./viz-lang-Studio.html">Open Studio</a><a href="https://github.com/caHaber/viz-lang/blob/main/docs/design.md">Read the language principles</a><a href="./viz-lang-Plan.html">Review the design choices</a><a href="./data/normalized.arrows" download>Download Arrow sample ↓</a></footer>
+<script type="module">
+import {createCompiler} from "./engine.js"
+const $=id=>document.getElementById(id)
+let compiler,scalar
+function compile(){
+  const source=$("source").value
+  try{
+    const start=performance.now()
+    const report=compiler.check(source)
+    const cpu=compiler.compile(source,"normalize","wasm")
+    const gpu=compiler.compile(source,"terrain","webgpu")
+    const ms=performance.now()-start
+    const value=new WebAssembly.Instance(cpu.module).exports.normalize(37.5,100)
+    $("shader").textContent=gpu.wgsl
+    $("status").textContent="normalize(37.5, 100) = "+value+" · "+(report.cache_hit?"cached check":"new check")
+    $("stats").textContent=cpu.bytes.length+" B scalar Wasm · "+gpu.bytes.length+" B GPU module · "+ms.toFixed(2)+" ms local compile"
+    scalar=cpu.bytes
+    $("save").disabled=false
+  }catch(e){$("status").textContent=[e.code,e.message,e.hint].filter(Boolean).join(" · ");$("save").disabled=true;$("stats").textContent="Last successful shader shown"}
+}
+try{
+  const [c,source]=await Promise.all([createCompiler(),fetch("./data/normalize.viz").then(r=>r.text())])
+  compiler=c;$("source").value=source;$("compile").disabled=false;$("compile").onclick=compile
+  $("save").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([scalar],{type:"application/wasm"}));a.download="normalize.wasm";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500)}
+  compile()
+}catch(e){$("status").textContent=e.message}
+</script>
+</body></html>

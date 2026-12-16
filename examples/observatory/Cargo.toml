@@ -1,0 +1,12 @@
+[package]
+name = "observatory"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[build-dependencies]
+viz-lang-compiler.workspace = true
+
+[dependencies]
+viz-runtime = { path = "../../viz" }
+serde_json.workspace = true

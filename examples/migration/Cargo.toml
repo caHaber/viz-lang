@@ -1,0 +1,16 @@
+[package]
+name = "migration"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[features]
+default = ["viz-invoice"]
+viz-discount = ["dep:viz-lang-compiler"]
+viz-invoice = ["viz-discount"]
+
+[build-dependencies]
+viz-lang-compiler = { workspace = true, optional = true }
+
+[dependencies]
+serde_json.workspace = true

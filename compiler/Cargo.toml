@@ -1,0 +1,18 @@
+[package]
+name = "viz-lang-compiler"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+sha2.workspace = true
+syn = { version = "2", features = ["full", "parsing"] }
+proc-macro2 = { version = "1", features = ["span-locations"] }
+quote = "1"
+prettyplease = "0.2"
+wasm-encoder = "0.264"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+wasmparser = { version = "0.264", default-features = false, features = ["std", "validate", "features"] }
+naga = { version = "29.0.4", features = ["wgsl-in"] }

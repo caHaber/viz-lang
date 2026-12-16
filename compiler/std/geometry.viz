@@ -1,0 +1,24 @@
+// A smooth, periodic sine approximation in turns. The same polynomial
+// runs in a browser's scalar Wasm, portable WGSL and the Rust reference.
+kernel wave_turn(t: f64) -> f64 {
+    let u = t - floor(t + 0.5);
+    let y = 8.0 * u * (1.0 - 2.0 * fabs(u));
+    y + 0.225 * (y * fabs(y) - y)
+}
+
+// Cross section of a twisted tube. Phase and strand are fractions of a turn.
+kernel braid_radius(t: f64, strand: f64, offset: f64) -> f64 {
+    1.45 + 0.58 * wave_turn(3.0*t) + offset * wave_turn(strand + 7.0*t)
+}
+
+kernel braid_height(t: f64, strand: f64, offset: f64) -> f64 {
+    0.78 * wave_turn(3.0*t + 0.25) + offset * wave_turn(strand + 7.0*t + 0.25)
+}
+
+kernel polar_x(t: f64, radius: f64) -> f64 {
+    radius * wave_turn(t + 0.25)
+}
+
+kernel polar_y(t: f64, radius: f64) -> f64 {
+    radius * wave_turn(t)
+}

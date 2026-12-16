@@ -1,0 +1,15 @@
+{
+  "base": 1,
+  "mode":"requirements",
+  "reason":"Keep the surface resident through layout and rendering on a compatible GPU",
+  "visual_rules":{
+    "terrain_stays_on_device":{
+      "chart":"terrain",
+      "rows":[[0,0,10],[1,0,40],[0,1,20],[1,1,90]],
+      "kind":"surface",
+      "missing":"reject",
+      "device":{"stage":"project","precision":"f32","resident":true,"max_upload_bytes":48,
+        "max_readback_bytes":0,"max_metadata_bytes":32,"max_storage_bytes":144}
+    }
+  }
+}

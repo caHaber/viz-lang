@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>viz-lang · Chart</title>
+<style>
+/*BASE*/
+:root{--inset:max(5vw,calc((100vw - 1200px)/2))}
+header,main,footer{padding-inline:var(--inset)}
+header{padding-block:18px}
+header .brand{gap:13px}
+header .brand svg{height:30px;width:30px}
+header .eyebrow{color:var(--light)}
+main{padding-block:clamp(25px,4vw,55px) 30px}
+h1{font-size:clamp(37px,5vw,70px);margin-block:10px 22px;overflow-wrap:anywhere}
+.topline{margin-bottom:18px;gap:6px}
+#legend{display:flex;gap:20px;flex-wrap:wrap;align-items:center;font-size:14px}
+#legend span{display:inline-flex;gap:9px;align-items:center;overflow-wrap:anywhere}
+#legend i{width:13px;height:13px}
+#stage{height:clamp(320px,52vh,650px);min-width:280px;background:var(--paper);margin-block:16px 6px}
+[hidden]{display:none!important}
+#feedback{font-size:14px;line-height:1.5}
+#info{margin-top:20px;padding-top:17px;border-top:1px solid var(--grid);font-size:14px}
+#inspect{padding:30px var(--inset)}
+#inspect .spread{row-gap:16px}
+#summary{font-size:clamp(20px,2vw,26px);letter-spacing:-.02em;margin:6px 0}
+#evidence{font-size:14px;max-width:79ch}
+#comparison{font-family:var(--mono);font-size:13px;overflow-wrap:anywhere;line-height:1.6;margin-top:8px}
+details{border-bottom:1px solid var(--grid)}
+summary{cursor:pointer;font-weight:550;padding-block:21px}
+summary:hover{color:var(--primary)}
+pre{padding-bottom:28px;overflow:auto;max-height:30rem;tab-size:4}
+footer{padding-block:12px 44px}
+footer p{font-size:13px;margin-top:20px}
+#plot-error{white-space:pre-wrap}
+@media(max-width:550px){
+  .eyebrow{font-size:11px}
+  header .eyebrow{display:none}
+  .action,.secondary{padding:10px 12px}
+  #stage{height:380px}
+  #legend{gap:12px}
+  main{padding-bottom:20px}
+  #info{gap:7px}
+  pre{font-size:12px}
+}
+</style>
+</head>
+<body>
+<header class="ink spread">
+  <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="var(--major)" d="M1 13 20 2l19 11-19 11z"/><path fill="var(--accent)" d="M1 18v7l19 11v-7z"/><path fill="var(--light)" d="M39 18v7L20 36v-7z"/></svg>viz-lang</div>
+  <div class="eyebrow">Portable chart</div>
+  <button id="save" disabled class="action">Save PNG ↓</button>
+</header>
+<main>
+  <div class="eyebrow muted" id="kind">Loading chart…</div>
+  <h1 id="title"></h1>
+  <div class="spread topline">
+    <div id="legend"></div>
+    <div id="camera" hidden class="segment"><button id="minus" aria-label="Zoom out">−</button><button id="home">Reset view</button><button id="plus" aria-label="Zoom in">+</button></div>
+  </div>
+  <p id="plot-error" role="alert"></p>
+  <div id="stage"></div>
+  <div class="spread muted" id="info">
+    <div id="feedback" aria-live="polite"></div>
+    <span id="renderer"></span>
+  </div>
+</main>
+<section class="light" id="inspect">
+  <div class="spread">
+    <div>
+      <small>Execution</small>
+      <h2 id="summary"></h2>
+      <p id="evidence"></p>
+    </div>
+    <button id="compare" class="secondary" hidden>Compare with Wasm</button>
+  </div>
+  <div id="comparison" role="status"></div>
+</section>
+<footer>
+  <details><summary>viz-lang source</summary><pre id="source"></pre></details>
+  <details><summary>Checks and target</summary><pre id="checks"></pre></details>
+  <details id="wgsl" hidden><summary>Generated WGSL</summary><pre id="shader"></pre></details>
+  <p class="muted">This chart runs locally. The source, input rows and runtime are embedded in this file.</p>
+</footer>
+<script type="module">
+/*BUNDLE*/
+</script>
+</body>
+</html>

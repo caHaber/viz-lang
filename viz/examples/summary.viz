@@ -1,0 +1,17 @@
+pub chart summary(
+    species: String, petal: f64
+) {
+    missing reject;
+    compute gpu;
+    title "Petal length by species";
+    axes "Species", "Length (cm)";
+    data rows
+        |> group_by(species)
+        |> summarize(
+            avg = mean(petal),
+            spread = sd(petal)
+        )
+        |> arrange(avg);
+    interval(group_index, avg, spread)
+        as "Mean ± SD";
+}

@@ -1,0 +1,24 @@
+fn peak(x: f64, y: f64) -> f64 {
+    1.0 / (1.0 + x*x + y*y)
+}
+
+fn relief(x: f64, y: f64) -> f64 {
+    let east = peak(x - 1.1, y - 0.5);
+    let west = peak(x + 1.0, y + 0.7);
+    let basin = peak(x, y + 1.6);
+    east + west * 0.8 - basin * 0.7
+}
+
+pub chart terrain(x: f64, y: f64) {
+    missing reject;
+    compute gpu;
+    title "Twin peaks";
+    axes "East", "North", "Height";
+    rows
+        |> mutate(z = relief(x, y))
+        |> surface(x, y, z) as "Height";
+}
+
+law summit() {
+    peak(0.0, 0.0) == 1.0
+}

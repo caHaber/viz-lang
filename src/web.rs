@@ -1,0 +1,160 @@
+//! Build a portable, offline chart from a checked slice of the program.
+use super::{io_error, plot::Input, targets::Unit};
+use base64::{Engine, engine::general_purpose::STANDARD};
+use serde_json::{Value, json};
+use std::{
+    collections::BTreeSet,
+    env, fs,
+    path::{Path, PathBuf},
+    process::Command,
+};
+use viz_lang_compiler::*;
+
+fn runtime() -> VizResult<Vec<u8>> {
+    if let Some(path) = env::var_os("VIZ_WASM") {
+        return fs::read(path).map_err(io_error);
+    }
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let target = "wasm32-unknown-unknown";
+    let mut build = Command::new(env!("CARGO"));
+    build.current_dir(repo).args([
+        "build",
+        "-p",
+        "viz-runtime",
+        "--target",
+        target,
+        "--profile",
+        "web",
+        "--locked",
+    ]);
+    let target_dir = if let Some(root) = env::var_os("CARGO_TARGET_DIR") {
+        env::current_dir().map_err(io_error)?.join(root)
+    } else {
+        repo.join("target")
+    };
+    build.env("CARGO_TARGET_DIR", &target_dir);
+    let output = build.output().map_err(io_error)?;
+    if !output.status.success() {
+        return Err(Diagnostic::new("E_WEB_BUILD",String::from_utf8_lossy(&output.stderr))
+            .hint("Install the wasm32-unknown-unknown Rust target or set VIZ_WASM to a matching viz_runtime.wasm"));
+    }
+    fs::read(target_dir.join(target).join("web/viz_runtime.wasm")).map_err(io_error)
+}
+
+fn bundle(payload: &Value, wasm: &[u8]) -> VizResult<String> {
+    if !wasm.starts_with(b"\0asm") {
+        return Err(Diagnostic::new(
+            "E_WASM",
+            "expected a viz-lang Wasm runtime",
+        ));
+    }
+    let mut js = String::new();
+    for file in [
+        include_str!("../viz/web/engine.js"),
+        include_str!("../viz/web/palettes.js"),
+        include_str!("../viz/web/view.js"),
+        include_str!("../viz/web/export.js"),
+    ] {
+        for line in file.lines().filter(|l| !l.starts_with("import ")) {
+            js.push_str(line.strip_prefix("export ").unwrap_or(line));
+            js.push('\n');
+        }
+    }
+    // Only a base64 alphabet can reach this script element from user input.
+    let packet = serde_json::to_vec(payload).map_err(super::json_error)?;
+    if packet.len() > 32 * 1024 * 1024 {
+        return Err(Diagnostic::new(
+            "E_LIMIT",
+            "browser bundle payload exceeds 32 MiB",
+        ));
+    }
+    let js = js
+        .replace("/*PAYLOAD*/", &STANDARD.encode(packet))
+        .replace("/*WASM*/", &STANDARD.encode(wasm));
+    Ok(include_str!("../viz/web/export.html")
+        .replace("/*BASE*/", include_str!("../viz/web/base.css"))
+        .replace("/*BUNDLE*/", &js))
+}
+
+pub fn export(file: &str, name: &str, data: &str, dest: &str) -> VizResult<Value> {
+    if (file == "-" && data == "-") || file == dest || data == dest {
+        return Err(Diagnostic::new(
+            "E_USAGE",
+            "choose distinct inputs and an HTML output path",
+        ));
+    }
+    export_unit(Unit::load(file)?, name, data, dest)
+}
+
+pub fn export_unit(unit: Unit, name: &str, data: &str, dest: &str) -> VizResult<Value> {
+    if data == dest {
+        return Err(Diagnostic::new("E_USAGE", "output must differ from input"));
+    }
+
+    let raw = Input::load(data)?;
+    let def = unit
+        .program
+        .get(name)
+        .ok_or_else(|| Diagnostic::new("E_UNKNOWN", "no such chart").at(name))?;
+    let frame = raw.frame(def)?;
+    let count = frame.count;
+    let categories = raw.categories();
+    let table = frame.reference(def)?;
+    viz_runtime::bind_table(&unit.program, name, &table, categories.clone())?.layout(960., 560.)?;
+    let mut used = BTreeSet::new();
+    let mut pending = vec![name];
+    while let Some(n) = pending.pop() {
+        if used.insert(n) {
+            pending.extend(unit.report.facts[n].calls.iter().map(String::as_str));
+        }
+    }
+    let program = unit
+        .program
+        .iter()
+        .filter(|(n, _)| used.contains(n.as_str()))
+        .map(|(n, d)| (n.clone(), d.clone()))
+        .collect();
+    let source = render(&program);
+    if parse(&source)? != program {
+        return Err(
+            Diagnostic::new("E_ROUNDTRIP", "chart did not survive canonical rendering").at(name),
+        );
+    }
+    let id = &unit.report.facts[name].id;
+    let mut packet = json!({"source":source,"name":name,"categories":categories,
+        "id":id,"build":{"revision":unit.revision,"cache":unit.cache_status(),"checker":&*CHECKER,"data":raw.identity(&categories)}});
+    match raw {
+        Input::Json(d) => packet["rows"] = Value::Array(d.rows),
+        Input::Arrow(bytes) => packet["ipc"] = Value::String(STANDARD.encode(bytes)),
+    }
+    let target = match unit.kernel(name) {
+        Ok((kernel, receipt)) => {
+            let binary = unit.module(&kernel)?;
+            packet["gpu_module"] = Value::String(STANDARD.encode(&binary));
+            packet["kernel"] = json!(&kernel.wgsl);
+            packet["receipt"] = json!(receipt);
+            packet["abi"] = json!(kernel.abi());
+            packet["build"]["module_hash"] = json!(hash(&binary));
+            "wasm32-webgpu"
+        }
+        Err(e)
+            if matches!(
+                e.code.as_str(),
+                "E_GPU_SUBSET" | "E_GPU_PRECISION" | "E_GPU_LIMIT"
+            ) =>
+        {
+            "wasm32"
+        }
+        Err(e) => return Err(e),
+    };
+    let html = bundle(&packet, &runtime()?)?;
+    let path = PathBuf::from(dest);
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(io_error)?;
+    }
+    fs::write(path, html.as_bytes()).map_err(io_error)?;
+    Ok(
+        json!({"name":name,"output":dest,"id":id,"bytes":html.len(),"rows":count,
+        "target":target,"proved":packet["receipt"]["proved"].as_object().map(|m|m.keys().collect::<Vec<_>>()).unwrap_or_default()}),
+    )
+}

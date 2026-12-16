@@ -1,0 +1,11 @@
+[package]
+name = "direct"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+num-traits = "0.2.19"
+
+[build-dependencies]
+viz-lang-compiler.workspace = true

@@ -1,0 +1,8 @@
+pub chart profile(x: f64, y: f64) {
+    missing gap;
+    title "Wave profile";
+    axes "Time", "Amplitude";
+    rows |> line(x, y) as "Signal";
+    rows |> mutate(z = y / (1.0 + x))
+         |> line(x, z) as "Damped";
+}

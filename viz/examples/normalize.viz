@@ -1,0 +1,12 @@
+pub kernel normalize(x: f64, max: f64) -> f64 {
+    x / max
+}
+
+pub chart terrain(x: f64, y: f64, z: f64) {
+    compute gpu;
+    missing reject;
+
+    rows
+        |> mutate(height = normalize(z, 100.0))
+        |> surface(x, y, height);
+}

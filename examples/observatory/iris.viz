@@ -1,0 +1,14 @@
+pub chart iris_row(sepal_length: f64, petal_length: f64) {
+    missing reject;
+    title "Iris measurements";
+    axes "Sepal length", "Petal length";
+    rows |> filter(petal_length > 0.0) |> scatter(sepal_length, petal_length) as "flowers";
+}
+
+pub chart iris_summary(species: String, petal_length: f64) {
+    missing drop;
+    title "Mean petal length by species";
+    axes "Species", "Mean petal length";
+    data rows |> group_by(species) |> summarize(mean_petal = mean(petal_length), flowers = count());
+    bar(group_index, mean_petal) as "mean petal length";
+}

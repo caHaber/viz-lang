@@ -1,0 +1,22 @@
+{
+  "base": 1,
+  "mode": "requirements",
+  "reason": "Retain every observation and cap latency at exactly one second",
+  "visual_rules": {
+    "latency_cap": {
+      "chart": "latency",
+      "rows": [[0, 120], [1, 1400], [2, 1000], [3, 0]],
+      "kind": "line",
+      "missing": "reject",
+      "units": ["", "ms", ""],
+      "series_counts": {"Upper cap 1 s": 4},
+      "points": [
+        {"series":"Upper cap 1 s","index":0,"value":[0,120,0]},
+        {"series":"Upper cap 1 s","index":1,"value":[1,1000,0]},
+        {"series":"Upper cap 1 s","index":2,"value":[2,1000,0]},
+        {"series":"Upper cap 1 s","index":3,"value":[3,0,0]}
+      ],
+      "device": {"precision":"i32","stage":"project","max_upload_bytes":32}
+    }
+  }
+}

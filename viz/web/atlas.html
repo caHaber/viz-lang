@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f7f6f1">
+<title>Planetary atlas · viz-lang</title>
+<style>/*BASE*/</style><style>/*CSS*/</style>
+</head>
+<body>
+<header class="spread">
+  <div class="wordmark"><div class="brand"><!--MARK-->viz-lang</div><span>Planetary atlas</span></div>
+  <nav aria-label="View">
+    <button data-body="earth" aria-pressed="true">Earth</button>
+    <button data-body="moon" aria-pressed="false">Moon</button>
+    <button data-body="orbit" aria-pressed="false">Orbit</button>
+    <button data-body="launch" aria-pressed="false">Launch</button>
+  </nav>
+  <a id="gallery" href="/examples">All examples ↗</a>
+</header>
+<main>
+<section class="stage" aria-label="Planetary view">
+  <div class="canvas-wrap">
+    <canvas id="base" aria-hidden="true"></canvas>
+    <canvas id="globe" tabindex="0" aria-label="Planetary map. Drag to rotate, use two fingers to move and zoom. Arrow keys pan, plus and minus zoom, Home resets, N orients north."></canvas>
+    <div id="loading" role="status">Loading the planetary atlas…</div>
+    <div class="hud top"><span id="map-caption">EARTH</span><span id="mode-name">GLOBE</span></div>
+    <div class="hud readout"><span id="coords"></span><span id="scale"></span></div>
+    <div class="hud toolstrip">
+      <button id="north" title="Orient north up (N)" aria-label="Orient north up"><svg viewBox="0 0 32 32" width="28" height="28"><circle cx="16" cy="16" r="14" stroke="currentColor" fill="none" stroke-opacity=".4"/><g id="needle"><path d="M16 4 21 16H11z" fill="#ee9768"/><path d="M16 28 21 16H11z" fill="currentColor"/></g></svg></button>
+      <button id="zoom-in" aria-label="Zoom in" title="Zoom in (+)">+</button>
+      <button id="zoom-out" aria-label="Zoom out" title="Zoom out (−)">−</button>
+      <button id="reset" aria-label="Fit view" title="Fit view (Home)"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
+      <button id="expand" aria-label="Expand chart" aria-pressed="false" title="Expand chart (F)"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 11V4h7M4 4l6 6m10 3v7h-7m7 0-6-6"/></svg></button>
+    </div>
+  </div>
+  <div class="strip spread">
+    <div class="controls" id="map-tools">
+      <button id="projection" title="Switch between globe and flat map">ORTHOGRAPHIC</button>
+      <button id="grid" aria-pressed="false">Grid</button>
+      <button id="style" aria-pressed="false">Land mask</button>
+    </div>
+    <div class="controls" id="space-tools" hidden>
+      <button id="plane">Top view</button><button id="trail" aria-pressed="true">Orbit path</button>
+      <button id="size" aria-pressed="false">True scale</button>
+    </div>
+    <span class="hint" id="hint">Drag to turn · Pinch or scroll to zoom</span>
+  </div>
+</section>
+<aside>
+  <div id="places">
+    <div class="kicker spread"><small>Field index <span id="feature-count">08</span></small><span id="reference"></span></div>
+    <h1 id="index-title">Earth</h1>
+    <label class="search"><svg width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.7"/><path d="m15 15 6 6"/></svg>
+      <input id="search" type="search" placeholder="Find a place" aria-label="Find a place or feature" autocomplete="off"><kbd>/</kbd>
+    </label>
+    <div id="filter-row" class="controls" hidden><button data-filter="all" aria-pressed="true">All</button><button data-filter="crater">Craters</button><button data-filter="landing">Landings</button></div>
+    <div id="feature-list" aria-label="Indexed places"></div>
+    <div id="detail" aria-live="polite"></div>
+  </div>
+  <div id="motion" hidden>
+    <div class="kicker spread"><small id="flight-type">TWO-BODY MODEL</small><small id="flight-time"></small></div>
+    <h1 id="flight-title">Lunar orbit</h1>
+    <div class="stat"><small id="metric-name"></small><div><span id="metric"></span> <span>km</span></div></div>
+    <canvas id="timeline" aria-label="Linked profile, scrub with the slider below"></canvas>
+    <div class="ticks spread"><span id="start-time"></span><span id="end-time"></span></div>
+    <input type="range" aria-label="Simulation time" min="0" max="10000" step="1" id="time">
+    <div class="playback"><button id="play">Play</button><button id="rewind" title="Jump to start" aria-label="Jump to start">↤</button>
+      <select id="speed" aria-label="Playback rate"><option value=".25">0.25×</option><option value="1" selected>1×</option><option value="4">4×</option><option value="12">12×</option></select>
+      <button id="event">Apogee</button>
+    </div>
+    <div class="targets"><small>Follow with camera</small>
+      <div id="follow" class="controls"><button data-target="wide">System</button><button data-target="earth">Earth</button><button data-target="moon">Moon</button><button data-target="craft">Vehicle</button></div>
+    </div>
+    <dl><div><dt id="fact-a"></dt><dd id="value-a"></dd></div><div><dt id="fact-b"></dt><dd id="value-b"></dd></div><div><dt>Body scale</dt><dd id="scale-text"></dd></div></dl>
+    <p id="model-note"></p>
+    <details><summary>Checked viz-lang source</summary><pre id="orbit-source"></pre></details>
+  </div>
+</aside>
+</main>
+<footer class="spread">
+  <div><span id="backend">Wasm</span><span id="note"></span></div>
+  <div class="credits"><a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/" target="_blank" rel="noreferrer">NASA Blue Marble</a>
+  <a href="https://svs.gsfc.nasa.gov/4720/" target="_blank" rel="noreferrer">NASA LROC</a>
+  <a href="https://planetarynames.wr.usgs.gov/" target="_blank" rel="noreferrer">USGS</a>
+  <a href="https://www.naturalearthdata.com/" target="_blank" rel="noreferrer">Natural Earth</a></div>
+</footer>
+<script type="module">/*BUNDLE*/</script>
+</body>
+</html>

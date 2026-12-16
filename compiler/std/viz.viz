@@ -1,0 +1,20 @@
+// Normalization, interpolation and geometry for scalar plots.
+kernel unit_interval(x: f64, low: f64, high: f64) -> f64 {
+    (x - low) / (high - low)
+}
+
+kernel lerp(a: f64, b: f64, t: f64) -> f64 {
+    a + (b - a) * t
+}
+
+kernel saturate(x: f64) -> f64 {
+    fmin(fmax(x, 0.0), 1.0)
+}
+
+kernel radius(x: f64, y: f64) -> f64 {
+    sqrt(x * x + y * y)
+}
+
+kernel radius3(x: f64, y: f64, z: f64) -> f64 {
+    sqrt(x * x + y * y + z * z)
+}

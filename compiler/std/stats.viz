@@ -1,0 +1,18 @@
+// Statistical transforms shared by checked charts, Wasm and Rust.
+kernel z_score(x: f64, center: f64, sigma: f64) -> f64 {
+    (x - center) / sigma
+}
+
+kernel standard_error(spread: f64, n: f64) -> f64 {
+    spread / sqrt(n)
+}
+
+kernel clamp_i64(x: i64, low: i64, high: i64) -> i64
+    requires low <= high
+    ensures low <= result && result <= high
+    ensures x >= low || result == low
+    ensures x <= high || result == high
+    ensures x < low || x > high || result == x
+{
+    if x < low { low } else if x > high { high } else { x }
+}
