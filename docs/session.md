@@ -50,7 +50,10 @@ with subprocess.Popen(["viz", "session"], stdin=subprocess.PIPE,
 | `check` | `source`, optional boolean `canonical` | `program` handle, `checker`, `definitions` with `id`, `kind` and `signature`, `proofs`, `laws`, `checked`, `reused_types` and `cache.program`. Request the canonical source to make local edits on known definition boundaries. |
 | `run` | `program`, `name`, `args` array | Scalar result in `value`, definition `id` and `execution` set to `interpreter`. Contract failures retain diagnostics. |
 | `compile` | `program`, `name`, `target` | For `wasm`, a direct scalar module. For `webgpu`, a launch module with `wgsl`, `abi` and a `receipt` rebuilt for this checked program or null without proof obligations. Both include `name`, `id`, `program`, `target`, base64 `binary`, `bytes`, `module_hash`, `cache.module` and `cache.key`. |
-| `graph` | `program`, chart `name` | The compiler's typed visual graph. |
+| `jit` | `program`, `name`, `backend`, numeric `args` array | [Native f64 execution](native.md) with result bits, compilation and reuse details. |
+| `object` | `program`, `name`, `backend`, `target` | Relocatable [ELF object](native.md) in `object_base64`, digest and target metadata. |
+| `ir` | `program`, `name`, optional `args`, `trace` or `flow` | A [scalar execution plan](#inspect-a-scalar-execution), ordered trace, result or flow table. |
+| `graph` | `program`, definition `name` | The compiler's typed graph for a chart, kernel or function. |
 | `flow` | `program`, chart `name`, optional node `focus` | A [directed flow table](diagrams.md) for the same graph. |
 | `review_data` | `before`, `after` | [Pinned input comparison](#compare-pinned-inputs). Independent of program handles. |
 | `review_arrow` | `before`, `after` | [Two pinned Arrow IPC streams](#compare-arrow-streams). Independent of program handles. |
@@ -67,6 +70,14 @@ Use a lossless JSON client for full-range signed integers. A GPU result describe
 - A rejection has an `error` object containing a diagnostic code and message. Malformed objects and unknown fields return `E_REQUEST`. The session consumes a whole oversized line before returning `E_LIMIT`. Write one request and read the reply before sending a batch that could fill both pipes.
 
 See the [measured loop](local-performance.md#persistent-compiler-session), [native rejection tests](../tests/session.rs), [standalone byte comparisons](../viz/tests/standalone.mjs) and [benchmark client](../bench/session.py).
+
+## Reuse scalar Wasm between processes
+
+For a trusted local directory, start `viz session --cache-dir target/agent-cache`. Each new session still needs a successful `check`. Send `compile` with `target` set to `wasm`. A reply includes `cache.layer` equal to `compiled`, `memory` or `disk`. A different process with the same directory can reuse the scalar module. With no directory option the normal in-memory behavior and reply shape stay unchanged.
+
+The cache holds up to 64 direct-mapped records in `viz-scalar-wasm-v1`, each with up to 256 KiB of module bytes. A collision replaces a slot. Readers validate the key, checksum, Wasm structure and scalar ABI. An invalid entry is a miss. Writers use a lock and rename complete files into place. A cache write failure leaves the compiled result usable. Use a directory controlled by the same user as the compiler. A checksum can detect corruption but cannot authenticate a writer. Cached bytes can contain exported names. Keep this directory outside version control.
+
+The store does not persist program handles, proofs, native machine code, GPU modules or device state. The optional [native generators](native.md) retain their own bounded in-process caches. Compare smaller and larger fixtures with `python3 bench/session_cache.py target/release/viz --samples 31 --out target/bench/session-cache.json`. Disk hits can cost more than compiling a tiny function. The [cache tests](../tests/session_disk.rs) include stale and malformed modules, interrupted publication and concurrent clients.
 
 ## Inspect a scalar execution
 

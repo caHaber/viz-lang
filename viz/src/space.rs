@@ -543,6 +543,7 @@ mod tests {
             uncertainty: None,
             interaction: None,
             selection_keys: None,
+            frame_times: None,
             kind,
             title: "Test".into(),
             axes: ["x".into(), "y".into(), "z".into()],

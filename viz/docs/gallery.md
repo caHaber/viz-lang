@@ -7,6 +7,10 @@ The inspector loads its module and generated catalogue on demand. Search and fil
 Download the selected definition with **Download .viz**. Where the catalogue lists original inputs, their links preserve the published file and show its length and SHA-256 fingerprint. For dense studies, choose a row count and use **Generate Arrow IPC** to download the deterministic Float32 input columns for the checked chart. The exporter runs in a browser worker and uses Wasm to write an Arrow IPC stream with the generator recipe and checked definition identity. This step does not project the chart or dispatch a GPU workload. The finished control shows the row count, file size and a `viz plan` command for the downloaded inputs and source. Closing the panel or moving to a related study cancels in-progress generation. **Download example JSON** writes a `viz-lang:gallery-example@1` record with the checker fingerprint, example metadata, checked source and input references. The record describes the published study and does not carry live interaction state or verify a run.
 
 
+## Step across a recording gap
+
+Open [The gauge went quiet](https://cahaber.github.io/viz-lang/viz-lang-Studio.html#tide_window). The shaded interval covers a synthetic 15-minute recorder outage. Advance through five missing readings before the gauge comes back at minute 45. The horizontal line marks 2 m. Compare the observations with the [full day](https://cahaber.github.io/viz-lang/viz-lang-Studio.html#tide_watch) or [read the declarations](../../docs/interactions.md#play-observations-on-a-checked-clock).
+
 ## Follow a moving observation
 
 Open the [coastal flight log](https://cahaber.github.io/viz-lang/viz-lang-Motion.html) and select **Highest point**. Compare the height and speed readings. Then choose **Fastest reading** and watch both pins move forward by 14 seconds. Each panel opens the same observation in Studio. [Selection and animation](../../docs/interactions.md) describes the checked source, linked time and offline export.

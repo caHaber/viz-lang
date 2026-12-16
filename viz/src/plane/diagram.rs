@@ -268,24 +268,32 @@ fn route(scene: &mut Scene, d: &mut Diagram, max_weight: f64) -> Result<(), Stri
     } else {
         13.
     };
-    let gap = if flow { 12. } else { 28. };
     let mass = |node: &Node| node.incoming.max(node.outgoing);
     let mut scale = f64::INFINITY;
     let mut span_limit = f32::INFINITY;
     for layer in &ranks {
-        let free = cross - (layer.len() - 1) as f32 * gap;
+        let count = layer.len() as f32;
         let min = if flow {
             if vertical { 44. } else { 28. }
         } else {
             3.
         };
-        if step < depth + 12. || free < layer.len() as f32 * min {
+        // A narrow vertical rank can trade a little whitespace for its
+        // 44 px touch targets. Keep normal layouts and Sankey spacing stable.
+        let gaps = count - 1.;
+        let space = match (flow, vertical) {
+            (true, true) => (cross - count * min).clamp(gaps * 8., gaps * 12.),
+            (true, false) => gaps * 12.,
+            _ => gaps * 28.,
+        };
+        let free = cross - space;
+        if step < depth + 12. || free < count * min {
             return Err(
                 "diagram is too crowded for this viewport, enlarge the chart or filter nodes"
                     .into(),
             );
         }
-        span_limit = span_limit.min(free / layer.len() as f32);
+        span_limit = span_limit.min(free / count);
         if !flow {
             let total = layer.iter().map(|&i| mass(&d.nodes[i])).sum::<f64>();
             if !total.is_finite() {

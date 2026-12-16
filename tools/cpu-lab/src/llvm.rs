@@ -142,7 +142,9 @@ fn ir(plan: &NumericPlan) -> String {
                     }
                 };
                 writeln!(ir, "  {value} = {op} double {a}, {b}").unwrap();
-                finite(&mut ir, &value, NumericStep::status(slot, false));
+                if plan.needs_finite_guard(slot) {
+                    finite(&mut ir, &value, NumericStep::status(slot, false));
+                }
                 value
             }
             NumericOp::Select { kind, left, right } => {
@@ -187,6 +189,13 @@ fn ir(plan: &NumericPlan) -> String {
     )
     .unwrap();
     ir
+}
+
+pub(super) fn version() -> String {
+    let (mut major, mut minor, mut patch) = (0, 0, 0);
+    // SAFETY: LLVM writes only to these three live output words.
+    unsafe { LLVMGetVersion(&mut major, &mut minor, &mut patch) };
+    format!("{major}.{minor}.{patch}")
 }
 
 pub fn object(

@@ -182,7 +182,9 @@ fn lower(builder: &mut FunctionBuilder<'_>, plan: &NumericPlan) {
                         builder.ins().fdiv(left, right)
                     }
                 };
-                finite(builder, failure, result, max, status);
+                if plan.needs_finite_guard(slot) {
+                    finite(builder, failure, result, max, status);
+                }
                 result
             }
             NumericOp::Select { kind, left, right } => {

@@ -23,6 +23,7 @@
   <p id="motionStatus" role="status">Checking the flight log…</p>
   <section class="transport" aria-label="Timeline">
     <button type="button" class="action" id="motionPlay">Play</button>
+    <button type="button" id="motionReverse" aria-pressed="false">Reverse</button>
     <button type="button" id="motionBack" aria-label="Previous observation">←</button>
     <input id="motionTime" type="range" min="0" max="33" value="0" step="1" aria-label="Observation">
     <button type="button" id="motionNext" aria-label="Next observation">→</button>
@@ -42,6 +43,7 @@
   </section>
   <div class="motion-summary">
     <p id="motionFinding"></p>
+    <a id="motionLink">Link to this reading</a>
     <a id="motionInstruments">Open instruments ↗</a>
   </div>
   <div class="motion-notes">
@@ -50,7 +52,7 @@
       <p id="motionSource"></p>
     </div>
     <div><h2>How it moves</h2>
-      <p>Each chart declares a fixed annotation and a label that follows the selected observation. Both use 420 ms. The height ring eases into place, while the airspeed ring moves at a constant rate.</p>
+      <p>Each chart declares a shared time column, a playback period and a label that follows the selected observation. Both labels move for 420 ms. The height ring eases into place, while the airspeed ring moves at a constant rate.</p>
       <p id="motionPolicy"></p>
     </div>
   </div>

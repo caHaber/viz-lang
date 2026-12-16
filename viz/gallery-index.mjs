@@ -63,6 +63,7 @@ const sequences=[
   "volume volume-plume-surface volume-strata-surface volume-strata",
   "flow studio-flow_speed flow-cell",
   "studio-profile signal studio-tide_watch",
+  "studio-tide_watch studio-tide_window motion",
   "studio-std_flow_map architecture architecture-review studio-fixture_station",
   "architecture-review architecture-dependencies studio-std_dependency_matrix",
   "architecture architecture-population studio-std_row_flow stream",
@@ -376,6 +377,7 @@ export async function writeGallery(runtime,studioModules,output,fixtureLesson,ar
       if(producer.id!==root||JSON.stringify(compiler.irFlow(source,name))!==JSON.stringify(study.data))
         throw Error("Numeric instructions differ from "+name)
       e.numeric_flow={name,root,args}
+      program(e,"use std::compiler::numeric_guard;","numeric_guard")
     }
     if(study.trace){
       const {name,source,focus,root}=study.trace

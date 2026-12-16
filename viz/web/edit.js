@@ -246,16 +246,55 @@ export function createFieldEditor(host,{compiler,getDraft,preview,apply,discard,
   const applyButton=el("button",actions,"Apply changes");applyButton.type="button"
   const discardButton=el("button",actions,"Discard");discardButton.type="button"
   const undoButton=el("button",actions,"Undo");undoButton.type="button"
-  function val(f){const c=controls.get(f.id);if(!c)return f.value;if(c.type==="number")return Number(c.value);if(c.tagName==="SELECT"&&c.value===""&&f.nullable)return null;return c.value}
-  function proposal(){return fields.filter(f=>JSON.stringify(val(f))!==JSON.stringify(f.value)).map(f=>({id:f.id,hash:f.hash,value:val(f)}))}
+  const numericText=value=>Object.is(value,-0)?"-0":String(value)
+  const fieldJSON=(value,space)=>JSON.stringify(value,(_,v)=>{
+    if(!Object.is(v,-0))return v
+    if(!JSON.rawJSON)throw Error("This host cannot export an exact negative zero.")
+    return JSON.rawJSON("-0.0")
+  },space)
+  const guideField=id=>id.startsWith("interaction/guide/")
+  function val(f){
+    const c=controls.get(f.id)
+    if(!c)return f.value
+    if(c.type==="number"){
+      const text=c.value
+      if(text==="")return null
+      const number=Number(text)
+      if(guideField(f.id)){
+        // Reject nonzero coordinates that underflow to zero. A user who
+        // enters an exact signed zero keeps that sign in the proposal.
+        const underflow=number===0&&/[1-9]/.test(text.split(/[eE]/,1)[0])
+        if(!c.validity.valid||!Number.isFinite(number)||underflow)return null
+      }
+      return number
+    }
+    if(c.tagName==="SELECT"&&c.value===""&&f.nullable)return null
+    return c.value
+  }
+  function proposal(){
+    const edits=[]
+    for(const f of fields){
+      const value=val(f)
+      if(!Object.is(value,f.value))edits.push({id:f.id,hash:f.hash,value})
+    }
+    return edits
+  }
   function updateActions(){
-    const changed=proposal().length>0
+    const edits=proposal()
+    const changed=edits.length>0
+    const invalidGuides=edits.filter(edit=>guideField(edit.id)&&edit.value===null)
+    for(const f of fields){
+      if(!guideField(f.id)||f.control!=="number")continue
+      const control=controls.get(f.id)
+      if(invalidGuides.some(edit=>edit.id===f.id))control.setAttribute("aria-invalid","true")
+      else control.removeAttribute("aria-invalid")
+    }
     visualReview?.lock(busy||changed||staged||!!base?.conflict)
     previewButton.disabled=busy||!changed
     applyButton.disabled=busy||!changed||!staged
     discardButton.disabled=busy||!staged
     undoButton.disabled=busy||!canUndo
-    exportButton.disabled=busy||!changed||!!(base&&(!inspected||base.conflict||outside))
+    exportButton.disabled=busy||!changed||invalidGuides.length>0||!!(base&&(!inspected||base.conflict||outside))
     host.classList.toggle("is-staged",staged)
     groups.inert=busy
   }
@@ -330,7 +369,7 @@ export function createFieldEditor(host,{compiler,getDraft,preview,apply,discard,
         else{c=el("input",row);c.type=f.control==="number"?"number":"text";if(f.control==="number"){
           c.step=f.numeric?(f.numeric.step??"any"):"1"
           if(f.numeric){c.min=f.numeric.min;c.max=f.numeric.max}
-          c.value=f.value
+          c.value=numericText(f.value)
         }else{c.value=f.value??"";if(f.control==="expression")c.classList.add("field-expression")}}
         c.setAttribute("aria-label",f.label);if(f.hint){c.title=f.hint;c.setAttribute("aria-description",f.hint)}c.dataset.field=f.id;controls.set(f.id,c);c.addEventListener("input",invalidateStage);c.addEventListener("change",invalidateStage)
       }
@@ -338,7 +377,7 @@ export function createFieldEditor(host,{compiler,getDraft,preview,apply,discard,
     if(pending?.target===target){
       for(const edit of pending.edits){
         const field=fields.find(field=>field.id===edit.id)
-        if(field?.hash===edit.hash)controls.get(edit.id).value=edit.value??""
+        if(field?.hash===edit.hash)controls.get(edit.id).value=numericText(edit.value??"")
       }
     }
     staged=false;previewInfo.hidden=true
@@ -383,11 +422,20 @@ export function createFieldEditor(host,{compiler,getDraft,preview,apply,discard,
     staged=true
     previewInfo.replaceChildren()
     if(proposed.affected?.length)el("div",previewInfo,"Affected · "+proposed.affected.join(", ")).className="field-affected"
+    for(const edit of edits.filter(edit=>guideField(edit.id))){
+      const old=fields.find(field=>field.id===edit.id)
+      const next=proposed.fields?.find(field=>field.id===edit.id)
+      if(!old||!next)continue
+      const row=el("div",previewInfo)
+      row.className="field-change"
+      el("b",row,old.label)
+      el("span",row,numericText(old.value)+" → "+numericText(next.value))
+    }
     for(const change of proposed.changes||[]){
       const row=el("div",previewInfo)
       row.className="field-change"
       el("b",row,change.label||change.id)
-      el("span",row,String(change.before??"None")+" → "+String(change.after??"None"))
+      el("span",row,numericText(change.before??"None")+" → "+numericText(change.after??"None"))
     }
     const timing=execution=>Object.entries(execution?.timing||{}).map(([k,v])=>
       k.replaceAll("_"," ")+" "+(typeof v==="number"?v.toLocaleString():String(v))).join(" · ")||"—"
@@ -412,10 +460,17 @@ export function createFieldEditor(host,{compiler,getDraft,preview,apply,discard,
       message.classList.add("error");return
     }
     if(base&&(!inspected||!draft.compatible||base.conflict))return
-    if(inspected&&JSON.stringify(inspected.fields[target])!==JSON.stringify(proposal()))return invalidateStage()
-    const packet=inspected??{base:revision,fields:{[target]:proposal()}}
-    const blob=new Blob([JSON.stringify(packet,null,2)+"\n"],{type:"application/json"})
-    download(draft.name+"-edit.json",blob)
+    try{
+      const edits=proposal()
+      if(inspected&&fieldJSON(inspected.fields[target])!==fieldJSON(edits))return invalidateStage()
+      if(!inspected&&edits.some(edit=>guideField(edit.id)))candidate(edits)
+      const packet=inspected??{base:revision,fields:{[target]:edits}}
+      const blob=new Blob([fieldJSON(packet,2)+"\n"],{type:"application/json"})
+      download(draft.name+"-edit.json",blob)
+    }catch(error){
+      message.textContent=(error.code?error.code+" · ":"")+error.message
+      message.classList.add("error")
+    }
   }
   render(false,getDraft().pending)
   return {

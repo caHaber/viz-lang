@@ -261,6 +261,19 @@ export function createMarkInteraction({runtime,pen,colors,paint,onSelect,announc
       const [, ,left,top,size]=transition?.to??drawPosition()??[]
       return size?[left,top,left+size,top+22]:null
     },
+    get calloutAvoidance(){
+      const current=drawPosition()
+      if(!current)return []
+      const [x,y,left,top,size]=current
+      const boxes=[[x-11,y-11,x+11,y+11]]
+      if(size)boxes.push([left,top,left+size,top+22])
+      if(transition){
+        const [tx,ty,l,t,w]=transition.to
+        boxes.push([tx-11,ty-11,tx+11,ty+11])
+        if(w)boxes.push([l,t,l+w,t+22])
+      }
+      return boxes
+    },
     update,draw,selectMark,selectKey,clear,
     settle(){
       if(!transition)return
@@ -288,4 +301,74 @@ export function createMarkInteraction({runtime,pen,colors,paint,onSelect,announc
       motion?.removeEventListener?.("change",reduce)
     },
   }
+}
+
+// Guide geometry is already clipped and projected by the checked layout.
+// Chips may move around their geometry to keep annotations readable.
+export function drawGuideLabels(pen,guides,colors,width,height,occupied){
+  const placed=[]
+  const padding=7,margin=4,chipHeight=20
+  if(width<=2*(padding+margin)||height<chipHeight+2*margin)return placed
+  pen.save()
+  pen.font="600 11px system-ui, sans-serif"
+  pen.textAlign="left"
+  pen.textBaseline="middle"
+  for(const guide of guides){
+    if(!guide.bounds||!guide.label)continue
+    const [left,top,right,bottom]=guide.bounds
+    const limit=Math.min(194,width-2*(padding+margin))
+    let text=guide.label
+    if(pen.measureText(text).width>limit){
+      const letters=Array.from(text)
+      let first=0,last=letters.length
+      while(first<last){
+        const middle=Math.ceil((first+last)/2)
+        if(pen.measureText(letters.slice(0,middle).join("")+"…").width<=limit)first=middle
+        else last=middle-1
+      }
+      text=letters.slice(0,first).join("")+"…"
+    }
+    const chipWidth=Math.ceil(pen.measureText(text).width)+2*padding
+    if(chipWidth>width-2*margin)continue
+    const centerX=(left+right)/2,centerY=(top+bottom)/2
+    const xs=[left+5,right-chipWidth-5,centerX-chipWidth/2]
+    const ys=[top+5,bottom-chipHeight-5,centerY-chipHeight/2]
+    const candidates=guide.axis==="x"
+      ?ys.flatMap(y=>[centerX-chipWidth/2,right+4,left-chipWidth-4].map(x=>[x,y]))
+      :xs.flatMap(x=>[top-chipHeight-4,bottom+4,centerY-chipHeight/2].map(y=>[x,y]))
+    const bounds=candidates.map(([x,y])=>{
+      const l=clampCallout(x,margin,width-chipWidth-margin)
+      const t=clampCallout(y,margin,height-chipHeight-margin)
+      return [l,t,l+chipWidth,t+chipHeight]
+    }).find(([l,t,r,b])=>occupied.every(([x0,y0,x1,y1])=>
+      r+3<=x0||l>=x1+3||b+3<=y0||t>=y1+3))
+    if(!bounds)continue
+    const [l,t,r,b]=bounds
+    pen.fillStyle=colors[6]
+    pen.fillRect(l,t,r-l,b-t)
+    pen.strokeStyle=colors[guide.end==null?7:5]
+    pen.lineWidth=1
+    pen.strokeRect(l+.5,t+.5,r-l-1,b-t-1)
+    pen.fillStyle=colors[4]
+    pen.fillText(text,l+padding,(t+b)/2)
+    occupied.push(bounds)
+    placed.push(bounds)
+  }
+  pen.restore()
+  return placed
+}
+
+export function guideTooltipPlacement(candidates,width,height,boxes){
+  let best,minimum=Infinity
+  for(const [x,y] of candidates){
+    let area=0
+    for(const [l,t,r,b] of boxes){
+      const overlapWidth=Math.max(0,Math.min(x+width,r)-Math.max(x,l))
+      const overlapHeight=Math.max(0,Math.min(y+height,b)-Math.max(y,t))
+      area+=overlapWidth*overlapHeight
+    }
+    if(area<minimum){best=[x,y];minimum=area}
+    if(area===0)break
+  }
+  return best
 }

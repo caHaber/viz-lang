@@ -59,7 +59,11 @@ For [pinned Arrow streams](docs/session.md#compare-arrow-streams) run `viz sessi
 
 ## Compiler self-hosting
 
+The [finite-result policy](docs/compiler-policy.md#finite-results-in-the-numeric-plan) controls optional numeric guards in scalar Wasm and native code. Keep its ID in the affected artifacts. Re-run the 36 descriptors, negative mutations, strict arithmetic comparisons and [paired benchmark](bench/numeric_guard.mjs). The diagram’s **Trace finite checks** action displays the per-operation decision.
+
 The [GPU routing policy](docs/compiler-policy.md) is a sealed, checked function in `compiler/std/compiler.viz`. Rust constructs the descriptor and checks shader eligibility. Keep its ID in WebGPU artifact keys. Run the 48-case differential check, the guarded edit, the graph comparison, Z3 mutation and the nine Architecture presets after changes. The browser exposes both the candidate route and the final decision in [Compiler](https://cahaber.github.io/viz-lang/viz-lang-Architecture.html#compiler).
+
+Run `cargo build --locked --bin viz`, `npm --prefix viz run build` and `npm --prefix viz run test:bootstrap` from the checkout to reproduce the checked [policy manifest](bench/fixtures/compiler-bootstrap.json). See [how to review changes](docs/compiler-policy.md#reproduce-both-decisions) before updating the fixture.
 
 ## Standing compiler directive
 
@@ -81,7 +85,7 @@ node bench/direct.mjs docs/viz.wasm 501 > target/bench/direct.json
 
 Use [`viz session`](docs/session.md) for incremental native JSON Lines requests. Eight immutable accepted programs can coexist. On `E_SESSION`, recheck the desired source. The `run` operation interprets scalars. `compile` emits bytes and target metadata. The solver test above requires Z3. Recheck exact artifact equality, fresh and rejected contracts, recovery, independent edits and named helper ordering when changing cache keys. The session stays local and never publishes to a project.
 
-The [pre-backend results](docs/local-performance.md#standalone-tool-and-incremental-compilation) include fresh CLI and warm compiler timings. Isolation uses Linux bubblewrap. Keep the benchmark outside the measured process. Extend the shared typed numeric path with rejected cases and measure the same fixture before and after each new backend. The [direct CPU lab](tools/cpu-lab/README.md) is a separate workspace. Both generators have [AArch64 JIT and AOT evidence](docs/local-performance.md#direct-cpu-experiment-on-arm64). Cross-emission only checked the format and symbols of x86-64 objects. Reproduce on physical x86-64 with the same frozen workload and compare exact results and rejected inputs. Keep the main executable independent of both generators while the choice remains open.
+The [pre-backend results](docs/local-performance.md#standalone-tool-and-incremental-compilation) include fresh CLI and warm compiler timings. Isolation uses Linux bubblewrap. Keep the benchmark outside the measured process. Extend the shared typed numeric path with rejected cases and measure the same fixture before and after each new backend. The [direct CPU lab](tools/cpu-lab/README.md) is a separate workspace. Both generators have [AArch64 JIT and AOT evidence](docs/local-performance.md#direct-cpu-experiment-on-arm64). The [optional CLI builds](docs/native.md) share these generators. Exercise both feature-disabled and feature-enabled tests. Run `bench/native_session.py` with `--isolate` and `bench/cross_object.py` for x86-64 emulation. Reproduce on physical x86-64 with the same frozen workload and compare exact results and rejected inputs. Keep the default build independent of both generators while the choice remains open. Check disk misses and hits separately with `bench/session_cache.py`.
 
 For a matching follow-up, build the lab outside the timing loop. Use six rounds, 31 batch samples and seven repeat compilations per process. Run `python3 bench/cpu_summary.py target/bench/cpu-native.json --out target/bench/summary.json` to extract the checked statistics. Keep raw process results local. The architecture page embeds the reviewed [ARM64 summary](docs/research/cpu-arm64.json) and its source fingerprint.
 
@@ -116,6 +120,7 @@ Open [localhost:4173/examples](http://127.0.0.1:4173/examples) on that computer.
 | [Density line](http://127.0.0.1:4173/stream?density=14,10&line=row) | Move a row across the population map, switch to a column, and request one cell’s selected share. |
 | [Recording gaps](http://127.0.0.1:4173/examples?action=interval) | Measure the morning gap, edit the sampling budget and check the original endpoints. The 902-second interval has one second of connected observations. |
 | [Swap a histogram](http://127.0.0.1:4173/stream?density=14,10&line=histogram&compareLine=column,14) | Stage the unselected share. Change a slice and try to apply the stale edit. Stage it again and inspect the complementary count without changing the density column. |
+| [The gauge went quiet](http://127.0.0.1:4173/studio#tide_window) | Play across five missing samples, reverse the clock and edit the shaded time span or 2 m reference. |
 | [Tide gauge](http://127.0.0.1:4173/studio#tide_watch) | Lower the sample budget, verify the three independent extrema and two recording gaps, then save the original 86,400 Arrow rows in Data. |
 | [Through the plume](http://127.0.0.1:4173/studio#plume_profile) and [shelf temperature](http://127.0.0.1:4173/studio#shelf_profile) | Choose **Measure interval**, move both ends, locate a voxel in Volume and change axis. Reopen Studio and follow **Open measured axis** to recover the original column, spacing and endpoint values. |
 | [Particle speed](http://127.0.0.1:4173/studio#flow_speed) | Step the elapsed-time slider and replay the same seed at the selected time in Flow. |
@@ -145,6 +150,8 @@ The [interactive graphics directive](ROADMAP.md#7-make-interaction-annotation-an
 
 [Selection and annotation](docs/interactions.md) are checked in chart source. Preserve the semantic field, the qualified easing identity and the explicit limits on reference charts. Never infer that an ordinal in changed or reduced data retains its identity. Run both `interaction` Rust test targets and `VIZ_BIN=target/debug/viz node viz/tests/run.mjs interaction-view interaction-browser dot-motion dot-engine motion buoys`. The [timing harness](bench/interaction.mjs) separates layout, selection and overlay work. [Buoy Watch](docs/interactions.md#follow-a-station-through-a-data-update) carries a unique typed key through reordering, changed values, gaps and absence. Keyed single-series scatter updates upload XY origins once and change a four-byte progress value on each intermediate draw. Keep the pin and hit locations on the same eased clock. Measure setup, traffic and queue completion with [the motion benchmark](bench/motion.mjs).
 
+See [checked playback and annotation tests](docs/interactions.md#reproduce-the-checks). Use `viz plot` for the original duration and gap summary. Keep timing and guides in the presentation group. Retest interruption, device loss, reduced motion, the guide editor and settled offline export.
+
 Run the focused host tests after rebuilding the site and CLI. `consumer-replacement`, `consumer-swap-ui`, `tide-interval-ui` and `gallery-navigation` need WebGPU. The Arrow review and download UI tests deliberately remove WebGPU.
 
 ```sh
@@ -157,7 +164,7 @@ node bench/consumer_swap.mjs --samples 31 --out target/bench/consumer-swap.json
 
 ## What is in this checkout
 
-The [gallery index](viz/docs/gallery.md) covers 93 studies, with 110 checked program entries and 103 distinct asset paths. Together they reach all 71 standard definitions. The [query guide](docs/gallery-query.md) shows how to combine actions, library dependencies and typed signatures. Studio opens 64 individual examples and two linked comparisons. Another 27 entries cover specialist scenes and the proof demo. Together they exercise all 20 standard charts and 44 project chart definitions plus a native visual fixture. The 258 related-study links are reciprocal. Source coverage checks compare actual checked closures, mark kinds and dependencies. Generated files live in `docs` and the local build under `target/viz`. The public Pages deployment can lag a local checkout.
+The [gallery index](viz/docs/gallery.md) covers 94 studies, with 112 checked program entries and 104 distinct asset paths. Together they reach all 73 standard definitions. The [query guide](docs/gallery-query.md) shows how to combine actions, library dependencies and typed signatures. Studio opens 65 individual examples and two linked comparisons. Another 27 entries cover specialist scenes and the proof demo. Together they exercise all 20 standard charts and 44 project chart definitions plus a native visual fixture. The 258 related-study links are reciprocal. Source coverage checks compare actual checked closures, mark kinds and dependencies. Generated files live in `docs` and the local build under `target/viz`. The public Pages deployment can lag a local checkout.
 
 Open a gallery closure as a new private project after building native and Wasm from the same sources. The first query only filters metadata. The second checks the example, its dependencies and local asset bytes before writing source to stdout.
 

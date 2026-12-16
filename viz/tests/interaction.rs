@@ -73,6 +73,8 @@ fn crowded_anchors_fit_at_minimum_viewport_and_keep_full_labels() {
             .collect(),
         animation: None,
         update: None,
+        timeline: None,
+        guides: Vec::new(),
     });
     let scene = chart.layout(280., 240.).unwrap();
     assert_eq!(scene.callouts.len(), 8);
@@ -421,6 +423,177 @@ fn animated_scatter_descriptors_keep_original_keys_and_refuse_forged_shapes() {
     let duplicate = [rows[0].clone(), json!([id, 1, null])];
     assert_eq!(
         bind(source, "c", &duplicate, vec![]).unwrap_err().code,
+        "E_INTERACTION"
+    );
+}
+
+const TIMELINE: &str = r#"
+chart c(elapsed:f64,y:f64) {
+    missing gap;
+    interact select;
+    animate timeline by elapsed every 1000 ms;
+    callout "Initial" at mark(0, 0);
+    callout "Current" at selection;
+    line(elapsed,y) when y >= 0.0;
+}
+"#;
+
+#[test]
+fn timeline_roundtrip_keeps_gaps_without_keyframe_marks() {
+    let rows = [
+        json!([0.25, 4.]),
+        json!({"elapsed":1.75,"y":null}),
+        json!([3., -1.]),
+        json!([7., 8.]),
+        json!([12., 9.]),
+    ];
+    for source in [TIMELINE.to_owned(), TIMELINE.replace("line(", "scatter(")] {
+        let chart = bind(&source, "c", &rows, vec![]).unwrap();
+        let encoded = to_value(&chart).unwrap();
+        assert_eq!(
+            encoded["interaction"]["timeline"],
+            json!({"column":"elapsed","period_ms":1000})
+        );
+        assert_eq!(encoded["frame_times"], json!([0.25, 1.75, 3., 7., 12.]));
+        assert_eq!(chart.series[0].points[1..=2], [None, None]);
+
+        let restored: Chart = serde_json::from_value(encoded).unwrap();
+        assert_eq!(
+            to_value(restored.timeline_summary().unwrap()).unwrap(),
+            json!({"period_ms":1000,"frames":5,"gaps":2,"duration":11.75})
+        );
+        let scene = restored.layout(480., 360.).unwrap();
+        assert_eq!(
+            scene.hits.iter().map(|hit| hit.index).collect::<Vec<_>>(),
+            [0, 3, 4]
+        );
+        assert_eq!(scene.callouts.len(), 1);
+        assert_eq!(scene.callouts[0].label, "Initial");
+    }
+
+    for period in [16, 60_000] {
+        let chart = bind(
+            &TIMELINE.replace("1000", &period.to_string()),
+            "c",
+            &[rows[0].clone()],
+            vec![],
+        )
+        .unwrap();
+        let summary = chart.timeline_summary().unwrap().unwrap();
+        assert_eq!(
+            (summary.period_ms, summary.frames, summary.duration),
+            (period, 1, 0.)
+        );
+    }
+    let ordinary = bind(SOURCE, "c", &[json!([0., 0.]), json!([1., 1.])], vec![]).unwrap();
+    assert!(to_value(ordinary).unwrap().get("frame_times").is_none());
+}
+
+#[test]
+fn timeline_rejects_missing_or_unordered_times_and_lost_slots() {
+    let valid = json!([0., 4.]);
+    for invalid in [
+        Value::Null,
+        json!([null, 5.]),
+        json!([-0.0, null]),
+        json!([-1., 5.]),
+    ] {
+        let error = bind(TIMELINE, "c", &[valid.clone(), invalid], vec![]).unwrap_err();
+        assert_eq!(error.code, "E_INTERACTION");
+        assert_eq!(
+            error.details.as_deref(),
+            Some(&json!({"row":1,"column":"elapsed"}))
+        );
+    }
+    let error = bind(TIMELINE, "c", &[], vec![]).unwrap_err();
+    assert_eq!(error.code, "E_INTERACTION");
+    let program = viz_lang_compiler::parse(TIMELINE).unwrap();
+    let table =
+        viz_lang_compiler::decode_table(&program["c"], &[valid, json!([1., null])]).unwrap();
+    let mut invalid = table.clone();
+    invalid.retained.reverse();
+    assert!(
+        viz_runtime::bind_table(&program, "c", &invalid, vec![])
+            .unwrap_err()
+            .message
+            .contains("original input slot")
+    );
+    invalid.retained.reverse();
+    invalid.dropped = 1;
+    assert!(
+        viz_runtime::bind_table(&program, "c", &invalid, vec![])
+            .unwrap_err()
+            .message
+            .contains("original input slot")
+    );
+    let count = viz_runtime::MAX_POINTS + 1;
+    invalid = viz_lang_compiler::Table {
+        rows: vec![vec![]; count],
+        retained: (0..count).collect(),
+        ..Default::default()
+    };
+    assert_eq!(
+        viz_runtime::bind_table(&program, "c", &invalid, vec![])
+            .unwrap_err()
+            .code,
+        "E_INTERACTION"
+    );
+}
+
+#[test]
+fn timeline_layout_refuses_forged_time_alignment_and_descriptors() {
+    let chart = bind(
+        TIMELINE,
+        "c",
+        &[json!([0., 4.]), json!([1., null]), json!([2., 7.])],
+        vec![],
+    )
+    .unwrap();
+    let encoded = to_value(&chart).unwrap();
+    for times in [
+        Value::Null,
+        json!([]),
+        json!([0., 2.]),
+        json!([0., 1., 3.]),
+        json!([-0.0, 1., 2.]),
+        json!([0., 0., 2.]),
+    ] {
+        let mut forged = encoded.clone();
+        forged["frame_times"] = times;
+        let forged: Chart = serde_json::from_value(forged).unwrap();
+        assert_eq!(forged.layout(480., 360.).unwrap_err().code, "E_INTERACTION");
+    }
+    for period in [0, 15, 60_001] {
+        let mut forged = encoded.clone();
+        forged["interaction"]["timeline"]["period_ms"] = json!(period);
+        let forged: Chart = serde_json::from_value(forged).unwrap();
+        assert_eq!(forged.layout(480., 360.).unwrap_err().code, "E_INTERACTION");
+    }
+    let mut forged = encoded;
+    forged["interaction"]["timeline"] = Value::Null;
+    let mut forged: Chart = serde_json::from_value(forged).unwrap();
+    assert_eq!(forged.layout(480., 360.).unwrap_err().code, "E_INTERACTION");
+    forged.interaction = chart.interaction.clone();
+    forged.frame_times.as_mut().unwrap()[1] = f64::NAN;
+    assert_eq!(forged.layout(480., 360.).unwrap_err().code, "E_INTERACTION");
+
+    let mut program = viz_lang_compiler::parse(TIMELINE).unwrap();
+    let table = viz_lang_compiler::decode_table(&program["c"], &[json!([0., 4.])]).unwrap();
+    let viz_lang_compiler::Body::Chart(plot) = &mut program.get_mut("c").unwrap().body else {
+        unreachable!()
+    };
+    // y is a valid f64 parameter, but the chart still directly projects elapsed.
+    plot.interaction
+        .as_mut()
+        .unwrap()
+        .timeline
+        .as_mut()
+        .unwrap()
+        .column = "y".to_owned();
+    assert_eq!(
+        viz_runtime::bind_table(&program, "c", &table, vec![])
+            .unwrap_err()
+            .code,
         "E_INTERACTION"
     );
 }

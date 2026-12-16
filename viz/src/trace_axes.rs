@@ -104,6 +104,7 @@ mod tests {
             uncertainty: None,
             interaction: None,
             selection_keys: None,
+            frame_times: None,
             kind: Kind::Line,
             title: String::new(),
             axes: ["time".into(), "value".into(), String::new()],

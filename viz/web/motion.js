@@ -1,6 +1,7 @@
 import {createRuntime,showWebGPUError} from "./engine.js"
 import {createView} from "./view.js"
 import {applyPalette} from "./palettes.js"
+import {createPlayback} from "./playback.js"
 import {linkedTime} from "./timeline.js"
 import {publicFlightScenes,flightObservations} from "./instruments-scene.js"
 
@@ -17,14 +18,14 @@ async function motionStudy(){
   const instruments=file?"./viz-lang-Instruments.html":"/instruments"
   const format=new Intl.NumberFormat("en-US",{maximumFractionDigits:2,minimumFractionDigits:2})
   const setText=(id,value)=>{el(id).textContent=value}
-  let runtime,flight,rows,current=0,updating=false,playing=false,timer,closed=false
+  let runtime,flight,rows,playback,current=0,updating=false,closed=false,direction=1
+  const reverse=el("motionReverse")
 
-  function pause(){
-    clearTimeout(timer)
-    playing=false
-    main.dataset.playing="false"
-    play.textContent=current===rows?.length-1?"Replay":"Play"
+  function playing(active){
+    main.dataset.playing=String(active)
+    play.textContent=active?"Pause":(direction===1?current===rows?.length-1:!current)?"Replay":"Play"
   }
+  function pause(){playback?.pause()}
   function failure(error){
     if(closed)return
     dispose()
@@ -41,7 +42,8 @@ async function motionStudy(){
   function dispose(){
     if(closed)return
     closed=true
-    pause()
+    playback?.destroy()
+    playing(false)
     reduced.removeEventListener("change",policy)
     for(const view of views)view.destroy()
     flight?.destroy()
@@ -50,65 +52,52 @@ async function motionStudy(){
   function policy(){
     if(reduced.matches)pause()
     setText("motionPolicy",reduced.matches?
-      "Reduced motion is on. Selecting a reading moves the labels immediately. Play advances one observation at a time.":
-      "Playback advances one observation per second. Turn on reduced motion in your system settings for instant changes.")
+      "Reduced motion is on. Selecting a reading moves the labels immediately. Play still follows the checked observation clock.":
+      "Both charts share a checked playback clock. Each observation lasts "+playback.periodMs.toLocaleString("en-US")+" ms. Choose Reverse to step through the log from later to earlier.")
   }
-  function show(index,pin=true){
-    const row=rows[index]
-    if(!row||updating||closed)return
-    const {t,height,airspeed}=row
-    updating=true
-    try{
-      // Never carry an index from one dataset into a different clock.
-      for(const view of views){
-        if(!pin){view.clearSelection();continue}
-        const hit=view.scene.hits.find(h=>h.series===0&&h.value[0]===t)
-        if(!hit||!view.selectMark(hit.index,hit.series))throw Error("Cannot locate the matching observation")
-      }
-      current=index
-      time.value=String(index)
-      main.dataset.selected=pin?String(index):""
-      el("motionBack").disabled=index===0
-      el("motionNext").disabled=index===rows.length-1
-      if(!playing)play.textContent=index===rows.length-1?"Replay":"Play"
-      const ordinal=(index+1)+" / "+rows.length
-      setText("motionOrdinal",ordinal)
-      setText("motionElapsed",t+" s")
-      setText("motionHeight",format.format(height))
-      setText("motionAirspeed",format.format(airspeed))
-      time.setAttribute("aria-valuetext",ordinal+", "+t+" seconds, "+format.format(height)+" metres, "+format.format(airspeed)+" metres per second")
-      const query="?t="+(t/flight.duration)
-      el("heightStudio").href=studio+query+"#coastal_height"
-      el("airspeedStudio").href=studio+query+"#coastal_airspeed"
-      el("motionInstruments").href=instruments+query
-      el("motionInstruments").textContent="Instruments at "+t+" s ↗"
-    }finally{updating=false}
+  function present({index,time:observed}){
+    if(closed)return
+    const {t,height,airspeed}=rows[index]
+    if(t!==observed)throw Error("The observed time differs from the checked flight clock")
+    current=index
+    time.value=String(index)
+    main.dataset.selected=String(index)
+    el("motionBack").disabled=index===0
+    el("motionNext").disabled=index===rows.length-1
+    if(!playback.playing)playing(false)
+    const ordinal=(index+1)+" / "+rows.length
+    setText("motionOrdinal",ordinal)
+    setText("motionElapsed",t+" s")
+    setText("motionHeight",format.format(height))
+    setText("motionAirspeed",format.format(airspeed))
+    time.setAttribute("aria-valuetext",ordinal+", "+t+" seconds, "+format.format(height)+" metres, "+format.format(airspeed)+" metres per second")
+    const query="?t="+(t/flight.duration)
+    el("heightStudio").href=studio+query+"#coastal_height"
+    el("airspeedStudio").href=studio+query+"#coastal_airspeed"
+    el("motionInstruments").href=instruments+query
+    el("motionInstruments").textContent="Instruments at "+t+" s ↗"
+    el("motionLink").href=query
   }
   function pick(hit){
-    if(updating||closed)return
+    if(closed||updating||!playback||playback.applying)return
     pause()
-    if(!hit){show(current,false);return}
-    const i=rows.findIndex(row=>row.t===hit.value[0])
-    if(i===-1){failure(Error("The selection has no matching elapsed time"));return}
-    show(i)
+    if(hit){
+      if(rows[hit.index]?.t!==hit.value[0])return failure(Error("The selection has no matching elapsed time"))
+      return step(hit.index)
+    }
+    updating=true
+    try{
+      for(const view of views)view.clearSelection()
+      main.dataset.selected=""
+    }finally{updating=false}
   }
-  function step(index){
-    pause()
-    show(index)
-  }
-  function advance(){
-    if(!playing||closed)return
-    if(current===rows.length-1){pause();return}
-    timer=setTimeout(()=>{show(current+1);advance()},1000)
-  }
+  function step(index){playback.seek(index)}
   function toggle(){
-    if(closed)return
-    if(playing){pause();return}
-    if(current===rows.length-1)show(0)
-    playing=true
-    main.dataset.playing="true"
-    play.textContent="Pause"
-    advance()
+    if(closed||!playback)return
+    if(playback.playing){pause();return}
+    if(direction===1&&current===rows.length-1)step(0)
+    if(direction===-1&&current===0)step(rows.length-1)
+    playback.play(direction)
   }
   addEventListener("pagehide",e=>{if(e.persisted)pause();else dispose()})
   document.addEventListener("visibilitychange",()=>{if(document.hidden)pause()})
@@ -145,7 +134,14 @@ async function motionStudy(){
     el("motionNext").onclick=()=>step(current+1)
     time.max=String(rows.length-1)
     time.oninput=()=>step(Number(time.value))
+    playback=createPlayback(runtime,views,{onFrame:present,onState:playing,onError:failure})
     play.onclick=toggle
+    reverse.onclick=()=>{
+      direction=-direction
+      reverse.setAttribute("aria-pressed",String(direction===-1))
+      if(playback.playing)playback.play(direction)
+      playing(playback.playing)
+    }
     reduced.addEventListener("change",policy)
     policy()
     const target=(linkedTime()??0.5)*flight.duration

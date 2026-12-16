@@ -1,4 +1,5 @@
-use super::{Engine, frontend};
+use super::{Engine, cli::frontend};
+use std::rc::Rc;
 
 const SOURCE: &str = r#"
 pub kernel separate(a: f64, b: f64, c: f64) -> f64 { a * b + c }
@@ -42,13 +43,14 @@ fn check_cases(name: &str, cases: &[(&[f64], Expected)]) {
     let (plan, _) = frontend(SOURCE, name).unwrap();
     let backends = [
         #[cfg(feature = "cranelift")]
-        ("cranelift", Engine::Cranelift),
+        "cranelift",
         #[cfg(feature = "llvm")]
-        ("llvm", Engine::Llvm),
+        "llvm",
     ];
     let sentinel = f64::from_bits(0x3ff0_1234_5678_9abc);
-    for (backend, engine) in backends {
-        let (kernel, _) = engine.jit(&plan).unwrap();
+    for backend in backends {
+        let engine = Engine::new(backend).unwrap();
+        let (kernel, _) = engine.jit(Rc::clone(&plan)).unwrap();
         for (args, expected) in cases {
             let mut output = sentinel;
             let status = kernel.invoke(args, &mut output).unwrap();
@@ -147,4 +149,46 @@ fn jit_reports_the_first_failure_and_does_not_store() {
             (&[4., 1., 2.], Value(2.)),
         ],
     );
+}
+
+#[test]
+fn public_jit_retains_plan_and_matches_interpreter_diagnostics() {
+    let backends = [
+        #[cfg(feature = "cranelift")]
+        "cranelift",
+        #[cfg(feature = "llvm")]
+        "llvm",
+    ];
+    assert!(Engine::new("").is_err());
+    for name in backends {
+        let engine = Engine::new(name).unwrap();
+        let (plan, _) = frontend(SOURCE, "first_failure").unwrap();
+        let (jit, timing) = engine.jit(plan).unwrap();
+        assert!(timing["total_ns"].is_u64());
+        for args in [
+            &[1., 2.][..],
+            &[1., f64::INFINITY, f64::NAN],
+            &[1., -0., 0.],
+            &[1., 1., 1.],
+        ] {
+            assert_eq!(
+                jit.evaluate(args).unwrap_err(),
+                jit.plan().evaluate(args).unwrap_err()
+            );
+        }
+        assert_eq!(
+            jit.evaluate(&[4., 1., 2.]).unwrap().to_bits(),
+            2.0f64.to_bits()
+        );
+
+        let arm = engine.info("aarch64-unknown-linux-gnu").unwrap();
+        let x86 = engine.info("x86_64-unknown-linux-gnu").unwrap();
+        assert_eq!(arm["backend"], name);
+        assert_eq!(x86["backend"], name);
+        assert_eq!(arm["symbol"], "viz_entry");
+        assert_eq!(arm["object_format"], "ELF64");
+        assert!(!arm["version"].as_str().unwrap().is_empty());
+        assert_ne!(arm["codegen_id"], x86["codegen_id"]);
+        assert!(engine.info("wasm32-unknown-unknown").is_err());
+    }
 }
