@@ -677,6 +677,7 @@ export async function createRuntime(input = new URL("./viz.wasm", import.meta.ur
     }finally{if(!keep)release()}
   }
   const graph=(source,name)=>request(encode({op:"graph",source,name}))
+  const graphFlow=(source,name,focus)=>request(encode({op:"graph_flow",source,name,focus}))
   const fractionSource="use std::charts::brush_fraction;"
   function histogramPlan(source,name,rows,{source:consumer=fractionSource,name:chart="brush_fraction",counted=false,port}={},kernel){
     return request(encode({op:"histogram_chart",source,name,rows,counted,port,kernel,consumer,chart}))
@@ -709,6 +710,7 @@ export async function createRuntime(input = new URL("./viz.wasm", import.meta.ur
     preview:(source,name,fields)=>request(encode({op:"preview",source,name,fields})),
     check:source=>request(encode({op:"analyze",source})),
     graph,
+    graphFlow,
     compile(source,name,target="auto"){
       const {binary,...output}=request(encode({op:"emit",source,name,target,receipts}))
       const bytes=new Uint8Array(api.memory.buffer,...binary).slice()
@@ -1106,6 +1108,7 @@ export async function createRuntime(input = new URL("./viz.wasm", import.meta.ur
     inspectArrow:(input,{sha256=false}={})=>ipcInput(input,ipc=>request(encode({op:"inspect",ipc,sha256}))),
     prepareArrow:(source,name,input,categories=[],opts={})=>ipcInput(input,ipc=>project(source,name,[],categories,ipc,opts)),
     graph,
+    graphFlow,
     decodeGltf:bytes=>ipcInput(bytes,ipc=>request(encode({op:"decode_gltf",ipc}))),
     linkLayout:(width,height)=>request(encode({op:"link_layout",width,height})),
     lunarCatalogues:(gazetteer,apollo)=>request(encode({op:"lunar_catalogues",gazetteer,apollo})),

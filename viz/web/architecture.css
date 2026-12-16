@@ -14,7 +14,7 @@
 .arch-intro h1 em{color:var(--primary);font-weight:400}
 .arch-intro p{max-width:490px;font-size:clamp(15px,1.22vw,19px);color:var(--muted);padding-bottom:4px}
 .arch-nav{gap:0;font-size:14px;border-bottom:1px solid var(--primary)}
-.arch-nav nav{gap:clamp(14px,3vw,52px)}
+.arch-nav nav{gap:clamp(12px,2vw,36px)}
 .arch-nav nav a{padding:17px 0 14px;text-decoration:none;display:inline-flex;gap:9px;align-items:baseline;font-weight:550;color:var(--muted);border-bottom:4px solid transparent}
 .arch-nav nav a span,.arch-top span,.arch-receipt{font:12px var(--mono);letter-spacing:.015em}
 .arch-nav nav a[aria-current]{border-color:var(--accent);color:var(--primary)}
@@ -108,4 +108,29 @@ footer.architecture-wrap{border-top:1px solid var(--grid);padding:28px 0;font-si
 @media(max-width:380px){
  .arch-header nav a[href*=github]{display:none}
  .arch-stage{padding-inline:7px}.arch-stage figcaption,.arch-top{padding-inline:5px}
+}
+#architectureTrace{padding:13px clamp(14px,2vw,30px);border:1px solid var(--grid);border-top:0;background:#eef2ec}
+.arch-trace-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:14px}
+.arch-trace-bar label{font-weight:600}
+.arch-trace-bar select,#architectureTraceName{font:14px var(--mono);min-width:0;padding:10px;border:1px solid #abc0c1;background:#fffefa;color:var(--ink)}
+.arch-trace-bar select{flex:1;min-height:44px;max-width:100%}
+#architectureTraceName{width:100%}
+#architectureTraceToggle,#architectureTraceMove{font-size:14px;color:var(--primary);border:1px solid currentColor;padding:11px 15px;min-height:44px}
+#architectureTraceToggle:hover,#architectureTraceMove:hover{color:white;background:var(--primary)}
+#architectureTraceForm{border-top:1px solid #c5d2d0;margin-top:14px;padding-top:17px}
+#architectureTraceForm p{margin:14px 0;font-size:15px;line-height:1.55}
+#architectureTraceError{color:#792c0a;margin-top:10px;white-space:pre-wrap;overflow-wrap:anywhere}
+#architectureNodeId{display:block;font-size:12px;line-height:1.6;overflow-wrap:anywhere;color:var(--primary)}
+#architectureTraceMove{margin-top:14px}
+#architectureStudy[data-study="architecture-trace"] #architecturePlot{overflow-x:auto;overscroll-behavior-x:contain}
+#architectureStudy[data-study="architecture-trace"] #architecturePlot svg{flex-shrink:0}
+@media(max-width:1120px){.arch-nav nav{gap:16px}}
+@media(max-width:1060px){.arch-nav nav a span{display:none}}
+@media(max-width:760px){
+ .arch-nav nav a span{display:inline}
+ .arch-nav nav a:last-child{letter-spacing:-.02em}
+ .arch-trace-bar{gap:8px}
+ .arch-trace-bar label{flex-basis:100%}
+ .arch-trace-bar select{flex-basis:100%}
+ #architectureTraceToggle{width:100%}
 }

@@ -66,6 +66,8 @@ const sequences=[
   "architecture-review architecture-dependencies studio-std_dependency_matrix",
   "architecture architecture-population studio-std_row_flow stream",
   "architecture-dependencies architecture studio-normalize",
+  "architecture-trace architecture stream studio-std_flow_map",
+  "architecture-targets architecture architecture-trace architecture-dependencies",
   "studio-std_flow_map studio-std_row_flow studio-std_dependency_matrix",
   "atlas-local atlas-match atlas",
   "atlas-local atlas atlas-moon studio-lunar_features studio-apollo_sites atlas-moon",
@@ -297,6 +299,13 @@ export async function writeGallery(runtime,studioModules,output,fixtureLesson,ar
     json(e,"Directed edges and node labels · JSON",study.id,study.data)
     e.input={kind:"rows",rows:plan.edges.length}
     e.command="viz plot "+p.name+".viz "+p.name+" "+study.id+".json"
+    if(study.trace){
+      const {name,source,focus,root}=study.trace
+      const target=program(e,source,name)
+      if(target.id!==root||JSON.stringify(compiler.graphFlow(target.source,name,focus))!==JSON.stringify(study.data))
+        throw Error("Diagram dependencies differ from "+name)
+      e.graph_focus={name,root,focus}
+    }
   }
   const stream=card("stream")
   const ridge=read("viz/examples/stream-lab.viz")

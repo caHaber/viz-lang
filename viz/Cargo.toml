@@ -16,4 +16,5 @@ viz-lang-compiler.workspace = true
 viz-lang-arrow = { path = "../arrow" }
 
 [build-dependencies]
+sha2.workspace = true
 viz-lang-compiler.workspace = true

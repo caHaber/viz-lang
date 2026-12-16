@@ -219,7 +219,7 @@ try {
   await page.locator("#definition-calls").getByRole("button",{name:"linked_bin",exact:true}).click()
   assert.equal(await page.inputValue("#definition"),"links::linked_bin")
   assert.ok(await page.locator("#definition-open").isHidden())
-  assert.deepEqual(await scenes(),["/studio#braid","/studio#spiral","/stream"])
+  assert.deepEqual(await scenes(),["/studio#braid","/architecture#trace","/studio#spiral","/stream"])
   assert.ok(await page.locator("#definition-uses").getByRole("button",{name:"braid",exact:true}).isVisible())
   const [linkedBin]=await Promise.all([page.waitForEvent("download"),page.click("#definition-save")])
   assert.equal(linkedBin.suggestedFilename(),"linked_bin.viz")

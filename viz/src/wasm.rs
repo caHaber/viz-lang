@@ -3,6 +3,11 @@
 use crate::*;
 use serde_json::json;
 use std::cell::RefCell;
+// SAFETY: a Wasm custom section is inert metadata, outside linear memory.
+// The standalone exporter checks this before combining browser and native code.
+#[used]
+#[unsafe(link_section = "viz-lang.runtime")]
+static RUNTIME_STAMP: [u8; 64] = *include_bytes!(concat!(env!("OUT_DIR"), "/runtime.id"));
 use viz_lang_compiler::{
     VOLUME_WGSL, VolumeColumnPlan, VolumeColumnRequest, VolumeColumnSource, VolumeGrid,
     VolumeMetadata, VolumePlan, VolumeStyle, VolumeView, volume_surface_shader,
@@ -263,6 +268,11 @@ enum Request {
     Graph {
         source: String,
         name: String,
+    },
+    GraphFlow {
+        source: String,
+        name: String,
+        focus: Option<String>,
     },
     Match {
         request: Value,
@@ -1140,6 +1150,16 @@ fn compute(b: &mut Exchange, request: Request, packed: bool) -> VizResult<Value>
             }
             Ok(info)
         }
+        Request::GraphFlow {
+            source,
+            name,
+            focus,
+        } => {
+            let (entry, _) = session::checked(&source)?;
+            let graph =
+                viz_lang_compiler::visual_graph(&entry.program, &entry.report.facts, &name)?;
+            Ok(json!(graph_flow(&graph, focus.as_deref())?))
+        }
         Request::Graph { source, name } => {
             let (entry, _) = session::checked(&source)?;
             Ok(json!(viz_lang_compiler::visual_graph(
@@ -1395,6 +1415,7 @@ fn execute_request(packed: bool) -> usize {
         let query = matches!(
             &request,
             Ok(Request::Graph { .. }
+                | Request::GraphFlow { .. }
                 | Request::ProjectionDensity { .. }
                 | Request::HistogramChart { .. }
                 | Request::Fields { .. }

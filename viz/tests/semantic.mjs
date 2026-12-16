@@ -20,6 +20,19 @@ try {
   warm.definitions.spiral.id="local mutation"
   assert.equal(compiler.check(source).definitions.spiral.id,id)
   const graph=compiler.graph(source,"spiral")
+  const table=compiler.graphFlow(source,"spiral")
+  assert.deepEqual(table.categories,Object.keys(graph.nodes).sort())
+  for(const [from,to,weight] of table.rows){
+    assert.equal(weight,1)
+    assert.ok(graph.nodes[table.categories[to]].dependencies.includes(table.categories[from]))
+  }
+  const focused=compiler.graphFlow(source,"spiral","links/histogram")
+  const slot=focused.categories.indexOf("links/histogram")
+  assert.ok(slot>=0&&focused.rows.every(([a,b])=>a===slot||b===slot))
+  const saved=structuredClone(focused)
+  focused.rows[0][0]=100
+  assert.deepEqual(runtime.graphFlow(source,"spiral","links/histogram"),saved)
+  assert.throws(()=>compiler.graphFlow(source,"spiral","absent"),{code:"E_GRAPH_FLOW"})
   graph.nodes["links/bin"].metadata.name="changed"
   assert.equal(compiler.graph(source,"spiral").nodes["links/bin"].metadata.name,"linked_bin")
   compiler.fields(source,"linked_bin")[0].value="not a field"

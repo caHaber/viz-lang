@@ -1,6 +1,6 @@
-// The two workflow diagrams describe the implementation. The other two
-// datasets come directly from this compiler build and its checked ridge fixture.
-export function architectureStudies(library,bins){
+// Workflow diagrams describe the implementation and the native plan. The other datasets
+// come directly from this compiler build and its checked ridge fixture.
+export function architectureStudies(library,bins,query,ridgeSource){
   const {definitions}=library
   const stock=(name)=>{
     const d=definitions.find(d=>d.module==="charts"&&d.name===name)
@@ -12,18 +12,32 @@ export function architectureStudies(library,bins){
     data:{categories:labels,rows:edges.map(([from,to])=>[from,to,1])}
   })
   const compiler=workflow("architecture","From source to a frame",
-    "Choose a node or arrow to inspect a compilation path. The arrows show dependencies. Timing is measured separately.",
-    [".viz source","Checked graph","Rust","Wasm","WGSL","Native CPU","Browser CPU","WebGPU"],
+    "Today’s compiler is built in Rust. Each branch is a separate choice for a checked program. The standalone tool can run a chart without a Rust build.",
+    [".viz source","Checked graph","Evaluate","Wasm","WGSL","Optional Rust","CPU layout","Portable CPU","WebGPU","Cargo"],
     [
-      "A chart names typed columns, its missing-data policy and the expressions for each mark. Agents can ask the compiler which fields they may edit.",
-      "The checker resolves names, types and dependencies. Its graph records semantic identities and the operations that each change would affect.",
-      "Generate Rust for a checked function or chart projection. Keep existing Cargo libraries and introduce checked definitions one at a time.",
-      "The compiler runs inside a browser. Scalar modules and the reference layout can run locally, even without a WebGPU adapter.",
-      "Eligible projections and kernels lower to validated shaders. A device plan records precision, limits and the inputs that must move.",
-      "Rust callers can evaluate the generated functions and request a reference layout. The native CLI can also run checked device plans through wgpu.",
-      "Studio checks local edits and prepares reference geometry in Wasm. The host presents the scene and routes keyboard, touch and pointer events.",
-      "Native wgpu and browser WebGPU can keep projections and counters resident. Brushing reuses those buffers. Inspection and export account for reads separately."
-    ],[[0,1],[1,2],[1,3],[1,4],[2,5],[3,6],[4,7]],1)
+      "A chart names typed columns, its missing-data policy and expressions for each mark. Agents can ask which fields they may edit.",
+      "The checker resolves names, types, contracts and dependencies. Each semantic ID identifies checked work that a later change may invalidate.",
+      "The installed viz executable interprets supported functions with viz run and computes reference chart geometry with viz plot.",
+      "viz wasm emits a portable scalar WebAssembly module directly. A WebGPU launch module has a different ABI and needs a GPU host.",
+      "Eligible projections and kernels lower directly to WGSL. viz wgsl validates the shader with Naga. Device plans record precision, limits and transfers.",
+      "Choose viz emit to generate Rust for an existing project. Agents working with a standalone .viz program can skip this branch.",
+      "The bootstrap runtime performs reference layout on the CPU. This path is distinct from compiling a chart to native machine code.",
+      "An existing Wasm host can load the scalar module. Studio and the architecture page also carry the browser compiler and layout runtime.",
+      "Native wgpu and browser WebGPU can keep projections and counters resident. Brushing reuses buffers. Inspection and export account for reads separately.",
+      "Rust callers can opt into Cargo builds and Rust crate interop. Building the bootstrap compiler is work for the distributor."
+    ],[[0,1],[1,2],[1,3],[1,4],[1,5],[2,6],[3,7],[4,8],[5,9]],1)
+  const targets=workflow("architecture-targets","Direct native compilation",
+    "Roadmap · The CPU backends shown here are candidates. The project will compare them on the same checked input before choosing a default.",
+    ["Typed IR","Cranelift","LLVM","CPU code","ARM64","x86-64"],
+    [
+      "The planned shared intermediate representation carries types, contracts, precision and placement to CPU, Wasm and GPU targets. The current chart graph is a starting point.",
+      "Measure the cost to lower one verified function, compile it and make it callable. Record first and repeated execution, object size and peak memory.",
+      "Use the same operation order, numeric rules, target features and inputs. Measure interactive JIT and ahead-of-time emission separately.",
+      "JIT compilation prepares code for immediate use in the current process. AOT compilation creates an artifact for later use. Both paths need explicit target and ABI identities.",
+      "Run the ARM64 code on real hardware, including the Pi. Test diagnostics, guards and results against the interpreter and direct Wasm before reporting speed.",
+      "Repeat the protocol on a physical x86-64 system. An object generated on another architecture can establish its format, while execution requires a separate test."
+    ],[[0,1],[0,2],[1,3],[2,3],[3,4],[3,5]],0)
+  targets.planned=true
   const review=workflow("architecture-review","From draft to revision",
     "A conceptual review of one checked project. Both routes use the same store. A failed review leaves the published revision unchanged.",
     ["Snapshot","Private draft","Edit logic","Edit rules","Review","Revise","Publish"],
@@ -75,5 +89,13 @@ export function architectureStudies(library,bins){
     details:keys.map(k=>calls.get(k).sort()),
     notes:labels.map(label=>definitions.filter(d=>d.module===label).length+" checked definitions in std::"+label+". Select a filled cell to inspect the exact calls.")
   }
-  return [compiler,review,population,dependencies]
+  const name="streamed_ridge",focus="links/histogram"
+  const {source,id}=query.closure(ridgeSource,name)
+  const data=query.graphFlow(source,name,focus)
+  const trace={
+    ...stock("flow_map"),id:"architecture-trace",title:"Inside a checked chart",
+    context:"Each arrow points from a direct dependency to the operation that uses it. Select a node to see its ID and trace a different part of the chart.",
+    start:data.categories.indexOf(focus),data,trace:{source,name,focus,root:id}
+  }
+  return [compiler,review,population,dependencies,trace,targets]
 }

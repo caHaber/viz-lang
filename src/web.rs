@@ -2,52 +2,67 @@
 use super::{io_error, plot::Input, targets::Unit};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use serde_json::{Value, json};
-use std::{
-    collections::BTreeSet,
-    env, fs,
-    path::{Path, PathBuf},
-    process::Command,
-};
+use std::{borrow::Cow, collections::BTreeSet, env, fs, path::PathBuf};
 use viz_lang_compiler::*;
 
-fn runtime() -> VizResult<Vec<u8>> {
-    if let Some(path) = env::var_os("VIZ_WASM") {
-        return fs::read(path).map_err(io_error);
-    }
-    let repo = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let target = "wasm32-unknown-unknown";
-    let mut build = Command::new(env!("CARGO"));
-    build.current_dir(repo).args([
-        "build",
-        "-p",
-        "viz-runtime",
-        "--target",
-        target,
-        "--profile",
-        "web",
-        "--locked",
-    ]);
-    let target_dir = if let Some(root) = env::var_os("CARGO_TARGET_DIR") {
-        env::current_dir().map_err(io_error)?.join(root)
+/// The distributed CLI carries the browser runtime. Building the bootstrap
+/// and refreshing this image are publisher tasks, never export-time tasks.
+fn runtime() -> VizResult<Cow<'static, [u8]>> {
+    let bytes = if let Some(path) = env::var_os("VIZ_WASM") {
+        let override_bytes = fs::read(path).map_err(io_error)?;
+        wasmparser::Validator::new()
+            .validate_all(&override_bytes)
+            .map_err(|e| Diagnostic::new("E_WASM", e.to_string()))?;
+        Cow::Owned(override_bytes)
     } else {
-        repo.join("target")
+        Cow::Borrowed(&include_bytes!("../docs/viz.wasm")[..])
     };
-    build.env("CARGO_TARGET_DIR", &target_dir);
-    let output = build.output().map_err(io_error)?;
-    if !output.status.success() {
-        return Err(Diagnostic::new("E_WEB_BUILD",String::from_utf8_lossy(&output.stderr))
-            .hint("Install the wasm32-unknown-unknown Rust target or set VIZ_WASM to a matching viz_runtime.wasm"));
+    check_runtime(&bytes)?;
+    Ok(bytes)
+}
+
+// The marker detects mixed builds. It does not authenticate an override,
+// which must come from the same trusted source as the CLI.
+fn check_runtime(bytes: &[u8]) -> VizResult<()> {
+    let mut found = None;
+    let mut exports = BTreeSet::new();
+    let malformed = |e: wasmparser::BinaryReaderError| Diagnostic::new("E_WASM", e.to_string());
+    for payload in wasmparser::Parser::new(0).parse_all(bytes) {
+        match payload.map_err(malformed)? {
+            wasmparser::Payload::CustomSection(section) if section.name() == "viz-lang.runtime" => {
+                if found.replace(section.data()).is_some() {
+                    return Err(Diagnostic::new(
+                        "E_WEB_RUNTIME",
+                        "Multiple browser runtime identities",
+                    ));
+                }
+            }
+            wasmparser::Payload::ExportSection(section) => {
+                for item in section {
+                    let export = item.map_err(malformed)?;
+                    exports.insert(export.name);
+                }
+            }
+            _ => {}
+        }
     }
-    fs::read(target_dir.join(target).join("web/viz_runtime.wasm")).map_err(io_error)
+    if found != Some(viz_runtime::BROWSER_RUNTIME_ID.as_bytes())
+        || !["memory", "execute", "response_len"]
+            .iter()
+            .all(|name| exports.contains(*name))
+    {
+        return Err(Diagnostic::new(
+            "E_WEB_RUNTIME",
+            "The browser runtime and this viz executable differ",
+        )
+        .details(json!({"expected":viz_runtime::BROWSER_RUNTIME_ID,
+                "found":found.filter(|v|v.len()==64).and_then(|v|std::str::from_utf8(v).ok())}))
+        .hint("Use the matching distribution or set VIZ_WASM to the matching trusted runtime."));
+    }
+    Ok(())
 }
 
 fn bundle(payload: &Value, wasm: &[u8]) -> VizResult<String> {
-    if !wasm.starts_with(b"\0asm") {
-        return Err(Diagnostic::new(
-            "E_WASM",
-            "expected a viz-lang Wasm runtime",
-        ));
-    }
     let mut js = String::new();
     for file in [
         include_str!("../viz/web/engine.js"),
@@ -158,7 +173,7 @@ pub fn export_unit(unit: Unit, name: &str, data: &str, dest: &str) -> VizResult<
     fs::write(path, html.as_bytes()).map_err(io_error)?;
     Ok(
         json!({"name":name,"output":dest,"id":id,"bytes":html.len(),"rows":count,
-        "target":target,"proved":packet["receipt"]["proved"].as_object().map(|m|m.keys().collect::<Vec<_>>()).unwrap_or_default()}),
+        "target":target,"runtime_id":viz_runtime::BROWSER_RUNTIME_ID,"proved":packet["receipt"]["proved"].as_object().map(|m|m.keys().collect::<Vec<_>>()).unwrap_or_default()}),
     )
 }
 

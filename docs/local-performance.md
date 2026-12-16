@@ -85,3 +85,36 @@ The paired release benchmark used the same driver and locked dependencies in two
 | 1,048,576 | 52.321 / 92.264 | 52.197 / 102.022 |
 
 The two larger medians were close. The million-row p95 increased. This comparison supports output parity and records a cost range on V3D. It cannot establish a general speedup. Run `python3 bench/linked-normalization.py BEFORE AFTER --samples 21 --pairs 4` with the same [driver](../examples/bench_linked.rs) built against each revision.
+
+## Standalone tool and incremental compilation
+
+Before introducing direct native code generation, the Pi 5 ran the [distribution protocol](research/direct-compilation.md) with the [standalone fixture](../bench/fixtures/standalone.viz). Its two scalar definitions and line chart use three synthetic rows. Linux ARM64, Node 26.13.1 and a release CLI were used. The old executable had SHA-256 prefix `da34a5a40ca3` and 22,155,200 bytes. The packaged executable had prefix `fe717b4daf2d` and 25,459,976 bytes. The compiler image had prefix `0de00581d058`. Run both harnesses on the same machine before comparing another backend.
+
+The [standalone harness](../bench/standalone.py) ran correctness checks with a new Linux mount and network namespace. Only the packaged executable, shared library directories, device files and a temporary input directory were visible. Type errors were rejected before output and a failed precondition retained its diagnostic. The [browser test](../viz/tests/standalone.mjs) instantiated the emitted scalar modules, checked finite arithmetic and traps, opened the exported HTML with WebGPU disabled and observed zero network requests. A mismatched runtime was rejected before export. The old CLI passed the six core operations and could not export HTML in isolation.
+
+| Fresh CLI operation | Original p50 / p95, ms | Packaged p50 / p95, ms | Packaged peak RSS, median MiB |
+| --- | ---: | ---: | ---: |
+| Check | 1.77 / 2.47 | 1.92 / 2.12 | 7.08 |
+| Interpret one call | 1.81 / 2.62 | 1.82 / 1.96 | 7.06 |
+| Emit scalar Wasm | 2.26 / 3.34 | 2.27 / 3.23 | 7.06 |
+| Emit and validate WGSL | 2.09 / 3.21 | 2.11 / 2.38 | 7.05 |
+| Emit a WebGPU launch module | 2.30 / 3.37 | 2.28 / 2.67 | 7.06 |
+| Compute reference layout | 1.95 / 2.61 | 1.89 / 2.22 | 8.09 |
+| Export one offline HTML file | Unavailable | 11.10 / 11.89 | 20.48 |
+
+Each timing includes fresh process startup and file I/O, with 31 samples after two warmups. Outputs used Linux shared memory (`--scratch /dev/shm`). The commands rotated through different starting positions. Memory uses five separate BusyBox time trials. The harness excluded filesystem isolation and bootstrap builds from timing. The emitted scalar module, launch module and WGSL matched byte for byte. The builds have different feature sets, and the older run omitted HTML. An exploratory run writing to the Pi's SD card measured a median **185 ms** for the 4,466,850-byte HTML export with large stalls on other file writes. Keep that storage workload separate from the table.
+
+The [incremental benchmark](../bench/direct.mjs) used one in-process compiler with eight warmups and 501 measured rounds. Each round checked the previous source, edited a gain to a new exactly representable value, and checked the edited function and affected chart IDs. An independent guarded function retained its identity. Each edit validated the scalar result, repeated artifacts and the sum of a 4,096-call batch. The program also exercised a type rejection, recovery, a valid guard boundary and a failing Wasm contract. Reported Wasm linear memory after the run was 2,031,616 bytes. This excludes host and device memory.
+
+| In-process operation | p50, ms | p95, ms |
+| --- | ---: | ---: |
+| Unchanged source check | 0.095 | 0.158 |
+| Check one coefficient edit | 0.468 | 0.792 |
+| Edit check plus CPU Wasm emission and host compilation | 0.798 | 1.359 |
+| Edit check plus WGSL and GPU launch module generation and host module compilation | 0.745 | 1.229 |
+| Repeat CPU module request | 0.272 | 0.471 |
+| Repeat GPU module request | 0.087 | 0.154 |
+| Instantiate scalar module and invoke once | 0.078 | 0.105 |
+| 4,096 scalar invocations from JavaScript | 0.112 | 0.151 |
+
+Each combined time sums the corresponding check and emission samples before taking percentiles. The GPU path runs after CPU emission on the same checked program and includes no adapter, pipeline, draw or queue wait. These tests establish the sub-millisecond warm-check goal for this small program. They make no native JIT, AOT, x86-64 speed or whole-compiler self-hosting claim.

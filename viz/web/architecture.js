@@ -41,8 +41,12 @@ const architectureStudies=/*ARCHITECTURE*/null
   }
   const draftMap=new Map()
   let runtime,example,state,choice,diagram,requestId=0,lastWidth=0
+  const traceFocus=by("TraceFocus"),traceSource=by("TraceSource"),traceName=by("TraceName")
   const kinds={flow:"Flowchart",sankey:"Sankey",matrix:"Dependency matrix"}
-  const label=(id)=>diagram.nodes[id].label
+  const label=id=>{
+    const key=diagram.nodes[id].label
+    return state.trace?.graph.nodes[key]?.label??key
+  }
   const selectionName=(i)=>{
     if(i<diagram.nodes.length)return label(i)
     const edge=diagram.edges[i-diagram.nodes.length]
@@ -57,6 +61,13 @@ const architectureStudies=/*ARCHITECTURE*/null
     counts.replaceChildren()
     by("Number").textContent=(current?"Node ":"Edge ")+(current?choice+1:choice-n+1)+" / "+(current?n:edges.length)
     by("Label").textContent=selectionName(choice)
+    const node=current&&state.trace?.graph.nodes[current.label]
+    by("NodeId").hidden=!node
+    by("TraceMove").hidden=!node||node.id===state.trace.focus
+    if(node){
+      by("NodeId").textContent=node.id+" · "+node.hash.slice(0,12)
+      by("NodeId").title=node.hash
+    }
     const stat=(key,value)=>{native("dt",counts,key);native("dd",counts,fmt(value))}
     const link=(id,description)=>{
       const button=native("button",names,description)
@@ -67,9 +78,14 @@ const architectureStudies=/*ARCHITECTURE*/null
     if(current){
       const from=edges.filter(e=>e.target===choice)
       const to=edges.filter(e=>e.source===choice)
-      by("Note").textContent=state.stock?example.notes[choice]:
+      by("Note").textContent=node?[node.kind.replaceAll("_"," "),node.expression,
+        node.metadata?.symbol,node.metadata?.bins&&node.metadata.bins+" bins",
+        node.metadata?.precision].filter(Boolean).join(" · "):state.stock?example.notes[choice]:
         "Node "+current.id+" in the current dataset. Choose a connection to inspect its source row."
-      if(diagram.kind!=="flow"){
+      if(node){
+        stat("Dependencies shown",from.length)
+        stat("Consumers shown",to.length)
+      }else if(diagram.kind!=="flow"){
         stat(diagram.kind==="matrix"?"Calls received":"Incoming",current.incoming)
         stat(diagram.kind==="matrix"?"Calls made":"Outgoing",current.outgoing)
       }
@@ -81,11 +97,12 @@ const architectureStudies=/*ARCHITECTURE*/null
       }
       if(!from.length&&!to.length)native("p",names,"No visible connections.")
     }else{
-      by("Note").textContent=item.feedback?"This link returns to a previous stage. A cycle is valid in a flowchart.":
+      by("Note").textContent=state.trace?nodes[item.target].label+" depends on "+nodes[item.source].label+".":
+        item.feedback?"This link returns to a previous stage. A cycle is valid in a flowchart.":
         diagram.kind==="matrix"?"Each caller appears on a row. Its dependency appears in the column.":
         diagram.kind==="sankey"?"Ribbon width is proportional to this edge’s share of the flow.":
         "This arrow connects the two named stages. Select an endpoint to inspect it."
-      stat(state.chart.axes[2]||"Weight",item.weight)
+      if(!state.trace)stat(state.chart.axes[2]||"Weight",item.weight)
       stat("Edge slot",item.slot)
       const details=state.stock&&example.details?.[item.slot]
       if(details){
@@ -125,6 +142,10 @@ const architectureStudies=/*ARCHITECTURE*/null
     choice=(i+count)%count
     display()
     if(focus)host.querySelector('[data-index="'+choice+'"]')?.focus({preventScroll:true})
+    if(state.trace&&host.scrollWidth>host.clientWidth){
+      const selected=host.querySelector('[data-index="'+choice+'"]').getBoundingClientRect()
+      host.scrollLeft+=(selected.x+selected.width/2)-(host.getBoundingClientRect().x+host.clientWidth/2)
+    }
   }
   function interactive(parent,i){
     const g=vector("g",parent,{role:"button","data-index":i,"aria-label":selectionName(i)})
@@ -156,7 +177,8 @@ const architectureStudies=/*ARCHITECTURE*/null
   }
   function graphNode(g,node){
     const [l,t,r,b]=node.bounds,x=(l+r)/2,y=(t+b)/2
-    const {id,label,layer}=node
+    const {id,layer}=node
+    const label=state.trace?state.trace.graph.nodes[node.label].label.replace(/^std::\w+::/,"").replaceAll("_"," "):node.label
     if(diagram.kind==="sankey"){
       box(g,node.bounds,layer===0?ink:blue,blue,2)
       const end=node.outgoing===0
@@ -178,12 +200,16 @@ const architectureStudies=/*ARCHITECTURE*/null
       const dark=layer===0
       const color=dark?"#fff":ink
       box(g,node.bounds,dark?blue:node.outgoing===0?"#c3eee5":"#fffefa",blue,7)
-      const w=r-l-10,font=w>124?15:13
-      const split=label.indexOf(" ")
-      if(split>0&&label.length*font*.57>w){
-        fit(g,x,y-8,label.slice(0,split),w,font,color)
-        fit(g,x,y+8,label.slice(split+1),w,font,color)
-      }else fit(g,x,y,label,w,font,color)
+      const w=r-l-8,font=w>124?15:w<65?11:13
+      const short={"Brushable projection":"Project","linked selected":"Select","linked bin":"Bin",
+        "Samples z":"Z input","Linked distribution":"Counts","Eligible GPU kernel":"GPU",
+        "Optional Rust":"Rust opt.","Portable CPU":"Wasm CPU","CPU layout":"Layout","Evaluate":"Eval"}
+      const visible=state.stock&&w<73&&Object.hasOwn(short,label)?short[label]:label
+      const split=visible.indexOf(" ")
+      if(split>0&&visible.length*font*.57>w){
+        fit(g,x,y-8,visible.slice(0,split),w,font,color)
+        fit(g,x,y+8,visible.slice(split+1),w,font,color)
+      }else fit(g,x,y,visible,w,font,color)
       if(node.incoming>0)vector("circle",g,{cx:diagram.vertical?x:l,cy:diagram.vertical?t:y,r:3,fill:blue})
       if(node.outgoing>0)vector("circle",g,{cx:diagram.vertical?x:r,cy:diagram.vertical?b:y,r:3,fill:blue})
     }
@@ -236,17 +262,29 @@ const architectureStudies=/*ARCHITECTURE*/null
     })
   }
   function paint(current){
-    const width=Math.max(280,Math.floor(host.clientWidth))
-    const height=current.chart.kind==="matrix"?Math.max(305,Math.min(510,width*.80)):
+    const available=Math.max(280,Math.floor(host.clientWidth))
+    let width=available
+    let height=current.chart.kind==="matrix"?Math.max(305,Math.min(510,width*.80)):
       width<620?(current.chart.kind==="sankey"?406:example.id.endsWith("review")?512:424):
       Math.min(460,Math.max(326,Math.round(width*.41)))
+    const {trace}=current
+    if(trace){
+      // A centered view has one rank of inputs and one of consumers. Allow
+      // horizontal scrolling inside the figure for unusually wide fan-out.
+      const count=Math.max(trace.inputs,trace.outputs)
+      if(width<620)width=Math.max(width,Math.min(620,12+count*64))
+      height=width>=620?Math.max(342,count*68+24):Math.max(374,width+1)
+    }
     const scene=runtime.layout(current.chart,width,height)
     if(!scene.diagram)throw Error("Choose flow, sankey or matrix for this page.")
-    state=current;diagram=scene.diagram;lastWidth=width
+    state=current;diagram=scene.diagram;lastWidth=available
     host.replaceChildren()
-    const svg=vector("svg",host,{xmlns:ns,role:"group","aria-label":example.title+
+    const title=trace?"Inside "+trace.name:state.stock?example.title:state.chart.title||state.name
+    const svg=vector("svg",host,{xmlns:ns,role:"group","aria-label":title+
       ". Use arrow keys to select a node or connection.",viewBox:"0 0 "+width+" "+height,width,height})
-    vector("title",svg,{},example.title)
+    if(width>available)svg.style.width=width+"px"
+    if(example.trace)traceFocus.disabled=!trace
+    vector("title",svg,{},title)
     if(diagram.kind==="matrix")drawMatrix(svg)
     else{
       const defs=vector("defs",svg)
@@ -261,13 +299,15 @@ const architectureStudies=/*ARCHITECTURE*/null
     }
     select(current.choice??example.start)
     const def=state.definition
-    by("Kind").textContent=kinds[diagram.kind]+" · "+diagram.edges.length+" edges"
-    by("Title").textContent=state.stock?example.title:state.chart.title||state.name
-    by("Context").textContent=state.stock?example.context:"Private diagram · The displayed geometry comes from your last successful check."
-    by("Status").textContent="Checked in Wasm · "+state.name
+    by("Kind").textContent=(state.stock&&example.planned?"Planned · ":"")+kinds[diagram.kind]+" · "+diagram.edges.length+" edges"
+    by("Title").textContent=title
+    by("Context").textContent=(trace||state.stock?example.context:"Private diagram · The displayed geometry comes from your last successful check.")+
+      (width>available?" Scroll across the diagram or use the arrow keys to reach all nodes.":"")
+    by("Status").textContent="Diagram checked in Wasm · "+state.name
     by("Id").textContent=def.slice(0,10)
     by("Id").title=def
-    by("Command").textContent="viz plot "+state.name+".viz "+state.name+" "+state.name+".json"
+    by("Command").textContent=(trace?"viz graph "+trace.name+".viz "+trace.name+" --flow "+trace.focus+" > "+state.name+".json\n":"")+
+      "viz plot "+state.name+".viz "+state.name+" "+state.name+".json"
     by("File").textContent=state.name+".viz"
     by("SaveSvg").disabled=false
     by("Edit").disabled=false
@@ -275,12 +315,12 @@ const architectureStudies=/*ARCHITECTURE*/null
     study.dataset.study=example.id
     host.setAttribute("aria-busy","false")
   }
-  async function check(source,dataText,stock=false){
+  async function check(source,dataText,stock=false,trace=null){
     const id=++requestId
     by("Run").disabled=true
     error()
     try{
-      if(source.length>65536||dataText.length>262144)throw Error("Use at most 64 KiB of source and 256 KiB of diagram data.")
+      if(new TextEncoder().encode(source).length>65536||new TextEncoder().encode(dataText).length>262144)throw Error("Use at most 64 KiB of source and 256 KiB of diagram data.")
       const data=JSON.parse(dataText)
       if(!Array.isArray(data?.rows)||!Array.isArray(data.categories)||data.rows.length>256||data.categories.length>64)
         throw Error("Supply rows and categories arrays with at most 256 edges and 64 node labels.")
@@ -292,14 +332,74 @@ const architectureStudies=/*ARCHITECTURE*/null
       const chart=await runtime.prepare(source,name,data.rows,data.categories)
       if(id!==requestId)return
       if(!Object.hasOwn(kinds,chart.kind))throw Error("Choose flow, sankey or matrix for this page.")
-      paint({chart,name,definition:definition.id,stock,source,dataText,choice:stock?example.start:0})
+      paint({chart,name,definition:definition.id,stock,source,dataText,trace,
+        choice:trace?data.categories.indexOf(trace.focus):stock?example.start:0})
+      return true
     }catch(e){
-      if(id===requestId)error(e)
+      if(id!==requestId)return
+      if(trace)throw e
+      error(e)
     }finally{if(id===requestId)by("Run").disabled=false}
   }
   const dataString=data=>'{\n  "categories": '+JSON.stringify(data.categories)+',\n  "rows": [\n    '+
     data.rows.map(row=>JSON.stringify(row)).join(",\n    ")+'\n  ]\n}\n'
+  function traceError(e){
+    by("TraceError").hidden=!e
+    by("TraceError").textContent=e?[e.code,e.message||String(e)].filter(Boolean).join(" · "):""
+  }
+  async function traceChart({source,name,focus,root}){
+    const target=example
+    traceError()
+    try{
+      if(new TextEncoder().encode(source).length>65536)throw Error("Use at most 64 KiB of source.")
+      const {definitions}=runtime.compiler.check(source)
+      if(!Object.hasOwn(definitions,name)||definitions[name].kind!=="chart")
+        throw Error("Choose a chart name defined in this source.")
+      const graph=runtime.compiler.graph(source,name)
+      if(root&&graph.root!==root)throw Error("The chart definition has changed.")
+      const connected=new Set()
+      for(const node of Object.values(graph.nodes)){
+        for(const from of node.dependencies){
+          if(!Object.hasOwn(graph.nodes,from))continue
+          connected.add(from)
+          connected.add(node.id)
+        }
+      }
+      focus??=["links/histogram","marks/0/geometry","backend/kernel",...connected].find(id=>connected.has(id))
+      const data=runtime.compiler.graphFlow(source,name,focus)
+      const center=data.categories.indexOf(focus)
+      const inputs=data.rows.filter(([,to])=>to===center).length
+      const outputs=data.rows.filter(([from])=>from===center).length
+      const trace={source,name,focus,graph,inputs,outputs}
+      const dataText=dataString(data)
+      if(!await check(target.source,dataText,true,trace)||target!==example)return
+      by("Source").value=target.source
+      by("Data").value=dataText
+      traceFocus.replaceChildren()
+      for(const [id,node] of Object.entries(graph.nodes)){
+        const option=native("option",traceFocus,id+" · "+node.label)
+        option.value=id
+        option.disabled=!connected.has(id)
+      }
+      traceFocus.value=focus
+      traceFocus.disabled=false
+    }catch(e){
+      if(example!==target)return
+      if(state?.trace)traceFocus.value=state.trace.focus
+      traceError(e)
+    }
+  }
+  function moveTrace(focus){
+    if(!state.trace)return
+    return traceChart({...state.trace,focus})
+  }
+  function restoreChart(){
+    traceSource.value=example.trace.source
+    traceName.value=example.trace.name
+    return traceChart(example.trace)
+  }
   function reset(){
+    if(example.trace)return restoreChart()
     by("Source").value=example.source
     by("Data").value=dataString(example.data)
     return check(example.source,by("Data").value,true)
@@ -307,8 +407,12 @@ const architectureStudies=/*ARCHITECTURE*/null
   async function open(){
     const desired=architectureStudies.find(s=>s.id==="architecture-"+location.hash.slice(1))??architectureStudies[0]
     if(example===desired)return
-    if(example)draftMap.set(example.id,{source:by("Source").value,data:by("Data").value})
+    if(example)draftMap.set(example.id,{source:by("Source").value,data:by("Data").value,
+      trace:state?.trace,traceSource:traceSource.value,traceName:traceName.value})
     example=desired
+    by("Trace").hidden=!example.trace
+    traceError()
+    traceFocus.disabled=true
     study.dataset.ready="false"
     host.setAttribute("aria-busy","true")
     for(const tab of tabs){
@@ -316,11 +420,17 @@ const architectureStudies=/*ARCHITECTURE*/null
       else tab.removeAttribute("aria-current")
     }
     const saved=draftMap.get(desired.id)
-    await reset()
+    if(saved?.trace)await traceChart(saved.trace)
+    else await reset()
     if(saved&&example===desired){
+      if(example.trace){
+        traceSource.value=saved.traceSource
+        traceName.value=saved.traceName
+      }
       by("Source").value=saved.source
       by("Data").value=saved.data
-      if(saved.source!==example.source||saved.data!==dataString(example.data))await check(saved.source,saved.data)
+      if(!saved.trace&&(saved.source!==example.source||saved.data!==dataString(example.data)))
+        await check(saved.source,saved.data)
     }
   }
   try{
@@ -335,6 +445,24 @@ const architectureStudies=/*ARCHITECTURE*/null
     for(const link of document.querySelectorAll("[data-arch-link]"))link.onclick=()=>by("Study").scrollIntoView()
     by("Previous").onclick=()=>select(choice-1)
     by("Next").onclick=()=>select(choice+1)
+    by("TraceToggle").onclick=()=>{
+      const form=by("TraceForm")
+      form.hidden=!form.hidden
+      by("TraceToggle").setAttribute("aria-expanded",String(!form.hidden))
+      by("TraceToggle").textContent=form.hidden?"Change chart":"Close source"
+      if(!form.hidden)traceSource.focus()
+    }
+    by("TraceForm").onsubmit=event=>{
+      event.preventDefault()
+      void traceChart({source:traceSource.value,name:traceName.value.trim()})
+    }
+    by("TraceReset").onclick=restoreChart
+    traceFocus.onchange=()=>moveTrace(traceFocus.value)
+    by("TraceMove").onclick=async()=>{
+      await moveTrace(diagram.nodes[choice].label)
+      host.focus({preventScroll:true})
+      host.scrollIntoView({block:"nearest"})
+    }
     by("Edit").onclick=()=>{
       editor.hidden=!editor.hidden
       by("Edit").setAttribute("aria-expanded",String(!editor.hidden))

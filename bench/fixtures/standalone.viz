@@ -1,0 +1,14 @@
+// Synthetic measurements for the distribution and direct backend checks.
+pub kernel scale(x: f64) -> f64 { x * 1.25 + 0.5 }
+
+pub fn guarded(x: i64) -> i64
+    requires x >= 0
+    ensures result >= x
+{ x }
+
+pub chart profile(x: f64, y: f64) {
+    missing reject;
+    title "Sensor response";
+    axes "Time", "Response";
+    line(x, scale(y));
+}

@@ -6,9 +6,25 @@
 
 Open a checkout of `caHaber/viz-lang` and send the following prompt.
 
-> Continue development of viz-lang from this repository. Read AGENTS.md, HANDOFF.md and ROADMAP.md. Check the working tree and latest commits before editing. Preserve the four agent-first guarantees, the Rust migration path, the typed Wasm/WebGPU backend, GPU residency, evidence-backed review and progressive self-hosting. Start from the first unfinished acceptance test in the roadmap. Run its baseline, implement an end-to-end slice, verify it and document measured results and remaining limits.
+> Continue development of viz-lang from this repository. Read AGENTS.md, HANDOFF.md and ROADMAP.md. Check the working tree and latest commits before editing. Preserve the four agent-first guarantees, the standalone compiler and optional Rust migration path, the typed Wasm/WebGPU backend, GPU residency, evidence-backed review and progressive self-hosting. Prioritize direct compilation alongside progressive self-hosting. Start with the next unverified acceptance test. Run its baseline, implement an end-to-end slice, verify it and document measured results and remaining limits.
 
 The default branch is `main`. The commit you check out identifies the source and bundled demos. A running terminal, local servers, unsaved Studio drafts, SQLite projects, device caches and personal settings stay on the original machine. To transfer a particular checked program, use `viz export` and keep its requirements and fixtures alongside it. The exported source alone does not carry SQLite history, visual rules or architecture policy. Save `viz rules` alongside it. Use `viz evidence` and `viz replay` to reproduce claims after recreating the corresponding checked revision. Back up a live store with SQLite's backup facility if its history matters.
+
+## Standing compiler directive
+
+Treat [direct compilation and compiler independence](ROADMAP.md#6-direct-compilation-and-compiler-independence) as a priority alongside progressive self-hosting. Build the bootstrap compiler with Rust. Protect the standalone user workflow from Cargo, rustc, generated Rust and repository dependencies. Retain optional Rust/Cargo integration. Keep direct Wasm, WGSL and GPU residency intact. Compare Cranelift and LLVM on the [recorded workloads](docs/research/direct-compilation.md) before selecting a native backend. Work toward a shared typed IR, incremental content-addressed builds, JIT and AOT for ARM64 and x86-64, and a self-hosting compiler. Preserve evidence for rejected inputs, diagnostics, numerical behavior, contracts and costs.
+
+The installed path now covers file checks, scalar interpretation, portable Wasm, WGSL, GPU launch modules, layout and offline HTML. The CLI embeds the checked-in `docs/viz.wasm`. A mixed runtime stamp fails with `E_WEB_RUNTIME`. After changes to native/browser shared sources or the standard library, rebuild the site **before** building the distributable CLI. Use `VIZ_WASM` only for a trusted matching development override. Rust source generation remains opt-in. The CPU interpreter is distinct from a native machine-code emitter.
+
+```sh
+npm --prefix viz run site
+cargo build --release --locked --bin viz
+python3 bench/standalone.py target/release/viz --isolate --samples 31 --scratch /dev/shm --out target/bench/standalone.json
+VIZ_BIN=target/release/viz node viz/tests/standalone.mjs
+node bench/direct.mjs docs/viz.wasm 501 > target/bench/direct.json
+```
+
+The [pre-backend results](docs/local-performance.md#standalone-tool-and-incremental-compilation) include fresh CLI and warm compiler timings. Isolation uses Linux bubblewrap. Keep the benchmark outside the measured process. Extend the shared typed numeric path with rejected cases and measure the same fixture before and after each new backend. Keep the diagram of candidate targets marked as planned until executable evidence changes.
 
 ## Get a live demo
 
@@ -25,6 +41,8 @@ Open [localhost:4173/examples](http://127.0.0.1:4173/examples) on that computer.
 | Local route | What to exercise |
 | --- | --- |
 | [Architecture and goals](http://127.0.0.1:4173/architecture) | Follow a frame or a revision, trace a row population and inspect library dependencies. Edit the [diagram](docs/diagrams.md), reject a broken graph and export the last valid SVG. |
+| [Trace a chart](http://127.0.0.1:4173/architecture#trace) | Inspect the actual ridge histogram dependencies. Follow a node or paste a local program, then export the chart and edge table. |
+| [CPU roadmap](http://127.0.0.1:4173/architecture#targets) | Inspect the candidate native backends and the evidence needed for each target. |
 | [Studio](http://127.0.0.1:4173/studio#summary) | Select a statistical chart, open Edit, preview a field, apply, undo and export the guarded patch. |
 | [Gallery](http://127.0.0.1:4173/examples) | Search for a field or library operation, inspect its inputs and checked closure in Details, and follow Related studies without fetching the compiler. |
 | [Station fixture](http://127.0.0.1:4173/studio#fixture_station) | Review a checked baseline, make a private edit that changes the selected rows and inspect the failed requirement before exporting a passing change. |
@@ -60,7 +78,7 @@ Open [localhost:4173/examples](http://127.0.0.1:4173/examples) on that computer.
 
 ## What is in this checkout
 
-The [gallery index](viz/docs/gallery.md) covers 85 studies, with 98 checked program entries and 88 distinct asset paths. Together they reach all 66 standard definitions. The [query guide](docs/gallery-query.md) shows how to combine actions, library dependencies and typed signatures. Studio opens 61 individual examples and two linked comparisons. Another 22 entries cover specialist scenes and the proof demo. Together they exercise all 20 standard charts and 40 project chart definitions plus a native visual fixture. The 226 related-study links are reciprocal. Source coverage checks compare actual checked closures, mark kinds and dependencies. Generated files live in `docs` and the local build under `target/viz`. The public Pages deployment can lag a local checkout.
+The [gallery index](viz/docs/gallery.md) covers 87 studies, with 101 checked program entries and 90 distinct asset paths. Together they reach all 66 standard definitions. The [query guide](docs/gallery-query.md) shows how to combine actions, library dependencies and typed signatures. Studio opens 61 individual examples and two linked comparisons. Another 24 entries cover specialist scenes and the proof demo. Together they exercise all 20 standard charts and 40 project chart definitions plus a native visual fixture. The 236 related-study links are reciprocal. Source coverage checks compare actual checked closures, mark kinds and dependencies. Generated files live in `docs` and the local build under `target/viz`. The public Pages deployment can lag a local checkout.
 
 Open a gallery closure as a new private project after building native and Wasm from the same sources. The first query only filters metadata. The second checks the example, its dependencies and local asset bytes before writing source to stdout.
 
@@ -187,6 +205,7 @@ node viz/tests/graph-dependencies.mjs target/debug/viz
 VIZ_GALLERY_FULL=1 VIZ_GALLERY_GPU=1 node viz/tests/gallery-index.mjs target/debug/viz
 node viz/tests/gallery-values.mjs target/debug/viz
 VIZ_BIN=target/debug/viz node viz/tests/diagram-parity.mjs
+cargo test --locked --test graph_flow
 node viz/tests/architecture.mjs
 VIZ_BIN=target/debug/viz node viz/tests/requirements-transfer.mjs
 node viz/tests/arrow-export.mjs
@@ -233,7 +252,7 @@ VIZ_ATLAS_URL=https://cahaber.github.io/viz-lang/viz-lang-Atlas.html node viz/te
 
 ## Where work continues
 
-The [architecture page](viz/web/architecture.html) uses checked [flow, Sankey and matrix charts](docs/diagrams.md). The generator in [viz/architecture.mjs](viz/architecture.mjs) derives the population and dependency data from the ridge fixture and standard library. Keep the two explanatory maps and progress notes aligned with the implementation. [Native volume columns](docs/volume-column.md) have a replayable plan and an explicit inspection command.
+The [architecture page](viz/web/architecture.html) uses checked [flow, Sankey and matrix charts](docs/diagrams.md). The generator in [viz/architecture.mjs](viz/architecture.mjs) derives the population and dependency data from the ridge fixture and standard library. The [chart explorer](https://cahaber.github.io/viz-lang/viz-lang-Architecture.html#trace) uses the same local dependency table as `viz graph FILE NAME --flow NODE`. Keep the compiler overview, planned native targets and progress notes aligned with the implementation. [Native volume columns](docs/volume-column.md) have a replayable plan and an explicit inspection command.
 
 [Signal delay](viz/docs/signal.md) uses observed pairs at integer sample offsets and a checked Pearson finalizer. [Linked normalization](viz/docs/linked-normalization.md) and the [bounded Flow step](viz/docs/flow.md) expose their helper identities. In Stream Lab and Studio, compare [rows and columns](docs/linked-density.md) directly on the resident density map. Ridge profiles preserve a measured interval and the original footprint. Volume can draw a live column through the selected voxel from the same 3D texture. Run `node viz/tests/volume-column.mjs` with browser WebGPU enabled to check both renderers.
 

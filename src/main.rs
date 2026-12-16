@@ -27,6 +27,7 @@ Usage: viz [--db PATH] COMMAND [ARGS...]
   bench [FLAGS]          Run compiler, GPU, rendering and memory verification
   fields FILE NAME       Describe hash-guarded editing controls
   graph FILE NAME        Query named visual nodes, expressions and dependencies
+  graph FILE NAME --flow [NODE]   Emit a flow_map edge table, optionally focused on one node
   gallery INDEX [--mark MARK] [--unit UNIT] [--param NAME:TYPE]
       [--depends MODULE::DEFINITION] [--module MODULE] [--capability CAPABILITY] [--action ACTION]
       List local gallery examples. Types: f64, i64, bool, string.
@@ -253,13 +254,16 @@ fn cli() -> VizResult<String> {
                 name
             )?)));
         }
-        ["graph", file, name] => {
+        ["graph", file, name, flags @ ..] if matches!(flags, [] | ["--flow"] | ["--flow", _]) => {
             let unit = targets::Unit::load(file)?;
-            return Ok(result(json!(visual_graph(
-                &unit.program,
-                &unit.report.facts,
-                name
-            )?)));
+            let graph = visual_graph(&unit.program, &unit.report.facts, name)?;
+            if !flags.is_empty() {
+                return Ok(result(json!(viz_runtime::graph_flow(
+                    &graph,
+                    flags.get(1).copied()
+                )?)));
+            }
+            return Ok(result(json!(graph)));
         }
         ["gallery", file, rest @ ..] => {
             return gallery::query(std::path::Path::new(file), rest);

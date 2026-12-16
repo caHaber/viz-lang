@@ -1,8 +1,77 @@
-use std::{fmt::Write, fs, path::PathBuf};
+use std::{
+    fmt::Write,
+    fs,
+    path::{Path, PathBuf},
+};
 use viz_lang_compiler::{
     compile, render,
     stdlib::{self, LayoutOp},
 };
+
+// Build the same compatibility key on both sides of the standalone export.
+// File names are relative and sorted. The source checkout and build host
+// never enter the key. Changes to the embedded library matter independently
+// of changes to the checker.
+fn runtime_id(output: &Path) {
+    use sha2::{Digest, Sha256};
+    fn collect(path: &Path, files: &mut Vec<(String, String)>) {
+        if path.is_dir() {
+            for entry in fs::read_dir(path).expect("read runtime tree") {
+                let child = entry.expect("read runtime entry").path();
+                if child.is_dir()
+                    || matches!(
+                        child.extension().and_then(|s| s.to_str()),
+                        Some("rs" | "wgsl" | "viz")
+                    )
+                {
+                    collect(&child, files);
+                }
+            }
+        } else {
+            let key = path
+                .to_str()
+                .expect("UTF-8 runtime path")
+                .replace('\\', "/");
+            files.push((
+                key,
+                format!(
+                    "{:x}",
+                    Sha256::digest(fs::read(path).expect("read runtime source"))
+                ),
+            ));
+        }
+    }
+    let mut files = Vec::new();
+    for path in [
+        "src",
+        "build.rs",
+        "Cargo.toml",
+        "../compiler/std",
+        "../arrow/src",
+        "../arrow/Cargo.toml",
+        "../arrow/fixtures/normalized.arrows",
+        "examples/basin_path.viz",
+        "examples/coastal_speed.viz",
+        "examples/flow.viz",
+        "examples/flow_speed.viz",
+        "examples/plume_profile.viz",
+        "examples/ridge-profile.viz",
+        "examples/shelf_profile.viz",
+        "examples/signal/study.viz",
+        "examples/signal/delayed.json",
+        "examples/signal/request.json",
+        "examples/volume/plume.json",
+        "examples/volume/strata.json",
+    ] {
+        println!("cargo:rerun-if-changed={path}");
+        collect(Path::new(path), &mut files);
+    }
+    files.sort();
+    let stamp =
+        viz_lang_compiler::hash(&("viz-lang:runtime@1", &*viz_lang_compiler::CHECKER, files));
+    println!("cargo:rustc-env=VIZ_RUNTIME_ID={stamp}");
+    fs::write(output.join("runtime.id"), stamp).expect("write runtime identity");
+}
 
 fn main() {
     println!("cargo:rerun-if-changed=../compiler/std");
@@ -48,6 +117,7 @@ fn main() {
     }
     generated.push_str("}\n}\n");
     let output = PathBuf::from(std::env::var_os("OUT_DIR").expect("Cargo build output directory"));
+    runtime_id(&output);
     fs::write(output.join("layout.rs"), generated).expect("write compiled reference layout");
     let pearson =
         stdlib::linked("stats", "pearson_from_centered").expect("resolve Pearson finalizer");

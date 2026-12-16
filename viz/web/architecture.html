@@ -28,9 +28,38 @@
       <a href="#review" data-arch="architecture-review"><span>02</span> Revisions</a>
       <a href="#population" data-arch="architecture-population"><span>03</span> Row flow</a>
       <a href="#dependencies" data-arch="architecture-dependencies"><span>04</span> Dependencies</a>
+      <a href="#trace" data-arch="architecture-trace"><span>05</span> Trace a chart</a>
+      <a href="#targets" data-arch="architecture-targets"><span>06</span> CPU roadmap</a>
     </nav>
     <button type="button" data-related-studies aria-haspopup="dialog">Related studies</button>
   </div>
+  <section id="architectureTrace" aria-label="Trace a chart" hidden>
+    <div class="arch-trace-bar">
+      <label for="architectureTraceFocus">Center on</label>
+      <select id="architectureTraceFocus" disabled></select>
+      <button type="button" id="architectureTraceToggle" aria-controls="architectureTraceForm" aria-expanded="false">Change chart</button>
+    </div>
+    <form id="architectureTraceForm" hidden>
+      <div class="arch-edit-grid">
+        <div>
+          <label for="architectureTraceSource">Chart to inspect</label>
+          <textarea id="architectureTraceSource" spellcheck="false" autocapitalize="off" rows="10"></textarea>
+        </div>
+        <div>
+          <label for="architectureTraceName">Chart name</label>
+          <input id="architectureTraceName" type="text" autocapitalize="off" autocomplete="off" spellcheck="false">
+          <p>Paste a self-contained <code>.viz</code> program or a standard chart import. Your source stays in this browser. Select a node to follow its direct dependencies and consumers.</p>
+          <div class="arch-editor-actions">
+            <div>
+              <button type="submit" id="architectureTraceRun" class="action">Check &amp; trace</button>
+              <button type="button" id="architectureTraceReset">Restore ridge</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </form>
+    <p id="architectureTraceError" role="alert" hidden></p>
+  </section>
   <figure class="arch-figure" aria-labelledby="architectureTitle">
     <div class="arch-stage">
       <div class="arch-top spread">
@@ -52,6 +81,8 @@
         <h3 id="architectureLabel">Checked graph</h3>
         <p id="architectureNote">Select a node or link to follow its role in the pipeline.</p>
         <dl id="architectureCounts"></dl>
+        <code id="architectureNodeId" hidden></code>
+        <button type="button" id="architectureTraceMove" hidden>Center on this node</button>
       </div>
       <div id="architectureNeighbors"></div>
     </aside>
@@ -90,6 +121,8 @@
       <li><h3>Ask precise questions</h3><p>Query a chart’s fields, callers, units and device plan. An edit names the field and the hash of the value the author inspected.</p></li>
       <li><h3>Keep requirements enforceable</h3><p>Changing a formula cannot silently relax a contract. A change to a visual fixture, resource budget or rule needs its own reviewed proposal.</p></li>
       <li><h3>Let agents work together</h3><p>Independent changes can share a starting revision. A conflicting assumption stops publication. A successful edit becomes one complete revision.</p></li>
+      <li><h3>Compile directly</h3><p>Check, compile and run a supported program with the distributed viz executable. Keep Rust and Cargo optional. Move compiler passes into checked viz-lang as it gains the ability to rebuild itself. <a href="#targets" data-arch-link>Explore the CPU roadmap ↗</a></p></li>
+      <li><h3>Measure the edit cycle</h3><p>Aim for warm checks under a millisecond on small programs and incremental builds in milliseconds. Report setup, memory, execution and transfers separately. <a href="https://github.com/caHaber/viz-lang/blob/main/docs/local-performance.md">Review measured results ↗</a></p></li>
     </ol>
   </section>
   <section class="arch-progress" aria-labelledby="progress-title">

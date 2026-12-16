@@ -3,6 +3,8 @@
 use serde::{Deserialize, Serialize};
 
 pub use viz_lang_compiler::Kind;
+/// Compatibility key shared by the native exporter and its browser runtime.
+pub const BROWSER_RUNTIME_ID: &str = env!("VIZ_RUNTIME_ID");
 /// Data rows in a generated Cargo chart entry point.
 pub type Row = serde_json::Value;
 pub type ChartResult = viz_lang_compiler::VizResult<Chart>;
@@ -122,6 +124,7 @@ impl Scene {
     }
 }
 pub mod plane;
+pub use plane::diagram::{GraphFlow, graph_flow};
 pub use plane::{cartesian_tick_layout_id, reference_layout_helpers};
 mod reference_summary;
 pub use reference_summary::{prepare_table, summarize_table};

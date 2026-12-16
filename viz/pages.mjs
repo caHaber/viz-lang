@@ -1,5 +1,5 @@
 import {decorateGallery} from "./gallery-index.mjs"
-import {copyFileSync, mkdirSync, readFileSync, writeFileSync} from "node:fs"
+import {copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync} from "node:fs"
 import {fileURLToPath} from "node:url"
 import {resolve} from "node:path"
 
@@ -8,6 +8,10 @@ const docs = resolve(root, "docs")
 const target = resolve(root, "target/viz")
 const copy = (from, to) => {
   mkdirSync(resolve(docs, to, ".."), {recursive: true})
+  // The CLI embeds this image. Preserve its mtime on host-only edits so
+  // publishing an unchanged runtime does not trigger an unnecessary relink.
+  if(to==="viz.wasm"&&existsSync(resolve(docs,to))&&
+    readFileSync(resolve(root,from)).equals(readFileSync(resolve(docs,to))))return
   copyFileSync(resolve(root, from), resolve(docs, to))
 }
 

@@ -27,10 +27,11 @@ const wasm=readFileSync(bundleOnly?"target/viz/viz.wasm":resolve(process.env.CAR
 // carries. Studio still checks each opened chart, including all draft edits.
 const runtime=await createRuntime(wasm,{compute:"wasm"})
 const compiler=runtime.compiler
-const fractionFixture=await ridgeFractionFixture(runtime,readFileSync("viz/examples/stream-lab.viz","utf8"),
+const ridgeSource=readFileSync("viz/examples/stream-lab.viz","utf8")
+const fractionFixture=await ridgeFractionFixture(runtime,ridgeSource,
   readFileSync("arrow/fixtures/normalized.arrows"))
 const library=compiler.library()
-const architecture=architectureStudies(library,fractionFixture)
+const architecture=architectureStudies(library,fractionFixture,compiler,ridgeSource)
 const studioCatalogue={definitions:library.definitions.filter(d=>d.module==="charts")
   .map(({module,name,mark,linked_source,id})=>({module,name,mark,linked_source,id}))}
 

@@ -1,0 +1,52 @@
+# Direct compilation and compiler independence
+
+The [standing directive](../../ROADMAP.md#6-direct-compilation-and-compiler-independence) makes the installed `viz` executable the boundary for user work. The distribution can be built with Rust. A chart author can select a supported target without a Rust installation. The [current compiler](https://cahaber.github.io/viz-lang/viz-lang-Architecture.html#compiler) and [native roadmap](https://cahaber.github.io/viz-lang/viz-lang-Architecture.html#targets) are separate, editable viz-lang diagrams.
+
+## The installed path
+
+| Command | Execution and evidence | Runtime requirement |
+| --- | --- | --- |
+| `viz check`, `fields`, `graph` | Parse, resolve, type-check and report dependencies. The native proof gate applies where required. | The executable and normal OS libraries. Z3 for solver-backed obligations. |
+| `viz run`, `plot` | Interpret supported functions or produce reference geometry. Contracts and finite arithmetic can reject inputs. | No build tool. Rust-only adapters need an opted-in host. |
+| `viz wasm` on a pure function | [Direct scalar emission](../../compiler/src/wasm.rs) with checked traps. A Wasm host can instantiate the module without imports. | A Wasm engine to execute the output. |
+| `viz wgsl`, `gpu` | [WGSL](../../compiler/src/kernel.rs) and a [launch module](../../compiler/src/webgpu.rs) with a typed host ABI. A chart passed to `wasm` also uses this host ABI. | Emission needs no GPU. Execution needs the declared GPU imports and a compatible adapter. |
+| `viz compute`, `render` | Execute supported kernels and resident graphics through native wgpu. | A compatible device and driver. Report adapter, precision, transfers and queue completion. |
+| `viz web`, `web-db` | [Export](../../src/web.rs) a portable HTML document with checked source, inputs and the matching browser runtime embedded. | Open the document in a browser. WebGPU is needed for device work. Canvas references are identified separately. |
+| `viz emit` | Generate Rust for projects that choose it. | Rust tools are needed to compile that optional output. |
+
+The HTML exporter never starts Cargo. The default image is built into the executable from `docs/viz.wasm`. A developer can supply a trusted `VIZ_WASM` override. Its Wasm structure and the build identity are checked before export. The `viz-lang.runtime` custom section covers the checker, standard library and runtime sources. It detects incompatible builds. It cannot authenticate an artifact from an untrusted source. Rebuild the site and then the native CLI when this identity changes. The optional repository verification harness (`viz bench`) has its own development dependencies.
+
+## Establish a baseline first
+
+From a checkout, pass an already built executable. The Python and Node commands below are test harnesses. The timing loop does not call a compiler build system.
+
+```sh
+python3 bench/standalone.py target/release/viz --isolate --samples 31 --scratch /dev/shm --out target/bench/standalone.json
+node bench/direct.mjs docs/viz.wasm 501 > target/bench/direct.json
+VIZ_BIN=target/release/viz node viz/tests/standalone.mjs
+```
+
+The isolation test uses Linux and bubblewrap. It mounts the executable, system library directories, a device directory and a fresh fixture directory, with a new network namespace. Only `viz` is available on PATH. It checks both the successful operations and contract and type failures. On other systems omit `--isolate` and select a local scratch directory. An empty PATH alone is weaker evidence because absolute build-tool paths can still work. Use `--samples 0` for a correctness run. `--core-only` exists for legacy baselines that cannot export HTML without Cargo. Such a run does not pass the full distribution criterion.
+
+Fresh-process timing runs outside the isolation wrapper. Rotate the command order and keep output storage identical across revisions. Linux memory trials use a separate BusyBox or GNU time invocation so the Python controller's peak does not become the child's memory measurement. The in-process experiment checks every changed value, retained independent definition and affected chart. It times cached checks, novel coefficient edits, direct CPU and GPU emission, first scalar invocation and repeated calls. The GPU compilation measurement ends before adapter selection. A chart proof, shader validation, code generation, a physical GPU run and an image comparison are separate observations. See [Pi measurements](../local-performance.md) and the [residency protocol](../linked-density.md).
+
+## Shared representation and reuse
+
+Retain the [visual graph](../../compiler/src/visual_graph.rs) as the agent-facing explanation of a chart. Today the scalar evaluator and code generators still traverse checked expressions. Introduce a typed intermediate representation first for a small, closed numeric kernel. Attach a resolved root and transitive IDs, source spans, argument and result types, explicit checks, effects and result placement. Preserve expression order, branch laziness and which operation raised a diagnostic. Carry finite-domain, overflow, division, missing-data and precision policies. Represent a contract as an obligation or a checked guard with its evidence.
+
+Use the same validated program for every applicable backend. A target-specific lowering can reject an unsupported operation and identify the offending node. Keep f64 portable CPU operations separate from explicit f32 GPU narrowing. Model buffer ownership, workgroup limits, scheduled dispatches, synchronization and readback at the chart boundary. A new CPU backend must not silently materialize resident columns to evaluate a scalar transform.
+
+Key compiled artifacts by transitive semantic identity, representation version, checker, backend version, ABI, target triple, CPU features, optimization and floating-point settings. A proof additionally depends on its statement, domain and solver model. A resident allocation belongs to a particular device and live revision. Retain the last passing revision when a proposal is rejected. Test unrelated edits, direct edits, a changed callee, a weakened contract, an unsupported operation, a stale cache and a return to an earlier source.
+
+## Compare native candidates
+
+[Cranelift](https://cranelift.dev/) supports AArch64 and x86-64. Its [JIT module](https://docs.rs/cranelift-jit/latest/cranelift_jit/) exposes callable code in memory and its [object module](https://docs.rs/cranelift-object/latest/cranelift_object/) emits relocatable objects. For LLVM, evaluate [ORC LLJIT](https://llvm.org/docs/ORCv2.html) and [target-machine object emission](https://llvm.org/docs/tutorial/MyFirstLanguageFrontend/LangImpl08.html). [LLVM floating-point options](https://llvm.org/docs/LangRef.html#fast-math-flags) can change semantics. Start with strict arithmetic and no reassociation or contraction. Document any later opt-in difference. These references establish candidate interfaces. A speed ranking requires measurements.
+
+1. Freeze the checked input, operation list, ABI, expected outputs and allowed tolerances. Begin with [scale, guard and chart](../../bench/fixtures/standalone.viz). Add dependency chains, a branch, ties, negative zero, overflow, invalid types and a failed requirement before claiming broad parity. Compare interpreter diagnostics with explicit native status and Wasm traps. A trap alone provides less diagnostic detail.
+2. Build candidate engines once, outside the timing loop. Pin versions and record CPU, target features, ABI, optimization, thermal state and runtime dependencies. Run the same single-function and batch workloads on each physical architecture. Keep cross-target object inspection separate from host execution.
+3. Measure initial setup, frontend, lowering, optimization, machine-code generation, relocation, first call and steady execution separately. Include JIT lookup and executable memory. For AOT include object size, link time, startup and execution as distinct measurements. Use an equivalent optimized native implementation as the throughput reference. Alternate candidate order. Report all raw samples, p50, p95 and peak RSS. Compare both throughput and interactive latency.
+4. Accept a path only when its outputs and failures match the declared semantics. Record unsupported operations, drift, compile-time regressions and fallback costs. Reject a faster implementation that changes a required result. Select a default only after publishing comparable ARM64 and x86-64 results.
+
+## Bootstrap sequence
+
+Move small deterministic compiler passes into checked `.viz` with an independent reference, differential tests and explicit input bounds. Progress from numerical helpers to lowering decisions, typed transforms and code emission. Keep allocation, validation, executable memory and device access small and auditable. A self-hosting claim requires a bootstrapped compiler that can rebuild itself, reproduce checked identities or explain reproducible differences, and pass the same acceptance matrix in the next generation.

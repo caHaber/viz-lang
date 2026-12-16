@@ -1,6 +1,6 @@
 # Vision and roadmap
 
-**Build an agent-first programming language specifically for visualization.** A person describes the picture and the rules it must preserve. An agent can discover a suitable definition, change a channel or transform, preview the consequences and commit a checked result. A Rust project can adopt one function at a time. A browser can compile the same chart locally.
+**Build an independent, agent-first language for visualization.** A person describes the picture and the rules it must preserve. An agent can discover a suitable definition, change a channel or transform, preview the consequences and commit a checked result. A Rust project can adopt one function at a time. A browser can compile the same chart locally.
 
 The primary test of the language is its own visualization library. A chart should own the typed path from input to pixels, including how rows move between Wasm and WebGPU. The developer should not have to initialize a device, write binding code, schedule a dispatch or copy coordinates back just to set up the next plot.
 
@@ -10,8 +10,8 @@ The primary test of the language is its own visualization library. A chart shoul
 | --- | --- |
 | Identity | **viz-lang**, CLI **viz**, source files **.viz** only. One source extension throughout Cargo, the agent API, Studio, examples and downloads. |
 | Syntax | Rust-style typed declarations and chart blocks, R-inspired pipes and table verbs. Type columns and name transformations. Every chart chooses what to do with missing data. |
-| Rust | Work inside Cargo, retain existing crates and public APIs, migrate one function at a time. Start with self-contained examples using real dependencies. |
-| Targets | Rust and Wasm for CPU execution. Generated WGSL validated with Naga. Native wgpu is foundational. Browser code binds WebGPU directly through the compiled ABI. |
+| Independence | Ship a standalone `viz`. Rust implements the bootstrap compiler. Keep Rust source generation, Cargo interop and existing crate APIs available to projects that choose them. |
+| Targets | Direct Wasm and WGSL today. Target direct ARM64 and x86-64 machine code through a common typed representation. Generated WGSL validated with Naga. Native wgpu is foundational. Browser code binds WebGPU directly through the compiled ABI. |
 | Verification | Prefer proved transforms where the model supports them. Give runtime guards, finite laws, device conformance and measurements separate labels. Requirements have their own change operation. |
 | Interaction | The Coastal palette, readable labels, useful keyboard and touch controls, linked views, brushing, selection, time scrubbing and genuine 3D camera motion. Studio should discover controls from the compiler. |
 | Performance | Treat compilation, data movement, rendering and memory as design constraints. Make claims reproducible on a named workload and machine. Prioritize headless checks and warm redraws. |
@@ -35,12 +35,14 @@ See the [design review](docs/design.md) for a running example and limitations, a
 | Standard library | [66 definitions](compiler/std) across six modules, including 20 charts, 24 kernels and 22 ordinary functions. The library supplies linked predicates, binning, numeric scaling, Cartesian and spatial ticks, two vector fields and a scalar volume with checked contour interpolation and saddle decisions. | Z3 checks the integer clamp, integer-width histogram, snapped disk and linked decile-rank contracts on their declared domains. Floating device paths have separate runtime guards and conformance tests. Layout loops, shader scaffolding, primitive rasterization and interaction remain in the host. |
 | Compute | Native wgpu and direct browser WebGPU support typed resident projections, bounds, reusable stable compaction, retained histogram passes, cumulative counts, equal-tail bin markers and indirect draw. Native and browser flow retain a circular history. Volume rendering reuses a 3D texture and retains an optional surface mesh across camera and clip changes. | Host work still includes schema matching, key construction, sorting, some reductions and reference layouts. Exact checks, screenshots and some axis views intentionally read specific payloads. A planned buffer count excludes driver memory. |
 | Data | Incremental uncompressed Arrow IPC streams, bounded Arrow export for dense numeric tables, file inputs, numeric and text columns, validity maps and metadata, dense typed arrays, keyed and geographic matching | The bounded streaming path requires a declared row count. Normalization, packing and initial device upload can still copy data. |
-| Visuals | [Gallery](viz/docs/gallery.md) with 85 interconnected studies, downloadable inputs, checked closures and a queryable index. Statistical distributions, facets, uncertainty and sampling, linked dense and keyed plots, [directed diagrams](docs/diagrams.md), volume and trajectory studies, globes, model orbits, placed geometry and flight instruments | The atlas uses a spherical display. The orbit is educational, the ascent and flight scenes are fictional and the supplied fields are synthetic. A frame label never performs a coordinate transformation. |
+| Visuals | [Gallery](viz/docs/gallery.md) with 87 interconnected studies, downloadable inputs, checked closures and a queryable index. Statistical distributions, facets, uncertainty and sampling, linked dense and keyed plots, [directed diagrams](docs/diagrams.md), volume and trajectory studies, globes, model orbits, placed geometry and flight instruments | The atlas uses a spherical display. The orbit is educational, the ascent and flight scenes are fictional and the supplied fields are synthetic. A frame label never performs a coordinate transformation. |
 | Measurement | Headless CLI and Wasm, first chart and gallery frame, queue-complete native drawing, per-stage transfer accounting, [parallel publication](docs/collaboration.md) and a [matched browser comparison](docs/benchmark-protocol.md) | Browser software adapters and native hardware have different performance. CPU RSS excludes dedicated device memory. Independent hardware reproduction remains open. |
 
 ## Acceptance tests and next work
 
 The numbered goals below are continuing project directives. Each progress note records the current implementation boundary and a next test. Use [HANDOFF.md](HANDOFF.md) to reproduce local checks.
+
+**Implementation priority.** Run [direct compilation and compiler independence](#6-direct-compilation-and-compiler-independence) alongside goal 1. Establish reproducible baselines and protect the standalone user workflow before adding native backends.
 
 ### 1. Close the self-hosting loop
 
@@ -160,3 +162,19 @@ The [offline library test](viz/tests/library-fast.mjs) checks the canonical sour
 The [reproduction tool](docs/reproduce-performance.md) checks complete sample sets, transport, workload fingerprints and parity before comparing. It reports incompatible inputs explicitly. Physical separation is caller-attested.
 
 **Next acceptance test.** Reproduce the same protocol and fingerprints on a second physical machine. Report non-comparable samples and adapter differences explicitly. Measurements on a different adapter of one machine do not satisfy this condition.
+
+### 6. Direct compilation and compiler independence
+
+A person or agent must be able to iterate with a distributed `viz` executable and the declared runtime dependencies for the selected target. The normal check, compile and execution cycle must work without producing Rust source, spawning Cargo or rustc, or requiring the source checkout. Keep optional `viz emit`, Cargo and Rust library integration working.
+
+1. Establish the [baseline and conformance matrix](docs/research/direct-compilation.md) before adding a backend. Test installation in an isolated filesystem. Check, compile, execute, reject invalid programs and inspect a real visualization. Declare when a solver, GPU driver or browser is required. No hidden builds or silent fallback.
+2. Share a typed intermediate representation across targets. Retain source locations, semantic IDs, effects, contracts, numeric precision and overflow policy, memory placement and transfer boundaries. Keep the checked chart graph queryable. Lower directly to portable Wasm and to validated WGSL for native wgpu and browser WebGPU. A GPU launch module and a CPU scalar module have distinct ABIs.
+3. Provide interactive, incremental checking, compilation and execution inside one process. Reuse immutable artifacts by content, including transitive definitions, checker, target, options and ABI. Exercise hits, invalidation, rejected edits and recovery. Preserve device buffers across edits that leave their producers valid. Account for all synchronization and readbacks.
+4. Compare Cranelift and LLVM on identical inputs and target features. Measure JIT latency and steady-state speed separately from AOT object emission, linking and execution. Run on physical ARM64 and x86-64. Cross-emission is useful evidence for object format only. Publish costs and parity results before choosing a default.
+5. Progress from checked library semantics to compiler passes implemented in `.viz`. Keep a small, auditable bootstrap. Require reproducible stage-to-stage builds, differential tests and a documented trusted boundary before claiming a self-hosting compiler.
+
+**Measured starting point.** The installed tool passes the [isolated distribution test](bench/standalone.py) on Linux ARM64, including HTML export with an embedded, identity-checked Wasm runtime. The [small-program benchmark](bench/direct.mjs) covers cached checks, incremental edits, direct CPU and GPU module generation and Wasm calls. [Pi results](docs/local-performance.md#standalone-tool-and-incremental-compilation) record the workloads and hardware. The current CLI evaluates native scalar calls through the interpreter.
+
+**Performance objectives.** Warm checks for small programs should take under one millisecond. Incremental compilation should take milliseconds. Report p50 and p95 separately from fresh process startup. Compare native throughput against equivalent optimized native code. Track peak memory, artifact size, first execution and repeated execution for every supported target.
+
+**Acceptance.** On a machine without a Rust toolchain, use only the distribution and named runtime dependencies to check, compile and run supported `.viz` programs. Compare outputs, numeric precision, contract enforcement, diagnostics and deliberate rejections across every claimed backend. Retain explicit diagnostics for unsupported targets. The [target diagram](https://cahaber.github.io/viz-lang/viz-lang-Architecture.html#targets) separates planned native code generation from shipped paths.

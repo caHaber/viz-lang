@@ -61,6 +61,18 @@ try{
     diagram.nodes.forEach((n,i)=>{
       assert.deepEqual([n.id,n.label,n.incoming,n.outgoing],[i,categories[i],inc[i],out[i]])
     })
+    if(e.id==="architecture-trace"){
+      const {name,root,focus}=e.graph_focus
+      const producer=e.programs[1]
+      assert.equal(producer.id,root)
+      assert.equal(compiler.graph(producer.source,name).root,root)
+      assert.deepEqual(compiler.graphFlow(producer.source,name,focus),{categories,rows})
+      assert.equal(focus,"links/histogram")
+      if(nativeBin){
+        const native=execFileSync(nativeBin,["graph","viz/examples/stream-lab.viz",name,"--flow",focus])
+        assert.deepEqual(JSON.parse(native),{categories,rows})
+      }
+    }
     if(e.id==="architecture-dependencies"){
       const labels=[...new Set(definitions.map(d=>d.module))].sort()
       const byName=new Map(definitions.map(d=>[d.name,d]))
@@ -97,7 +109,7 @@ try{
       }finally{rmSync(tmp,{recursive:true,force:true})}
     }
   }
-  for(const id of ["architecture","architecture-review","architecture-population","architecture-dependencies",
+  for(const id of ["architecture","architecture-review","architecture-population","architecture-dependencies","architecture-trace","architecture-targets",
     "studio-std_flow_map","studio-std_row_flow","studio-std_dependency_matrix"])assert.ok(seen.has(id),id)
   console.log(seen.size+" directed diagrams checked in Wasm"+(nativeBin?" and native Rust":"")+". Module calls and ridge counts agree.")
 }finally{runtime.destroy()}

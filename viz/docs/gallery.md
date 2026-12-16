@@ -9,7 +9,7 @@ Download the selected definition with **Download .viz**. Where the catalogue lis
 
 ## Inspect a diagram
 
-Choose **Diagrams** to see the [architecture and goals](https://cahaber.github.io/viz-lang/viz-lang-Architecture.html) studies and the three standard charts. Follow the compilation path, inspect a revision cycle, trace the retained ridge rows or select a dependency matrix cell to see the callers. The [diagram guide](../../docs/diagrams.md) covers the checked data format and native commands.
+Choose **Diagrams** to see the [architecture and goals](https://cahaber.github.io/viz-lang/viz-lang-Architecture.html) studies and the three standard charts. Follow the current compilation path, review a revision cycle, trace the retained ridge rows or select a dependency matrix cell to see the callers. [Trace a chart](https://cahaber.github.io/viz-lang/viz-lang-Architecture.html#trace) draws real compiler dependencies. The [CPU roadmap](https://cahaber.github.io/viz-lang/viz-lang-Architecture.html#targets) shows the planned comparison of Cranelift and LLVM. The [diagram guide](../../docs/diagrams.md) covers the checked data format and native commands.
 
 ## Find a study by its controls
 

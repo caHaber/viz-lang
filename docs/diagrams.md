@@ -41,6 +41,22 @@ The last command computes reference geometry for a 960 × 560 viewport. Its `dia
 
 The standard definitions live in [charts.viz](../compiler/std/charts.viz). Use `use std::charts::flow_map;`, `use std::charts::row_flow;` or `use std::charts::dependency_matrix;` instead of declaring a local chart. Inspect or change them directly in [Flowchart](https://cahaber.github.io/viz-lang/viz-lang-Studio.html#std_flow_map), [Sankey](https://cahaber.github.io/viz-lang/viz-lang-Studio.html#std_row_flow) or [Matrix](https://cahaber.github.io/viz-lang/viz-lang-Studio.html#std_dependency_matrix).
 
+## Draw the compiler's graph
+
+[Trace a chart](https://cahaber.github.io/viz-lang/viz-lang-Architecture.html#trace) starts at the linked histogram of a synthetic ridge. Choose **Center on** to show one node, its direct dependencies and its consumers. Activate a neighboring node, then **Center on this node**. **Change chart** accepts a private, self-contained program and the chart name. An invalid draft leaves the most recent successful diagram available. The page uses the local Wasm compiler and the checked `flow_map` chart. A diagram of the [proposed CPU pipeline](https://cahaber.github.io/viz-lang/viz-lang-Architecture.html#targets) is a design study.
+
+```sh
+mkdir -p target/diagrams
+viz graph viz/examples/stream-lab.viz streamed_ridge --flow links/histogram > target/diagrams/ridge.json
+printf 'use std::charts::flow_map;\n' > target/diagrams/view.viz
+viz plot target/diagrams/view.viz flow_map target/diagrams/ridge.json
+viz web target/diagrams/view.viz flow_map target/diagrams/ridge.json target/diagrams/ridge.html
+```
+
+Omit the node after `--flow` to export all local nodes and edges. The table also works with `dependency_matrix`. Here each row is a dependency and each column is a consumer. The separate module matrix on the architecture page counts calls from caller to callee. Read the arrow or cell direction for each dataset.
+
+`compiler.graphFlow(source, name, focus)` in the browser and `viz_runtime::graph_flow` in Rust both produce exactly `categories` and `rows`. The ordered labels are the visual graph's node IDs. Each unit-weight row points from a local entry in `dependencies` to its consumer. A repeated local dependency gives one edge. External definition IDs remain in the full `viz graph` reply. Isolated nodes appear in the full view. A single disconnected focus, missing focus, unrepresentable label or over-budget table produces `E_GRAPH_FLOW`. A crowded view can still require a narrower focus or a larger viewport.
+
 ## Interpretation and limits
 
 - Source and target expressions have type `f64` and must produce integer IDs from 0 through 63. With labels, every endpoint must be in the dictionary. Without labels, the highest ID determines the dictionary size. Up to 256 visible edges are supported. Diagram inputs use one mark and reference layout. The checker rejects grouping, GPU compute or performance contracts for these marks.

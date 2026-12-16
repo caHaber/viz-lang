@@ -1,6 +1,6 @@
 # viz-lang
 
-**An agent-first visualization language that runs alongside Rust and compiles in a browser.** Write a chart in a `.viz` file, call real Rust crates through Cargo, and inspect the checked computation before it runs. The compiler can emit Rust, scalar WebAssembly and WebGPU compute modules. The native GPU runtime uses wgpu.
+**An independent, agent-first visualization language with a Rust bootstrap compiler.** Write a chart in a `.viz` file, call real Rust crates through Cargo, and inspect the checked computation before it runs. The compiler emits scalar WebAssembly and WGSL directly. Rust source generation is available for integration. The native GPU runtime uses wgpu.
 
 [Open the gallery](https://cahaber.github.io/viz-lang/) · [Architecture and goals](https://cahaber.github.io/viz-lang/viz-lang-Architecture.html) · [Edit a chart](https://cahaber.github.io/viz-lang/viz-lang-Studio.html#summary) · [Project handoff](HANDOFF.md) · [Roadmap](ROADMAP.md)
 
@@ -11,6 +11,8 @@ The [braided field](https://cahaber.github.io/viz-lang/viz-lang-Studio.html#brai
 | [Lunar orbit](https://cahaber.github.io/viz-lang/viz-lang-Atlas.html#orbit) | [Illustrated launch](https://cahaber.github.io/viz-lang/viz-lang-Atlas.html#launch) | [Attractor](https://cahaber.github.io/viz-lang/viz-lang-Studio.html#scatter) |
 | --- | --- | --- |
 | [![Earth and Moon on a modeled orbit](docs/preview/orbit.png)](https://cahaber.github.io/viz-lang/viz-lang-Atlas.html#orbit) | [![A spacecraft above Earth's limb](docs/preview/launch.png)](https://cahaber.github.io/viz-lang/viz-lang-Atlas.html#launch) | [![Density of an iterated map](docs/preview/attractor.png)](https://cahaber.github.io/viz-lang/viz-lang-Studio.html#scatter) |
+
+The [compiler roadmap](ROADMAP.md#6-direct-compilation-and-compiler-independence) keeps Rust and Cargo integration optional for authors. It targets a standalone edit and run cycle, direct native code on ARM64 and x86-64, and a compiler written progressively in viz-lang.
 
 ## Try it locally
 
@@ -37,7 +39,23 @@ From [localhost:4173/examples](http://127.0.0.1:4173/examples), try these connec
 
 Use [native gallery discovery](docs/gallery-query.md) to find a checked example by dependency, signature or unit, verify its assets and open a private project. The bundled examples and local server work independently of the latest public deployment.
 
-To compile your first program, install stable Rust with Cargo and use the checked-in example. Its rows can come from JSON or uncompressed Arrow IPC.
+## Run with the installed executable
+
+With `viz` on PATH, save the [small program](bench/fixtures/standalone.viz) and [its data](bench/fixtures/standalone.json) together. The program checks, runs and exports an offline HTML chart without a Rust toolchain.
+
+```sh
+viz check standalone.viz
+viz run standalone.viz scale '[2]'
+viz wasm standalone.viz scale scale.wasm
+viz wgsl standalone.viz scale > scale.wgsl
+viz web standalone.viz profile standalone.json profile.html
+```
+
+The scalar result is `3.0`. Open `profile.html` in a browser. The [distribution checks](docs/research/direct-compilation.md) explain how to verify a standalone executable, which commands need a device or solver, and how to measure an edit.
+
+## Build from source
+
+To build the bootstrap compiler, install stable Rust and run `cargo build --locked --release --bin viz`. The executable is `target/release/viz`. The following developer example uses the debug build. It accepts JSON or uncompressed Arrow IPC.
 
 ```rust
 pub kernel normalize(x: f64, max: f64) -> f64 {
@@ -93,7 +111,7 @@ Use `viz_lang_compiler::build("pricing.viz")` in a Cargo build script. Keep a st
 
 Run `npm --prefix viz run test:library` with Node and npm for offline feedback from a checkout. It checks the six source modules against the bundled Wasm compiler, inspects chart graphs, compiles the remaining definitions, tests bin boundaries and rejects a bad change. See the [Pi measurements](docs/local-performance.md) for timing and scope.
 
-Use recent stable Rust with the WebAssembly target, a current Node LTS release, npm, Python 3 and Chrome. Install the [Z3 executable](https://github.com/Z3Prover/z3/releases) on your path or set `VIZ_Z3` as described in the [proof guide](docs/verification.md). The browser compiles and checks programs locally. Solver-backed receipts are produced by the native toolchain.
+For compiler and site development use recent stable Rust with the WebAssembly target, a current Node LTS release, npm, Python 3 and Chrome. Install the [Z3 executable](https://github.com/Z3Prover/z3/releases) on your path or set `VIZ_Z3` as described in the [proof guide](docs/verification.md). The browser compiles and checks programs locally. Solver-backed receipts are produced by the native toolchain.
 
 ```sh
 rustup target add wasm32-unknown-unknown
@@ -112,7 +130,7 @@ The full GPU and proof checks, build instructions for Pages and headless command
 | Area | Entry points |
 | --- | --- |
 | Language design and trade-offs | [Four principles](docs/design.md), [research index](docs/research/links.md), [Blood](docs/research/blood.md), [handwired](docs/research/handwired.md) |
-| Compiler and standard library | [Compiler](compiler/src), [checked charts and kernels](compiler/std), [Wasm and WebGPU](docs/research/wasm-webgpu.md) |
+| Compiler and standard library | [Compiler](compiler/src), [checked charts and kernels](compiler/std), [Direct compilation](docs/research/direct-compilation.md), [Wasm and WebGPU](docs/research/wasm-webgpu.md) |
 | Native and browser runtimes | [wgpu](runtime), [Wasm interface](viz/src/wasm.rs), [browser host](viz/web/engine.js), [Arrow IPC](arrow), [incremental streams](docs/streaming.md), [GPU compaction](docs/compaction.md), [source index](docs/source-index.md) |
 | Visual tools | [Editor](viz/docs/studio-edits.md), [linked views](viz/docs/dense.md), [atlas](viz/docs/atlas.md), [instruments](viz/docs/instruments.md), [matching](viz/docs/data-matching.md), [paired plots](viz/docs/comparison.md) |
 | Scientific views | [Flow](viz/docs/flow.md), [volume](viz/docs/volume.md), [contours](docs/contours.md), [lunar features](viz/docs/lunar.md), [instruments](viz/docs/instruments.md) |

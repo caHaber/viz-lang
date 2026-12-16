@@ -4,7 +4,16 @@ Start with [HANDOFF.md](HANDOFF.md) for the current build, then [ROADMAP.md](ROA
 
 ## Intent
 
-viz-lang is an agent-first visualization language that works inside Rust projects. The typed chart and compute graph are the abstraction over Wasm and WebGPU. Keep source files on `.viz`, Cargo projects on ordinary Rust dependencies and the executable named `viz`.
+viz-lang is an independent, agent-first visualization language. Keep the executable named `viz`, source files on `.viz` and Cargo integration available through ordinary Rust dependencies. Rust implements the bootstrap compiler and remains an optional interop target.
+
+## Direct compilation and compiler independence
+
+- Preserve the installed workflow. A distributed `viz` and its declared runtime dependencies must check, compile and execute supported programs without the repository, generated Rust, Cargo or rustc. Test that boundary outside the source tree. Keep bootstrap builds separate from measurements of user work.
+- Lower through an inspectable, common typed representation. Preserve direct scalar Wasm and validated WGSL for native and browser WebGPU. Target ARM64 and x86-64 machine code. Compare Cranelift and LLVM with the [same protocol](docs/research/direct-compilation.md) before selecting a default. Keep native JIT, AOT, interpreter, optional Rust and device paths distinguishable.
+- Establish a baseline before adding a backend. Track sub-millisecond warm checks on small programs, millisecond-scale incremental compilation, first execution, throughput and memory. Record precision, rejection, diagnostics, contracts, transfer bytes and synchronization. Cache checked work by content and all relevant target identities.
+- Move compiler operations progressively into checked viz-lang and retain a small, auditable runtime. A library implemented in viz-lang and a compiler able to rebuild itself are different milestones. Keep [the roadmap](ROADMAP.md), architecture page and handoff current.
+
+## Language and runtime
 
 - Move visualization behavior into checked, queryable standard-library definitions as the language grows. Preserve thin Rust, Wasm and wgpu backends and keep device operations visible in compiler plans.
 - Prefer semantic inspection and guarded proposals to text edits when operating on a checked program. Separate implementation changes from changes to requirements. Exercise both positive and deliberately rejected transactions.

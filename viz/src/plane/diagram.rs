@@ -1,8 +1,10 @@
 //! Bounded directed diagrams. Edge identity is the projected row slot even
 //! when sorting nodes or allocating Sankey ports in a different order.
+mod graph;
 mod layers;
 use super::{pos, rect, shorten, stroke};
 use crate::{Chart, Kind, Scene};
+pub use graph::{GraphFlow, graph_flow};
 use serde::Serialize;
 use std::collections::BTreeSet;
 
@@ -44,6 +46,9 @@ impl Edge {
     fn value(&self) -> [f64; 3] {
         [self.source as f64, self.target as f64, self.weight]
     }
+}
+fn valid_label(label: &str) -> bool {
+    !label.trim().is_empty() && label.chars().count() <= 96 && !label.contains(char::is_control)
 }
 fn endpoint(n: f64) -> Result<usize, String> {
     if n.fract() != 0.0 || !(0.0..MAX_NODES as f64).contains(&n) {
@@ -107,8 +112,7 @@ fn diagram(chart: &Chart, viewport: [f32; 2]) -> Result<Diagram, String> {
             .get(id)
             .cloned()
             .unwrap_or_else(|| id.to_string());
-        if label.trim().is_empty() || label.chars().count() > 96 || label.contains(char::is_control)
-        {
+        if !valid_label(&label) {
             return Err(format!(
                 "node {id} needs a printable label of 1–96 characters"
             ));

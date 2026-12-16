@@ -27,6 +27,7 @@ path = "src/main.rs"
 
 [dependencies]
 viz-lang-compiler.workspace = true
+wasmparser = { version = "0.264", default-features = false, features = ["std", "validate", "features"] }
 serde.workspace = true
 serde_json.workspace = true
 rusqlite = { version = "0.43", features = ["bundled"] }
