@@ -37,6 +37,9 @@ async function open(mobile=false){
   const page=await browser.newPage({viewport:mobile?{width:375,height:812}:{width:1366,height:900},
     hasTouch:mobile,isMobile:mobile,deviceScaleFactor:1})
   const requests=[],errors=[]
+  if(process.env.VIZ_GALLERY_TRACE==="1")page.on("framenavigated",frame=>{
+    if(frame===page.mainFrame())console.log(new Date().toISOString(),frame.url())
+  })
   page.on("request",request=>requests.push(new URL(request.url()).pathname))
   page.on("pageerror",error=>errors.push(error.message))
   page.setDefaultTimeout(60_000)
@@ -61,6 +64,17 @@ async function open(mobile=false){
     }else await handler.fulfill({status:404,body:"Unavailable in gallery navigation test"})
   })
   return {page,requests,errors}
+}
+
+async function waitForPeer(page){
+  try{
+    await page.locator("#fraction-peer-read:enabled").waitFor()
+    if(process.env.VIZ_GALLERY_TRACE==="1")console.log(new Date().toISOString(),"linked charts ready")
+  }catch(error){
+    const detail=await page.locator("#statusText,#fraction-note,#fraction-peer-error,[data-webgpu-error]")
+      .evaluateAll(elements=>elements.map(el=>el.textContent.trim()).filter(Boolean))
+    throw Error("Linked views failed on "+page.url()+" · "+detail.join(" · "),{cause:error})
+  }
 }
 
 async function checkFit(page){
@@ -227,7 +241,7 @@ try{
   assert.equal(params(phone).get("line"),"column")
   assert.equal(params(phone).get("compareLine"),"row,16")
   assert.equal(params(phone).get("gallery"),"action=compare-lines")
-  await phone.locator("#fraction-peer-read:enabled").waitFor()
+  await waitForPeer(phone)
   assert.equal(await phone.inputValue("#fraction-peer-direction"),"row")
   assert.equal(await phone.inputValue("#fraction-peer-line"),"16")
   await phone.goto(publicOrigin+"/project/index.html?action=compare-histogram")
@@ -239,7 +253,7 @@ try{
   assert.equal(params(phone).get("line"),"histogram")
   assert.equal(params(phone).get("compareLine"),"column,16")
   assert.equal(params(phone).get("gallery"),"action=compare-histogram")
-  await phone.locator("#fraction-peer-read:enabled").waitFor()
+  await waitForPeer(phone)
   assert.ok(await phone.locator("#fraction-line-controls").isHidden())
   assert.equal(await phone.inputValue("#fraction-bin"),"24")
   assert.equal(await phone.inputValue("#fraction-peer-bin"),"24")

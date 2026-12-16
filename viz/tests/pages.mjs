@@ -79,7 +79,8 @@ try {
     ["viz-lang-Flow.html#cell",()=>document.querySelector("#flowField")?.value==="cell"&&document.querySelector("#flowStage")?.dataset.ready==="true"],
     ["viz-lang-Stream.html",()=>document.querySelector("#stream-status")?.dataset.ready==="true"],
     ["viz-lang-Volume.html#strata",()=>document.querySelector("#volumeStage")?.dataset.ready==="true"],
-    ["viz-lang-Proved-GPU.html",()=>document.querySelector("canvas")],
+    ["viz-lang-Proved-GPU.html",()=>document.querySelector('#renderer[data-renderer="WebGPU"]')&&
+      document.querySelector("#summary").textContent==="WebGPU · guarded i32"],
     ["viz-lang-Instruments.html#basin",()=>document.querySelector(".workspace")?.dataset.scene==="basin"&&document.querySelector(".workspace")?.dataset.ready==="true"],
     ["viz-lang-Instruments.html",()=>document.getElementById("renderer")?.textContent!=="INITIALIZING"]
   ]){

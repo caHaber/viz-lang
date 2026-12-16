@@ -555,7 +555,7 @@ function show(result,keepView=false){
   irisLinks.show(doc,result,view)
 }
 
-async function run(proposal=null){
+async function run(proposal=null,opening=false){
   if(!rendererStarted||!doc)return
   const token=cancel()
   const {changed,sample,arrow}=doc
@@ -618,7 +618,10 @@ async function run(proposal=null){
       execution?.dropped ? format(execution.dropped)+" dropped" : "",
       execution?.groups?.length ? format(execution.groups.length)+(execution.groups.length===1?" group":" groups") : "",
     ].filter(Boolean).join(" · ")
-    show({model,name,info,source,data,message,arrow,tableLayout,preview:!!proposal?.source,hidden:new Set()},current?.model.kind===model.kind && current?.name===name)
+    // Browser history can select a different brush replay on the very same
+    // chart. A new linked producer needs the route's own initial view.
+    const keepView=current?.model.kind===model.kind&&current?.name===name&&!(opening&&model.resident?.links)
+    show({model,name,info,source,data,message,arrow,tableLayout,preview:!!proposal?.source,hidden:new Set()},keepView)
     tableLayout=undefined
     await view?.ready()
     if(token!==version)return
@@ -692,7 +695,7 @@ function openSample(sample,keepProfile=false){
     if(doc.source===doc.accepted.source && doc.data===doc.accepted.data) return status(doc.accepted.message)
     if(!$("live").checked) return status("Draft changed. Run the plot to check it.")
   }
-  run()
+  run(null,true)
 }
 
 // The textarea is the editable buffer. The mirror only adds colors and

@@ -124,6 +124,7 @@ export function connectCatalogue(compiler){
 // The compiler supplies parameter names, types and contracts. Only the
 // starting examples are curated here. Edits remain entirely in this page.
 const examples={
+  gpu_lowering:[2,false,false,true,false],
   padded_domain_endpoint:[20,2,true],cartesian_domain_endpoint:[20,20,true],spatial_domain_endpoint:[20,20,true],
   minimum_pair:[-3,7],maximum_pair:[-3,7],
   ease_linear:[0.25],ease_smoothstep:[0.25],

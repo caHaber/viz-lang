@@ -117,6 +117,64 @@
       <div id="architectureNeighbors"></div>
     </aside>
   </figure>
+<details id="architecturePolicy" hidden>
+  <summary>Inspect GPU routing</summary>
+  <div class="policy-head">
+    <div>
+      <p>Change the example to follow its checked descriptor through the compiler’s own routing function.</p>
+      <code id="architecturePolicySymbol">std::compiler::gpu_lowering</code>
+    </div>
+    <label for="architecturePolicyPreset">Checked example
+      <select id="architecturePolicyPreset">
+        <option value="plain">Pure function</option>
+        <option value="interaction">Interactive scatter</option>
+        <option value="reference">Reference f64 line</option>
+        <option value="integers">Exact integer map</option>
+        <option value="floats">Approximate float map</option>
+        <option value="exact">Exact integer projection</option>
+        <option value="approx">Approximate float projection</option>
+        <option value="reduced" selected>Grouped minimum</option>
+        <option value="mixed">Mixed column types</option>
+      </select>
+    </label>
+  </div>
+  <p id="architecturePolicyError" role="alert" hidden></p>
+  <div id="architecturePolicyResult" hidden>
+    <div class="policy-path">
+      <section aria-labelledby="architecturePolicyRouteTitle">
+        <h3 id="architecturePolicyRouteTitle">Descriptor route</h3>
+        <output id="architecturePolicyRoute" for="architecturePolicyPreset" aria-live="polite"></output>
+        <p id="architecturePolicyParity"></p>
+      </section>
+      <section aria-labelledby="architecturePolicyEligibilityTitle">
+        <h3 id="architecturePolicyEligibilityTitle">Checked WebGPU stage</h3>
+        <p id="architecturePolicyEligibility"></p>
+        <p id="architecturePolicyProof"></p>
+      </section>
+      <section>
+        <h3>Device execution</h3>
+        <p>No device workload submitted.</p>
+        <p>Device validation, residency and transfers are determined when a workload runs.</p>
+      </section>
+    </div>
+    <div class="policy-evidence">
+      <div>
+        <h3>Checked arguments</h3>
+        <dl id="architecturePolicyInputs"></dl>
+      </div>
+      <details>
+        <summary>Source and fingerprints</summary>
+        <h3>Input example</h3>
+        <pre><code id="architecturePolicyExample"></code></pre>
+        <button type="button" id="architecturePolicyDownloadExample">Save example .viz ↓</button>
+        <h3>Standard library policy</h3>
+        <code id="architecturePolicyId"></code>
+        <pre><code id="architecturePolicySource"></code></pre>
+        <button type="button" id="architecturePolicyDownload">Save policy .viz ↓</button>
+      </details>
+    </div>
+  </div>
+</details>
   <section id="architectureResults" hidden aria-labelledby="architectureResultsTitle">
     <div>
       <small>ARM64 &nbsp; / &nbsp; Raspberry Pi 5</small>
@@ -193,7 +251,7 @@
   <section class="arch-progress" aria-labelledby="progress-title">
     <h2 id="progress-title">What works today</h2>
     <div class="arch-cases">
-      <article><small>Checked library</small><h3 id="architectureLibrary">Typed definitions</h3><p>Charts, kernels and numerical helpers are written in <code>.viz</code>. The runtime still handles graph routing, group traversal and device scheduling.</p><a data-arch-link href="#dependencies">Explore module calls →</a></article>
+      <article><small>Checked library</small><h3 id="architectureLibrary">Typed definitions</h3><p>A checked <code>.viz</code> function picks the GPU lowering route. Explore its inputs above. Rust still checks eligibility, traverses groups and schedules device work.</p><a data-arch-link href="#dependencies">Explore module calls →</a></article>
       <article><small>Data movement</small><h3>Resident brushing</h3><p>The linked GPU path keeps point coordinates and histogram counts on the device during a brush. Asking for an exact count or image is a separate read.</p><a id="architectureBraid" href="/studio#braid">Brush a million points →</a></article>
       <article><small>Evidence</small><h3>Measured boundaries</h3><p>A solver proof covers its stated domain. Runtime guards handle unsupported values. Image checks and benchmarks describe particular inputs and devices.</p><a href="https://github.com/caHaber/viz-lang/blob/main/docs/local-performance.md">See the Pi measurements ↗</a></article>
     </div>

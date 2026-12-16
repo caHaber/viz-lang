@@ -311,6 +311,7 @@ export async function writeGallery(runtime,studioModules,output,fixtureLesson,ar
   for(const study of architecture){
     const e=card(study.id)
     const p=program(e,study.source,study.name)
+    if(study.id==="architecture")program(e,"use std::compiler::gpu_lowering;","gpu_lowering")
     if(p.id!==study.definition||p.mark!==study.kind)throw Error("Diagram differs from checked definition "+study.id)
     const chart=await runtime.prepare(p.source,p.name,study.data.rows,study.data.categories)
     const plan=runtime.layout(chart,960,560).diagram

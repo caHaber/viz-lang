@@ -1,0 +1,24 @@
+// Compiler descriptor classes: 0 = other, 1 = kernel, 2 = chart.
+// Flags describe syntax and types. All combinations are defined, including
+// chart-only flags supplied with another body class and empty parameter lists.
+// Codes: 0 = unsupported, 1 = interactive reference, 2 = reference precision,
+// 3 = integer map, 4 = float map, 5 = integer project, 6 = float project,
+// 7 = float reduce. Keep early rejection and reduction precedence explicit.
+pub fn gpu_lowering(body: i64, interaction: bool, summary: bool, explicit: bool, all_i64: bool) -> i64
+    requires 0 <= body && body <= 2
+    ensures 0 <= result && result <= 7
+{
+    if body == 1 {
+        if all_i64 { 3 } else { 4 }
+    } else {
+        if body == 2 {
+            if interaction { 1 } else {
+                if explicit && summary { 7 } else {
+                    if all_i64 { 5 } else {
+                        if explicit { 6 } else { 2 }
+                    }
+                }
+            }
+        } else { 0 }
+    }
+}

@@ -18,6 +18,10 @@ All live plots require WebGPU. If a device cannot start or is lost, show the war
 
 Use the [session data review](docs/session.md#compare-pinned-inputs) with the two original JSON inputs. The same Rust code backs Wasm and Studio. Diffs count changed slots and distinct category keys, with at most eight indices in each list. They exclude cell contents. Preserve the draft and block transfer on every data identity change, even if review is unavailable. Keep the tests in `viz/tests/data_revision.rs`, `tests/session.rs`, `viz/tests/data-revision.mjs` and `viz/tests/studio-revision.mjs` together.
 
+## Compiler self-hosting
+
+The [GPU routing policy](docs/compiler-policy.md) is a sealed, checked function in `compiler/std/compiler.viz`. Rust constructs the descriptor and checks shader eligibility. Keep its ID in WebGPU artifact keys. Run the 48-case differential check, the guarded edit, the graph comparison, Z3 mutation and the nine Architecture presets after changes. The browser exposes both the candidate route and the final decision in [Compiler](https://cahaber.github.io/viz-lang/viz-lang-Architecture.html#compiler).
+
 ## Standing compiler directive
 
 Treat [direct compilation and compiler independence](ROADMAP.md#6-direct-compilation-and-compiler-independence) as a priority alongside progressive self-hosting. Build the bootstrap compiler with Rust. Protect the standalone user workflow from Cargo, rustc, generated Rust and repository dependencies. Retain optional Rust/Cargo integration. Keep direct Wasm, WGSL and GPU residency intact. Compare Cranelift and LLVM on the [recorded workloads](docs/research/direct-compilation.md) before selecting a native backend. Work toward a shared typed IR, incremental content-addressed builds, JIT and AOT for ARM64 and x86-64, and a self-hosting compiler. Preserve evidence for rejected inputs, diagnostics, numerical behavior, contracts and costs.
@@ -101,7 +105,7 @@ The [interactive graphics directive](ROADMAP.md#7-make-interaction-annotation-an
 
 ## What is in this checkout
 
-The [gallery index](viz/docs/gallery.md) covers 92 studies, with 108 checked program entries and 95 distinct asset paths. Together they reach all 70 standard definitions. The [query guide](docs/gallery-query.md) shows how to combine actions, library dependencies and typed signatures. Studio opens 64 individual examples and two linked comparisons. Another 26 entries cover specialist scenes and the proof demo. Together they exercise all 20 standard charts and 43 project chart definitions plus a native visual fixture. The 252 related-study links are reciprocal. Source coverage checks compare actual checked closures, mark kinds and dependencies. Generated files live in `docs` and the local build under `target/viz`. The public Pages deployment can lag a local checkout.
+The [gallery index](viz/docs/gallery.md) covers 92 studies, with 109 checked program entries and 95 distinct asset paths. Together they reach all 71 standard definitions. The [query guide](docs/gallery-query.md) shows how to combine actions, library dependencies and typed signatures. Studio opens 64 individual examples and two linked comparisons. Another 26 entries cover specialist scenes and the proof demo. Together they exercise all 20 standard charts and 43 project chart definitions plus a native visual fixture. The 252 related-study links are reciprocal. Source coverage checks compare actual checked closures, mark kinds and dependencies. Generated files live in `docs` and the local build under `target/viz`. The public Pages deployment can lag a local checkout.
 
 Open a gallery closure as a new private project after building native and Wasm from the same sources. The first query only filters metadata. The second checks the example, its dependencies and local asset bytes before writing source to stdout.
 
@@ -195,6 +199,8 @@ xvfb-run -a node viz/tests/gallery-journey.mjs
 On Linux ARM64, the native runtime keeps one Vulkan instance per process and requests fresh adapters and devices. The [adapter selector](docs/native-adapters.md) tries hardware Vulkan and then hardware GL before software candidates. EGL contexts remain local to each call. This worked around crashes during concurrent device setup and object naming with Vulkan loader 1.4.309 on the Pi. Validation remains enabled in debug builds. A debugger stress run completed 16 batches of four concurrent linked brush tests. That observation applies to this host and loader.
 
 ## Fast feedback and measured comparisons
+
+The [routing policy build](docs/local-performance.md#checked-gpu-routing) took 284 ms for the offline test with 71 definitions, 20 chart graphs and 51 Wasm modules on the Pi. A persistent native session measured a 0.043 ms median warm check, 0.552 ms through scalar bytes after an edit and 0.967 ms through a WebGPU module. A fresh check cost 2.246 ms. The table records the thermal repeat, p95 and memory. These timings exclude GPU execution.
 
 The extrema build checked 68 definitions, inspected 20 chart graphs and validated 48 Wasm modules in 279 ms in one local run of `npm --prefix viz run test:library`. The command excludes solver and GPU work. All 28 focused native tests and seven focused browser suites passed. See [grouped extrema](docs/local-performance.md#checked-extrema) for the timings on fixed inputs.
 

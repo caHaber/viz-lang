@@ -125,9 +125,13 @@ async function verifyDestination(page,href){
       assert.equal(await page.textContent("#backend"),"WebGPU")
       return "Instruments WebGPU"
     case "/proof":
+      await mounted(page,'#renderer[data-renderer="WebGPU"]')
       await mounted(page,"#stage canvas[role=img]")
       assert.equal(await page.textContent("#title"),"Capped latency")
-      assert.match(await page.textContent("#summary"),/Wasm/)
+      assert.equal(await page.textContent("#summary"),"WebGPU · guarded i32")
+      assert.match(await page.textContent("#evidence"),/Z3 proved the viz-lang contract for capped_ms/)
+      await page.locator("#compare").press("Enter")
+      await page.waitForFunction(()=>document.querySelector("#comparison").textContent.includes("match Wasm exactly"),null,limits)
       await gpuCanvas(page,"#stage")
       return "Proof WebGPU"
     default:
@@ -175,9 +179,11 @@ async function traceCycle(page,origin,mobile){
       const status=await page.locator("#statusText,#stream-status,#volumeStatus,#renderer,#flightStatus,#compareCounts")
         .evaluateAll(nodes=>nodes.map(node=>node.textContent.trim()).filter(Boolean).join(" / ")).catch(()=>"")
       failures.push(`${mobile?"phone":"desktop"} ${entry.title} ${parse(entry.href).pathname}${parse(entry.href).hash}: ${error.message.split("\n")[0]}${status?" ("+status+")":""}`)
+      if(process.env.VIZ_GALLERY_TRACE==="1")console.error(failures.at(-1))
     }
   }
-  console.log(JSON.stringify({viewport:mobile?"phone":"desktop",entries:entries.length,loaded:targets}))
+  const ready=Object.values(targets).reduce((n,count)=>n+count,0)
+  console.log(JSON.stringify({viewport:mobile?"phone":"desktop",visited:entries.length,ready,loaded:targets}))
 }
 
 async function galleryHistory(page,origin){

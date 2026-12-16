@@ -1,0 +1,19 @@
+{
+  "schema": "viz-lang:gpu-lowering-table@1",
+  "symbol": "std::compiler::gpu_lowering",
+  "policy_id": "7c400daea3bbba5c122b0f217dd7b15e5a5cb199a3d66a2a39681d7989140a98",
+  "body_order": [
+    "other",
+    "kernel",
+    "chart"
+  ],
+  "flags_lsb": [
+    "interaction",
+    "summary",
+    "explicit",
+    "all_i64"
+  ],
+  "wasm_sha256": "0992ada87826a49f6e4ccff2f7c30e34b43c52f8b1dabb77500878db1af3b727",
+  "table_hex": "000000000000000000000000000000000404040404040404030303030303030302010201060107010501050105010701",
+  "table_sha256": "fafb0d5e81c8e0489605db13e2c1b12b057ab6eaeeebfa7cf727b13e2b59cc31"
+}

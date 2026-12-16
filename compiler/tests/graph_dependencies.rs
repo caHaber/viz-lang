@@ -2,7 +2,7 @@ use serde_json::{Value, json};
 use viz_lang_compiler::{
     DependencyGroups, VisualGraph,
     editor::{FieldEdit, edit, fields},
-    gpu_kernel, parse, verify, visual_graph,
+    gpu_kernel, gpu_lowering_policy_id, parse, verify, visual_graph,
 };
 
 const PROJECT: &str = r#"
@@ -256,10 +256,12 @@ fn changing_a_reducer_invalidates_only_its_checked_data_and_device_dependencies(
                 .upstream_nodes
                 .contains(&node)
         );
-        assert_eq!(
-            group.data.definitions,
-            group.eligible_device.dependencies.definitions
+        let mut expected = group.data.definitions.clone();
+        expected.insert(
+            "std::compiler::gpu_lowering".into(),
+            gpu_lowering_policy_id().unwrap().into(),
         );
+        assert_eq!(expected, group.eligible_device.dependencies.definitions);
     }
     let (retitled, _) = guarded(SRC, "presentation/title", json!("Lowest temperature"));
     assert_eq!(groups(&retitled).eligible_device, a.eligible_device);

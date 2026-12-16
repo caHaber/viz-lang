@@ -11,6 +11,8 @@ Query a checked definition with `viz graph FILE NAME` or `compiler.graph(source,
 
 Each group has a versioned SHA-256 `key`, a list of `nodes`, a list of `upstream_nodes` and a map of `definitions` from names to checked semantic IDs. Layout names its bundled definitions with `std::` qualification, so a same-named project function cannot masquerade as a layout implementation. A definition ID carries changes to transitive callees. A rename can change the displayed names while leaving the semantic key stable.
 
+The device dependencies of every chart and kernel include the checked [GPU routing policy](compiler-policy.md), even when the device path is ineligible. Pure scalar functions omit it.
+
 The keys scope the direct declarative change and identify its inputs. A channel edit can preserve the layout key even though layout consumes different coordinates. Follow `upstream_nodes` and existing node edges to understand downstream effects. In an eligible projection, channel edits also change the device key when its checked inputs or lowering change. A title edit changes the presentation key. It can also change the existing `backend/kernel` node hash because that exact `metadata.kernel_id` still binds the whole checked definition. Both identities remain available.
 
 For example, compare the groups returned by `viz graph` before and after edits to this file:

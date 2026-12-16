@@ -52,20 +52,41 @@ pub struct Receipt {
 static HOST_ABI: std::sync::LazyLock<String> =
     std::sync::LazyLock::new(|| env!("VIZ_LANG_WEBGPU_ABI").into());
 
+mod lowering;
+pub(crate) use lowering::SYMBOL as GPU_LOWERING_SYMBOL;
+
+/// Identity of the sealed standard definition that selects the GPU lowering route.
+pub fn gpu_lowering_policy_id() -> VizResult<&'static str> {
+    Ok(lowering::policy()?.id.as_str())
+}
+
 pub fn gpu_kernel(p: &Program, facts: &BTreeMap<String, Fact>, name: &str) -> VizResult<GpuKernel> {
     let Some(d) = p.get(name) else {
         return Err(Diagnostic::new("E_UNKNOWN", "no such chart").at(name));
     };
-    if matches!(&d.body, Body::Chart(plot) if plot.interaction.is_some()) {
-        return Err(Diagnostic::new(
-            "E_GPU_PRECISION",
-            "Interactive charts use the materialized reference path",
-        )
-        .at(name));
-    }
-    let (stage, marks, columns, precision, wgsl) = match &d.body {
-        Body::Chart(plot) if plot.gpu && plot.summary.is_some() => {
-            let summary = plot.summary.as_ref().unwrap();
+    use lowering::Route;
+    let policy = lowering::policy()?;
+    let route = policy.classify(&d.body, d.params.iter().all(|p| p.ty == Type::I64));
+    let (stage, marks, columns, precision, wgsl) = match (route, &d.body) {
+        (Route::Interaction, _) => {
+            return Err(Diagnostic::new(
+                "E_GPU_PRECISION",
+                "Interactive charts use the materialized reference path",
+            )
+            .at(name));
+        }
+        (Route::ReferencePrecision, _) => {
+            return Err(Diagnostic::new(
+                "E_GPU_PRECISION",
+                "Reference f64 arithmetic is selected unless the chart requests compute gpu",
+            )
+            .at(name));
+        }
+        (Route::Unsupported, _) => {
+            return Err(Diagnostic::new("E_CHART", "expected a chart or kernel").at(name));
+        }
+        (Route::FloatReduce, Body::Chart(plot)) => {
+            let summary = plot.summary.as_ref().ok_or_else(|| policy_mismatch(name))?;
             (
                 Stage::Reduce,
                 summary.aggregates.len(),
@@ -74,26 +95,21 @@ pub fn gpu_kernel(p: &Program, facts: &BTreeMap<String, Fact>, name: &str) -> Vi
                 summary.wgsl().map_err(|e| e.at(name))?,
             )
         }
-        Body::Kernel(_) | Body::Chart(_) => {
-            let (stage, marks, explicit) = match &d.body {
-                Body::Kernel(_) => (Stage::Map, 1, true),
-                Body::Chart(plot) => (Stage::Project, plot.marks.len(), plot.gpu),
-                _ => unreachable!(),
-            };
-            let (precision, wgsl) = if d.params.iter().all(|p| p.ty == Type::I64) {
-                (Precision::I32, lower_integer_gpu(p, name)?)
-            } else if explicit {
-                (Precision::F32, lower_gpu(p, name)?)
-            } else {
-                return Err(Diagnostic::new(
-                    "E_GPU_PRECISION",
-                    "Reference f64 arithmetic is selected unless the chart requests compute gpu",
-                )
-                .at(name));
-            };
-            (stage, marks, d.params.len(), precision, wgsl)
+        (Route::IntegerMap | Route::FloatMap, Body::Kernel(_)) => {
+            let (precision, wgsl) = numeric_shader(p, name, route == Route::IntegerMap)?;
+            (Stage::Map, 1, d.params.len(), precision, wgsl)
         }
-        _ => return Err(Diagnostic::new("E_CHART", "expected a chart or kernel").at(name)),
+        (Route::IntegerProject | Route::FloatProject, Body::Chart(plot)) => {
+            let (precision, wgsl) = numeric_shader(p, name, route == Route::IntegerProject)?;
+            (
+                Stage::Project,
+                plot.marks.len(),
+                d.params.len(),
+                precision,
+                wgsl,
+            )
+        }
+        _ => return Err(policy_mismatch(name)),
     };
     let mut obligations = BTreeSet::new();
     let mut seen = BTreeSet::new();
@@ -124,6 +140,7 @@ pub fn gpu_kernel(p: &Program, facts: &BTreeMap<String, Fact>, name: &str) -> Vi
         &*CHECKER,
         &*MODEL,
         &chart_id,
+        &policy.id,
         &shader_hash,
         &linked_program,
         stage,
@@ -146,6 +163,22 @@ pub fn gpu_kernel(p: &Program, facts: &BTreeMap<String, Fact>, name: &str) -> Vi
         obligations,
         wgsl,
     })
+}
+
+fn numeric_shader(p: &Program, name: &str, integer: bool) -> VizResult<(Precision, String)> {
+    if integer {
+        Ok((Precision::I32, lower_integer_gpu(p, name)?))
+    } else {
+        Ok((Precision::F32, lower_gpu(p, name)?))
+    }
+}
+
+fn policy_mismatch(name: &str) -> Diagnostic {
+    Diagnostic::new(
+        "E_GPU_POLICY",
+        "lowering route does not match the checked body",
+    )
+    .at(name)
 }
 
 impl GpuKernel {

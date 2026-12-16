@@ -1,5 +1,6 @@
 import {createRuntime,camera,webGPU,showWebGPUError} from "./engine.js"
 import {numericInspector,numericDetails} from "./architecture-ir.js"
+import {policyInspector} from "./architecture-policy.js"
 import {applyPalette} from "./palettes.js"
 
 const architectureStudies=/*ARCHITECTURE*/null
@@ -58,12 +59,13 @@ const architectureStudies=/*ARCHITECTURE*/null
     host.setAttribute("aria-busy","false")
     by("Kind").textContent="WebGPU unavailable"
     by("Status").textContent="Drawing stopped"
+    policy?.show(false)
     by("Results").hidden=true
     for(const el of study.querySelectorAll("button,input,select"))el.disabled=true
     showWebGPUError(host,reason)
   }
   const draftMap=new Map()
-  let runtime,example,state,choice,diagram,numeric,requestId=0,lastWidth=0
+  let runtime,example,state,choice,diagram,numeric,policy,requestId=0,lastWidth=0
   const traceFocus=by("TraceFocus"),traceSource=by("TraceSource"),traceName=by("TraceName")
   const kinds={flow:"Flowchart",sankey:"Sankey",matrix:"Dependency matrix"}
   const label=id=>{
@@ -287,7 +289,8 @@ const architectureStudies=/*ARCHITECTURE*/null
       const dark=state.ir?node.incoming===0:layer===0
       const color=dark?"#fff":ink
       const fill=dark?blue:node.outgoing===0?"#c3eee5":"#fffefa"
-      const rect=box(g,node.bounds,fill,blue,7)
+      // The focus outline follows the square corners of the checked GPU mesh.
+      const rect=box(g,node.bounds,fill,blue)
       const w=r-l-8,font=w>124?15:w<65?11:13
       const short={"Brushable projection":"Project","linked selected":"Select","linked bin":"Bin",
         "Samples z":"Z input","Linked distribution":"Counts","Eligible GPU kernel":"GPU",
@@ -420,6 +423,7 @@ const architectureStudies=/*ARCHITECTURE*/null
       diagram.nodes.forEach(node=>graphNode(interactive(svg,node.id),node))
     }
     costs()
+    policy.show(state.stock&&example.id==="architecture")
     select(current.choice??example.start)
     const def=state.definition
     by("Kind").textContent=state.ir?"f64 · "+state.ir.plan.steps.length+" instructions":(state.stock&&example.measurement?"CPU experiment · ":"")+kinds[diagram.kind]+" · "+diagram.edges.length+" edges"
@@ -567,6 +571,7 @@ const architectureStudies=/*ARCHITECTURE*/null
       engine=await webGPU(surface,pigments,unavailable,runtime)
       if(stopped){engine.destroy();return}
     }catch(e){unavailable(e);return}
+    policy=policyInspector({by,compiler:runtime.compiler,save})
     numeric=numericInspector({by,compiler:runtime.compiler,save,select,render:async ir=>{
       const target=example,dataText=dataString(ir.data)
       if(!await check(target.source,dataText,true,null,ir)||target!==example)return false

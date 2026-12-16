@@ -183,3 +183,34 @@ footer.architecture-wrap{border-top:1px solid var(--grid);padding:28px 0;font-si
  #architectureResults :is(td,th){padding:9px 3px}
  .arch-result-controls select{padding-inline:5px;font-size:14px}
 }
+
+#architecturePolicy{border-block:1px solid var(--grid);padding:0 16px;margin:16px 0 0;min-width:0}
+#architecturePolicy[hidden]{display:none}
+#architecturePolicy summary{cursor:pointer;min-height:44px;padding:12px 0;font-weight:650;color:var(--primary)}
+#architecturePolicy :is(summary,select,button):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.policy-head{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,31%);gap:12px;align-items:end;margin-bottom:13px}
+.policy-head label{display:grid;gap:4px;font-size:13px;font-weight:600}
+.policy-head select{width:100%;min-width:0;min-height:44px;padding:6px 8px;background:var(--paper);border:1px solid var(--grid);color:var(--ink);font-size:14px}
+#architecturePolicySymbol{display:block;overflow-wrap:anywhere;color:var(--primary);font:13px var(--mono);margin-top:5px}
+.policy-path{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--grid);background:#fffefa}
+.policy-path section{min-width:0;padding:12px 14px}
+.policy-path section+section{border-left:1px solid var(--grid)}
+#architecturePolicy h3{margin:0 0 6px;font-weight:650;font-size:14px;color:var(--ink)}
+#architecturePolicy p{font-size:13px;color:var(--muted);line-height:1.5;overflow-wrap:anywhere}
+#architecturePolicyRoute{font:650 clamp(14px,2.1vw,19px)/1.45 var(--mono);display:block;color:var(--primary);margin-bottom:4px}
+#architecturePolicyEligibility,#architecturePolicy .policy-path section:last-child p:first-of-type{font-weight:650;color:var(--ink)}
+#architecturePolicyProof{margin-top:4px}
+.policy-evidence{display:grid;grid-template-columns:minmax(175px,32%) minmax(0,1fr);gap:8px 24px;padding:12px 0 14px}
+#architecturePolicyInputs{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font:12px/1.45 var(--mono);margin:0}
+#architecturePolicyInputs dd{margin:0;text-align:right;color:var(--primary)}
+.policy-evidence details{min-width:0}
+.policy-evidence pre{margin:8px 0;background:#fffefa;padding:10px;overflow:auto;font:12px/1.55 var(--mono);max-height:300px}
+.policy-evidence button{min-height:44px;padding:4px 0;text-align:left;color:var(--primary);font-size:13px;font-weight:650}
+#architecturePolicyId{font:12px var(--mono);overflow-wrap:anywhere}
+#architecturePolicyError{padding-bottom:10px;color:var(--accent)!important}
+@media(max-width:630px){
+  #architecturePolicy{padding-inline:11px}
+  .policy-head,.policy-path,.policy-evidence{grid-template-columns:minmax(0,1fr)}
+  .policy-path section+section{border-left:0;border-top:1px solid var(--grid)}
+  .policy-evidence{gap:4px}
+}

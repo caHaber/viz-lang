@@ -193,7 +193,14 @@ impl Session {
         // named call sites are significant in the generated binary.
         let closure = compiler::stdlib::closure(&entry.program, name)?;
         let helpers = match target {
-            Target::Webgpu => compiler::stdlib::device_reduction_helpers(&entry.program[name])?,
+            Target::Webgpu => {
+                let mut helpers = compiler::stdlib::device_reduction_helpers(&entry.program[name])?;
+                helpers.insert(
+                    "std::compiler::gpu_lowering".into(),
+                    compiler::gpu_lowering_policy_id()?.to_owned(),
+                );
+                helpers
+            }
             Target::Wasm => BTreeMap::new(),
         };
         let key = hash(&(

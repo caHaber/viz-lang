@@ -354,6 +354,20 @@ fn dependency_groups(
         animation_definitions,
         chart.map(|plot| plot.marks.iter().map(|mark| &mark.name).collect::<Vec<_>>()),
     );
+    let policy = matches!(def.body, Body::Chart(_) | Body::Kernel(_))
+        .then(gpu_lowering_policy_id)
+        .transpose()?;
+    let policy_definitions = || {
+        policy
+            .into_iter()
+            .map(|id| {
+                (
+                    format!("std::compiler::{GPU_LOWERING_SYMBOL}"),
+                    id.to_owned(),
+                )
+            })
+            .collect::<BTreeMap<_, _>>()
+    };
     let device_nodes = collect(|n| {
         matches!(
             n.id.as_str(),
@@ -380,6 +394,7 @@ fn dependency_groups(
                 roots.extend(fact.calls.iter().cloned());
             }
             let mut definitions = named_definitions(roots, facts);
+            definitions.extend(policy_definitions());
             if k.stage == Stage::Reduce
                 && let Some(summary) = chart.and_then(|plot| plot.summary.as_ref())
             {
@@ -423,7 +438,7 @@ fn dependency_groups(
                 nodes,
                 device_nodes,
                 vec![],
-                BTreeMap::new(),
+                policy_definitions(),
                 &error.code,
             ),
             Some(error.code.clone()),
@@ -1123,7 +1138,7 @@ pub fn visual_graph(
         if let Ok(k) = &kernel {
             let id = "backend/kernel".to_string();
             let inputs = kernel_inputs(&nodes, k.stage);
-            nodes.insert(id.clone(),node(&id,"kernel_plan","Eligible GPU kernel",(&k.id,k.stage,k.precision,k.columns,k.marks),inputs.clone(),inputs,vec![],None,serde_json::json!({"kernel_id":k.id,"stage":k.stage,"precision":k.precision,"columns":k.columns,"marks":k.marks,"buffers":{"input":format!("{:?}",k.precision),"output":format!("{:?}",k.precision)},"transfers":["upload input if needed","read output if needed"],"runtime_residency":"determined at runtime"})));
+            nodes.insert(id.clone(),node(&id,"kernel_plan","Eligible GPU kernel",(&k.id,k.stage,k.precision,k.columns,k.marks),inputs.clone(),inputs,vec![],None,serde_json::json!({"kernel_id":k.id,"lowering_policy_id":gpu_lowering_policy_id()?,"stage":k.stage,"precision":k.precision,"columns":k.columns,"marks":k.marks,"buffers":{"input":format!("{:?}",k.precision),"output":format!("{:?}",k.precision)},"transfers":["upload input if needed","read output if needed"],"runtime_residency":"determined at runtime"})));
         }
         let _ = data_input;
     } else if let Body::Kernel(e) | Body::Fn(e) = &d.body {
@@ -1137,7 +1152,7 @@ pub fn visual_graph(
         nodes.insert(id.clone(),node(&id,kind,label,(&ce,&calls),calls.clone(),vec![],vec![d.ret.to_string()],Some(render_expr(e)),serde_json::json!({"parameters":d.params.iter().map(|x|(&x.name,&x.ty)).collect::<Vec<_>>()})));
         if let Ok(k) = &kernel {
             let id = "backend/kernel".to_string();
-            nodes.insert(id.clone(),node(&id,"kernel_plan","Eligible GPU kernel",(&k.id,k.stage,k.precision,k.columns,k.marks),vec!["kernel/body".into()],vec!["kernel/body".into()],vec![],None,serde_json::json!({"kernel_id":k.id,"stage":k.stage,"precision":k.precision,"buffers":{"input":format!("{:?}",k.precision),"output":format!("{:?}",k.precision)},"transfers":["upload input if needed","read output if needed"],"runtime_residency":"determined at runtime"})));
+            nodes.insert(id.clone(),node(&id,"kernel_plan","Eligible GPU kernel",(&k.id,k.stage,k.precision,k.columns,k.marks),vec!["kernel/body".into()],vec!["kernel/body".into()],vec![],None,serde_json::json!({"kernel_id":k.id,"lowering_policy_id":gpu_lowering_policy_id()?,"stage":k.stage,"precision":k.precision,"buffers":{"input":format!("{:?}",k.precision),"output":format!("{:?}",k.precision)},"transfers":["upload input if needed","read output if needed"],"runtime_residency":"determined at runtime"})));
         }
     } else {
         return Err(Diagnostic::new(

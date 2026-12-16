@@ -1,4 +1,4 @@
-// Exercise the checked compiler, Wasm layout and reusable Canvas view together.
+// Exercise the checked compiler, Wasm layout and reusable WebGPU view together.
 import assert from "node:assert/strict"
 import {readFileSync} from "node:fs"
 import {resolve} from "node:path"

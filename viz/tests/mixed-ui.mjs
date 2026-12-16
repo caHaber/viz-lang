@@ -136,6 +136,30 @@ try{
   assert.deepEqual(await maps(desktop),[96],"only the new chart reads its 3 × 32-byte reduction")
   await desktop.close()
 
+  // Going Back can change only the query for the same checked chart. The
+  // replacement producer must reattach the two public consumers.
+  const historyPage=await open({studio:true})
+  await peerReady(historyPage)
+  await historyPage.evaluate(()=>{
+    const next=new URL(location.href)
+    next.search="?density=5,6&line=histogram&compareLine=row,6"
+    history.pushState(null,"",next)
+    dispatchEvent(new PopStateEvent("popstate"))
+  })
+  const restored=async (direction,bin)=>{
+    await historyPage.waitForFunction(([direction,bin])=>
+      !document.querySelector("#fraction-peer").hidden&&!document.querySelector("#fraction-peer-read").disabled&&
+      document.querySelector("#fraction-peer-direction").value===direction&&
+      document.querySelector("#fraction-bin").value===bin,[direction,bin])
+    assert.deepEqual(await maps(historyPage),[])
+  }
+  await restored("row","5")
+  await historyPage.goBack()
+  await restored("column","10")
+  await historyPage.goForward()
+  await restored("row","5")
+  await historyPage.close()
+
   const duplicate=await open({query:mixed+"&compareLine=row,10"})
   await duplicate.locator('#stream-status[data-ready="true"]').waitFor()
   assert.ok(await duplicate.locator("#fraction-panel").isHidden())

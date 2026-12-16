@@ -86,7 +86,7 @@ for(const page of ["plan","studio","atlas","instruments","volume","stream-lab","
   if(page==="flow"||page==="studio")modules.push("studio-flow")
   if(page==="flow")modules.push("flow-data","flow-render")
   if(page==="volume")modules.push("volume-data","volume-column","volume-render")
-  if(page==="architecture")modules.push("architecture-ir")
+  if(page==="architecture")modules.push("architecture-ir","architecture-policy")
   modules.push(page)
   const sources=modules.map(file=>{
     let source=file==="samples"?exampleSource():get(file+".js")

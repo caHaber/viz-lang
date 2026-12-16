@@ -15,14 +15,14 @@ export function architectureStudies(library,bins,query,ridgeSource,numericSource
     data:{categories:labels,rows:edges.map(([from,to])=>[from,to,1])}
   })
   const compiler=workflow("architecture","From source to a frame",
-    "Today’s compiler is built in Rust. Each branch is a separate choice for a checked program. The standalone tool can run a chart without a Rust build.",
+    "Rust bootstraps the compiler. A checked .viz function chooses how to lower each kernel and chart. Open the routing policy below to try nine examples.",
     [".viz source","Checked graph","Evaluate","Wasm","WGSL","Optional Rust","CPU layout","Portable CPU","WebGPU","Cargo"],
     [
       "A chart names typed columns, its missing-data policy and expressions for each mark. Agents can ask which fields they may edit.",
       "The checker resolves names, types, contracts and dependencies. With viz session, an agent can retain a checked program, try an edit and reuse unchanged compiled functions.",
       "The installed viz executable interprets supported functions with viz run and computes reference chart geometry with viz plot.",
       "viz wasm emits a portable scalar WebAssembly module directly. A WebGPU launch module has a different ABI and needs a GPU host.",
-      "Eligible projections and kernels lower directly to WGSL. viz wgsl validates the shader with Naga. Device plans record precision, limits and transfers.",
+      "The checked gpu_lowering function selects a candidate stage and precision. Further checks can reject the candidate. viz wgsl emits WGSL and validates it with Naga.",
       "Choose viz emit to generate Rust for an existing project. Agents working with a standalone .viz program can skip this branch.",
       "The bootstrap runtime performs reference layout on the CPU. This path is distinct from compiling a chart to native machine code.",
       "An existing Wasm host can load the scalar module. Studio and the architecture page also carry the browser compiler and layout runtime.",

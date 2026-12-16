@@ -216,3 +216,31 @@ Cranelift had lower JIT setup cost on all four. The faster JIT execution varied 
 The JIT process read its own Linux VmHWM after compilation and execution. Peak observations ranged from 49.5 to 49.6 MiB with Cranelift and 61.4 to 61.6 MiB with LLVM. Both libraries were available in the same lab executable. The linked runner observed 1.47–1.52 MiB. The parent process's wait4 peak can also include the launcher before exec. It is kept separately in raw reports. No browser test or background build ran during timing. The driver sampled 77.65 and 81.5 °C and flagged this as a warm run. The Pi's current throttling flags were clear at the start and end. These snapshots cannot exclude brief clock changes.
 
 The experiment verified all 25 frozen inputs, 36 additional non-finite inputs and the 4,096-row batch for each applicable method. Failure paths leave the output untouched. There is no default CPU generator yet. Reproduce on both physical architectures, extend the admitted IR and retest rejected source and diagnostics before making that decision.
+
+## Checked GPU routing
+
+On the same Pi 5, [the earlier build](https://github.com/caHaber/viz-lang/commit/ac8df59) selected stage and precision with Rust branches. The [checked policy](compiler-policy.md) parses and checks a sealed `.viz` function and evaluates a 48-entry table once per compiler instance. Existing operations still run through their previous shader generators.
+
+The paired run used release executables and matching Wasm builds. Linux bubblewrap validated the standalone path. Timing ran outside the wrapper. [Native sessions](../bench/session.py) and [Node's Wasm compiler](../bench/direct.mjs) had 8 warmups and 501 samples each. The [standalone process test](../bench/standalone.py) had 31 timed calls per operation. Both versions used the same source digests and measurement definitions. Each value below is median / p95 in milliseconds.
+
+| Operation | Earlier | Checked policy |
+| --- | ---: | ---: |
+| Native session, warm check | 0.043 / 0.069 | 0.043 / 0.074 |
+| Native session, changed definition | 0.479 / 0.680 | 0.484 / 0.744 |
+| Native session, edit through Wasm bytes | 0.546 / 0.816 | 0.552 / 0.880 |
+| Native session, edit through WebGPU module | 0.955 / 1.280 | 0.967 / 1.445 |
+| Native session, interpretation | 0.028 / 0.055 | 0.027 / 0.063 |
+| Wasm compiler, warm check | 0.096 / 0.171 | 0.098 / 0.173 |
+| Wasm compiler, edit through scalar module | 0.667 / 1.205 | 0.694 / 1.205 |
+| Wasm compiler, edit through WebGPU module | 0.789 / 1.357 | 0.828 / 1.343 |
+| Wasm, 4,096 scalar calls | 0.113 / 0.251 | 0.113 / 0.248 |
+| Fresh process, check | 1.978 / 2.656 | 2.246 / 2.726 |
+| Fresh process, emit Wasm | 2.331 / 3.099 | 2.575 / 2.914 |
+| Fresh process, emit WGSL | 2.167 / 2.560 | 2.420 / 2.744 |
+| Fresh process, export HTML | 11.793 / 14.024 | 12.206 / 13.026 |
+
+The native session includes Python serialization, pipes and full responses. Each edit-to-target sample adds that edit's check and emission requests. Emission stops at bytes, before device dispatch. Session peak resident memory was 9,715,712 and 10,469,376 bytes respectively. Wasm linear memory ended at 2,031,616 and 2,097,152 bytes. The standalone binary grew by 4,648 bytes. The Wasm compiler grew by 8,587 bytes.
+
+An initial run reached the Pi's thermal cap and measured 0.053 ms for the new native warm check. The table uses a separate pair with no active throttle flags at any of four checks per build. The new build ran first at 77.65–80.95 °C and the earlier build second at 76.55–81.5 °C. These are local observations. They do not isolate any one cause of the roughly quarter-millisecond increase on fresh checks and emissions.
+
+One offline `test:library` pass took 283.9 ms on the new build for 71 definitions across seven modules, 20 chart graphs, 51 validated Wasm modules, bin edges and a rejected edit. The earlier 285.6 ms pass exercised one fewer function. Neither run contacted a solver or drew a frame. The [bootstrap comparison](compiler-policy.md#reproduce-the-table) separately checks interpreter results and direct Wasm bytes.

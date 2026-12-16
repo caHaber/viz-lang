@@ -2,13 +2,14 @@
 //! uses the ordinary parser, checker, graph, policy and target compiler.
 use crate::*;
 
-pub const MODULES: [(&str, &str); 6] = [
+pub const MODULES: [(&str, &str); 7] = [
     ("links", include_str!("../std/links.viz")),
     ("stats", include_str!("../std/stats.viz")),
     ("viz", include_str!("../std/viz.viz")),
     ("geometry", include_str!("../std/geometry.viz")),
     ("flow", include_str!("../std/flow.viz")),
     ("charts", include_str!("../std/charts.viz")),
+    ("compiler", include_str!("../std/compiler.viz")),
 ];
 
 // Library text is fixed for the life of this process. Parse each bundled

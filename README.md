@@ -114,7 +114,7 @@ Use `viz_lang_compiler::build("pricing.viz")` in a Cargo build script. Keep a st
 
 ## Build and verify
 
-Run `npm --prefix viz run test:library` with Node and npm for offline feedback from a checkout. It checks the six source modules against the bundled Wasm compiler, inspects chart graphs, compiles the remaining definitions, tests bin boundaries and rejects a bad change. See the [Pi measurements](docs/local-performance.md) for timing and scope.
+Run `npm --prefix viz run test:library` with Node and npm for offline feedback from a checkout. It checks the seven source modules against the bundled Wasm compiler, inspects chart graphs, compiles the remaining definitions, tests bin boundaries and rejects a bad change. See the [Pi measurements](docs/local-performance.md) for timing and scope.
 
 For compiler and site development use recent stable Rust with the WebAssembly target, a current Node LTS release, npm, Python 3 and Chrome. Install the [Z3 executable](https://github.com/Z3Prover/z3/releases) on your path or set `VIZ_Z3` as described in the [proof guide](docs/verification.md). The browser compiles and checks programs locally. Solver-backed receipts are produced by the native toolchain.
 

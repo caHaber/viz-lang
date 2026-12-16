@@ -59,6 +59,8 @@ The [Architecture page](https://cahaber.github.io/viz-lang/viz-lang-Architecture
 
 ## Bootstrap sequence
 
+The first [checked routing decision](../compiler-policy.md) selects a candidate WebGPU route in `.viz`. Its bootstrap checks a closed function once and interprets 48 descriptors. Cross-check the same table with direct Wasm and keep a distinct reference for the intended stage and precision. The policy has no device or solver dependency at startup.
+
 Move small deterministic compiler passes into checked `.viz` with an independent reference, differential tests and explicit input bounds. Progress from numerical helpers to lowering decisions, typed transforms and code emission. Keep allocation, validation, executable memory and device access small and auditable. A self-hosting claim requires a bootstrapped compiler that can rebuild itself, reproduce checked identities or explain reproducible differences, and pass the same acceptance matrix in the next generation.
 
 ## Frozen numeric comparison

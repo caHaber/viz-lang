@@ -63,8 +63,8 @@ viz compare-png baseline.png candidate.png comparison.json
 
 ```json
 {
-  "baseline_profile": "canvas2d-coast-960x560-dpr1-v1",
-  "candidate_profile": "canvas2d-coast-960x560-dpr1-v1",
+  "baseline_profile": "webgpu-coast-960x560-dpr1-v1",
+  "candidate_profile": "webgpu-coast-960x560-dpr1-v1",
   "channel_tolerance": 2,
   "max_different_pixels": 0
 }
