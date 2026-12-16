@@ -1,8 +1,8 @@
 //! Frozen inputs match bench/numeric.mjs. Correctness is checked before
 //! timing a batch. Keep all oracle and diagnostic work outside that loop.
-use super::{Engine, Kernel, NumericPlan, Report, frontend};
+use super::{Engine, Jit, NumericPlan, Report, cli::frontend, diagnostic};
 use serde_json::{Value, json};
-use std::{collections::BTreeMap, fs, hint::black_box, time::Instant};
+use std::{collections::BTreeMap, fs, hint::black_box, rc::Rc, time::Instant};
 
 const WORKLOAD: &str = include_str!("../../../bench/fixtures/numeric.viz");
 const CASES: &str = include_str!("../../../bench/fixtures/numeric.json");
@@ -51,9 +51,9 @@ fn reference(name: &str, [a, b, c]: [f64; 3]) -> f64 {
     }
 }
 
-fn boundary(kernel: &Kernel<'_>, args: &[f64], expected: &str) -> Result<u32, String> {
+fn boundary(kernel: &Jit, args: &[f64], expected: &str) -> Result<u32, String> {
     let mut out = SENTINEL;
-    let status = kernel.invoke(args, &mut out)?;
+    let status = kernel.invoke(args, &mut out).map_err(diagnostic)?;
     match kernel.plan.evaluate(args) {
         Ok(value)
             if status == 0
@@ -76,7 +76,7 @@ fn boundary(kernel: &Kernel<'_>, args: &[f64], expected: &str) -> Result<u32, St
     Ok(status)
 }
 
-fn validate(kernel: &Kernel<'_>) -> Result<Vec<u32>, String> {
+fn validate(kernel: &Jit) -> Result<Vec<u32>, String> {
     type Cases = BTreeMap<String, Vec<([String; 3], String)>>;
     let table: Cases = serde_json::from_str(CASES).map_err(|e| e.to_string())?;
     let mut statuses = Vec::new();
@@ -100,7 +100,7 @@ fn validate(kernel: &Kernel<'_>) -> Result<Vec<u32>, String> {
 
 pub fn bench(
     engine: Engine,
-    plan: &NumericPlan,
+    plan: &Rc<NumericPlan>,
     source: &str,
     samples: usize,
     compiles: usize,
@@ -111,10 +111,12 @@ pub fn bench(
     {
         return Err("bench requires a frozen numeric.viz definition".into());
     }
-    let (kernel, cold) = engine.jit(plan)?;
+    let (kernel, cold) = engine.jit(Rc::clone(plan)).map_err(diagnostic)?;
     let mut output = SENTINEL;
     let first = Instant::now();
-    let status = kernel.invoke(black_box(&[0., 1., 2.]), &mut output)?;
+    let status = kernel
+        .invoke(black_box(&[0., 1., 2.]), &mut output)
+        .map_err(diagnostic)?;
     let first_ns = first.elapsed().as_nanos() as u64;
     if status != 0 || output.to_bits() != reference(plan.name(), [0., 1., 2.]).to_bits() {
         return Err("invalid first call".into());
@@ -130,7 +132,7 @@ pub fn bench(
             2. + (i % 7) as f64 / 8.,
         ];
         let expected = reference(plan.name(), args);
-        if expected.to_bits() != kernel.evaluate(&args)?.to_bits()
+        if expected.to_bits() != kernel.evaluate(&args).map_err(diagnostic)?.to_bits()
             || expected.to_bits() != plan.evaluate(&args).map_err(super::diagnostic)?.to_bits()
         {
             return Err(format!("row {i} does not match reference"));
@@ -166,7 +168,7 @@ pub fn bench(
         if fresh.definition_id() != plan.definition_id() {
             return Err("different plan".into());
         }
-        let (code, compile) = engine.jit(&fresh)?;
+        let (code, compile) = engine.jit(fresh).map_err(diagnostic)?;
         validate(&code)?;
         repeated.push(compile);
         frontend_times.push(front);

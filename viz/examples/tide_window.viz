@@ -1,0 +1,15 @@
+// Synthetic readings from the one-second gauge, sampled every three minutes.
+// The five missing observations occupy their original playback slots.
+pub chart tide_window(minute: f64, level: f64) {
+    missing gap;
+    title "The gauge went quiet";
+    axes "Minutes from 06:30", "Water level";
+    units "min", "m";
+    interact select;
+    rule "Reference" at y(2.0);
+    region "Gauge offline" at x(30.0, 45.0);
+    callout "Level" at selection;
+    animate timeline by minute every 550 ms;
+    animate selection 180 ms smoothstep;
+    line(minute, level) as "Gauge";
+}

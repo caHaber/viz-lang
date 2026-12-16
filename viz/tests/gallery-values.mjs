@@ -220,6 +220,40 @@ function tideValue(i){
     Math.fround(center+width+(i===62571?1.12:0))]
 }
 
+async function checkTideWindow(){
+  const {example,entry,raw}=study("tide_window","line",".json")
+  assert.deepEqual(entry.units,["min","m",""])
+  assert.match(example.context,/synthetic/i)
+  const rows=JSON.parse(raw)
+  assert.equal(rows.length,31)
+  const full=study("tide_watch","line",".arrows")
+  // Re-read the original Arrow range with a checked budget that preserves
+  // every in-window reading. Use source ordinals to compare exact f32 values.
+  const probe=`chart window(hour:f64, level:f64, lower:f64, upper:f64) {
+    missing gap;
+    sample minmax(8192);
+    rows |> filter(hour >= 6.5 && hour <= 8.0 && (hour < 7.0 || hour >= 7.25))
+      |> line(hour, level);
+  }`
+  const gauge=await runtime.prepareArrow(probe,"window",full.raw)
+  const points=gauge.series[0].points
+  const readings=new Map(gauge.execution.sampling.source_rows.map((second,i)=>[second,points[i]?.[1]??null]))
+  assert.equal(points.filter(Boolean).length,4501)
+  for(const [index,row] of rows.entries()){
+    const second=23400+180*index
+    const missing=second>=25200&&second<26100
+    assert.deepEqual(row,[index*3,missing?null:tideValue(second)[1]])
+    assert.equal(row[1],readings.get(second)??null)
+  }
+  const chart=await reference(entry,rows)
+  assert.deepEqual(chart.frame_times,rows.map(row=>row[0]))
+  assert.deepEqual(chart.interaction.timeline,{column:"minute",period_ms:550})
+  assert.equal(chart.series[0].points.filter(point=>point===null).length,5)
+  const scene=sceneFor(chart,26)
+  assert.deepEqual(scene.guides.map(({label,visibility})=>[label,visibility]),
+    [["Reference","visible"],["Gauge offline","visible"]])
+}
+
 async function checkTideWatch(){
   const {example,entry,raw}=study("tide_watch","line",".arrows")
   assert.deepEqual(entry.units,["h","m",""])
@@ -284,6 +318,7 @@ try{
   await checkLatencyBands()
   await checkOrbitDepth()
   await checkTideWatch()
+  await checkTideWindow()
   if(native){
     for(const example of index.examples){
       const reply=JSON.parse(execFileSync(native,["gallery",fileURLToPath(galleryURL),example.id,"--assets"],
@@ -296,5 +331,5 @@ try{
     }
     console.log(`Native source and asset checks passed for ${index.examples.length} gallery studies`)
   }
-  console.log("Independent numeric and scene checks passed for seven gallery examples")
+  console.log("Independent numeric and scene checks passed for eight gallery examples")
 }finally{runtime.destroy()}

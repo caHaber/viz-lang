@@ -379,7 +379,27 @@ impl Exchange {
         if let Some(bounds) = &chart.uncertainty {
             bytes += size_of_val(bounds.as_slice());
         }
+        if let Some(times) = &chart.frame_times {
+            bytes += size_of_val(times.as_slice());
+        }
+        if let Some(keys) = &chart.selection_keys {
+            bytes += keys.column.len()
+                + size_of_val(keys.values.as_slice())
+                + keys.values.iter().map(String::len).sum::<usize>();
+        }
         if let Some(interaction) = &chart.interaction {
+            if let Some(timeline) = &interaction.timeline {
+                bytes += timeline.column.len();
+            }
+            if let Some(key) = &interaction.key {
+                bytes += key.len();
+            }
+            bytes += size_of_val(interaction.guides.as_slice())
+                + interaction
+                    .guides
+                    .iter()
+                    .map(|guide| guide.label.len())
+                    .sum::<usize>();
             bytes += size_of_val(interaction.callouts.as_slice())
                 + interaction
                     .callouts
@@ -1436,6 +1456,16 @@ fn compute(b: &mut Exchange, request: Request, packed: bool) -> VizResult<Value>
                     "choose resident axes or fixed comparison domains",
                 ));
             } else if let Some(r) = ranges {
+                if chart
+                    .interaction
+                    .as_ref()
+                    .is_some_and(|spec| !spec.guides.is_empty())
+                {
+                    return Err(Diagnostic::new(
+                        "E_INTERACTION",
+                        "guides require a materialized line or scatter layout",
+                    ));
+                }
                 if r.iter()
                     .any(|[lo, hi]| !lo.is_finite() || !hi.is_finite() || lo > hi)
                 {

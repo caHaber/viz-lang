@@ -22,3 +22,21 @@ pub fn gpu_lowering(body: i64, interaction: bool, summary: bool, explicit: bool,
         } else { 0 }
     }
 }
+
+// Numeric descriptors: op 0 add, 1 subtract, 2 multiply, 3 divide.
+// Operand classes: 0 general finite, 1 either signed zero, 2 either unit.
+// A true decision keeps the finite-result guard. The zero-divisor guard is
+// separate and is never removed by this policy.
+pub fn numeric_guard(op: i64, left: i64, right: i64) -> bool
+    requires 0 <= op && op <= 3
+    requires 0 <= left && left <= 2
+    requires 0 <= right && right <= 2
+    ensures result == (((op == 0 || op == 1) && left != 1 && right != 1)
+        || (op == 2 && left == 0 && right == 0) || (op == 3 && right != 2))
+{
+    if op < 2 {
+        left != 1 && right != 1
+    } else {
+        if op == 2 { left == 0 && right == 0 } else { right != 2 }
+    }
+}

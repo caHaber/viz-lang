@@ -169,7 +169,71 @@ pub struct Interaction {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub update: Option<SelectionAnimation>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timeline: Option<Timeline>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub guides: Vec<Guide>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub key: Option<String>,
+}
+
+/// A rule or region in the declared units of one chart axis.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Guide {
+    pub label: String,
+    pub axis: GuideAxis,
+    pub start: GuideNumber,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub end: Option<GuideNumber>,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum GuideAxis {
+    X,
+    Y,
+}
+
+impl GuideAxis {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::X => "x",
+            Self::Y => "y",
+        }
+    }
+}
+
+/// Finite binary64 coordinate. Equality and serialization keep signed zero.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GuideNumber(u64);
+
+impl GuideNumber {
+    pub fn new(value: f64) -> VizResult<Self> {
+        if !value.is_finite() {
+            return Err(Diagnostic::new(
+                "E_INTERACTION",
+                "guide coordinates must be finite",
+            ));
+        }
+        Ok(Self(value.to_bits()))
+    }
+
+    pub fn get(self) -> f64 {
+        f64::from_bits(self.0)
+    }
+}
+
+impl Serialize for GuideNumber {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_f64(self.get())
+    }
+}
+
+impl<'de> Deserialize<'de> for GuideNumber {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Self::new(f64::deserialize(deserializer)?)
+            .map_err(|error| serde::de::Error::custom(error.message))
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -191,6 +255,18 @@ pub enum CalloutAnchor {
 pub struct SelectionAnimation {
     pub duration_ms: u32,
     pub easing: Easing,
+}
+
+/// One frame per original observation, ordered by a declared f64 x input.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Timeline {
+    pub column: String,
+    pub period_ms: u32,
+}
+
+impl Timeline {
+    pub const SYMBOL: &'static str = "timeline_frame";
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -266,6 +342,34 @@ impl Interaction {
         Ok(Some((column, param)))
     }
 
+    /// Resolve the declared timeline input independently of projected geometry.
+    pub fn timeline_column<'a>(
+        &self,
+        params: &'a [Param],
+    ) -> VizResult<Option<(usize, &'a Param)>> {
+        let Some(timeline) = &self.timeline else {
+            return Ok(None);
+        };
+        let error = || {
+            Diagnostic::new(
+                "E_INTERACTION",
+                "timeline must name one declared f64 parameter",
+            )
+        };
+        if !crate::syntax::valid_name(&timeline.column) {
+            return Err(error());
+        }
+        let mut columns = params
+            .iter()
+            .enumerate()
+            .filter(|(_, param)| param.name == timeline.column);
+        let (index, param) = columns.next().ok_or_else(error)?;
+        if param.ty != Type::F64 || columns.next().is_some() {
+            return Err(error());
+        }
+        Ok(Some((index, param)))
+    }
+
     /// Shared by the checker and materialized chart deserialization. Static
     /// anchors must be reachable under the unsampled row-series pair budget.
     pub fn validate(&self, kind: Kind, series_count: usize) -> VizResult<()> {
@@ -283,8 +387,12 @@ impl Interaction {
             && self.callouts.is_empty()
             && self.animation.is_none()
             && self.update.is_none()
+            && self.timeline.is_none()
+            && self.guides.is_empty()
         {
-            return Err(fail("an interaction must declare selection or a callout"));
+            return Err(fail(
+                "an interaction must declare selection, a callout or a guide",
+            ));
         }
         if self.callouts.len() > 8 {
             return Err(fail("a chart may declare up to eight callouts"));
@@ -343,6 +451,53 @@ impl Interaction {
                 return Err(fail("update animation supports selection callouts only"));
             }
         }
+        if let Some(timeline) = &self.timeline {
+            if !self.select || !matches!(kind, Kind::Line | Kind::Scatter) || series_count != 1 {
+                return Err(fail(
+                    "timeline animation requires interact select and one line or scatter series",
+                ));
+            }
+            if self.update.is_some() {
+                return Err(fail("timeline and update animation cannot be combined"));
+            }
+            if !crate::syntax::valid_name(&timeline.column) {
+                return Err(fail("timeline must name one declared f64 parameter"));
+            }
+            if !(16..=60_000).contains(&timeline.period_ms) {
+                return Err(fail("timeline period must be 16 through 60000 ms"));
+            }
+        }
+        if !self.guides.is_empty() {
+            if !matches!(kind, Kind::Line | Kind::Scatter) {
+                return Err(fail("guides require a reference line or scatter"));
+            }
+            if self.guides.len() > 4 {
+                return Err(fail("a chart may declare up to four guides"));
+            }
+            for (index, guide) in self.guides.iter().enumerate() {
+                if !(1..=96).contains(&guide.label.chars().take(97).count())
+                    || guide.label.trim().is_empty()
+                    || guide.label.chars().any(char::is_control)
+                {
+                    return Err(fail(
+                        "guide labels need 1 through 96 non-control characters",
+                    ));
+                }
+                let start = guide.start.get();
+                let end = guide.end.map(GuideNumber::get);
+                if end.is_some_and(|end| end <= start) {
+                    return Err(fail("region bounds must be strictly ascending"));
+                }
+                if self.guides[..index].iter().any(|prior| {
+                    prior.label == guide.label
+                        || (prior.axis == guide.axis
+                            && prior.start.get() == start
+                            && prior.end.map(GuideNumber::get) == end)
+                }) {
+                    return Err(fail("guide labels and positions must be unique"));
+                }
+            }
+        }
         Ok(())
     }
 }
@@ -379,6 +534,14 @@ impl Plot {
         self.check_interaction()?;
         if let Some(interaction) = &self.interaction {
             interaction.key_column(params)?;
+            if let Some((_, param)) = interaction.timeline_column(params)?
+                && !matches!(self.marks[0].coordinates.first(), Some(Expr::Var(column)) if *column == param.name)
+            {
+                return Err(Diagnostic::new(
+                    "E_INTERACTION",
+                    "timeline column must be the direct x coordinate of the mark",
+                ));
+            }
         }
         Ok(())
     }

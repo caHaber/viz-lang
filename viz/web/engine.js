@@ -391,13 +391,16 @@ export async function createRuntime(input = new URL("./viz.wasm", import.meta.ur
   const useDevice=options.compute!=="wasm"
   const nativeModules=new Map((options.modules||[]).map(m=>[m.id,m.bytes]))
   function encode(payload) {
+    const exactZero=payload.op==="preview"||payload.op==="preview_requirements"||
+      payload.op==="ir"||!!payload.chart?.interaction?.guides?.length
     const bytes = encoder.encode(JSON.stringify(payload, (_, v) => {
       if (typeof v === "number" && !Number.isFinite(v))
         throw new ChartError({code: "E_ROW", message: "Expected a finite value or an explicit null gap"})
-      if((payload.op==="preview_requirements"||payload.op==="ir")&&Object.is(v,-0)){
+      if(exactZero&&Object.is(v,-0)){
         if(!JSON.rawJSON)throw new ChartError(payload.op==="ir"?
           {code:"E_ARG",message:"This host cannot preserve signed zero for this input"}:
-          {code:"E_ASSERTION_EDIT",message:"This host cannot preserve a signed zero edit"})
+          {code:payload.op==="preview_requirements"?"E_ASSERTION_EDIT":"E_INTERACTION",
+            message:"This host cannot preserve a signed zero in the request"})
         return JSON.rawJSON("-0.0")
       }
       return v
@@ -765,6 +768,19 @@ export async function createRuntime(input = new URL("./viz.wasm", import.meta.ur
   // Compile each checked geometry function once per runtime. Frame paints
   // call its scalar Wasm export directly, without a compiler or JSON request.
   const easings=new Map()
+  let timelineKernel
+  function timelineFrame(elapsedMs,periodMs,last){
+    if(destroyed)throw new Error("Runtime closed")
+    if(!Number.isSafeInteger(elapsedMs)||elapsedMs<0||elapsedMs>3_000_000_000||
+      !Number.isInteger(periodMs)||periodMs<16||periodMs>60_000||
+      !Number.isInteger(last)||last<0||last>=50_000)
+      throw new ChartError({code:"E_INTERACTION",message:"Invalid playback time, period or observation count"})
+    if(!timelineKernel){
+      const {module}=compiler.compile("use std::geometry::timeline_frame;","timeline_frame","wasm")
+      timelineKernel=new WebAssembly.Instance(module).exports.timeline_frame
+    }
+    return Number(timelineKernel(BigInt(elapsedMs),BigInt(periodMs),BigInt(last)))
+  }
   function selectionEase(easing,t){
     if(destroyed)throw new Error("Runtime closed")
     if(!["linear","smoothstep"].includes(easing)||!Number.isFinite(t)||t<0||t>1)
@@ -1214,7 +1230,7 @@ export async function createRuntime(input = new URL("./viz.wasm", import.meta.ur
     })
   }
   return {
-    flightPlan,flightScene,selectionEase,
+    flightPlan,flightScene,selectionEase,timelineFrame,
     volumeGrid,admitVolumeTexture,contours,
     thermalVolume:()=>volumeRecipe({}),
     volumeProfile(scene,axis=2,voxel=null,expectedGrid=null,expectedIdentity=null){

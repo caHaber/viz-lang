@@ -116,6 +116,12 @@ const architectureStudies=/*ARCHITECTURE*/null
       if(step){
         native("dt",counts,"Value")
         native("dd",counts,step.value)
+        if(step.guard){
+          native("dt",counts,"Finite result test")
+          const check=native("dd",counts,step.guard.required?"Retained":"Omitted")
+          check.title=step.policy.symbol+" · "+step.policy.definition_id
+          by("Note").textContent+=" · "+step.policy.symbol+" · "+step.policy.definition_id.slice(0,12)
+        }
         stat("Inputs",from.length)
         stat("Consumers",to.length)
       }else if(node){
@@ -291,10 +297,12 @@ const architectureStudies=/*ARCHITECTURE*/null
       const fill=dark?blue:node.outgoing===0?"#c3eee5":"#fffefa"
       // The focus outline follows the square corners of the checked GPU mesh.
       const rect=box(g,node.bounds,fill,blue)
-      const w=r-l-8,font=w>124?15:w<65?11:13
+      // Allow six letters in a 44 px portrait node. The text fitter
+      // measures the actual face and fits wider words within the border.
+      const w=r-l-(diagram.vertical&&r-l<56?6:8),font=w>124?15:w<65?11:13
       const short={"Brushable projection":"Project","linked selected":"Select","linked bin":"Bin",
         "Samples z":"Z input","Linked distribution":"Counts","Eligible GPU kernel":"GPU",
-        "Optional Rust":"Rust opt.","Portable CPU":"Wasm CPU","CPU layout":"Layout","Evaluate":"Eval"}
+        "Checked graph":"Check graph","JIT or ELF":"JIT ELF","Optional Rust":"Rust opt.","Portable CPU":"Wasm CPU","CPU layout":"Layout","Evaluate":"Eval"}
       const visible=state.stock&&w<73&&Object.hasOwn(short,label)?short[label]:label
       const split=visible.indexOf(" ")
       if(state.ir){

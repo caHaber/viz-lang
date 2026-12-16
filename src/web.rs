@@ -73,6 +73,7 @@ fn bundle(payload: &Value, wasm: &[u8]) -> VizResult<String> {
         include_str!("../viz/web/dot-motion.js"),
         include_str!("../viz/web/interaction.js"),
         include_str!("../viz/web/view.js"),
+        include_str!("../viz/web/playback.js"),
         include_str!("../viz/web/export.js"),
     ] {
         for line in file.lines().filter(|l| !l.starts_with("import ")) {

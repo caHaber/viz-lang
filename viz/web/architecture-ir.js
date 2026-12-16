@@ -72,6 +72,12 @@ export function numericInspector({by,compiler,render,select,save}){
     const args=[3,-3,2]
     evaluate(args);setInputs(current)
   }
+  by("NumericGuards").onclick=async()=>{
+    // Only fill the form when the visitor explicitly asks for this example.
+    source.value="fn scale(x: f64) -> f64 { (x * 2.0) / -1.0 }"
+    name.value="scale"
+    await inspect({source:source.value,name:name.value,args:[3]})
+  }
   by("NumericRestore").onclick=restore
   download.onclick=()=>{
     if(current)save(JSON.stringify(current.plan,null,2)+"\n",current.name+".ir.json","application/json")
@@ -112,7 +118,9 @@ export function numericDetails(ir,index){
   const bytes=loc&&new TextEncoder().encode(plan.source.split("\n")[loc.line-1])
   const expr=loc?new TextDecoder().decode(bytes.slice(loc.column-1,loc.column-1+loc.bytes)):""
   const operation=step?.kind??step?.op??"return"
-  return {value,short,failed,skipped:!failed&&v==null,expr,
+  const policy=plan.finite_guards
+  const guard=policy?.operations.find(op=>op.slot===index)
+  return {value,short,failed,skipped:!failed&&v==null,expr,guard,policy,
     location:loc?"Slot "+index+" · Line "+loc.line+", column "+loc.column:"Result · f64",
     description:failed?run.failure.message:!step?run.failure?"Execution stopped before returning a value.":"All checks passed.":
       [operation,expr,step.op==="guard"?"bool":"f64"].join(" · ")}

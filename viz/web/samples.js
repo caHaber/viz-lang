@@ -46,12 +46,15 @@ export const samples = (() => {
     return {columns:["sample","signal"],values,fields:{sample:{unit:"sample"},signal:{unit:"mV"}},
       recipe:"Synthetic signal in mV at integer i from 0 to 99999, rounded to f32. 2.3 sin(0.00056 i) + cos(0.00131 i) + 0.42 sin(0.093 i) + 0.16 cos(0.223 i). Override samples 3123, 59237 and 84567 with 8.7, −9.4 and 7.6 mV. Two intervals are excluded by the chart predicate."}
   }
+  function tideLevel(i,hour=i/3600,tidal=Math.sin((hour-2)*Math.PI*2/12.42)){
+    return 1.6+.94*tidal+.19*Math.sin((hour+1)*Math.PI/12)+.028*Math.sin(.031*i)
+  }
   function tideWatch(){
     const values=new Float32Array(86400*4)
     for(let i=0;i<86400;i++){
       const hour=i/3600
       const tidal=Math.sin((hour-2)*Math.PI*2/12.42)
-      const level=1.6+.94*tidal+.19*Math.sin((hour+1)*Math.PI/12)+.028*Math.sin(.031*i)
+      const level=tideLevel(i,hour,tidal)
       const width=.13+.21*tidal**2+.038*Math.cos(.0018*i)
       const k=i*4
       values[k]=hour
@@ -92,6 +95,9 @@ export const samples = (() => {
       info:"100,000 synthetic voltage samples. The trace keeps both ends of each run and the low and high points in each bucket. Two gaps and three single-sample spikes remain visible. Change the budget in Source."},
     {name:"tide_watch",kind:"line",label:"Tide gauge bounds",typed:tideWatch,source:source.tide_watch,rows:[],
       info:"86,400 synthetic readings, one per second. The line and shaded range share the same retained rows. Look for a level spike near 05:27, a dip in the lower bound near 10:37 and a wider upper bound near 17:23. Two gaps interrupt recording."},
+    {name:"tide_window",kind:"line",label:"The gauge went quiet",source:source.tide_window,
+      rows:values(31,i=>[i*3,i>=10&&i<15?null:Math.fround(tideLevel(23400+i*180))]),
+      info:"From 06:30 to 08:00, every third minute of the synthetic day at the tide gauge. The instrument was offline from 07:00 until 07:15. Step through five missing readings, then follow the falling level past the 2 m reference."},
     {name:"percentiles",kind:"scatter",label:"Petal percentiles",rows:iris,source:source.percentiles,
       info:"Fisher’s Iris · UCI, CC BY 4.0. Compare the 10th, 50th and 90th percentiles in centimetres. In Edit, change a probability to explore the same sorted measurements."},
     {name:"quartiles",kind:"bar",label:"Iris quartiles",rows:iris,source:source.quartiles,

@@ -113,6 +113,10 @@ pub fn fields(p: &Program, facts: &BTreeMap<String, Fact>, name: &str) -> VizRes
                 && plot.interaction.as_ref().is_none_or(|interaction| {
                     Interaction::supports_kind(*k)
                         && (interaction.update.is_none() || *k == Kind::Scatter)
+                        && (interaction.guides.is_empty()
+                            || matches!(k, Kind::Line | Kind::Scatter))
+                        && (interaction.timeline.is_none()
+                            || matches!(k, Kind::Line | Kind::Scatter))
                 })
                 && (!k.single() || plot.marks.len() == 1)
                 && (!k.diagram()
@@ -179,12 +183,69 @@ pub fn fields(p: &Program, facts: &BTreeMap<String, Fact>, name: &str) -> VizRes
             "expression",
             s(declaration.trim_end()),
             vec![],
-            if plot.kind == Kind::Scatter && plot.marks.len() == 1 && plot.interaction.as_ref().is_some_and(|interaction| interaction.key.is_some()) {
+            if plot.interaction.as_ref().is_some_and(|interaction| interaction.timeline.is_some()) {
+                "Edit interaction clauses together. Use animate timeline by the direct f64 x column every 16 through 60000 ms."
+            } else if plot.kind == Kind::Scatter && plot.marks.len() == 1 && plot.interaction.as_ref().is_some_and(|interaction| interaction.key.is_some()) {
                 "Edit interaction clauses together. Use animate update with interact select by a declared i64 or String column. Clear this field to remove the clauses."
             } else {
                 "Edit interaction clauses together. Use interact select by with a declared i64 or String column. Clear this field to remove the clauses."
             },
         ));
+    }
+    if let Some(interaction) = &plot.interaction {
+        for (index, guide) in interaction.guides.iter().enumerate() {
+            let mut guide_field = |property: &str, title: &str, control, value, choices, hint| {
+                let id = format!("interaction/guide/{index}/{property}");
+                let label = format!("{title} · {}", guide.label);
+                let mut descriptor = field(&id, "Guides", &label, control, value, choices, hint);
+                if control == "number" {
+                    descriptor = descriptor.with_numeric(f64::MIN, f64::MAX, None);
+                }
+                // Bind indexed fields to the entire guide so an edit cannot
+                // move to a different guide after a reorder or replacement.
+                descriptor.hash = crate::graph::hash(&(id, guide, &descriptor.value));
+                out.push(descriptor);
+            };
+            let start = if guide.end.is_some() {
+                "Start"
+            } else {
+                "Position"
+            };
+            guide_field(
+                "label",
+                "Label",
+                "text",
+                s(&guide.label),
+                vec![],
+                "Set the visible guide label.",
+            );
+            guide_field(
+                "axis",
+                "Axis",
+                "select",
+                s(guide.axis.name()),
+                vec!["x".into(), "y".into()],
+                "Use the units of this axis.",
+            );
+            guide_field(
+                "start",
+                start,
+                "number",
+                serde_json::json!(guide.start),
+                vec![],
+                "Set the position in chart units.",
+            );
+            if let Some(value) = guide.end {
+                guide_field(
+                    "end",
+                    "End",
+                    "number",
+                    serde_json::json!(value),
+                    vec![],
+                    "Set the region's upper bound in chart units.",
+                );
+            }
+        }
     }
     if let Some(l) = &plot.links {
         for (id, label, axis) in [
@@ -444,6 +505,17 @@ pub fn edit(
     name: &str,
     edits: &[FieldEdit],
 ) -> VizResult<Program> {
+    if edits
+        .iter()
+        .any(|edit| edit.id == "interaction/declaration")
+        && edits
+            .iter()
+            .any(|edit| edit.id.starts_with("interaction/guide/"))
+    {
+        return Err(bad(
+            "edit the interaction declaration separately from guide fields",
+        ));
+    }
     let available = fields(p, facts, name)?;
     let mut seen = BTreeSet::new();
     for e in edits {
@@ -488,6 +560,43 @@ pub fn edit(
         }
         if f.control == "select" && !e.value.is_null() && !f.choices.iter().any(|x| x == val) {
             return Err(bad("choice is not available for this field"));
+        }
+        if let Some(path) = e.id.strip_prefix("interaction/guide/") {
+            let (index, property) = path
+                .split_once('/')
+                .ok_or_else(|| bad("invalid guide field"))?;
+            let index = index
+                .parse::<usize>()
+                .map_err(|_| bad("invalid guide index"))?;
+            let guide = plot
+                .interaction
+                .as_mut()
+                .and_then(|interaction| interaction.guides.get_mut(index))
+                .ok_or_else(|| bad("guide is unavailable"))?;
+            match property {
+                "label" => guide.label = val.into(),
+                "axis" => {
+                    guide.axis = if val == "x" {
+                        GuideAxis::X
+                    } else {
+                        GuideAxis::Y
+                    }
+                }
+                "start" | "end" => {
+                    let coordinate = GuideNumber::new(
+                        e.value
+                            .as_f64()
+                            .ok_or_else(|| bad("expected a finite guide coordinate"))?,
+                    )?;
+                    if property == "start" {
+                        guide.start = coordinate;
+                    } else {
+                        guide.end = Some(coordinate);
+                    }
+                }
+                _ => return Err(bad("invalid guide field")),
+            }
+            continue;
         }
         if e.value == f.value {
             continue;

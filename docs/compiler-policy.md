@@ -1,4 +1,4 @@
-# A compiler decision written in viz-lang
+# Compiler decisions written in viz-lang
 
 The bootstrap compiler calls [`std::compiler::gpu_lowering`](../compiler/std/compiler.viz) to choose a candidate GPU stage and precision. Open [Architecture → Compiler](https://cahaber.github.io/viz-lang/viz-lang-Architecture.html#compiler) and expand **Inspect GPU routing**. Choose a checked example to see its input flags, the policy result, and the actual compiler decision. The page executes the policy through the interpreter and a directly emitted scalar Wasm module. The diagram itself requires WebGPU.
 
@@ -64,4 +64,51 @@ npm --prefix viz run build
 cargo build --locked --bin viz
 VIZ_BIN=target/debug/viz node viz/tests/compiler-policy.mjs
 node viz/tests/policy.mjs
+```
+
+## Finite results in the numeric plan
+
+The [second policy](../compiler/std/compiler.viz) consumes a descriptor for each binary arithmetic instruction in the [numeric plan](numeric-ir.md). On the [IR page](https://cahaber.github.io/viz-lang/viz-lang-Architecture.html#ir), choose **Trace finite checks**. Multiplying a finite value by two may overflow. Dividing the resulting finite intermediate by −1 cannot overflow. Both operations still execute, including any sign change on zero.
+
+The descriptor has three integers. Operations 0–3 mean addition, subtraction, multiplication and division. Operand 0 denotes a general finite value. Class 1 denotes either literal signed zero. Class 2 denotes a literal +1 or −1. Unknown values stay in the general class. The policy returns true when code generation should keep the finite-result test.
+
+| Operation | Omission condition |
+| --- | --- |
+| Addition or subtraction | Either operand is a literal zero |
+| Multiplication | Either operand is literal zero or a unit |
+| Division | The divisor is a literal unit |
+
+The [loader](../compiler/src/numeric_ir/guard.rs) resolves the sealed function once, checks its signature, evaluates all 36 cases and compares them with an independent Rust rule. A divergent table fails closed. The integer solver checks that the implementation satisfies the descriptor contract. It makes no proof about floating-point arithmetic. The strict interpreter, Wasm and native differential tests exercise overflow, subnormals, signed zero and first failures separately.
+
+Each `finite_guards.operations` entry in `viz ir` names the slot, the operand classes and the decision. The section also identifies the function and its definition ID. The policy controls a single result test. Operand evaluation, arithmetic, zero-divisor checks, argument validation and contracts retain their order. The WGSL path keeps its own precision and checks. The [native generators](native.md) receive the same immutable plan used for inspection.
+
+```sh
+viz prove compiler/std/compiler.viz numeric_guard
+cargo test --locked -p viz-lang-compiler --lib numeric_ir::guard -- --include-ignored
+cargo test --locked -p viz-lang-compiler --test numeric_guard
+VIZ_BIN=target/debug/viz node viz/tests/numeric-guard.mjs
+node bench/numeric_guard.mjs --before target/baseline/viz.wasm --after target/viz/viz.wasm --samples 51 --out target/bench/numeric-guard.json
+```
+
+Save the earlier image before rebuilding. The [paired benchmark](../bench/numeric_guard.mjs) alternates the two compilers on the same definitions. It records check, emit, fresh compilation and repeated execution separately. Preserve the full timing samples locally. Never infer a general speedup from the number of omitted instructions alone.
+
+## Reproduce both decisions
+
+The [bootstrap test](../viz/tests/compiler-bootstrap.mjs) asks two builds of the bootstrap compiler to use their own installed policies. It reads the checked source and its canonical form, imports each function from the standard library and emits an independent scalar Wasm module for each. For each policy, all of these inputs must produce identical module bytes across the native executable and the compiler running in Wasm.
+
+The two interpreters and the generated modules must reproduce every entry from independent rules in the harness. Invalid descriptors must fail the precondition or trap. A guarded local draft demonstrates why a user definition cannot replace a sealed decision. The test also checks a stale draft, a type error and unchanged dependent output. The Rust loaders and their independent rules are still trusted. This tests two decisions in the compiler. Rust continues to implement the parser, type checker and code emitters.
+
+Run these commands in the checkout. The test uses the debug executable and the freshly built browser compiler. Set `VIZ_BIN` and `VIZ_WASM` to compare other builds.
+
+```sh
+cargo build --locked --bin viz
+npm --prefix viz run build
+npm --prefix viz run test:bootstrap
+```
+
+The reviewed [manifest](../bench/fixtures/compiler-bootstrap.json) records the checker, canonical source digest, semantic identities, descriptor order, exact tables and module hashes. When an intentional change alters the record, write the candidate to a fresh path and inspect the diff. Preserve the failed comparison until you can account for each difference.
+
+```sh
+node viz/tests/compiler-bootstrap.mjs --write target/candidate-bootstrap.json
+diff -u bench/fixtures/compiler-bootstrap.json target/candidate-bootstrap.json
 ```

@@ -166,6 +166,45 @@ fn rejects_invalid_endpoints_and_negative_weights() {
 }
 
 #[test]
+fn vertical_fanout_can_spend_spacing_but_preserves_touch_targets() {
+    let rows: Vec<_> = (1..=5).map(|n| json!([0, n, 1.0])).collect();
+    let chart = bind(
+        FLOW,
+        "flow_map",
+        &rows,
+        labels(&["Input", "A", "B", "C", "D", "E"]),
+    )
+    .unwrap();
+    for width in [280., 284., 292., 360.] {
+        let scene = chart.layout(width, 424.).unwrap();
+        assert_hits_match_edges(&scene);
+        let diagram = scene.diagram.unwrap();
+        assert!(diagram.vertical);
+        let mut row = diagram.nodes[1..]
+            .iter()
+            .map(|n| n.bounds)
+            .collect::<Vec<_>>();
+        row.sort_by(|a, b| a[0].total_cmp(&b[0]));
+        for [l, t, r, b] in &row {
+            assert!(r - l >= 44. && b - t >= 44. && *l >= 12. && *r <= width - 12.);
+        }
+        assert!(row.windows(2).all(|pair| pair[1][0] - pair[0][2] >= 6.));
+    }
+    // Six targets need 6 × 44 px, five 8 px allowances and two 12 px margins.
+    let mut crowded = rows;
+    crowded.push(json!([0, 6, 1.0]));
+    let chart = bind(
+        FLOW,
+        "flow_map",
+        &crowded,
+        labels(&["Input", "A", "B", "C", "D", "E", "F"]),
+    )
+    .unwrap();
+    assert_hits_match_edges(&chart.layout(328., 424.).unwrap());
+    assert_eq!(chart.layout(327., 424.).unwrap_err().code, "E_LAYOUT");
+}
+
+#[test]
 fn bounded_finite_geometry_on_narrow_viewport() {
     let rows = [json!([0, 1, 8.0]), json!([1, 2, 5.0]), json!([0, 2, 3.0])];
     let charts = [

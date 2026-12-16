@@ -2,8 +2,9 @@
 //! Scale calculations stay in f64 until the final projection into the viewport.
 pub mod diagram;
 
-use crate::{Chart, Kind, Scene};
+use crate::{Chart, GuidePlacement, GuideVisibility, Kind, Scene};
 use std::f32::consts::{FRAC_PI_2, TAU};
+use viz_lang_compiler::GuideAxis;
 
 include!(concat!(env!("OUT_DIR"), "/layout.rs"));
 
@@ -316,6 +317,17 @@ fn steps(pixels: f32, spacing: f32) -> usize {
 }
 
 pub fn layout(chart: &Chart, width: f32, height: f32) -> Result<Scene, String> {
+    if chart
+        .interaction
+        .as_ref()
+        .is_some_and(|spec| !spec.guides.is_empty())
+    {
+        crate::interaction::validate(chart).map_err(|error| error.message)?;
+    }
+    layout_validated(chart, width, height)
+}
+
+pub(crate) fn layout_validated(chart: &Chart, width: f32, height: f32) -> Result<Scene, String> {
     if !chart.facets.is_empty() {
         return facets(chart, width, height);
     }
@@ -470,6 +482,7 @@ fn facets(chart: &Chart, width: f32, height: f32) -> Result<Scene, String> {
                 .map(|bounds| panel.slots.iter().map(|&slot| bounds[slot]).collect()),
             interaction: None,
             selection_keys: None,
+            frame_times: None,
         };
         let mut layer = Scene::default();
         const HEADER: f32 = 24.0;
@@ -513,6 +526,153 @@ fn translate(vertices: &mut [f32], stride: usize, x: f32, y: f32) {
     for vertex in vertices.chunks_exact_mut(stride) {
         vertex[0] += x;
         vertex[1] += y;
+    }
+}
+
+fn draw_guides(scene: &mut Scene, chart: &Chart, plot: &Plot, x: &Scale, y: &Scale) {
+    let Some(interaction) = &chart.interaction else {
+        return;
+    };
+    if interaction.guides.is_empty() {
+        return;
+    }
+    let guides: Vec<_> = interaction
+        .guides
+        .iter()
+        .map(|guide| {
+            let start = guide.start.get();
+            let end = guide.end.map(|end| end.get());
+            let (domain, pixels) = match guide.axis {
+                GuideAxis::X => (x.range, [plot.left, plot.right]),
+                GuideAxis::Y => (y.range, [plot.bottom, plot.top]),
+            };
+            let [lo, hi] = domain;
+            let project = |value| {
+                let f = fraction(value, domain);
+                match guide.axis {
+                    GuideAxis::X => plot.x(f),
+                    GuideAxis::Y => plot.y(f),
+                }
+                .clamp(pixels[0].min(pixels[1]), pixels[0].max(pixels[1]))
+            };
+            let [a, b] = [start.max(lo), end.unwrap_or(start).min(hi)];
+            let region = end.is_some();
+            let clipped = a != start || b != end.unwrap_or(start);
+            let (visibility, bounds) = if a > b || region && a == b {
+                (GuideVisibility::Outside, None)
+            } else {
+                let (p, q) = (project(a), project(b));
+                if region && p == q {
+                    (GuideVisibility::BelowResolution, None)
+                } else {
+                    let visibility = if clipped {
+                        GuideVisibility::Clipped
+                    } else {
+                        GuideVisibility::Visible
+                    };
+                    let bounds = match guide.axis {
+                        GuideAxis::X => [p, plot.top, q, plot.bottom],
+                        GuideAxis::Y => [plot.left, q, plot.right, p],
+                    };
+                    (visibility, Some(bounds))
+                }
+            };
+            GuidePlacement {
+                label: guide.label.clone(),
+                axis: guide.axis,
+                start,
+                end,
+                clipped,
+                visibility,
+                bounds,
+            }
+        })
+        .collect();
+    // Planar WebGPU renders line primitives before all triangles. Use
+    // the triangle buffer for both guide styles so rules stay above
+    // overlapping bands and the plotted marks stay above both.
+    for bounds in guides
+        .iter()
+        .filter(|guide| guide.end.is_some())
+        .filter_map(|guide| guide.bounds)
+    {
+        rect(scene, bounds, GRID);
+        region_grid(scene, bounds);
+    }
+    for guide in guides.iter().filter(|guide| guide.end.is_none()) {
+        if let Some(bounds) = guide.bounds {
+            dash_rule(scene, guide.axis, bounds, plot);
+        }
+    }
+    scene.guides = guides;
+}
+
+fn region_grid(scene: &mut Scene, [l, t, r, b]: [f32; 4]) {
+    // Intersections of existing tick lines with the band. The region tint
+    // uses the grid pigment, so use paper inside it to retain contrast.
+    const HALF_WIDTH: f32 = 0.5;
+    for i in 0..scene.lines.len() / 8 {
+        let [ax, ay, _, color, bx, by, _, _] = scene.lines.as_chunks::<8>().0[i];
+        let theme = if color == f32::from(MUTED) {
+            MUTED
+        } else {
+            PAPER
+        };
+        if ay == by && (t..=b).contains(&ay) {
+            rect(
+                scene,
+                [
+                    l.max(ax.min(bx)),
+                    t.max(ay - HALF_WIDTH),
+                    r.min(ax.max(bx)),
+                    b.min(ay + HALF_WIDTH),
+                ],
+                theme,
+            );
+        } else if ax == bx && (l..=r).contains(&ax) {
+            rect(
+                scene,
+                [
+                    l.max(ax - HALF_WIDTH),
+                    t.max(ay.min(by)),
+                    r.min(ax + HALF_WIDTH),
+                    b.min(ay.max(by)),
+                ],
+                theme,
+            );
+        }
+    }
+}
+
+fn dash_rule(scene: &mut Scene, axis: GuideAxis, [l, t, r, b]: [f32; 4], plot: &Plot) {
+    const LIMIT: usize = 128;
+    const HALF_WIDTH: f32 = 0.65;
+    let (start, end) = match axis {
+        GuideAxis::X => (t, b),
+        GuideAxis::Y => (l, r),
+    };
+    let step = ((end - start) / LIMIT as f32).max(12.);
+    for i in 0..LIMIT {
+        let p = start + i as f32 * step;
+        if p >= end {
+            break;
+        }
+        let q = (p + step * 0.6).min(end);
+        let dash = match axis {
+            GuideAxis::X => [
+                (l - HALF_WIDTH).max(plot.left),
+                p,
+                (r + HALF_WIDTH).min(plot.right),
+                q,
+            ],
+            GuideAxis::Y => [
+                p,
+                (t - HALF_WIDTH).max(plot.top),
+                q,
+                (b + HALF_WIDTH).min(plot.bottom),
+            ],
+        };
+        rect(scene, dash, MUTED);
     }
 }
 
@@ -585,6 +745,7 @@ fn curves(
             .collect()
     };
     x_labels(scene, &plot, w, labels, scatter);
+    draw_guides(scene, chart, &plot, &x, &y);
     if area {
         fill_areas(scene, chart, project, plot.y(fraction(0., y.range)));
     }
@@ -1049,6 +1210,7 @@ mod tests {
             uncertainty: None,
             interaction: None,
             selection_keys: None,
+            frame_times: None,
             kind,
             title: "Sample".into(),
             axes: ["Time".into(), "Amount".into(), "Level".into()],

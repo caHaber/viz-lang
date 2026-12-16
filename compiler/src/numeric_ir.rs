@@ -2,7 +2,38 @@
 //! instruction stream, caller-supplied fact or hand-built graph is executable.
 use crate::*;
 
+mod guard;
 mod inspect;
+use guard::FiniteGuards;
+
+/// Semantic identity of the sealed finite-result policy, independent
+/// of the caller's source, target machine and binder names.
+pub fn numeric_guard_policy_id() -> VizResult<&'static str> {
+    Ok(&guard::policy()?.id)
+}
+
+/// Scalar artifacts can only depend on the policy through the bounded
+/// arithmetic profile. The caller supplies the named transitive closure.
+pub fn numeric_guard_dependency(closure: &Program) -> VizResult<Option<&'static str>> {
+    numeric_guard_dependency_of(closure.values())
+}
+
+pub(crate) fn numeric_guard_dependency_of<'a>(
+    definitions: impl IntoIterator<Item = &'a Def>,
+) -> VizResult<Option<&'static str>> {
+    definitions
+        .into_iter()
+        .any(|def| {
+            NumericCode::lower(def).is_some_and(|code| {
+                code.steps
+                    .iter()
+                    .any(|step| matches!(step.op, NumericOp::Binary { .. }))
+            })
+        })
+        .then(numeric_guard_policy_id)
+        .transpose()
+}
+
 pub use inspect::{NumericPlan, NumericTrace, NumericValue, numeric_plan};
 
 const MAX_STEPS: usize = 256;

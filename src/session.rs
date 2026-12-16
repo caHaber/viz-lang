@@ -1,12 +1,17 @@
 //! A bounded, process-local JSON lines interface for agents. Only successful
 //! checks receive handles. A failed edit never replaces an accepted program.
+mod disk;
+
 use super::{io_error, json_error};
+use crate::native;
 use base64::{Engine, engine::general_purpose::STANDARD};
+use disk::DiskCache;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, VecDeque},
     io::{self, BufRead, Read, Write},
+    path::Path,
     rc::Rc,
 };
 use viz_lang_compiler::{self as compiler, CHECKER, Diagnostic, VizResult, hash, prove};
@@ -41,6 +46,18 @@ enum Request {
     Fields {
         program: String,
         name: String,
+    },
+    Jit {
+        program: String,
+        name: String,
+        backend: native::Backend,
+        args: Vec<f64>,
+    },
+    Object {
+        program: String,
+        name: String,
+        backend: native::Backend,
+        target: String,
     },
     Ir {
         program: String,
@@ -104,9 +121,11 @@ impl Artifact {
 #[derive(Default)]
 struct Session {
     programs: VecDeque<Rc<Accepted>>,
+    native: native::Cache,
     // This second cache allows unrelated source edits to reuse a closure.
     // It owns no solver receipts, inputs, queue state or live GPU resources.
     artifacts: VecDeque<(String, Artifact)>,
+    disk: Option<DiskCache>,
 }
 
 // Only a proof established by this process can satisfy a new obligation.
@@ -205,7 +224,10 @@ impl Session {
                 );
                 helpers
             }
-            Target::Wasm => BTreeMap::new(),
+            Target::Wasm => compiler::numeric_guard_dependency(&closure)?
+                .into_iter()
+                .map(|id| ("std::compiler::numeric_guard".into(), id.to_owned()))
+                .collect(),
         };
         let key = hash(&(
             "viz-lang:session-artifact@1",
@@ -217,24 +239,42 @@ impl Session {
             id,
             &closure,
         ));
-        let (artifact, hit) = if let Some(i) = self.artifacts.iter().position(|(k, _)| *k == key) {
-            (self.artifacts.remove(i).unwrap().1, true)
+        let (artifact, layer) = if let Some(i) = self.artifacts.iter().position(|(k, _)| *k == key)
+        {
+            (self.artifacts.remove(i).unwrap().1, "memory")
         } else {
             match target {
                 Target::Wasm => {
-                    let (bytes, hit) = entry.scalar(name)?;
-                    (Artifact::Scalar(bytes), hit)
+                    if let Some(bytes) = self
+                        .disk
+                        .as_ref()
+                        .and_then(|disk| disk.load(&key, name, &closure))
+                    {
+                        (Artifact::Scalar(bytes.into()), "disk")
+                    } else {
+                        let (bytes, hit) = entry.scalar(name)?;
+                        if let Some(disk) = &self.disk {
+                            disk.store(&key, &bytes);
+                        }
+                        (
+                            Artifact::Scalar(bytes),
+                            if hit { "memory" } else { "compiled" },
+                        )
+                    }
                 }
                 Target::Webgpu => {
                     let (gpu, hit) = entry.module(name)?;
-                    (Artifact::Gpu(gpu), hit)
+                    (Artifact::Gpu(gpu), if hit { "memory" } else { "compiled" })
                 }
             }
         };
         let bytes = artifact.bytes();
         let mut result = json!({"name":name,"id":id,"program":program,"target":target,
-            "cache":{"module":hit,"key":key},"module_hash":hash(&bytes),
+            "cache":{"module":layer!="compiled","key":key},"module_hash":hash(&bytes),
             "bytes":bytes.len(),"binary":STANDARD.encode(bytes)});
+        if self.disk.is_some() && matches!(target, Target::Wasm) {
+            result["cache"]["layer"] = json!(layer);
+        }
         if let Artifact::Gpu(module) = &artifact {
             let kernel = &module.kernel;
             let receipt = kernel.receipt(&entry.program, &entry.report.facts, &accepted.proofs)?;
@@ -283,6 +323,28 @@ impl Session {
                     &name
                 )?))
             }
+            Request::Jit {
+                program,
+                name,
+                backend,
+                args,
+            } => {
+                let accepted = self.lookup(&program)?;
+                self.native.run(&accepted.entry, &name, backend, &args)
+            }
+            Request::Object {
+                program,
+                name,
+                backend,
+                target,
+            } => {
+                let accepted = self.lookup(&program)?;
+                let (bytes, mut report) =
+                    self.native
+                        .object(&accepted.entry, &name, backend, &target)?;
+                report["object_base64"] = json!(STANDARD.encode(bytes));
+                Ok(report)
+            }
             Request::Ir {
                 program,
                 name,
@@ -329,10 +391,13 @@ impl Session {
     }
 }
 
-pub fn serve() -> VizResult<String> {
+pub fn serve(cache_dir: Option<&Path>) -> VizResult<String> {
     let mut input = io::stdin().lock();
     let mut output = io::stdout().lock();
-    let mut state = Session::default();
+    let mut state = Session {
+        disk: cache_dir.map(DiskCache::open).transpose()?,
+        ..Session::default()
+    };
     let mut line = Vec::new();
     loop {
         line.clear();

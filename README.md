@@ -12,7 +12,7 @@ The [braided field](https://cahaber.github.io/viz-lang/viz-lang-Studio.html#brai
 | --- | --- | --- |
 | [![Earth and Moon on a modeled orbit](docs/preview/orbit.png)](https://cahaber.github.io/viz-lang/viz-lang-Atlas.html#orbit) | [![A spacecraft above Earth's limb](docs/preview/launch.png)](https://cahaber.github.io/viz-lang/viz-lang-Atlas.html#launch) | [![Density of an iterated map](docs/preview/attractor.png)](https://cahaber.github.io/viz-lang/viz-lang-Studio.html#scatter) |
 
-The [compiler roadmap](ROADMAP.md#6-direct-compilation-and-compiler-independence) keeps Rust and Cargo integration optional for authors. It targets a standalone edit and run cycle, direct native code on ARM64 and x86-64, and a compiler written progressively in viz-lang. The separate [native experiment](tools/cpu-lab/README.md) has [ARM64 results](docs/local-performance.md#direct-cpu-experiment-on-arm64) for Cranelift and LLVM.
+The [compiler roadmap](ROADMAP.md#6-direct-compilation-and-compiler-independence) keeps Rust and Cargo integration optional for authors. It targets a standalone edit and run cycle, direct native code on ARM64 and x86-64, and a compiler written progressively in viz-lang. [Optional native generators](docs/native.md) execute checked scalar functions in memory and emit Linux object files. The [comparison](tools/cpu-lab/README.md) has [ARM64 results](docs/local-performance.md#direct-cpu-experiment-on-arm64) for Cranelift and LLVM.
 
 **Browser requirement**  Live plots require WebGPU. Open the gallery over HTTPS or localhost in a browser with WebGPU enabled. The page displays a warning if it cannot use a device. You can still check programs, inspect plans and run portable CPU computations without a GPU.
 
@@ -34,6 +34,7 @@ From [localhost:4173/examples](http://127.0.0.1:4173/examples), try these connec
 - [Align two voltage traces](https://cahaber.github.io/viz-lang/viz-lang-Signal.html) across a known synthetic delay. Compare the correlation to the observed pairs and inspect the original timestamps.
 - [Compare two density lines](https://cahaber.github.io/viz-lang/viz-lang-Stream.html?density=14,10&line=row&compareLine=column,14) in Stream with WebGPU. Pin one line, move the other and read the selected count for a single cell. The charts share one density grid.
 - [Follow a buoy across four readings](https://cahaber.github.io/viz-lang/viz-lang-Buoys.html). A typed station key keeps the pin attached through row changes. [See the checked animation](docs/interactions.md#follow-a-station-through-a-data-update).
+- [Play the tide outage](https://cahaber.github.io/viz-lang/viz-lang-Studio.html#tide_window). Seek through missing observations, change a reference line and adjust the shaded region with a guarded edit.
 - [Play the coastal flight log](https://cahaber.github.io/viz-lang/viz-lang-Motion.html). Pin a sample and follow it through two charts, Studio and the instruments. [Write selection, callouts and animation](docs/interactions.md) in the chart itself.
 - [Compare a density row](https://cahaber.github.io/viz-lang/viz-lang-Stream.html?density=14,10&line=row). Drag the line across the map, switch to a column or read one exact selected share. The second plot reuses the resident counts.
 - Open [selected fractions](http://127.0.0.1:4173/stream?fraction=8). A [second checked chart](docs/histogram-chart.md) consumes the linked histogram on the GPU. Use [both a histogram and a density line](http://127.0.0.1:4173/stream?density=14,10&line=histogram&compareLine=column,14) to inspect one selection. Compare the [fixed ridge reference](http://127.0.0.1:4173/studio#std_brush_fraction) and cross the [ridge profiles](docs/ridge-profile.md) at the same source ordinal.
@@ -56,7 +57,7 @@ viz wgsl standalone.viz scale > scale.wgsl
 viz web standalone.viz profile standalone.json profile.html
 ```
 
-For repeated edits, keep [`viz session`](docs/session.md) open. Its JSON Lines protocol checks source, runs a function, emits Wasm or WGSL and exposes chart fields and graph data. Each accepted program has an immutable handle. A failed edit leaves the last successful one available.
+For repeated edits, keep [`viz session`](docs/session.md) open. Its JSON Lines protocol checks source, runs a function, emits Wasm or WGSL and exposes chart fields and graph data. Each accepted program has an immutable handle. A failed edit leaves the last successful one available. Use [`--cache-dir`](docs/session.md#reuse-scalar-wasm-between-processes) with a trusted directory to retain scalar Wasm across processes. With a native generator included, try `viz jit cranelift standalone.viz scale '[2]'`.
 
 The scalar result is `3.0`. Open `profile.html` in a browser. The [distribution checks](docs/research/direct-compilation.md) explain how to verify a standalone executable, which commands need a device or solver, and how to measure an edit.
 

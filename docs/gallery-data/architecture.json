@@ -1,1 +1,1 @@
-{"categories":[".viz source","Checked graph","Evaluate","Wasm","WGSL","Optional Rust","CPU layout","Portable CPU","WebGPU","Cargo"],"rows":[[0,1,1],[1,2,1],[1,3,1],[1,4,1],[1,5,1],[2,6,1],[3,7,1],[4,8,1],[5,9,1]]}
+{"categories":[".viz source","Checked graph","Evaluate","Wasm","WGSL","Optional Rust","CPU layout","Portable CPU","WebGPU","Cargo","Native","JIT or ELF"],"rows":[[0,1,1],[1,2,1],[1,3,1],[1,4,1],[1,5,1],[1,10,1],[2,6,1],[3,7,1],[4,8,1],[5,9,1],[10,11,1]]}

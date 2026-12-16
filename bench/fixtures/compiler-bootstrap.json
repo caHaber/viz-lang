@@ -1,0 +1,83 @@
+{
+  "format": "viz-lang:compiler-bootstrap@1",
+  "checker": "c50809241c92c53f34922dbbb0009fd5d0d1f00f394f974b5768a48c320454f8",
+  "source_sha256": "9e80fc6a22d9188a1cc550355fae87cc24b0042f3fb03890179d1bf7c15b0e3a",
+  "canonical_sha256": "bbfb22a6b65aa979c91127b26603110b63a86262dffdc1140eb693a376da0da1",
+  "policies": [
+    {
+      "symbol": "std::compiler::gpu_lowering",
+      "definition_id": "7c400daea3bbba5c122b0f217dd7b15e5a5cb199a3d66a2a39681d7989140a98",
+      "canonical_sha256": "35602e6d0ca1e9c4ce5b9d3adff42eb45fc6d105ebead7c0bcb1c0453db1d30f",
+      "order": {
+        "body": [
+          "other",
+          "kernel",
+          "chart"
+        ],
+        "flags_lsb": [
+          "interaction",
+          "summary",
+          "explicit",
+          "all_i64"
+        ]
+      },
+      "candidates": [
+        "unsupported",
+        "interactive_reference",
+        "reference_precision",
+        "integer_map",
+        "float_map",
+        "integer_project",
+        "float_project",
+        "float_reduce"
+      ],
+      "descriptor_count": 48,
+      "table_hex": "000000000000000000000000000000000404040404040404030303030303030302010201060107010501050105010701",
+      "table_sha256": "fafb0d5e81c8e0489605db13e2c1b12b057ab6eaeeebfa7cf727b13e2b59cc31",
+      "wasm_bytes": 204,
+      "wasm_sha256": "0992ada87826a49f6e4ccff2f7c30e34b43c52f8b1dabb77500878db1af3b727",
+      "guarded_draft": {
+        "definition_id": "c17ef36f335e7bd496fb8992df31e81dcd69c16d9c9376caba84a6c89c194f7d",
+        "stale": "E_EDIT",
+        "invalid_type": "E_TYPE"
+      }
+    },
+    {
+      "symbol": "std::compiler::numeric_guard",
+      "definition_id": "000f78a27040aa2101d173c9fbda9afa085225fb1af780054cea461558f467ac",
+      "canonical_sha256": "b38d098d19bb965a72d0399e597124df62868a51057063040066f1a681a0cdfb",
+      "order": {
+        "op": [
+          "add",
+          "subtract",
+          "multiply",
+          "divide"
+        ],
+        "left": [
+          "general_finite",
+          "either_signed_zero",
+          "either_unit"
+        ],
+        "right": [
+          "general_finite",
+          "either_signed_zero",
+          "either_unit"
+        ]
+      },
+      "candidates": [
+        "omit_finite_result_guard",
+        "retain_finite_result_guard"
+      ],
+      "descriptor_count": 36,
+      "table_hex": "010001000000010001010001000000010001010000000000000000010100010100010100",
+      "table_sha256": "a2be6129cbf602dcae41e7e648ae1fdbd1341c1a9421e586d0809011a35f8fc8",
+      "wasm_bytes": 275,
+      "wasm_sha256": "5d3b6000dafe1ba67304ae136e8d8b40767ec39bc864bc845f20cf34b5966b2c",
+      "guarded_draft": {
+        "definition_id": "0608ea01509fb593d61718885f3f70cc6d490e4ffa3a498bdf5d164db0406921",
+        "stale": "E_EDIT",
+        "invalid_type": "E_TYPE"
+      }
+    }
+  ]
+}

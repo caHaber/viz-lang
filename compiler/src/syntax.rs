@@ -966,7 +966,7 @@ fn chart_body(input: ParseStream) -> Result<crate::Plot> {
                 gpu = true;
             }
             "data" if summary.is_none() => summary = Some(summary_body(&content)?),
-            "interact" | "callout" | "animate" => {
+            "interact" | "callout" | "animate" | "rule" | "region" => {
                 interaction_clause(
                     &content,
                     &kw,
@@ -1186,12 +1186,50 @@ where
     literal.base10_parse()
 }
 
+fn guide_number(input: ParseStream) -> Result<crate::GuideNumber> {
+    let negative = input.parse::<Option<Token![-]>>()?.is_some();
+    if !negative {
+        input.parse::<Option<Token![+]>>()?;
+    }
+    // syn also accepts a leading minus in LitFloat and LitInt. A guide is a
+    // signed literal, so a second sign must be rejected before parsing it.
+    if input.peek(Token![-]) || input.peek(Token![+]) {
+        return Err(input.error("expected a guide coordinate with at most one sign"));
+    }
+    let (value, span) = if input.peek(LitFloat) {
+        let literal: LitFloat = input.parse()?;
+        if !matches!(literal.suffix(), "" | "f64") {
+            return Err(Error::new(
+                literal.span(),
+                "expected a decimal f64 guide coordinate",
+            ));
+        }
+        (literal.base10_parse::<f64>()?, literal.span())
+    } else {
+        let literal: LitInt = input.parse()?;
+        let spelling = literal.to_string();
+        if !matches!(literal.suffix(), "" | "f64")
+            || ["0x", "0b", "0o"]
+                .iter()
+                .any(|&prefix| spelling.starts_with(prefix))
+        {
+            return Err(Error::new(
+                literal.span(),
+                "expected a decimal f64 guide coordinate",
+            ));
+        }
+        (literal.base10_parse::<f64>()?, literal.span())
+    };
+    crate::GuideNumber::new(if negative { -value } else { value })
+        .map_err(|error| Error::new(span, error.message))
+}
+
 fn interaction_clause(
     input: ParseStream,
     keyword: &Ident,
     interaction: &mut crate::Interaction,
 ) -> Result<()> {
-    use crate::{Callout, CalloutAnchor, Easing, SelectionAnimation};
+    use crate::{Callout, CalloutAnchor, Easing, SelectionAnimation, Timeline};
     match keyword.to_string().as_str() {
         "interact" => {
             if interaction.select {
@@ -1242,15 +1280,71 @@ fn interaction_clause(
             };
             interaction.callouts.push(Callout { label, anchor });
         }
+        "rule" | "region" => {
+            use crate::{Guide, GuideAxis};
+            let label = input.parse::<LitStr>()?.value();
+            let at: Ident = input.parse()?;
+            if at != "at" {
+                return Err(Error::new(at.span(), "expected at before guide axis"));
+            }
+            let axis: Ident = input.parse()?;
+            let axis = match axis.to_string().as_str() {
+                "x" => GuideAxis::X,
+                "y" => GuideAxis::Y,
+                _ => return Err(Error::new(axis.span(), "expected guide axis x or y")),
+            };
+            let bounds;
+            parenthesized!(bounds in input);
+            let start = guide_number(&bounds)?;
+            let end = if keyword == "region" {
+                bounds.parse::<Token![,]>()?;
+                Some(guide_number(&bounds)?)
+            } else {
+                None
+            };
+            if !bounds.is_empty() {
+                return Err(bounds.error("unexpected input after guide coordinates"));
+            }
+            interaction.guides.push(Guide {
+                label,
+                axis,
+                start,
+                end,
+            });
+        }
         "animate" => {
             let target: Ident = input.parse()?;
+            if target == "timeline" {
+                if interaction.timeline.is_some() {
+                    return Err(Error::new(target.span(), "duplicate timeline animation"));
+                }
+                let by: Ident = input.parse()?;
+                if by != "by" {
+                    return Err(Error::new(by.span(), "expected by before timeline column"));
+                }
+                let column = name(&input.parse::<Ident>()?)?;
+                let every: Ident = input.parse()?;
+                if every != "every" {
+                    return Err(Error::new(
+                        every.span(),
+                        "expected every before timeline period",
+                    ));
+                }
+                let period_ms = interaction_integer(input)?;
+                let unit: Ident = input.parse()?;
+                if unit != "ms" {
+                    return Err(Error::new(unit.span(), "timeline period must use ms"));
+                }
+                interaction.timeline = Some(Timeline { column, period_ms });
+                return Ok(());
+            }
             let animation = match target.to_string().as_str() {
                 "selection" => &mut interaction.animation,
                 "update" => &mut interaction.update,
                 _ => {
                     return Err(Error::new(
                         target.span(),
-                        "expected animate selection or update",
+                        "expected animate selection, update or timeline",
                     ));
                 }
             };
@@ -1284,7 +1378,7 @@ fn interaction_clause(
         _ => {
             return Err(Error::new(
                 keyword.span(),
-                "expected interact, callout or animate",
+                "expected interact, callout, animate, rule or region",
             ));
         }
     }
@@ -1337,6 +1431,32 @@ pub(crate) fn render_interaction(interaction: &crate::Interaction) -> String {
                 "animate {target} {} ms {};\n",
                 animation.duration_ms,
                 animation.easing.name(),
+            ));
+        }
+    }
+    if let Some(timeline) = &interaction.timeline {
+        source.push_str(&format!(
+            "animate timeline by {} every {} ms;\n",
+            timeline.column, timeline.period_ms,
+        ));
+    }
+    for guide in &interaction.guides {
+        let start = render_expr(&Expr::Float(guide.start.get().to_bits()));
+        if let Some(end) = guide.end {
+            let end = render_expr(&Expr::Float(end.get().to_bits()));
+            source.push_str(&format!(
+                "region {:?} at {}({}, {});\n",
+                guide.label,
+                guide.axis.name(),
+                start,
+                end,
+            ));
+        } else {
+            source.push_str(&format!(
+                "rule {:?} at {}({});\n",
+                guide.label,
+                guide.axis.name(),
+                start,
             ));
         }
     }

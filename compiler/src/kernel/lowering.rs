@@ -146,16 +146,18 @@ mod tests {
     #[test]
     fn verifier_stratum_rejects_nonfunctions_and_external_definitions() {
         let source = include_str!("../../std/compiler.viz");
-        let function = crate::parse(source).unwrap();
-        let kernel = crate::parse(&source.replace("pub fn", "kernel")).unwrap();
+        let closure =
+            |source: &str| stdlib::closure(&crate::parse(source).unwrap(), SYMBOL).unwrap();
+        let function = closure(source);
+        let kernel = closure(&source.replace("pub fn", "kernel"));
         assert_eq!(Policy::checked(&kernel).err().unwrap().code, "E_GPU_POLICY");
         let extra = crate::parse(&format!("{source}\nfn unrelated() -> i64 {{ 2 }}")).unwrap();
         assert_eq!(Policy::checked(&extra).err().unwrap().code, "E_GPU_POLICY");
-        let malformed = crate::parse(&source.replace("} else { 0 }", "} else { 8 }")).unwrap();
+        let malformed = closure(&source.replace("} else { 0 }", "} else { 8 }"));
         assert!(Policy::checked(&malformed).is_err());
 
         // Stable route outputs do not hide an implementation identity change.
-        let edited = crate::parse(&source.replace("else { 4 }", "else { 2 + 2 }")).unwrap();
+        let edited = closure(&source.replace("else { 4 }", "else { 2 + 2 }"));
         let (before, after) = (
             Policy::checked(&function).unwrap(),
             Policy::checked(&edited).unwrap(),

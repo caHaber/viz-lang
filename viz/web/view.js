@@ -1,6 +1,6 @@
 import {camera,webGPU,showWebGPUError} from "./engine.js"
 import {palettes} from "./palettes.js"
-import {createMarkInteraction} from "./interaction.js"
+import {createMarkInteraction,drawGuideLabels,guideTooltipPlacement} from "./interaction.js"
 import {dotOrigins,movingDot} from "./dot-motion.js"
 
 const clamp = (n,lo,hi)=>Math.min(hi,Math.max(lo,n))
@@ -101,7 +101,7 @@ export async function createView(root,runtime,options={}) {
   }
   // This layer only contains text on top of the WebGPU color attachment.
   // Keep label measurement off the selection animation path.
-  let axes,dataAnimation
+  let axes,axisBoxes,dataAnimation
   const motion=globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")
   const pen=overlay.getContext("2d")
   const markInteraction=createMarkInteraction({runtime,pen,colors,motion,onReduce:finishUpdate,paint:updateTooltip=>annotate(updateTooltip),onSelect,onError,announce(hit,label){
@@ -196,7 +196,8 @@ export async function createView(root,runtime,options={}) {
     }
     if(isDense())scene.density={x:view.x,y:view.y,zoom:view.zoom}
     engine.draw(scene,cam)
-    if(markInteraction.enabled){
+    axisBoxes=scene.guides?.length?[]:undefined
+    if(markInteraction.enabled||axisBoxes){
       if(!axes){
         axes=makeCanvas()
         axes.style.pointerEvents="none"
@@ -208,7 +209,7 @@ export async function createView(root,runtime,options={}) {
       const labels=axes.getContext("2d")
       labels.setTransform(surface.width/w,0,0,surface.height/h,0,0)
       labels.textBaseline="middle"
-      drawLabels(labels,w,h)
+      drawLabels(labels,w,h,axisBoxes)
     }else if(axes){axes.remove();axes=null}
     annotate()
     onChange({renderer:engine.name,points:count(),sampling:chart.execution?.sampling,
@@ -254,7 +255,7 @@ export async function createView(root,runtime,options={}) {
       if(!dead&&state===pacing)onError(error)
     })
   }
-  function drawLabels(pen,w,h){
+  function drawLabels(pen,w,h,boxes){
     const occupied=[]
     for (const label of scene.labels) {
       let [x,y] = cam.project(label.pos)
@@ -267,6 +268,7 @@ export async function createView(root,runtime,options={}) {
       if(cam.spatial && occupied.some(([a,b,c])=>Math.abs(y-c)<16 && x<b+8 && x+width>a-8))continue
       occupied.push([x,x+width,y])
       pen.fillText(label.text,x,y,w-8)
+      if(boxes)boxes.push([x,y-8,x+width,y+8])
     }
   }
   function annotate(updateTooltip=true) {
@@ -295,6 +297,12 @@ export async function createView(root,runtime,options={}) {
       pen.lineWidth=2;pen.strokeStyle=colors[3];pen.stroke()
     }
     markInteraction.draw(w,h)
+    let guideLabels
+    if(scene.guides?.length){
+      const staticBoxes=(scene.callouts??[]).map(note=>note.bounds)
+      guideLabels=drawGuideLabels(pen,scene.guides,colors,w,h,
+        [...(axisBoxes??[]),...staticBoxes,...markInteraction.calloutAvoidance])
+    }
     const hit=isDense()?inspectingDot:scene.hits[active]
     if(!hit)return
     const [x,y]=isDense()?screenAt(hit.normalized):cam.project(dataAnimation?movingDot(scene,hit):hit.pos)
@@ -313,9 +321,12 @@ export async function createView(root,runtime,options={}) {
     const right=x+14,above=y-th-8
     const fit=([a,b])=>[clamp(a,2,w-tw-2),clamp(b,2,h-th-2)]
     const pinned=markInteraction.calloutBounds
-    const [left,top]=pinned?[[right,above],[x-tw-14,above],[right,y+14],[x-tw-14,y+14]].map(fit)
-      .find(([a,b])=>a+tw<=pinned[0]||a>=pinned[2]||b+th<=pinned[1]||b>=pinned[3])??fit([right,above]):
-      fit([right,above])
+    const candidates=pinned||guideLabels?.length?
+      [[right,above],[x-tw-14,above],[right,y+14],[x-tw-14,y+14]].map(fit):null
+    const placement=guideLabels?.length?guideTooltipPlacement(candidates,tw,th,
+      pinned?[pinned,...guideLabels]:guideLabels):
+      candidates?.find(([a,b])=>a+tw<=pinned[0]||a>=pinned[2]||b+th<=pinned[1]||b>=pinned[3])
+    const [left,top]=placement??fit([right,above])
     tooltip.style.left=left+"px"
     tooltip.style.top=top+"px"
   }
@@ -951,8 +962,18 @@ export async function createView(root,runtime,options={}) {
       overlay.setAttribute("aria-label",chart.title+". "+count()+" points. Arrow keys inspect values. Enter or Space pins the inspected point. Escape clears it.")
       overlay.setAttribute("aria-keyshortcuts","Enter Space Escape")
     }
-    if(scene.callouts?.length){
-      const notes=scene.callouts.map(c=>c.label+" at series "+(c.series+1)+", observation "+(c.index+1))
+    if(scene.callouts?.length||scene.guides?.length){
+      const notes=(scene.callouts??[]).map(c=>c.label+" at series "+(c.series+1)+", observation "+(c.index+1))
+      const exact=value=>Object.is(value,-0)?"-0":String(value)
+      for(const guide of scene.guides??[]){
+        const axis=next.axes?.[guide.axis==="x"?0:1]||guide.axis.toUpperCase()+" axis"
+        const location=guide.end==null?"at "+exact(guide.start):
+          "from "+exact(guide.start)+" to "+exact(guide.end)
+        const visibility=guide.visibility==="outside"?", outside the visible plot":
+          (guide.clipped?", partly clipped":"")+
+          (guide.visibility==="below_resolution"?", below display resolution":"")
+        notes.push(guide.label+" "+(guide.end==null?"rule":"region")+" · "+axis+" · "+location+visibility)
+      }
       overlay.setAttribute("aria-description",notes.join(". "))
     }else overlay.removeAttribute("aria-description")
     if(live?.density)overlay.setAttribute("aria-label",chart.title+" · "+count()+" samples. Drag to pan, scroll or pinch to zoom, click to inspect. Shift and arrows step through rows.")
@@ -1048,7 +1069,7 @@ export async function createView(root,runtime,options={}) {
       pacing=freshPacing()
       heldLayout?.destroy()
       axes?.remove()
-      axes=null
+      axes=axisBoxes=undefined
       chart?.resident?.destroy()
       chart=scene=tableLayout=heldLayout=bounds=pending=layoutFallback=undefined
       projection="points"
@@ -1061,6 +1082,9 @@ export async function createView(root,runtime,options={}) {
       root.style.minHeight=initialMinimum
       tooltip.style.display="none"
       announcement.textContent=""
+      overlay.removeAttribute("aria-label")
+      overlay.removeAttribute("aria-description")
+      overlay.removeAttribute("aria-keyshortcuts")
       pinStatus(false)
       notifyMark?.()
     },
