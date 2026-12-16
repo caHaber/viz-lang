@@ -65,7 +65,7 @@ function arrowReviewSample(){
 }
 const publicArrowReview=arrowReviewSample()
 function exampleSource(){
-  const files = readdirSync("viz/examples").filter(name=>name.endsWith(".viz")&&name!=="buoys.viz").sort()
+  const files = readdirSync("viz/examples").filter(name=>name.endsWith(".viz")&&!["buoys.viz","gauges.viz"].includes(name)).sort()
   const programs = Object.fromEntries(files.map(file=>[
     file.slice(0,-4),readFileSync("viz/examples/"+file,"utf8")
   ]))
@@ -87,7 +87,7 @@ function exampleSource(){
     .replace("/*EXAMPLES*/{}",()=>inline(programs))
 }
 let gallery
-for(const page of ["plan","studio","atlas","instruments","volume","stream-lab","flow","signal","architecture","motion","buoys"]){
+for(const page of ["plan","studio","atlas","instruments","volume","stream-lab","flow","signal","architecture","motion","buoys","gauges"]){
   if(!existsSync("viz/web/"+page+".html") || !existsSync("viz/web/"+page+".js"))continue
   const modules=["engine","stream","compact","histogram-chart","palettes","dot-motion","interaction","view"]
   if(page==="studio"||page==="stream-lab")modules.push("projection-density","fraction","studio-ridge")
@@ -109,6 +109,10 @@ for(const page of ["plan","studio","atlas","instruments","volume","stream-lab","
     if(file==="buoys"){
       source=source.replace('/*BUOY_SOURCE*/""',()=>inline(readFileSync("viz/examples/buoys.viz","utf8")))
         .replace("/*BUOY_DATA*/null",()=>inline(JSON.parse(readFileSync("viz/examples/buoys.json","utf8"))))
+    }
+    if(file==="gauges"){
+      source=source.replace('/*GAUGES_SOURCE*/""',()=>inline(readFileSync("viz/examples/gauges.viz","utf8")))
+        .replace("/*GAUGES_DATA*/null",()=>inline(JSON.parse(readFileSync("viz/examples/gauges.json","utf8"))))
     }
     if(file==="signal"){
       const input=name=>inline(JSON.parse(readFileSync("viz/examples/signal/"+name+".json","utf8")))

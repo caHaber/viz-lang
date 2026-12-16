@@ -327,7 +327,7 @@ try{
       assert.equal(reply.example.id,example.id)
       assert.equal(reply.verification.programs_checked,example.programs.length)
       assert.equal(reply.verification.assets_checked,example.assets.length)
-      assert.equal(reply.verification.execution,"none")
+      assert.equal(reply.verification.execution,example.id==="gauges"?"cpu_time_alignment":"none")
     }
     console.log(`Native source and asset checks passed for ${index.examples.length} gallery studies`)
   }

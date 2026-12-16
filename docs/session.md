@@ -47,7 +47,12 @@ with subprocess.Popen(["viz", "session"], stdin=subprocess.PIPE,
 
 | `op` | Other fields | Value in `ok` |
 | --- | --- | --- |
+| `capabilities` | None | [Installed generators](native.md), targets, cache scope, ABI and policy IDs. Reports device and solver as unchecked. |
+| `test_std` | Optional boolean `details` | [Installed library test](#test-an-installed-compiler). |
 | `check` | `source`, optional boolean `canonical` | `program` handle, `checker`, `definitions` with `id`, `kind` and `signature`, `proofs`, `laws`, `checked`, `reused_types` and `cache.program`. Request the canonical source to make local edits on known definition boundaries. |
+| `preview` | `program`, `name`, `changes` | A guarded [candidate handle](#preview-an-implementation-edit), source and evidence. |
+| `device` | `request` | [Native WebGPU session](session-device.md) with explicit open, upload, dispatch, inspection, wait, release and close. |
+| `align_time` | `program`, `request` | [Shared time coverage](time-alignment.md) including gaps, clipped boundaries and independent sampling budgets. |
 | `run` | `program`, `name`, `args` array | Scalar result in `value`, definition `id` and `execution` set to `interpreter`. Contract failures retain diagnostics. |
 | `compile` | `program`, `name`, `target` | For `wasm`, a direct scalar module. For `webgpu`, a launch module with `wgsl`, `abi` and a `receipt` rebuilt for this checked program or null without proof obligations. Both include `name`, `id`, `program`, `target`, base64 `binary`, `bytes`, `module_hash`, `cache.module` and `cache.key`. |
 | `jit` | `program`, `name`, `backend`, numeric `args` array | [Native f64 execution](native.md) with result bits, compilation and reuse details. |
@@ -56,10 +61,33 @@ with subprocess.Popen(["viz", "session"], stdin=subprocess.PIPE,
 | `graph` | `program`, definition `name` | The compiler's typed graph for a chart, kernel or function. |
 | `flow` | `program`, chart `name`, optional node `focus` | A [directed flow table](diagrams.md) for the same graph. |
 | `review_data` | `before`, `after` | [Pinned input comparison](#compare-pinned-inputs). Independent of program handles. |
-| `review_arrow` | `before`, `after` | [Two pinned Arrow IPC streams](#compare-arrow-streams). Independent of program handles. |
+| `review_arrow` | `before`, `after`, optional `key` | [Two pinned Arrow IPC streams](#compare-arrow-streams). Independent of program handles. |
 | `fields` | `program`, chart `name` | The array of editable fields and their guards. |
 
-Use a lossless JSON client for full-range signed integers. A GPU result describes emitted code. Device setup, dispatch, inspection and completion require a compatible host. No GPU buffers or inputs are cached by this command. Use a Wasm engine to execute an emitted scalar module. Checked failures there trap. Use `run` for the detailed diagnostic. The command accepts neither caller-supplied proof records nor requests to write project state. Use [guarded proposals](transactions.md) to publish a reviewed change.
+Use a lossless JSON client for full-range signed integers. The `compile` operation emits a GPU module without starting a device. Only an explicit `device` session owns live GPU buffers. All live browser plots require WebGPU. Use a Wasm engine to execute an emitted scalar module. Checked failures there trap. Use `run` for the detailed diagnostic. The command accepts neither caller-supplied proof records nor requests to write project state. Use [guarded proposals](transactions.md) to publish a reviewed change.
+
+## Test an installed compiler
+
+Run `viz capabilities` or send `{"op":"capabilities"}` to discover features before planning a request. An available generator identifies code in this executable. Device availability, proof status and acceptance of an individual program still need separate checks. The report opens no project and launches no subprocess.
+
+Use `viz test --std` or `{"op":"test_std"}` for a quick check of the bundled library. It builds a new checkpoint, inspects every chart graph, emits and validates scalar and WebGPU launch modules, checks supported WGSL, evaluates three histogram boundaries through the interpreter and rejects an invalid call. The report names the checker, definition counts and a digest of the detailed results. No solver, browser, GPU, Cargo or source checkout is needed. It validates module structure. Device dispatch, Wasm execution and solver proofs have separate tests.
+
+For per-definition IDs, stage, byte counts and SHA-256 digests use `viz test --std --details` or `{"op":"test_std","details":true}`. Run `npm --prefix viz run test:installed` with `VIZ_BIN` set to the installed executable to compare those results to the bundled browser compiler. This extra check needs Node and the test checkout.
+
+## Preview an implementation edit
+
+An agent can read `fields`, select a field and send back its ID, current hash and proposed typed value. Start from a checked program handle. For example, check `fn scale(x:f64)->f64{x * 2.0}`, then use the hash returned for `body` in the first request.
+
+```jsonl
+{"op":"fields","program":"BASE","name":"scale"}
+{"op":"preview","program":"BASE","name":"scale","changes":[{"id":"body","hash":"FIELD_HASH","value":"x * 3.0"}]}
+{"op":"run","program":"CANDIDATE","name":"scale","args":[2]}
+{"op":"run","program":"BASE","name":"scale","args":[2]}
+```
+
+Replace `CANDIDATE` with the program returned by `preview`. The two calls give 6 and 4. A proposal returns canonical `source`, both semantic roots, changed graph nodes, affected definitions, fresh fields, type reuse and proof evidence. A successful change keeps the base and candidate available even at capacity. Later requests may evict either. An invalid hash, type error or failed proof leaves both the accepted handles and their order intact.
+
+A field edit preserves the checked signature, contracts and requirements. The operation changes only this process's private handles. To publish a change, use the guarded project workflow. A session preview grants no authority to modify a project.
 
 ## Identities and failure handling
 
@@ -126,3 +154,26 @@ The Wasm API is `runtime.compiler.reviewArrow(before, after)`. The [native and W
 The ordered field names, types, nullability and field and schema metadata must agree. Boolean and UTF-8 cells compare by value. Integers and floating-point values compare by fixed-width bits, including signed zero. Null payloads, packing and padding do not affect `logical_equal`. The independent `bytes_equal` flag also detects a pure repack.
 
 The response contains counts and up to eight zero-based row positions or `[row, column]` pairs per change type. It omits cell values, names and metadata. Each input allows at most 1 MiB decoded, 20,000 rows, 64 columns and 128 record batches. The [reader](../arrow/src/revision.rs) also bounds each IPC metadata block and the decoded schema to 32 KiB. Schema differences and exceeded review limits give `unavailable` within the outer session request limit. Malformed bytes and wrong fingerprints fail with `E_ARROW_REVISION`. The operation keeps no input handle and confers no permission to transfer a proposal to a changed dataset.
+
+### Match rows by an exact key
+
+Choose the optional key field in [Studio's buoy review](https://cahaber.github.io/viz-lang/viz-lang-Studio.html?reviewArrow=sample#envelope) or pass a field name to `review_arrow`. Both original stream digests are still required. A change to the name or either input invalidates the displayed comparison. Omitting the key keeps positional review. Explicit null, an empty string and non-string arguments are rejected.
+
+```python
+by_station = ask(op="review_arrow", before=arrow_input("before"),
+                 after=arrow_input("after"), key="station")
+assert by_station["rows"]["reordered"]["count"] == 0
+
+by_sample = ask(op="review_arrow", before=arrow_input("before"),
+                after=arrow_input("after"), key="sample_id")
+assert by_sample["rows"]["added"]["count"] == 2
+assert by_sample["rows"]["removed"]["count"] == 1
+```
+
+Use `runtime.compiler.reviewArrow(before, after, "station")` in Wasm. Key identity uses exact signed i32, i64 or UTF-8 values across batches. No integer is converted to a JavaScript number. The [keyed comparison](../arrow/src/revision/keyed.rs) checks uniqueness and validity even for rows with no match in the other stream. A missing field, incompatible key type, null, duplicate or conflicting schema prevents a comparison.
+
+- `bytes_equal` compares the original bytes. `logical_equal` requires equal keyed values in the same order. `keyed_equal` ignores order.
+- `rows.reordered` counts changes in rank among keys present in both streams. Inserting a new key at the front does not mark every later key as moved. A reordered row can also have changed cells.
+- Matched positions are `[before, after]`. Cell positions add the column as a third index. Additions use after ordinals and removals use before ordinals. All are zero based. The report gives counts and up to eight positions per category. It never includes the raw keys or cell contents.
+
+The report is evidence about two pinned inputs. It performs no edit. Recheck the exact program, fixture, input and field guards before proposing or accepting a change.

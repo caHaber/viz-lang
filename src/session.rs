@@ -1,6 +1,8 @@
 //! A bounded, process-local JSON lines interface for agents. Only successful
 //! checks receive handles. A failed edit never replaces an accepted program.
+mod device;
 mod disk;
+mod preview;
 
 use super::{io_error, json_error};
 use crate::native;
@@ -25,14 +27,38 @@ const CACHE_BYTES: usize = 8 * 1024 * 1024;
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 enum Request {
+    Capabilities {},
+    Device {
+        request: device::DeviceRequest,
+    },
+    TestStd {
+        #[serde(default)]
+        details: bool,
+    },
     Check {
         source: String,
         #[serde(default)]
         canonical: bool,
     },
+    Preview {
+        program: String,
+        name: String,
+        changes: Vec<compiler::editor::FieldEdit>,
+    },
     ReviewArrow {
+        #[serde(deserialize_with = "viz_runtime::arrow_revision::deserialize_arrow_snapshot")]
         before: viz_runtime::arrow_revision::ArrowSnapshotInput,
+        #[serde(deserialize_with = "viz_runtime::arrow_revision::deserialize_arrow_snapshot")]
         after: viz_runtime::arrow_revision::ArrowSnapshotInput,
+        #[serde(
+            default,
+            deserialize_with = "viz_runtime::arrow_revision::deserialize_review_key"
+        )]
+        key: Option<String>,
+    },
+    AlignTime {
+        program: String,
+        request: viz_runtime::time_alignment::TimeAlignmentRequest,
     },
     ReviewData {
         before: viz_runtime::data_revision::SnapshotInput,
@@ -122,6 +148,7 @@ impl Artifact {
 struct Session {
     programs: VecDeque<Rc<Accepted>>,
     native: native::Cache,
+    device: device::DeviceSession,
     // This second cache allows unrelated source edits to reuse a closure.
     // It owns no solver receipts, inputs, queue state or live GPU resources.
     artifacts: VecDeque<(String, Artifact)>,
@@ -149,12 +176,7 @@ impl Session {
         let facts = &entry.report.facts;
         // Never infer a solver proof from the incremental type-check cache.
         let proofs = prove::chart_gate(&entry.program, facts, self)?;
-        let id = self
-            .programs
-            .iter()
-            .find(|p| Rc::ptr_eq(&p.entry, &entry))
-            .map(|p| p.id.clone())
-            .unwrap_or_else(|| hash(&("viz-lang:session@1", &*CHECKER, &entry.program)));
+        let id = self.program_id(&entry);
         let defs: BTreeMap<_, _> = facts
             .iter()
             .map(|(k, f)| {
@@ -181,21 +203,35 @@ impl Session {
         if canonical {
             report["canonical"] = json!(text);
         }
-        self.programs.retain(|p| p.id != id);
-        self.programs.truncate(PROGRAMS - 1);
-        self.programs
-            .push_front(Rc::new(Accepted { id, entry, proofs }));
+        self.remember(Accepted { id, entry, proofs });
         Ok(report)
     }
-    fn lookup(&mut self, id: &str) -> VizResult<Rc<Accepted>> {
-        let i = self
-            .programs
+
+    fn program_id(&self, entry: &Rc<ProgramEntry>) -> String {
+        self.programs
             .iter()
-            .position(|p| p.id == id)
+            .find(|p| Rc::ptr_eq(&p.entry, entry))
+            .map(|p| p.id.clone())
+            .unwrap_or_else(|| hash(&("viz-lang:session@1", &*CHECKER, &entry.program)))
+    }
+
+    fn remember(&mut self, accepted: Accepted) {
+        self.programs.retain(|p| p.id != accepted.id);
+        self.programs.truncate(PROGRAMS - 1);
+        self.programs.push_front(Rc::new(accepted));
+    }
+
+    fn program_index(&self, id: &str) -> VizResult<usize> {
+        self.programs
+            .iter()
+            .position(|program| program.id == id)
             .ok_or_else(|| {
                 Diagnostic::new("E_SESSION", "No active program with this handle")
                     .hint("Check the source again in this session.")
-            })?;
+            })
+    }
+    fn lookup(&mut self, id: &str) -> VizResult<Rc<Accepted>> {
+        let i = self.program_index(id)?;
         let accepted = self
             .programs
             .remove(i)
@@ -297,10 +333,35 @@ impl Session {
         let req = serde_json::from_slice(line)
             .map_err(|e| Diagnostic::new("E_REQUEST", e.to_string()))?;
         match req {
+            Request::Capabilities {} => crate::capabilities::report(),
+            Request::Device { request } => {
+                let accepted = request.program().map(|id| self.lookup(id)).transpose()?;
+                self.device.execute(
+                    request,
+                    accepted.as_ref().map(|a| (a.entry.as_ref(), &a.proofs)),
+                )
+            }
+            Request::TestStd { details } => crate::library_test::test(details),
             Request::Check { source, canonical } => self.check(&source, canonical),
-            Request::ReviewArrow { before, after } => Ok(json!(
-                viz_runtime::arrow_revision::review_arrow_snapshots(&before, &after)?
+            Request::Preview {
+                program,
+                name,
+                changes,
+            } => self.preview(&program, &name, &changes),
+            Request::ReviewArrow { before, after, key } => Ok(json!(
+                viz_runtime::arrow_revision::review_arrow_snapshots_with_key(
+                    &before,
+                    &after,
+                    key.as_deref()
+                )?
             )),
+            Request::AlignTime { program, request } => {
+                let accepted = self.lookup(&program)?;
+                Ok(json!(viz_runtime::time_alignment::align_checked(
+                    &accepted.entry,
+                    &request
+                )?))
+            }
             Request::ReviewData { before, after } => Ok(json!(
                 viz_runtime::data_revision::review_data(&before, &after)?
             )),

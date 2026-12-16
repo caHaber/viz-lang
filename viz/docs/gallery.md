@@ -9,6 +9,8 @@ Download the selected definition with **Download .viz**. Where the catalogue lis
 
 ## Step across a recording gap
 
+Open [Two gauges, one clock](https://cahaber.github.io/viz-lang/viz-lang-Gauges.html) to align two independently sampled records. Explore the 17 shared minutes in a window of 40. A minute omitted from a plot still contributes to coverage. The two full-resolution logs, checked program and current request are downloadable for [native replay](../../docs/time-alignment.md).
+
 Open [The gauge went quiet](https://cahaber.github.io/viz-lang/viz-lang-Studio.html#tide_window). The shaded interval covers a synthetic 15-minute recorder outage. Advance through five missing readings before the gauge comes back at minute 45. The horizontal line marks 2 m. Compare the observations with the [full day](https://cahaber.github.io/viz-lang/viz-lang-Studio.html#tide_watch) or [read the declarations](../../docs/interactions.md#play-observations-on-a-checked-clock).
 
 ## Follow a moving observation

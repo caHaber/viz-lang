@@ -16,6 +16,7 @@ const routes={
   "/architecture":"docs/viz-lang-Architecture.html",
   "/motion":"docs/viz-lang-Motion.html",
   "/buoys":"docs/viz-lang-Buoys.html",
+  "/gauges":"docs/viz-lang-Gauges.html",
   "/signal":"docs/viz-lang-Signal.html",
   "/instruments":"docs/viz-lang-Instruments.html","/examples":"viz/web/examples.html",
   "/gallery-inspect.js":"viz/web/gallery-inspect.js","/dense.js":"viz/web/dense.js",

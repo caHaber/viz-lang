@@ -78,6 +78,8 @@ mod implementation {
     use viz_cpu_lab::{Engine, Jit};
     use viz_lang_compiler::{CHECKER, hash};
 
+    const OBJECT_TARGETS: [&str; 2] = ["aarch64-unknown-linux-gnu", "x86_64-unknown-linux-gnu"];
+
     // NumericPlan already limits a kernel to 16 inputs and 256 steps. Bound
     // the number of executable mappings independently from the Wasm cache.
     const MAX_JITS: usize = 16;
@@ -112,6 +114,31 @@ mod implementation {
         slot.get_or_init(|| engine.info(&Engine::host_target()))
             .as_ref()
             .map_err(Clone::clone)
+    }
+
+    pub fn inventory() -> VizResult<Vec<Value>> {
+        let host = Engine::host_target();
+        [Backend::Cranelift, Backend::Llvm]
+            .into_iter()
+            .filter_map(|backend| generator(backend).ok().map(|engine| (backend, engine)))
+            .map(|(backend, engine)| {
+                // info reads metadata only. It never opens an executable
+                // mapping, creates a target machine or inspects CPU features.
+                let object = engine.info(OBJECT_TARGETS[0])?;
+                let jit = if OBJECT_TARGETS.contains(&host.as_str()) {
+                    Some(host_info(backend, engine)?)
+                } else {
+                    None
+                };
+                Ok(json!({
+                    "backend":object["backend"],"version":object["version"],
+                    "abi":object["abi"],"host_target":host,"jit_supported":jit.is_some(),
+                    "host_codegen_id":jit.map(|info| &info["codegen_id"]),
+                    "object_targets":OBJECT_TARGETS,"object_format":object["object_format"],
+                    "symbol":object["symbol"],
+                }))
+            })
+            .collect()
     }
 
     impl Cache {
@@ -178,7 +205,7 @@ mod implementation {
             let info = engine.info(target).map_err(|_| {
                 Diagnostic::new(
                     "E_TARGET",
-                    "expected aarch64-unknown-linux-gnu or x86_64-unknown-linux-gnu",
+                    format!("expected {} or {}", OBJECT_TARGETS[0], OBJECT_TARGETS[1]),
                 )
             })?;
             let plan = entry.numeric_plan(name)?;
@@ -218,3 +245,11 @@ mod implementation {
 }
 
 pub use implementation::Cache;
+
+#[cfg(any(feature = "native-cranelift", feature = "native-llvm"))]
+pub use implementation::inventory;
+
+#[cfg(not(any(feature = "native-cranelift", feature = "native-llvm")))]
+pub fn inventory() -> VizResult<Vec<Value>> {
+    Ok(Vec::new())
+}

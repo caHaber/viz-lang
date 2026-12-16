@@ -976,3 +976,160 @@ fn arrow_review_discovery_replays_only_the_pair_under_explicit_assets() {
         "E_GALLERY_ASSET"
     );
 }
+
+const JETTY: &str = r#"
+chart jetty(minute:f64,level:f64) {
+    missing reject;
+    axes "Time", "Water level";
+    units "min", "m";
+    interact select;
+    animate timeline by minute every 1000 ms;
+    line(minute,level);
+}"#;
+
+const LAGOON: &str = r#"
+chart lagoon(minute:f64,level:f64) {
+    missing reject;
+    axes "Time", "Water level";
+    units "min", "m";
+    interact select;
+    animate timeline by minute every 1000 ms;
+    line(minute,level);
+}"#;
+
+fn alignment_asset(files: &Fixture, filename: &str, bytes: &[u8]) -> Value {
+    fs::write(files.root.join("gallery-data").join(filename), bytes).unwrap();
+    json!({"label":filename,"href":format!("./gallery-data/{filename}"),
+        "bytes":bytes.len(),"sha256":format!("{:x}",Sha256::digest(bytes))})
+}
+
+#[test]
+fn time_alignment_discovery_and_asset_replay_preserve_evidence_boundaries() {
+    let files = Fixture::new();
+    let request = json!({
+        "interval":[20,60],
+        "left":{"chart":"jetty","rows":[[10,2],[30,4],[61,7]],"clock":"sensor-minute","budget":8},
+        "right":{"chart":"lagoon","rows":[[0,1],[22,5],[60,9],[80,10]],"clock":"sensor-minute","budget":6},
+    });
+    let source = format!("{JETTY}\n{LAGOON}");
+    let assets = [
+        alignment_asset(&files, "gauges.viz", source.as_bytes()),
+        alignment_asset(
+            &files,
+            "gauges.json",
+            &serde_json::to_vec(&request).unwrap(),
+        ),
+    ];
+    let gauges = json!({
+        "id":"gauges","title":"Gauges","route":"/gauges","offline":"./viz-lang-Gauges.html",
+        "library":[],"actions":["interval","follow"],"command":"viz align-time gauges.viz gauges.json",
+        "input":{"kind":"time-alignment","columns":["minute","level"],"rows":[3,4],"interval":[20,60],
+            "left":{"chart":"jetty","rows":3,"clock":"sensor-minute","budget":8},
+            "right":{"chart":"lagoon","rows":4,"clock":"sensor-minute","budget":6}},
+        "programs":[chart_record(JETTY,"jetty"),chart_record(LAGOON,"lagoon")],"assets":assets
+    });
+    let mut tide = example();
+    tide["actions"] = json!(["interval"]);
+    tide["input"] = json!({"kind":"typed","rows":24,"columns":["x","y"]});
+    tide["tide_interval"] = json!({
+        "format":"viz-lang:tide-interval@1","data":"a".repeat(64),"gaps":[[8,10]],"interval":[7,11]
+    });
+    let path = files.index(&json!({
+        "format":"viz-lang:gallery@1","checker":&*CHECKER,"examples":[tide,gauges]
+    }));
+    let list = files.run(&path, &["--action", "interval"], true);
+    assert_eq!(list["verification"]["scope"], "index_only");
+    assert_eq!(list["examples"][0]["tide_interval"], tide["tide_interval"]);
+    assert_eq!(list["examples"][1]["id"], "gauges");
+    assert_eq!(
+        list["examples"][1]["time_alignment"]["interval"],
+        json!([20.0, 60.0])
+    );
+    assert_eq!(
+        list["examples"][1]["time_alignment"]["left"],
+        gauges["input"]["left"]
+    );
+    assert!(list["examples"][1].get("programs").is_none());
+    let follow = files.run(&path, &["--action", "follow"], true);
+    assert_eq!(follow["examples"][0]["id"], "gauges");
+    let detail = files.run(&path, &["gauges"], true);
+    assert_eq!(detail["verification"]["time_alignment"], "index_only");
+    assert_eq!(detail["verification"]["assets"], "unchecked");
+    let detail = files.run(&path, &["gauges", "--assets"], true);
+    assert_eq!(
+        detail["verification"]["time_alignment"],
+        "checked_request_and_alignment"
+    );
+    assert_eq!(detail["verification"]["assets_checked"], 2);
+    assert_eq!(detail["verification"]["execution"], "cpu_time_alignment");
+    assert!(detail.get("alignment").is_none());
+
+    let mut bad = gauges.clone();
+    bad["input"]["interval"] = json!([20, 61]);
+    let path = files.index(&index(bad));
+    assert_eq!(
+        files.run(&path, &["gauges"], true)["verification"]["time_alignment"],
+        "index_only"
+    );
+    let error = files.run(&path, &["gauges", "--assets"], false);
+    assert_eq!(error["code"], "E_GALLERY_ASSET");
+    assert!(
+        error["message"]
+            .as_str()
+            .unwrap()
+            .contains("differs from gallery input")
+    );
+
+    let mut bad = gauges.clone();
+    bad["input"]["right"]["clock"] = json!("wrong-clock");
+    let path = files.index(&index(bad));
+    assert_eq!(
+        files.run(&path, &["--action", "interval"], true)["examples"],
+        json!([])
+    );
+    assert_eq!(
+        files.run(&path, &["gauges"], false)["code"],
+        "E_GALLERY_FORMAT"
+    );
+
+    let mut bad = gauges.clone();
+    let mut malformed_schedule = request.clone();
+    malformed_schedule["left"]["rows"][1][0] = json!(10);
+    bad["assets"][1] = alignment_asset(
+        &files,
+        "gauges.json",
+        &serde_json::to_vec(&malformed_schedule).unwrap(),
+    );
+    let path = files.index(&index(bad));
+    let error = files.run(&path, &["gauges", "--assets"], false);
+    assert_eq!(error["code"], "E_GALLERY_ASSET");
+    assert!(
+        error["message"]
+            .as_str()
+            .unwrap()
+            .contains("does not align")
+    );
+
+    let mut bad = gauges;
+    bad["assets"][1] = alignment_asset(
+        &files,
+        "gauges.json",
+        &serde_json::to_vec(&request).unwrap(),
+    );
+    bad["assets"][0] = alignment_asset(
+        &files,
+        "gauges.viz",
+        source
+            .replace("line(minute,level)", "line(minute,level + 1.0)")
+            .as_bytes(),
+    );
+    let path = files.index(&index(bad));
+    let error = files.run(&path, &["gauges", "--assets"], false);
+    assert_eq!(error["code"], "E_GALLERY_ASSET");
+    assert!(
+        error["message"]
+            .as_str()
+            .unwrap()
+            .contains("differs from checked charts")
+    );
+}

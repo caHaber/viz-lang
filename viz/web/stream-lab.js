@@ -373,6 +373,7 @@ import {createView} from "./view.js"
     const draw=s.chart.resident.interaction
     const histogramChart=fractionControls.report
     const comparison=histogramChart?.peer?.activity
+    const primaryLabel=histogramChart?.activity.selectorBytes?"Density line":"Histogram chart"
     const replacement=s.runtime.histogramCharts(s.chart).replacement
     const input=s.stream.storage
     const group=(name,owner,bytes)=>({name,owner,bytes})
@@ -392,8 +393,8 @@ import {createView} from "./view.js"
       group("Projected positions","Workspace lease",graph.leasedProjectionBytes),...liveWorkspace,view,
       ...(graph.cumulativeBytes?[group("Cumulative bins","Linked view",graph.cumulativeBytes)]:[]),
       ...(histogramChart?[
-        group("Histogram chart storage","Checked scatter",histogramChart.activity.storageBytes),
-        group("Histogram chart settings","Checked scatter",histogramChart.activity.settingsBytes),
+        group(primaryLabel+" storage","Checked scatter",histogramChart.activity.storageBytes),
+        group(primaryLabel+" settings","Checked scatter",histogramChart.activity.settingsBytes),
         ...(histogramChart.activity.selectorBytes?[
           group("Density line selector","Checked scatter",histogramChart.activity.selectorBytes)]:[]),
       ]:[]),

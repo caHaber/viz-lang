@@ -303,6 +303,16 @@ impl Runtime {
         input: &Uploaded,
         groups: Option<usize>,
     ) -> VizResult<Resident> {
+        self.dispatch_uploaded_target(kernel, input, groups, None)
+    }
+
+    fn dispatch_uploaded_target(
+        &mut self,
+        kernel: &GpuKernel,
+        input: &Uploaded,
+        groups: Option<usize>,
+        target: Option<&Resident>,
+    ) -> VizResult<Resident> {
         input.backing.validate_owner(self)?;
         if input.rows == 0
             || input.rows > kernel.abi().max_rows
@@ -366,6 +376,21 @@ impl Runtime {
         {
             return Err(error("output exceeds the device storage-buffer limit"));
         }
+        if let Some(target) = target {
+            target.backing.validate_owner(self)?;
+            if target.rows != rows
+                || target.marks != kernel.marks
+                || target.precision != kernel.precision
+                || target.byte_len != byte_len
+                || target.buffer.size() != byte_len
+                || target.checked_linked_plan.is_some()
+                || target.buffer == input.buffer
+            {
+                return Err(error(
+                    "reusable output does not match the checked dispatch shape",
+                ));
+            }
+        }
         // Only projection code is compiled here. Titles, linked expressions
         // and proof metadata have distinct identities in the checked plan.
         let pipeline = if let Some(p) = self.pipelines.get(&kernel.wgsl) {
@@ -393,14 +418,19 @@ impl Runtime {
             self.pipelines.insert(kernel.wgsl.clone(), p);
             self.pipelines.get(&kernel.wgsl).unwrap()
         };
-        let output = self.device_handle().create_buffer(&wgpu::BufferDescriptor {
-            label: Some("viz-lang resident output"),
-            size: byte_len.max(16),
-            usage: wgpu::BufferUsages::STORAGE
-                | wgpu::BufferUsages::COPY_SRC
-                | wgpu::BufferUsages::VERTEX,
-            mapped_at_creation: false,
-        });
+        let output = target.map_or_else(
+            || {
+                self.device_handle().create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("viz-lang resident output"),
+                    size: byte_len.max(16),
+                    usage: wgpu::BufferUsages::STORAGE
+                        | wgpu::BufferUsages::COPY_SRC
+                        | wgpu::BufferUsages::VERTEX,
+                    mapped_at_creation: false,
+                })
+            },
+            |target| target.buffer.clone(),
+        );
         let bind_group = self
             .device_handle()
             .create_bind_group(&wgpu::BindGroupDescriptor {
@@ -568,9 +598,13 @@ pub mod linked;
 pub mod mesh;
 pub use linked::{
     HistogramChartActivity, HistogramChartInspection, HistogramChartPlan, HistogramChartRevision,
-    LinkedChartResources, LinkedChartSlot, LinkedDensityActivity, LinkedDensityCell, LinkedSurface,
+    LinkedChartReplacement, LinkedChartResources, LinkedChartSlot, LinkedDensityActivity,
+    LinkedDensityCell, LinkedSurface,
 };
 mod volume;
 pub use volume::{
     ResidentVolume, ResidentVolumeColumn, VolumeColumnActivity, VolumeColumnInspection,
 };
+
+#[cfg(not(target_arch = "wasm32"))]
+mod session_device;

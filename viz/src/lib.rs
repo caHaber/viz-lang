@@ -614,3 +614,5 @@ pub mod ridge_profile;
 pub mod signal;
 pub mod volume;
 pub mod volume_profile;
+
+pub mod time_alignment;

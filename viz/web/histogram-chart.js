@@ -59,6 +59,8 @@ export async function createHistogramOutput({recipe,canvas,origin,compute,line,a
     inspectionBytes:0,inspectionSubmissions:0,inspectionStagingLiveBytes:0,inspectionStagingPeakBytes:0,
     additionalSubmissions:0,automaticReadbackBytes:0,selectorWrites:0,selectorUploadBytes:0,
     mapsRequested:0,mapsCompleted:0,inspectionCompletedBytes:0}
+  const shared={sharedHistogramBytes:density?0:counters.size,sharedDensityBytes:density?counters.size:0,
+    sharedDomainBytes:source.size}
   const inputs=new Float32Array(44)
   const words=new Uint32Array(inputs.buffer)
   const buffers=[]
@@ -68,7 +70,7 @@ export async function createHistogramOutput({recipe,canvas,origin,compute,line,a
     const handle=device.createBuffer({label:"Histogram chart "+label,size,usage})
     buffers.push(handle)
     candidateBytes+=size
-    attempt?.resources(candidateBytes,0)
+    attempt?.resources(candidateBytes,0,shared)
     return handle
   }
   const bindings=(pipeline,buffers)=>device.createBindGroup({
@@ -175,7 +177,7 @@ export async function createHistogramOutput({recipe,canvas,origin,compute,line,a
     let view
     try{view=context.getCurrentTexture().createView()}
     catch{ suspend("viewport");return null }
-    if(attempt&&!attempt.receipt)attempt.resources(candidateBytes,canvas.width*canvas.height*4)
+    if(attempt&&!attempt.receipt)attempt.resources(candidateBytes,canvas.width*canvas.height*4,shared)
     if(density&&sentSelector!==selection.word){
       selectorWord[0]=selection.word
       device.queue.writeBuffer(selector,0,selectorWord)
@@ -200,7 +202,7 @@ export async function createHistogramOutput({recipe,canvas,origin,compute,line,a
     pass.setBindGroup(0,group)
     pass.draw(plan.renderVertices)
     pass.end()
-    return {width:canvas.width,height:canvas.height,update,words:uniform?words.slice():last.words}
+    return {width:canvas.width,height:canvas.height,cssWidth:width,cssHeight:height,update,words:uniform?words.slice():last.words}
   }
   function submitted(frame){
     last=frame
@@ -223,8 +225,7 @@ export async function createHistogramOutput({recipe,canvas,origin,compute,line,a
     const key=revision()
     const color=last?last.width*last.height*4:0,selectorBytes=density?.selectorBytes??0
     return {...activity,...lineState(),closed,suspended,revision:key?{...key}:null,
-      sharedHistogramBytes:density?0:counters.size,sharedDensityBytes:density?counters.size:0,
-      sharedDomainBytes:source.size,storageBytes:closed?0:storageBytes,settingsBytes:closed?0:inputs.byteLength,
+      ...shared,storageBytes:closed?0:storageBytes,settingsBytes:closed?0:inputs.byteLength,
       selectorBytes:closed?0:selectorBytes,colorBytes:closed?0:color,
       additionalPeakBytes:closed?0:storageBytes+inputs.byteLength+selectorBytes+color}
   }
@@ -303,11 +304,12 @@ export async function createHistogramOutput({recipe,canvas,origin,compute,line,a
       signal.throwIfAborted()
       requireCurrent()
       if(closed||active!==device)throw Error("Histogram producer device is unavailable")
+      if(density&&!densityReady())throw Error("The replacement density line needs a current projection")
       let frame,completion
       try{
         await scopedStreamGpu(device,()=>{
           const encoder=device.createCommandEncoder({label:"Replace checked histogram chart"})
-          frame=encode(encoder,{},previous.palette())
+          frame=encode(encoder,density?{densityPort:producerPort}:{},previous.palette())
           if(!frame)throw Error("The replacement histogram canvas is unavailable")
           device.queue.submit([encoder.finish()])
           attempt.work.submissions++
@@ -318,6 +320,7 @@ export async function createHistogramOutput({recipe,canvas,origin,compute,line,a
         })
       }finally{
         attempt.work.settingsUploadBytes=activity.uniformUploadBytes
+        if(attempt.ports)attempt.work.selectorUploadBytes=activity.selectorUploadBytes
       }
       return {frame,completion}
     })
@@ -328,11 +331,14 @@ export async function createHistogramOutput({recipe,canvas,origin,compute,line,a
         cancel=()=>reject(signal.reason)
         signal.addEventListener("abort",cancel,{once:true})
       })])
+      if(attempt.ports)attempt.work.completedSubmissions++
     }finally{signal.removeEventListener("abort",cancel)}
     signal.throwIfAborted()
     requireCurrent()
     if(closed)throw Error("Histogram replacement was released before presentation")
-    if(frame.width!==canvas.width||frame.height!==canvas.height)
+    if(density&&!densityReady())throw Error("The replacement density line is no longer current")
+    if(frame.width!==canvas.width||frame.height!==canvas.height||
+      frame.cssWidth!==(canvas.clientWidth||canvas.width)||frame.cssHeight!==(canvas.clientHeight||canvas.height))
       throw Error("The replacement canvas resized during validation. Apply again at the new size.")
     submitted(frame)
     activity.additionalSubmissions++
@@ -341,5 +347,6 @@ export async function createHistogramOutput({recipe,canvas,origin,compute,line,a
   const handle=Object.freeze({state,inspect,destroy,setLine,plan:()=>structuredClone(plan),
     replacement:()=>attempt?.receipt??null})
   return {handle,encode,submitted,destroy,drawReplacement,densityLine:!!density,
+    selectorPending:()=>!!pendingLine&&pendingLine.word!==selection?.word,
     palette:()=>inputs.slice(8,40),suspendDensity(){if(density)suspend("density-inactive")}}
 }

@@ -1,7 +1,9 @@
 #![forbid(unsafe_code)]
+mod capabilities;
 mod device;
 mod flow;
 mod gallery;
+mod library_test;
 mod native;
 mod plot;
 mod review;
@@ -27,6 +29,8 @@ const HELP: &str = r#"viz — viz-lang compiler and local definition store
 Usage: viz [--db PATH] COMMAND [ARGS...]
 
   bench [FLAGS]          Run compiler, GPU, rendering and memory verification
+  capabilities           Describe installed compiler, runtime and session support as JSON
+  test --std [--details] Check the installed library, chart graphs and direct compilation
   session [--cache-dir DIR]  Reuse checked programs over JSON lines; optionally cache scalar Wasm
   fields FILE NAME       Describe hash-guarded editing controls
   jit BACKEND FILE NAME JSON   Execute a checked f64 plan with an optional native generator
@@ -64,6 +68,7 @@ Usage: viz [--db PATH] COMMAND [ARGS...]
   volume-profile DATA SPEC Extract a checked line through a voxel on X, Y or Z
   ridge-profile REQUEST  Extract a checked East or North transect through a source ordinal
   signal-lag DATA REQUEST Compare paired signals at signed sample delays
+  align-time FILE REQUEST Compare observed time coverage on a shared clock
   volume-column-plan SCENE REQUEST  Inspect a resident voxel column plan
   volume-column SCENE REQUEST [--inspect [INDEX]] [--png PATH]  Draw a column
   volume-plan DATA SPEC   Inspect a checked volume grid, view and memory plan
@@ -192,7 +197,11 @@ fn result(v: Value) -> String {
     format!("{v}\n")
 }
 fn native_program(file: &str) -> VizResult<std::rc::Rc<viz_runtime::session::ProgramEntry>> {
-    let (entry, _) = viz_runtime::session::check_against(&source(file)?, &Default::default())?;
+    checked_native_source(&source(file)?)
+}
+
+fn checked_native_source(text: &str) -> VizResult<std::rc::Rc<viz_runtime::session::ProgramEntry>> {
+    let (entry, _) = viz_runtime::session::check_against(text, &Default::default())?;
     if entry.program.is_empty() {
         return Err(Diagnostic::new("E_EMPTY", "no definitions"));
     }
@@ -253,6 +262,10 @@ fn cli() -> VizResult<String> {
     match args {
         [] | ["help"] | ["--help"] | ["-h"] => return Ok(HELP.to_owned()),
         ["--version"] | ["-V"] => return Ok(format!("viz {}\n", env!("CARGO_PKG_VERSION"))),
+        ["capabilities"] => return Ok(result(capabilities::report()?)),
+        ["test", "--std"] => return Ok(result(library_test::test(false)?)),
+        ["test", "--std", "--details"] => return Ok(result(library_test::test(true)?)),
+        ["test" | "capabilities", ..] => return Err(usage()),
         ["session"] => return session::serve(None),
         ["session", "--cache-dir", directory] if !directory.is_empty() => {
             return session::serve(Some(std::path::Path::new(directory)));
@@ -395,6 +408,32 @@ fn cli() -> VizResult<String> {
             return Ok(result(volume::profile(data, spec)?));
         }
         ["ridge-profile", request] => return Ok(result(ridge::run(request)?)),
+        ["align-time", file, request] => {
+            if *file == "-" && *request == "-" {
+                return Err(usage());
+            }
+            if *file != "-"
+                && std::path::Path::new(file)
+                    .extension()
+                    .and_then(|ext| ext.to_str())
+                    != Some("viz")
+            {
+                return Err(Diagnostic::new(
+                    "E_SOURCE_EXTENSION",
+                    "expected a .viz source file",
+                ));
+            }
+            let source = bounded_text(file, 2 * 1024 * 1024, "E_LIMIT")?;
+            let input = bounded_text(
+                request,
+                viz_runtime::time_alignment::MAX_REQUEST_BYTES,
+                "E_TIME_ALIGNMENT",
+            )?;
+            let request = serde_json::from_str(&input).map_err(json_error)?;
+            let program = checked_native_source(&source)?;
+            let alignment = viz_runtime::time_alignment::align_checked(&program, &request)?;
+            return Ok(result(json!(alignment)));
+        }
         ["signal-lag", data, spec] => {
             if *data == "-" && *spec == "-" {
                 return Err(usage());

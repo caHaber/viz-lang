@@ -13,6 +13,7 @@ const manifest=JSON.parse(readFileSync(new URL("gallery.json",build),"utf8"))
 const pagesHTML=source.replaceAll('href="/studio','href="./viz-lang-Studio.html')
   .replaceAll('href="/stream','href="./viz-lang-Stream.html')
   .replaceAll('href="/volume','href="./viz-lang-Volume.html')
+  .replaceAll('href="/gauges','href="./viz-lang-Gauges.html')
   .replaceAll('href="/signal','href="./viz-lang-Signal.html')
   .replaceAll('href="/architecture','href="./viz-lang-Architecture.html')
   .replaceAll('src="/preview/','src="./preview/')
@@ -52,6 +53,8 @@ async function open(mobile=false){
       await handler.fulfill({contentType:"text/html",body:readFileSync(new URL("viz-lang-Studio.html",build))})
     }else if(path==="/viz-lang-Stream.html"){
       await handler.fulfill({contentType:"text/html",body:readFileSync(new URL("viz-lang-Stream.html",build))})
+    }else if(path==="/viz-lang-Gauges.html"){
+      await handler.fulfill({contentType:"text/html",body:readFileSync(new URL("viz-lang-Gauges.html",build))})
     }else if(path==="/viz-lang-Volume.html"){
       await handler.fulfill({contentType:"text/html",body:readFileSync(new URL("viz-lang-Volume.html",build))})
     }else if(path==="/data/normalized.arrows"){
@@ -106,6 +109,7 @@ try{
     await action(page).selectOption(value)
     const result=await cards(page).evaluateAll(anchors=>anchors.map(a=>a.dataset.example))
     assert.ok(result.includes(id),value+" examples include "+id)
+    if(value==="interval")assert.ok(result.includes("gauges"),"interval examples include Gauges")
     assert.deepEqual(result,declared.filter(([,actions])=>actions.includes(value)).map(([id])=>id))
     assert.equal(params(page).get("action"),value)
   }
@@ -312,9 +316,23 @@ try{
     assert.equal(frame.grid_id,entry.surface.grid)
     await phone.goto(surfaceUrl)
   }
-  for(const [route,id] of [["swap","stream"],["interval","studio-tide_watch"],["arrow-review","studio-envelope"]]){
+  for(const [route,id] of [["swap","stream"],["interval","studio-tide_watch"],["interval","gauges"],["arrow-review","studio-envelope"]]){
     await phone.goto(publicOrigin+"/project/index.html?action="+route)
-    assert.equal(await cards(phone).count(),1)
+    assert.equal(await cards(phone).count(),route==="interval"?2:1)
+    if(id==="gauges"){
+      await phone.getByRole("button",{name:"Details for Two gauges, one clock",exact:true}).tap()
+      const inspector=phone.locator("#example-inspector")
+      await inspector.waitFor()
+      for(const name of ["gauges.viz","gauges.json"]){
+        const asset=inspector.locator('#inspect-assets a[download="'+name+'"]')
+        assert.equal(await asset.getAttribute("href"),publicOrigin+"/project/gallery-data/"+name)
+      }
+      const options=await phone.locator("#inspect-program option").allTextContents()
+      assert.ok(options.some(text=>text.includes("jetty")))
+      assert.ok(options.some(text=>text.includes("lagoon")))
+      await phone.keyboard.press("Escape")
+      await inspector.waitFor({state:"hidden"})
+    }
     await card(phone,id).tap()
     if(route==="swap"){
       await phone.locator('#stream-status[data-mode="gpu"][data-ready="true"]').waitFor()
@@ -323,6 +341,11 @@ try{
       assert.equal(params(phone).get("line"),"histogram")
       assert.equal(params(phone).get("compareLine"),"column,14")
       assert.ok(await phone.locator("#fraction-swap summary").isVisible())
+    }else if(id==="gauges"){
+      await phone.locator('#gaugesStudy[data-ready="true"]').waitFor()
+      await phone.locator("#jettyPlot canvas[role=img]").waitFor()
+      await phone.locator("#lagoonPlot canvas[role=img]").waitFor()
+      assert.equal(params(phone).has("interval"),false)
     }else if(route==="interval"){
       await phone.locator("#tideInterval").waitFor()
       const tide=manifest.examples.find(e=>e.id===id).tide_interval

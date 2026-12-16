@@ -38,7 +38,7 @@ const emit=(cwd,file,bytes)=>{
 const run=(e,cwd,command)=>{
   const [cmd,op,...args]=command.split(" ")
   assert.equal(cmd,"viz")
-  assert.ok(["plot","graph","plan","compare","match","volume-plan","volume-contours","volume-profile","flow-plan","flow-profile","flight-plan","ridge-profile","signal-lag"].includes(op),op)
+  assert.ok(["plot","graph","plan","compare","match","volume-plan","volume-contours","volume-profile","flow-plan","flow-profile","flight-plan","ridge-profile","signal-lag","align-time"].includes(op),op)
   assert.ok(args.every(a=>/^[a-z0-9_-]+(?:\.[a-z]+)?$/.test(a)),command)
   const reply=JSON.parse(execFileSync(native,[op,...args],{cwd,encoding:"utf8",maxBuffer:4<<20}))
   assert.ok(reply&&typeof reply==="object",e.id)
@@ -58,6 +58,14 @@ const run=(e,cwd,command)=>{
     assert.deepEqual(reply,wasm)
   }
   if(op==="flight-plan")assert.equal(reply.chart.definition,e.programs[0].id)
+  if(op==="align-time"){
+    const [source,request]=args.map(name=>readFileSync(join(cwd,name),"utf8"))
+    const replay=runtime.alignTime(source,JSON.parse(request))
+    assert.deepEqual(reply,replay)
+    assert.deepEqual(reply.interval,e.input.interval)
+    assert.equal(reply.left.definition_id,e.programs[0].id)
+    assert.equal(reply.right.definition_id,e.programs[1].id)
+  }
   if(op==="signal-lag"){
     assert.equal(reply.format,"viz-lang:signal-lag@1")
     const [data,request]=args.map(name=>JSON.parse(readFileSync(join(cwd,name))))
@@ -187,6 +195,33 @@ try{
         assert.deepEqual({columns,rows,cells,description:e.arrow_review.description},e.arrow_review)
         assert.deepEqual([rows.before,rows.after,cells.values.count,cells.missingness.count],[4,5,8,2])
         arrows+=2
+      }
+      if(e.id==="gauges"){
+        const source=readFileSync("viz/examples/gauges.viz","utf8")
+        const request=JSON.parse(readFileSync("viz/examples/gauges.json","utf8"))
+        assert.equal(readFileSync(join(build,"gallery-data/gauges.viz"),"utf8"),source)
+        assert.deepEqual(JSON.parse(readFileSync(join(build,"gallery-data/gauges.json"))),request)
+        const checked=runtime.alignTime(source,request)
+        assert.equal(checked.format,"viz-time-alignment@1")
+        assert.deepEqual(checked.interval,[20,60])
+        assert.deepEqual(checked.interval,e.input.interval)
+        assert.equal(checked.shared_elapsed_duration,40)
+        assert.equal(checked.shared_observed_duration,17)
+        assert.equal(checked.clock,"synthetic-local-0630-v1")
+        assert.deepEqual(e.actions,["interval","follow"])
+        assert.equal(e.input.kind,"time-alignment")
+        assert.deepEqual(e.input.rows,[91,47])
+        assert.deepEqual(e.input.rows,[request.left.rows.length,request.right.rows.length])
+        for(const [side,name,index] of [["left","jetty",0],["right","lagoon",1]]){
+          const {chart,rows,clock,budget}=request[side]
+          assert.deepEqual(e.input[side],{chart,rows:rows.length,clock,budget})
+          assert.equal(e.programs[index].name,name)
+          assert.equal(e.programs[index].id,checked[side].definition_id)
+          assert.ok(checked[side].display.length<=budget)
+        }
+        assert.equal(e.command,"viz align-time gauges.viz gauges.json")
+        for(const id of ["studio-tide_watch","studio-tide_window","motion","buoys"])
+          assert.ok(e.related.includes(id))
       }
       if(e.id==="buoys"){
         const [program]=e.programs

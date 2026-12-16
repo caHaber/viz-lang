@@ -47,6 +47,8 @@ Use [native gallery discovery](docs/gallery-query.md) to find a checked example 
 
 ## Run with the installed executable
 
+Start with `viz capabilities` to see which targets the executable includes. Use [`viz test --std`](docs/session.md#test-an-installed-compiler) for a local test of the bundled library, chart graphs, scalar Wasm and WebGPU modules. It needs no source checkout, device or Rust installation.
+
 With `viz` on PATH, save the [small program](bench/fixtures/standalone.viz) and [its data](bench/fixtures/standalone.json) together. The program checks, runs and exports an offline HTML chart without a Rust toolchain.
 
 ```sh
@@ -57,7 +59,9 @@ viz wgsl standalone.viz scale > scale.wgsl
 viz web standalone.viz profile standalone.json profile.html
 ```
 
-For repeated edits, keep [`viz session`](docs/session.md) open. Its JSON Lines protocol checks source, runs a function, emits Wasm or WGSL and exposes chart fields and graph data. Each accepted program has an immutable handle. A failed edit leaves the last successful one available. Use [`--cache-dir`](docs/session.md#reuse-scalar-wasm-between-processes) with a trusted directory to retain scalar Wasm across processes. With a native generator included, try `viz jit cranelift standalone.viz scale '[2]'`.
+Try [Two gauges, one clock](https://cahaber.github.io/viz-lang/viz-lang-Gauges.html) to compare unevenly timed readings through an outage. Change the number of visible points and see which minutes remain observed on both schedules. Use [`viz align-time`](docs/time-alignment.md) to repeat the measurement.
+
+For repeated edits, keep [`viz session`](docs/session.md) open. Its JSON Lines protocol checks source, runs a function, emits Wasm or WGSL and exposes chart fields and graph data. Use [`preview`](docs/session.md#preview-an-implementation-edit) to check an edit against the fields you inspected. Keep input and output buffers on the device across compatible edits with a [WebGPU session](docs/session-device.md). Each accepted program has an immutable handle. A failed edit leaves the last successful one available. Use [`--cache-dir`](docs/session.md#reuse-scalar-wasm-between-processes) with a trusted directory to retain scalar Wasm across processes. With a native generator included, try `viz jit cranelift standalone.viz scale '[2]'`.
 
 The scalar result is `3.0`. Open `profile.html` in a browser. The [distribution checks](docs/research/direct-compilation.md) explain how to verify a standalone executable, which commands need a device or solver, and how to measure an edit.
 

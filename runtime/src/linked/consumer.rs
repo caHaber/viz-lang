@@ -104,6 +104,39 @@ pub struct LinkedChartResources {
     pub referenced_bytes: u64,
 }
 
+impl LinkedChartResources {
+    fn charge(&mut self, view: HistogramChartPlan) {
+        self.shared_histogram_bytes = self.shared_histogram_bytes.max(view.shared_histogram_bytes);
+        self.shared_density_bytes = self.shared_density_bytes.max(view.shared_density_bytes);
+        self.shared_domain_bytes = self.shared_domain_bytes.max(view.shared_domain_bytes);
+        self.additional_peak_bytes += view.additional_peak_bytes;
+        self.referenced_bytes = self.shared_histogram_bytes
+            + self.shared_density_bytes
+            + self.shared_domain_bytes
+            + self.additional_peak_bytes;
+    }
+}
+
+/// A submitted replacement. GPU completion and inspection remain explicit.
+/// The temporary peak counts both attachments, including their color targets.
+/// Shared producer allocations are counted at most once; these are logical
+/// payloads, without allocator overhead or deferred GPU reclamation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+pub struct LinkedChartReplacement {
+    pub previous_revision: HistogramChartRevision,
+    pub revision: HistogramChartRevision,
+    pub before: LinkedChartResources,
+    pub after: LinkedChartResources,
+    pub peak_additional_bytes: u64,
+    pub peak_referenced_bytes: u64,
+    pub settings_upload_bytes: u64,
+    pub selector_upload_bytes: u64,
+    pub submissions: u64,
+    pub compute_dispatches: u64,
+    pub draws: u64,
+    pub automatic_readback_bytes: u64,
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize)]
 pub struct HistogramChartActivity {
     pub revision: Option<HistogramChartRevision>,
@@ -211,6 +244,50 @@ fn bind(
 struct LineState {
     selector: wgpu::Buffer,
     value: Mutex<DensityLine>,
+}
+
+// Native wgpu-core captures synchronous resource and submit validation in
+// thread-local scopes; its pop returns a ready future. Poll each scope once
+// so an unsupported backend fails closed without waiting for submitted work.
+// The browser's separate WebGPU host owns its asynchronous error scopes.
+#[cfg(not(target_arch = "wasm32"))]
+fn checked_candidate<T>(
+    device: &wgpu::Device,
+    operation: impl FnOnce() -> VizResult<T>,
+) -> VizResult<T> {
+    use std::future::Future;
+    use std::task::{Context, Poll, Waker};
+    use wgpu::ErrorFilter::{Internal, OutOfMemory, Validation};
+
+    let scopes = [Internal, OutOfMemory, Validation].map(|filter| device.push_error_scope(filter));
+    let result = operation();
+    let mut scope_error = None;
+    let mut context = Context::from_waker(Waker::noop());
+    for scope in scopes.into_iter().rev() {
+        let fault = match std::pin::pin!(scope.pop()).poll(&mut context) {
+            Poll::Ready(None) => None,
+            Poll::Ready(Some(fault)) => Some(error(format!(
+                "could not submit linked chart candidate: {fault}"
+            ))),
+            Poll::Pending => Some(error(
+                "linked chart candidate requires synchronous native GPU validation",
+            )),
+        };
+        scope_error = scope_error.or(fault);
+    }
+    let candidate = result?;
+    if let Some(fault) = scope_error {
+        return Err(fault);
+    }
+    Ok(candidate)
+}
+
+#[cfg(target_arch = "wasm32")]
+fn checked_candidate<T>(
+    _: &wgpu::Device,
+    operation: impl FnOnce() -> VizResult<T>,
+) -> VizResult<T> {
+    operation()
 }
 
 pub(super) struct Consumer {
@@ -511,18 +588,8 @@ impl LinkedSurface {
         };
         for view in [result.primary, result.secondary].into_iter().flatten() {
             // Each nonzero shared component names one fixed producer buffer.
-            result.shared_histogram_bytes = result
-                .shared_histogram_bytes
-                .max(view.shared_histogram_bytes);
-            result.shared_density_bytes =
-                result.shared_density_bytes.max(view.shared_density_bytes);
-            result.shared_domain_bytes = result.shared_domain_bytes.max(view.shared_domain_bytes);
-            result.additional_peak_bytes += view.additional_peak_bytes;
+            result.charge(view);
         }
-        result.referenced_bytes = result.shared_histogram_bytes
-            + result.shared_density_bytes
-            + result.shared_domain_bytes
-            + result.additional_peak_bytes;
         result
     }
 
@@ -607,24 +674,102 @@ impl Runtime {
         chart: &HistogramChart,
         size: [u32; 2],
     ) -> VizResult<()> {
-        self.validate_linked_owner(surface)?;
-        let current = surface
-            .histogram_chart_activity_at(slot)
-            .and_then(|activity| activity.revision);
-        if current != Some(expected) {
-            return Err(error(
-                "histogram chart replacement requires the current rendered slot revision",
-            ));
-        }
+        self.validate_replacement(surface, slot, expected)?;
         if surface.consumers[slot as usize]
             .as_ref()
-            .is_none_or(|consumer| consumer.line.is_some())
+            .is_some_and(|consumer| consumer.line.is_some())
         {
             return Err(error(
                 "histogram chart replacement requires a histogram slot",
             ));
         }
-        self.attach_chart_port(surface, slot, chart, None, size)
+        self.replace_chart_port(surface, slot, expected, chart, None, size)?;
+        Ok(())
+    }
+
+    /// Replace one rendered consumer with a checked histogram or density-line
+    /// attachment. Use a density-line recipe with a selector, or a histogram
+    /// recipe with no selector. The exact previous slot revision is required.
+    ///
+    /// The exclusive surface borrow prevents concurrent native edits during
+    /// submission. A refused recipe, selector, owner, viewport or native
+    /// GPU validation result leaves the current output installed. Successful submission can still produce
+    /// shader-guarded empty output; inspect it explicitly if needed.
+    pub fn replace_linked_chart_at(
+        &self,
+        surface: &mut LinkedSurface,
+        slot: LinkedChartSlot,
+        expected: HistogramChartRevision,
+        chart: &HistogramChart,
+        line: Option<DensityLine>,
+        size: [u32; 2],
+    ) -> VizResult<LinkedChartReplacement> {
+        self.validate_replacement(surface, slot, expected)?;
+        self.replace_chart_port(surface, slot, expected, chart, line, size)
+    }
+
+    fn validate_replacement(
+        &self,
+        surface: &LinkedSurface,
+        slot: LinkedChartSlot,
+        expected: HistogramChartRevision,
+    ) -> VizResult<()> {
+        self.validate_linked_owner(surface)?;
+        let frame = surface
+            .frame
+            .lock()
+            .map_err(|_| error("linked frame unavailable"))?;
+        let current = surface
+            .histogram_chart_activity_at(slot)
+            .and_then(|activity| activity.revision);
+        if current != Some(expected)
+            || expected.histogram != frame.histogram
+            || expected.range != frame.range
+            || expected.density != frame.density
+        {
+            return Err(error(
+                "histogram chart replacement requires the current rendered slot revision",
+            ));
+        }
+        Ok(())
+    }
+
+    fn replace_chart_port(
+        &self,
+        surface: &mut LinkedSurface,
+        slot: LinkedChartSlot,
+        expected: HistogramChartRevision,
+        chart: &HistogramChart,
+        line: Option<DensityLine>,
+        size: [u32; 2],
+    ) -> VizResult<LinkedChartReplacement> {
+        let before = surface.histogram_charts();
+        self.attach_chart_port(surface, slot, chart, line, size)?;
+        let after = surface.histogram_charts();
+        let plan = surface
+            .histogram_chart_plan_at(slot)
+            .expect("published replacement");
+        let activity = surface
+            .histogram_chart_activity_at(slot)
+            .expect("published replacement");
+        let mut overlap = before;
+        overlap.charge(plan);
+        Ok(LinkedChartReplacement {
+            previous_revision: expected,
+            revision: activity
+                .revision
+                .expect("replacement of a rendered attachment"),
+            before,
+            after,
+            peak_additional_bytes: overlap.additional_peak_bytes,
+            peak_referenced_bytes: overlap.referenced_bytes,
+            settings_upload_bytes: plan.settings_bytes,
+            selector_upload_bytes: plan.selector_bytes,
+            submissions: activity.additional_submissions,
+            compute_dispatches: activity.dispatches,
+            draws: activity.draws,
+            automatic_readback_bytes: plan.automatic_readback_bytes,
+        })
     }
 
     pub fn attach_density_line_chart(
@@ -645,7 +790,6 @@ impl Runtime {
         line: DensityLine,
         size: [u32; 2],
     ) -> VizResult<()> {
-        line.selector()?;
         self.attach_chart_port(surface, slot, chart, Some(line), size)
     }
 
@@ -665,7 +809,12 @@ impl Runtime {
             .frame
             .get_mut()
             .map_err(|_| error("linked frame unavailable"))?;
-        let counters = if line.is_some() {
+        let attachment = frame
+            .attachment
+            .checked_add(1)
+            .ok_or_else(|| error("linked chart attachment revision exhausted"))?;
+        let counters = if let Some(selector) = line {
+            selector.selector()?;
             let density = surface
                 .density
                 .as_ref()
@@ -678,28 +827,26 @@ impl Runtime {
                     "density line chart does not match the checked density producer",
                 ));
             }
+            if frame.histogram != 0 && frame.density == 0 {
+                return Err(error("density line needs a submitted density frame"));
+            }
             &density.buffer
         } else {
             &surface.counters
         };
-        let consumer = Consumer::new(
-            self.device_handle(),
-            source,
-            frame.attachment + 1,
-            counters,
-            chart,
-            line,
-            size,
-        )?;
-        frame.attachment += 1;
+        let device = self.device_handle();
+        let consumer = checked_candidate(device, || {
+            let consumer = Consumer::new(device, source, attachment, counters, chart, line, size)?;
+            if frame.histogram > 0 {
+                let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                    label: Some("initialize histogram chart"),
+                });
+                consumer.encode(&mut encoder);
+                self.queue_handle().submit(Some(encoder.finish()));
+            }
+            Ok(consumer)
+        })?;
         if frame.histogram > 0 {
-            let mut encoder =
-                self.device_handle()
-                    .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                        label: Some("initialize histogram chart"),
-                    });
-            consumer.encode(&mut encoder);
-            self.queue_handle().submit(Some(encoder.finish()));
             consumer.submitted(*frame, false);
             consumer
                 .activity
@@ -707,6 +854,7 @@ impl Runtime {
                 .expect("histogram chart activity")
                 .additional_submissions += 1;
         }
+        frame.attachment = attachment;
         surface.consumers[slot as usize] = Some(consumer);
         Ok(())
     }
@@ -939,5 +1087,33 @@ impl Runtime {
         activity.export_bytes += pixels.len() as u64;
         activity.export_staging_bytes += padded * u64::from(color.height());
         Ok(pixels)
+    }
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use super::*;
+
+    #[test]
+    #[ignore = "requires native WebGPU"]
+    fn candidate_validation_catches_device_errors_without_waiting_for_queue() {
+        let runtime = pollster::block_on(Runtime::new()).unwrap();
+        let device = runtime.device_handle();
+        let error = checked_candidate(device, || {
+            Ok(device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("intentionally invalid consumer staging buffer"),
+                size: 16,
+                usage: wgpu::BufferUsages::empty(),
+                mapped_at_creation: false,
+            }))
+        })
+        .unwrap_err();
+        assert!(
+            error
+                .message
+                .contains("could not submit linked chart candidate")
+        );
+        let recovered = checked_candidate(device, || Ok(1)).unwrap();
+        assert_eq!(recovered, 1);
     }
 }

@@ -5,6 +5,12 @@ use arrow_format::ipc::{
     planus::{Error as FlatError, ReadAsRoot, Vector},
 };
 
+mod keyed;
+pub use keyed::{
+    KeyedCellChanges, KeyedRevision, KeyedRevisionError, KeyedRowChanges, RevisionPositions,
+    RevisionSide, review_keyed,
+};
+
 #[derive(Clone, Copy)]
 pub struct RevisionLimits {
     pub input_bytes: usize,
