@@ -21,7 +21,7 @@ const cards=[...gallery.matchAll(/<a class="(?:hero|tile|chart-link)" href="([^"
 assert.equal(index.format,"viz-lang:gallery@1")
 assert.deepEqual(index.examples.map(e=>[e.route,e.id]),cards.map(([,route,id])=>[route,id]))
 assert.equal(index.examples.length,examples.size)
-assert.deepEqual(new Set(index.examples.flatMap(e=>e.actions)),new Set(["brush","orbit","time","slice","surface","local","trace","review","match","density","follow","fraction","density-line"]))
+assert.deepEqual(new Set(index.examples.flatMap(e=>e.actions)),new Set(["brush","orbit","time","slice","surface","local","trace","review","match","density","follow","fraction","density-line","compare-lines"]))
 for(const e of index.examples){
   const opening=gallery.split('data-example="'+e.id+'"')[1].split(">")[0]
   assert.deepEqual(e.actions,opening.match(/data-actions="([^"]+)"/)?.[1].split(/\s+/)??[],e.id)
@@ -228,7 +228,7 @@ try{
         if(!e.actions.includes(action)){assert.equal(entry,undefined);continue}
         const {name,source}=e.programs[0]
         const {bin,brush,slice,producer_chart,asset,native_recipe_id,empty_bin_policy,command,offline,route,
-          cell,direction,...recipe}=entry
+          cell,direction,comparison,...recipe}=entry
         const counted=e.id==="stream",rows=e.input?.rows??2401
         const line=action==="density-line",column=direction==="column"
         const port=line?action:undefined
@@ -245,6 +245,15 @@ try{
           assert.ok(column||direction==="row")
           assert.equal(recipe.densityLine.shaderHash,e.projection_density.shaderHash)
           assert.equal(bin,cell[column?1:0])
+          assert.ok(e.actions.includes("compare-lines"))
+          const other=column?"row":"column"
+          assert.equal(comparison.direction,other)
+          assert.equal(comparison.index,bin)
+          assert.equal(comparison.command,command+" --compare-line "+other+" "+bin)
+          for(const [key,link] of [["offline",offline],["route",route]]){
+            const expectedLink=link.replace(/(#|$)/,"&compareLine="+other+","+bin+"$1")
+            assert.equal(comparison[key],expectedLink)
+          }
         }else assert.equal(bin,counted?8:Math.floor(recipe.bins/2))
         for(const [link,original] of [[route,e.route],[offline,e.offline]]){
           const replay=new URL(link,"https://gallery.example/")
@@ -279,6 +288,15 @@ try{
             const {selected,total,mark}=fraction.bin_inspection
             assert.ok(total>0&&selected<=total)
             assert.ok(Math.abs(mark[1]-selected/total)<2e-7)
+            const args=[...expected,"--compare-line",comparison.direction,String(comparison.index)]
+            const dual=JSON.parse(execFileSync(native,args,{cwd,encoding:"utf8"}))
+            assert.deepEqual(dual.comparison_fraction.density_line.selector,{[comparison.direction]:comparison.index})
+            assert.deepEqual(dual.brush_fraction.bin_inspection.mark,mark)
+            assert.equal(dual.comparison_fraction.bin_inspection.guard_code,0)
+            assert.equal(dual.chart_resources.shared_density_bytes,8216)
+            assert.equal(dual.transfers.explicit_inspection_bytes,64)
+            assert.equal(dual.transfers.automatic_readback_bytes,0)
+            commands++
           }
           commands++
         }

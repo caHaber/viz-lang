@@ -8,6 +8,15 @@ use std::sync::{
 use viz_lang_compiler::{DensityLine, DevicePlan, HistogramChart, VizResult};
 use wgpu::util::DeviceExt;
 
+/// Independent consumers of the same device projection. Existing single-view
+/// methods select Primary. Both slots can use either supported source port.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LinkedChartSlot {
+    Primary,
+    Secondary,
+}
+
 pub(super) struct Producer {
     pub plan: Arc<DevicePlan>,
     pub domain: wgpu::Buffer,
@@ -81,6 +90,20 @@ impl HistogramChartPlan {
     }
 }
 
+/// Logical payload used by the attached charts. Add only
+/// `additional_peak_bytes` to the producer's total, since its histogram,
+/// density planes and domain are already counted there.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize)]
+pub struct LinkedChartResources {
+    pub primary: Option<HistogramChartPlan>,
+    pub secondary: Option<HistogramChartPlan>,
+    pub shared_histogram_bytes: u64,
+    pub shared_density_bytes: u64,
+    pub shared_domain_bytes: u64,
+    pub additional_peak_bytes: u64,
+    pub referenced_bytes: u64,
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize)]
 pub struct HistogramChartActivity {
     pub revision: Option<HistogramChartRevision>,
@@ -91,6 +114,11 @@ pub struct HistogramChartActivity {
     /// Later refreshes share the producer's submission.
     pub additional_submissions: u64,
     pub inspection_bytes: u64,
+    /// Completed explicit RGBA exports, separate from bin inspection.
+    pub exports: u64,
+    pub export_bytes: u64,
+    /// Includes row alignment in the mapped GPU staging buffer.
+    pub export_staging_bytes: u64,
     pub selector_upload_bytes: u64,
 }
 
@@ -186,6 +214,7 @@ struct LineState {
 }
 
 pub(super) struct Consumer {
+    attachment: u64,
     chart_id: String,
     plan: HistogramChartPlan,
     activity: Mutex<HistogramChartActivity>,
@@ -206,6 +235,7 @@ impl Consumer {
     fn new(
         device: &wgpu::Device,
         source: &Producer,
+        attachment: u64,
         bins_buffer: &wgpu::Buffer,
         chart: &HistogramChart,
         line: Option<DensityLine>,
@@ -406,6 +436,7 @@ impl Consumer {
             automatic_readback_bytes: 0,
         };
         Ok(Self {
+            attachment,
             chart_id: chart.id().into(),
             plan,
             activity: Mutex::default(),
@@ -453,9 +484,18 @@ impl Consumer {
         draw.draw(0..self.plan.bins * 6, 0..1);
     }
 
-    pub(super) fn submitted(&self, revision: HistogramChartRevision) {
+    pub(super) fn submitted(&self, frame: HistogramChartRevision, moved: bool) {
         let mut activity = self.activity.lock().expect("histogram chart activity");
-        activity.revision = Some(revision);
+        let line = activity.revision.map_or(0, |r| r.line) + u64::from(moved);
+        activity.revision = Some(HistogramChartRevision {
+            attachment: self.attachment,
+            line,
+            ..frame
+        });
+        if moved {
+            activity.additional_submissions += 1;
+            activity.selector_upload_bytes += DensityLine::SELECTOR_BYTES;
+        }
         activity.updates += 1;
         activity.dispatches += 3;
         activity.draws += 1;
@@ -463,24 +503,68 @@ impl Consumer {
 }
 
 impl LinkedSurface {
+    pub fn histogram_charts(&self) -> LinkedChartResources {
+        let mut result = LinkedChartResources {
+            primary: self.histogram_chart_plan_at(LinkedChartSlot::Primary),
+            secondary: self.histogram_chart_plan_at(LinkedChartSlot::Secondary),
+            ..Default::default()
+        };
+        for view in [result.primary, result.secondary].into_iter().flatten() {
+            // Each nonzero shared component names one fixed producer buffer.
+            result.shared_histogram_bytes = result
+                .shared_histogram_bytes
+                .max(view.shared_histogram_bytes);
+            result.shared_density_bytes =
+                result.shared_density_bytes.max(view.shared_density_bytes);
+            result.shared_domain_bytes = result.shared_domain_bytes.max(view.shared_domain_bytes);
+            result.additional_peak_bytes += view.additional_peak_bytes;
+        }
+        result.referenced_bytes = result.shared_histogram_bytes
+            + result.shared_density_bytes
+            + result.shared_domain_bytes
+            + result.additional_peak_bytes;
+        result
+    }
+
     pub fn histogram_chart_id(&self) -> Option<&str> {
-        self.consumer.as_ref().map(|c| c.chart_id.as_str())
+        self.histogram_chart_id_at(LinkedChartSlot::Primary)
+    }
+
+    pub fn histogram_chart_id_at(&self, slot: LinkedChartSlot) -> Option<&str> {
+        self.consumers[slot as usize]
+            .as_ref()
+            .map(|c| c.chart_id.as_str())
     }
 
     pub fn histogram_chart_plan(&self) -> Option<HistogramChartPlan> {
-        self.consumer.as_ref().map(|c| c.plan)
+        self.histogram_chart_plan_at(LinkedChartSlot::Primary)
+    }
+
+    pub fn histogram_chart_plan_at(&self, slot: LinkedChartSlot) -> Option<HistogramChartPlan> {
+        self.consumers[slot as usize].as_ref().map(|c| c.plan)
     }
 
     /// Sample the last submitted chart from the same device without a readback.
     /// Before the first producer frame, there is no rendered texture to present.
     pub fn histogram_chart_texture(&self) -> Option<&wgpu::Texture> {
-        let consumer = self.consumer.as_ref()?;
+        self.histogram_chart_texture_at(LinkedChartSlot::Primary)
+    }
+
+    pub fn histogram_chart_texture_at(&self, slot: LinkedChartSlot) -> Option<&wgpu::Texture> {
+        let consumer = self.consumers[slot as usize].as_ref()?;
         consumer.activity.lock().ok()?.revision?;
         Some(&consumer.target.color)
     }
 
     pub fn histogram_chart_activity(&self) -> Option<HistogramChartActivity> {
-        let consumer = self.consumer.as_ref()?;
+        self.histogram_chart_activity_at(LinkedChartSlot::Primary)
+    }
+
+    pub fn histogram_chart_activity_at(
+        &self,
+        slot: LinkedChartSlot,
+    ) -> Option<HistogramChartActivity> {
+        let consumer = self.consumers[slot as usize].as_ref()?;
         Some(*consumer.activity.lock().ok()?)
     }
 }
@@ -494,7 +578,17 @@ impl Runtime {
         chart: &HistogramChart,
         size: [u32; 2],
     ) -> VizResult<()> {
-        self.attach_chart_port(surface, chart, None, size)
+        self.attach_histogram_chart_at(surface, LinkedChartSlot::Primary, chart, size)
+    }
+
+    pub fn attach_histogram_chart_at(
+        &self,
+        surface: &mut LinkedSurface,
+        slot: LinkedChartSlot,
+        chart: &HistogramChart,
+        size: [u32; 2],
+    ) -> VizResult<()> {
+        self.attach_chart_port(surface, slot, chart, None, size)
     }
 
     pub fn attach_density_line_chart(
@@ -504,13 +598,25 @@ impl Runtime {
         line: DensityLine,
         size: [u32; 2],
     ) -> VizResult<()> {
+        self.attach_density_line_chart_at(surface, LinkedChartSlot::Primary, chart, line, size)
+    }
+
+    pub fn attach_density_line_chart_at(
+        &self,
+        surface: &mut LinkedSurface,
+        slot: LinkedChartSlot,
+        chart: &HistogramChart,
+        line: DensityLine,
+        size: [u32; 2],
+    ) -> VizResult<()> {
         line.selector()?;
-        self.attach_chart_port(surface, chart, Some(line), size)
+        self.attach_chart_port(surface, slot, chart, Some(line), size)
     }
 
     fn attach_chart_port(
         &self,
         surface: &mut LinkedSurface,
+        slot: LinkedChartSlot,
         chart: &HistogramChart,
         line: Option<DensityLine>,
         size: [u32; 2],
@@ -540,9 +646,16 @@ impl Runtime {
         } else {
             &surface.counters
         };
-        let consumer = Consumer::new(self.device_handle(), source, counters, chart, line, size)?;
+        let consumer = Consumer::new(
+            self.device_handle(),
+            source,
+            frame.attachment + 1,
+            counters,
+            chart,
+            line,
+            size,
+        )?;
         frame.attachment += 1;
-        frame.line = 0;
         if frame.histogram > 0 {
             let mut encoder =
                 self.device_handle()
@@ -551,14 +664,14 @@ impl Runtime {
                     });
             consumer.encode(&mut encoder);
             self.queue_handle().submit(Some(encoder.finish()));
-            consumer.submitted(*frame);
+            consumer.submitted(*frame, false);
             consumer
                 .activity
                 .lock()
                 .expect("histogram chart activity")
                 .additional_submissions += 1;
         }
-        surface.consumer = Some(consumer);
+        surface.consumers[slot as usize] = Some(consumer);
         Ok(())
     }
 
@@ -568,17 +681,25 @@ impl Runtime {
         surface: &LinkedSurface,
         line: DensityLine,
     ) -> VizResult<()> {
+        self.set_density_line_chart_at(surface, LinkedChartSlot::Primary, line)
+    }
+
+    pub fn set_density_line_chart_at(
+        &self,
+        surface: &LinkedSurface,
+        slot: LinkedChartSlot,
+        line: DensityLine,
+    ) -> VizResult<()> {
         self.validate_linked_owner(surface)?;
         let selector = line.selector()?;
-        let mut frame = surface
+        let frame = surface
             .frame
             .lock()
             .map_err(|_| error("linked frame unavailable"))?;
         if frame.density == 0 {
             return Err(error("density line needs a submitted density frame"));
         }
-        let consumer = surface
-            .consumer
+        let consumer = surface.consumers[slot as usize]
             .as_ref()
             .ok_or_else(|| error("no linked chart is attached"))?;
         let state = consumer
@@ -599,17 +720,21 @@ impl Runtime {
         consumer.encode(&mut encoder);
         self.queue_handle().submit(Some(encoder.finish()));
         *value = line;
-        frame.line += 1;
-        consumer.submitted(*frame);
-        let mut activity = consumer.activity.lock().expect("histogram chart activity");
-        activity.additional_submissions += 1;
-        activity.selector_upload_bytes += DensityLine::SELECTOR_BYTES;
+        consumer.submitted(*frame, true);
         Ok(())
     }
 
     pub fn detach_histogram_chart(&self, surface: &mut LinkedSurface) -> VizResult<()> {
+        self.detach_histogram_chart_at(surface, LinkedChartSlot::Primary)
+    }
+
+    pub fn detach_histogram_chart_at(
+        &self,
+        surface: &mut LinkedSurface,
+        slot: LinkedChartSlot,
+    ) -> VizResult<()> {
         self.validate_linked_owner(surface)?;
-        surface.consumer = None;
+        surface.consumers[slot as usize] = None;
         Ok(())
     }
 
@@ -622,7 +747,18 @@ impl Runtime {
         expected: Option<HistogramChartRevision>,
         bin: Option<u32>,
     ) -> VizResult<HistogramChartInspection> {
-        self.inspect_chart(surface, expected, bin, false)
+        self.inspect_histogram_chart_at(surface, LinkedChartSlot::Primary, expected, bin)
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn inspect_histogram_chart_at(
+        &self,
+        surface: &LinkedSurface,
+        slot: LinkedChartSlot,
+        expected: Option<HistogramChartRevision>,
+        bin: Option<u32>,
+    ) -> VizResult<HistogramChartInspection> {
+        self.inspect_chart(surface, slot, expected, bin, false)
     }
 
     /// Read one projected slot and its two exact cell/bin counts explicitly.
@@ -633,13 +769,25 @@ impl Runtime {
         expected: Option<HistogramChartRevision>,
         bin: u32,
     ) -> VizResult<HistogramChartInspection> {
-        self.inspect_chart(surface, expected, Some(bin), true)
+        self.inspect_histogram_chart_counts_at(surface, LinkedChartSlot::Primary, expected, bin)
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn inspect_histogram_chart_counts_at(
+        &self,
+        surface: &LinkedSurface,
+        slot: LinkedChartSlot,
+        expected: Option<HistogramChartRevision>,
+        bin: u32,
+    ) -> VizResult<HistogramChartInspection> {
+        self.inspect_chart(surface, slot, expected, Some(bin), true)
     }
 
     #[cfg(not(target_arch = "wasm32"))]
     fn inspect_chart(
         &self,
         surface: &LinkedSurface,
+        slot: LinkedChartSlot,
         expected: Option<HistogramChartRevision>,
         bin: Option<u32>,
         counts: bool,
@@ -649,15 +797,20 @@ impl Runtime {
             .frame
             .lock()
             .map_err(|_| error("linked frame unavailable"))?;
-        if frame.histogram == 0 || expected.is_some_and(|want| want != *frame) {
-            return Err(error(
-                "histogram chart inspection requires the current rendered revision",
-            ));
-        }
-        let consumer = surface
-            .consumer
+        let consumer = surface.consumers[slot as usize]
             .as_ref()
             .ok_or_else(|| error("no histogram chart is attached"))?;
+        // Keep the surface lock until the read is complete. An edit or
+        // selector movement in the other slot does not stale this receipt.
+        let revision = consumer
+            .activity
+            .lock()
+            .expect("histogram chart activity")
+            .revision
+            .filter(|r| r.histogram == frame.histogram && expected.is_none_or(|want| want == *r))
+            .ok_or_else(|| {
+                error("histogram chart inspection requires the current rendered revision")
+            })?;
         let (start_bin, rows) = if let Some(bin) = bin {
             if bin >= consumer.plan.bins {
                 return Err(error("histogram chart bin is out of range"));
@@ -686,7 +839,7 @@ impl Runtime {
             let guard = f32::from_bits(words[1]) as u32;
             let plotted = f32::from_bits(words[0]) as u32;
             HistogramChartInspection {
-                revision: *frame,
+                revision,
                 guard,
                 plotted,
                 start_bin,
@@ -721,6 +874,15 @@ impl Runtime {
     /// Explicit final-pixel export for the attached chart.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn read_histogram_chart_rgba(&self, surface: &LinkedSurface) -> VizResult<Vec<u8>> {
+        self.read_histogram_chart_rgba_at(surface, LinkedChartSlot::Primary)
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn read_histogram_chart_rgba_at(
+        &self,
+        surface: &LinkedSurface,
+        slot: LinkedChartSlot,
+    ) -> VizResult<Vec<u8>> {
         self.validate_linked_owner(surface)?;
         let frame = surface
             .frame
@@ -729,10 +891,17 @@ impl Runtime {
         if frame.histogram == 0 {
             return Err(error("histogram chart has no rendered frame"));
         }
-        let consumer = surface
-            .consumer
+        let consumer = surface.consumers[slot as usize]
             .as_ref()
             .ok_or_else(|| error("no histogram chart is attached"))?;
-        self.read_texture_rgba(&consumer.target.color)
+        let color = &consumer.target.color;
+        let pixels = self.read_texture_rgba(color)?;
+        let alignment = u64::from(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
+        let padded = (u64::from(color.width()) * 4).div_ceil(alignment) * alignment;
+        let mut activity = consumer.activity.lock().expect("histogram chart activity");
+        activity.exports += 1;
+        activity.export_bytes += pixels.len() as u64;
+        activity.export_staging_bytes += padded * u64::from(color.height());
+        Ok(pixels)
     }
 }

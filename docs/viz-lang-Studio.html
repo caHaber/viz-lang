@@ -83,35 +83,42 @@ pre{font-size:14px;line-height:1.75;tab-size:2;white-space:pre-wrap;overflow-wra
 #fraction-panel .fraction-buttons{flex-wrap:wrap;justify-content:flex-start;gap:4px 18px}
 #fraction-panel button{min-height:44px;font-weight:600;color:var(--primary);text-decoration:underline;text-underline-offset:3px;border:0;background:none;padding:0}
 #fraction-panel button:disabled{opacity:.48}
-#fraction-panel #fraction-inspect{background:var(--primary);color:var(--paper);padding:10px 14px;text-decoration:none}
+#fraction-panel :is(#fraction-inspect,#fraction-peer-read){background:var(--primary);color:var(--paper);padding:10px 14px;text-decoration:none}
 #fraction-panel .fraction-selector{min-height:44px;font:13px var(--mono);margin:0}
 #fraction-panel .fraction-selector output{white-space:nowrap}
 #fraction-panel .fraction-selector input{width:100%;min-width:0;height:44px;accent-color:var(--primary);margin:0}
-#fraction-line-controls{display:grid;grid-template-columns:auto 2ch minmax(0,1fr);gap:12px;align-items:center;font:13px var(--mono);margin-block:8px}
-#fraction-line-controls[hidden]{display:none!important}
-#fraction-panel #fraction-line-controls select{min-height:44px;width:auto;padding:7px 8px;border:1px solid var(--grid);background:var(--paper);color:var(--ink);font:inherit}
-#fraction-panel #fraction-line{width:100%;height:44px;min-width:0;margin:0;accent-color:var(--primary)}
+:is(#fraction-line-controls,#fraction-peer-line-controls){display:grid;grid-template-columns:auto 2ch minmax(0,1fr);gap:12px;align-items:center;font:13px var(--mono);margin-block:8px}
+:is(#fraction-line-controls,#fraction-peer-line-controls)[hidden]{display:none!important}
+#fraction-panel :is(#fraction-line-controls,#fraction-peer-line-controls) select{min-height:44px;width:auto;padding:7px 8px;border:1px solid var(--grid);background:var(--paper);color:var(--ink);font:inherit}
+#fraction-panel :is(#fraction-line,#fraction-peer-line){width:100%;height:44px;min-width:0;margin:0;accent-color:var(--primary)}
 #fraction-panel :is(input,select):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-#fraction-panel #fraction-axis{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#fraction-panel :is(#fraction-axis,#fraction-peer-axis){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #fraction-panel details{margin-top:12px}
 #fraction-panel summary{cursor:pointer;font-weight:600}
 #fraction-panel pre{overflow:auto;max-height:220px;padding:12px 0;font:12px/1.6 var(--mono)}
 #fraction-panel :is(.fraction-guide,#fraction-note){color:var(--muted)}
-#fraction-panel #fraction-result{font-variant-numeric:tabular-nums;margin-top:10px;font-weight:600}
-#fraction-chart{height:220px;position:relative;min-width:128px;background:var(--paper);cursor:crosshair;isolation:isolate}
-#fraction-chart canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
-#fraction-chart .fraction-grid{position:absolute;left:72px;right:18px;top:34px;bottom:57px;border-inline-start:1px solid var(--grid);font:12px var(--mono);color:var(--muted)}
-#fraction-chart .fraction-grid span{position:absolute;border-top:1px solid var(--grid);width:100%;text-indent:-48px;line-height:0}
-#fraction-chart .fraction-grid span:nth-child(2){top:50%}
-#fraction-chart .fraction-grid span:nth-child(3){top:100%}
-#fraction-guide{position:absolute;top:-10px;bottom:-7px;border-left:2px solid var(--accent);transform:translateX(-1px)}
-#fraction-chart .fraction-scale{position:absolute;top:calc(100% + 10px);width:100%;display:flex;justify-content:space-between}
-#fraction-chart .fraction-scale b{font-weight:400}
-#fraction-axis{position:absolute;top:calc(100% + 33px);width:100%;text-align:center;font:12px sans-serif}
+#fraction-panel :is(#fraction-result,#fraction-peer-result){font-variant-numeric:tabular-nums;margin-top:10px;font-weight:600}
+:is(#fraction-chart,#fraction-peer-chart){height:220px;position:relative;min-width:128px;background:var(--paper);cursor:crosshair;isolation:isolate}
+:is(#fraction-chart,#fraction-peer-chart) canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
+:is(#fraction-chart,#fraction-peer-chart) .fraction-grid{position:absolute;left:72px;right:18px;top:34px;bottom:57px;border-inline-start:1px solid var(--grid);font:12px var(--mono);color:var(--muted)}
+:is(#fraction-chart,#fraction-peer-chart) .fraction-grid span{position:absolute;border-top:1px solid var(--grid);width:100%;text-indent:-48px;line-height:0}
+:is(#fraction-chart,#fraction-peer-chart) .fraction-grid span:nth-child(2){top:50%}
+:is(#fraction-chart,#fraction-peer-chart) .fraction-grid span:nth-child(3){top:100%}
+:is(#fraction-guide,#fraction-peer-guide){position:absolute;top:-10px;bottom:-7px;border-left:2px solid var(--accent);transform:translateX(-1px)}
+:is(#fraction-chart,#fraction-peer-chart) .fraction-scale{position:absolute;top:calc(100% + 10px);width:100%;display:flex;justify-content:space-between}
+:is(#fraction-chart,#fraction-peer-chart) .fraction-scale b{font-weight:400}
+:is(#fraction-axis,#fraction-peer-axis){position:absolute;top:calc(100% + 33px);width:100%;text-align:center;font:12px sans-serif}
 #fraction-panel{grid-column:1/-1}
 #fraction-panel :is(button,summary):focus-visible,#fraction-toggle:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .stream-figure #fraction-panel{padding-inline:13px}
 .fraction-link{font-weight:600;color:var(--primary);text-decoration:underline;text-underline-offset:3px}
+#fraction-plots{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+#fraction-plots.has-peer{grid-template-columns:repeat(auto-fit,minmax(min(100%,315px),1fr))}
+#fraction-plots>*,#fraction-peer{min-width:0}
+#fraction-peer{margin:0;padding:0;border:0;background:none}
+#fraction-peer[hidden],#fraction-pin[hidden]{display:none!important}
+#fraction-peer-label{min-height:44px;display:flex;align-items:center;font:13px var(--mono)}
+#fraction-peer-error:empty{display:none}
 
 #galleryBack{text-decoration:none}
 #compare{color:var(--primary);font-weight:600}
@@ -736,33 +743,64 @@ body.expanded #footer{grid-column:1/-1;margin-top:8px;padding:10px 0}
   </div>
   <p id="fraction-note" role="status"></p>
   <div id="fraction-live" hidden>
-    <div id="fraction-line-controls" hidden>
-      <select id="fraction-direction" aria-label="Density line orientation">
-        <option value="row">Row</option>
-        <option value="column">Column</option>
-      </select>
-      <output id="fraction-fixed" for="fraction-line"></output>
-      <input id="fraction-line" type="range" min="0" max="31" step="1" aria-label="Choose a density line">
-    </div>
-    <div id="fraction-chart">
-      <div class="fraction-grid" aria-hidden="true">
-        <span>100%</span><span>50%</span><span>0%</span>
-        <i id="fraction-guide"></i>
-        <div class="fraction-scale"><b>0</b><b>0.5</b><b>1</b></div>
-        <div id="fraction-axis"></div>
+    <div id="fraction-plots">
+      <div>
+        <div id="fraction-line-controls" hidden>
+          <select id="fraction-direction" aria-label="Density line orientation">
+            <option value="row">Row</option>
+            <option value="column">Column</option>
+          </select>
+          <output id="fraction-fixed" for="fraction-line"></output>
+          <input id="fraction-line" type="range" min="0" max="31" step="1" aria-label="Choose a density line">
+        </div>
+        <div id="fraction-chart">
+          <div class="fraction-grid" aria-hidden="true">
+            <span>100%</span><span>50%</span><span>0%</span>
+            <i id="fraction-guide"></i>
+            <div class="fraction-scale"><b>0</b><b>0.5</b><b>1</b></div>
+            <div id="fraction-axis"></div>
+          </div>
+        </div>
+        <label class="fraction-selector" for="fraction-bin">
+          <output id="fraction-index" for="fraction-bin"></output>
+          <input type="range" id="fraction-bin" min="0" step="1" aria-label="Choose a histogram bin">
+        </label>
+        <div class="fraction-buttons">
+          <button id="fraction-inspect" type="button">Inspect bin</button>
+          <button id="fraction-slice" type="button">Slice this bin</button>
+          <button id="fraction-reset" type="button">Clear slice</button>
+          <button id="fraction-half" type="button">Brush left half</button>
+        </div>
+        <p id="fraction-result" role="status"></p>
+        <button id="fraction-pin" type="button" aria-expanded="false" aria-controls="fraction-peer" hidden>Pin a line to compare</button>
+        <p id="fraction-peer-error" role="status"></p>
       </div>
+      <section id="fraction-peer" aria-label="Comparison line" hidden>
+        <div id="fraction-peer-line-controls">
+          <select id="fraction-peer-direction" aria-label="Comparison orientation">
+            <option value="row">Row</option>
+            <option value="column">Column</option>
+          </select>
+          <output id="fraction-peer-fixed" for="fraction-peer-line"></output>
+          <input id="fraction-peer-line" type="range" min="0" max="31" step="1" aria-label="Choose comparison line">
+        </div>
+        <div id="fraction-peer-chart">
+          <div class="fraction-grid" aria-hidden="true">
+            <span>100%</span><span>50%</span><span>0%</span>
+            <i id="fraction-peer-guide"></i>
+            <div class="fraction-scale"><b>0</b><b>0.5</b><b>1</b></div>
+            <div id="fraction-peer-axis"></div>
+          </div>
+        </div>
+        <p id="fraction-peer-label"></p>
+        <div class="fraction-buttons">
+          <button id="fraction-peer-read" type="button">Read comparison</button>
+          <button id="fraction-peer-close" type="button">Remove comparison</button>
+        </div>
+        <p id="fraction-peer-result" role="status"></p>
+        <p class="fraction-guide">Both guides follow the same index. Move this line independently. Reading one cell transfers 32 B.</p>
+      </section>
     </div>
-    <label class="fraction-selector" for="fraction-bin">
-      <output id="fraction-index" for="fraction-bin"></output>
-      <input type="range" id="fraction-bin" min="0" step="1" aria-label="Choose a histogram bin">
-    </label>
-    <div class="fraction-buttons">
-      <button id="fraction-inspect" type="button">Inspect bin</button>
-      <button id="fraction-slice" type="button">Slice this bin</button>
-      <button id="fraction-reset" type="button">Clear slice</button>
-      <button id="fraction-half" type="button">Brush left half</button>
-    </div>
-    <p id="fraction-result" role="status"></p>
     <p class="fraction-guide" id="fraction-help">Tap the plot or use the slider. An empty bin has no dot. Only Inspect bin reads a result from the GPU.</p>
     <details>
       <summary>Checked chart and transfer costs</summary>
@@ -1027,7 +1065,7 @@ function retireLinkedResident(resident){
   if(!origin)return
   linkedOrigins.delete(resident)
   linkedDensityPorts.delete(resident)
-  origin.child?.destroy()
+  for(const child of origin.outputs.values())child.destroy()
 }
 
 // Host for the compiler's viz-lang:webgpu@1 import. WGSL, binding layout, row
@@ -1508,6 +1546,7 @@ async function createRuntime(input = new URL("./viz.wasm", import.meta.url), opt
     const rows=resident.grid.points,counted=!!resident.compacted
     let density
     const origin={source,name,kernel,resident,rows,counted,readActivity,producer:++producerSerial,
+      outputs:new Map(),pending:new Set(),
       valid:()=>!destroyed&&linkedOrigins.get(resident)===origin&&resident.bins===bins&&
         resident.domain===domain&&resident.output===output&&resident.device===device&&resident.shader===shader&&
         resident.linkedHistogram===linkedHistogram&&resident.grid.points===rows&&!!resident.compacted===counted&&
@@ -1742,11 +1781,29 @@ async function createRuntime(input = new URL("./viz.wasm", import.meta.url), opt
       return workspace
     }catch(error){lease.release();throw error}
   }
-  async function attachHistogramChart(producer,{canvas,source,name,expectedId,line}={}){
+  function histogramCharts(producer){
     const origin=checkedLinkedCharts.get(producer)
     if(!origin?.valid())throw Error("Expected this Runtime's live checked linked chart")
-    if(origin.pending||origin.child)throw Error("This linked chart already supplies a histogram consumer")
-    origin.pending=true
+    const views={}
+    let sharedHistogramBytes=0,sharedDensityBytes=0,sharedDomainBytes=0,additionalPeakBytes=0
+    for(const [slot,child] of origin.outputs){
+      const view=child.handle.state()
+      views[slot]=view
+      sharedDomainBytes=Math.max(sharedDomainBytes,view.sharedDomainBytes)
+      sharedHistogramBytes=Math.max(sharedHistogramBytes,view.sharedHistogramBytes)
+      sharedDensityBytes=Math.max(sharedDensityBytes,view.sharedDensityBytes)
+      additionalPeakBytes+=view.additionalPeakBytes
+    }
+    return {views,sharedDomainBytes,sharedHistogramBytes,sharedDensityBytes,additionalPeakBytes,
+      referencedBytes:sharedDomainBytes+sharedHistogramBytes+sharedDensityBytes+additionalPeakBytes}
+  }
+  async function attachHistogramChart(producer,{canvas,source,name,expectedId,line,slot="primary"}={}){
+    const origin=checkedLinkedCharts.get(producer)
+    if(!origin?.valid())throw Error("Expected this Runtime's live checked linked chart")
+    if(slot!=="primary"&&slot!=="secondary")throw RangeError("Expected a primary or secondary chart slot")
+    if(origin.pending.has(slot)||origin.outputs.has(slot))
+      throw Error("This linked chart already supplies a histogram consumer in the "+slot+" slot")
+    origin.pending.add(slot)
     let child
     try{
       const port=line===undefined?undefined:"density-line"
@@ -1757,13 +1814,13 @@ async function createRuntime(input = new URL("./viz.wasm", import.meta.url), opt
       if(!origin.valid())throw Error("Histogram producer was released")
       child=await factory({recipe,canvas,origin,compute,line,onDestroy:()=>{
         children.delete(child)
-        if(origin.child===child)origin.child=null
+        if(origin.outputs.get(slot)===child)origin.outputs.delete(slot)
       }})
       if(!origin.valid()){child.destroy();throw Error("Histogram producer was released")}
-      origin.child=child
+      origin.outputs.set(slot,child)
       children.add(child)
       return child.handle
-    }finally{origin.pending=false}
+    }finally{origin.pending.delete(slot)}
   }
   // A layout snapshot owns a checked materialized chart in this Wasm instance.
   // Its handle never crosses the JS API. Scenes remain independent copies so
@@ -2060,7 +2117,7 @@ async function createRuntime(input = new URL("./viz.wasm", import.meta.url), opt
     volumeShader:(style="ray_march")=>request(encode({op:"volume_shader",style})),
     retainLayout:typeof api.layout_close==="function"?retainLayout:undefined,
     retainTableLayout:typeof api.execute_packed==="function"?retainTableLayout:undefined,
-    compiler,std,bind,table,prepareTable,prepareArrowStream,prepareLinkedCompaction,attachHistogramChart,device:()=>compute.device(),
+    compiler,std,bind,table,prepareTable,prepareArrowStream,prepareLinkedCompaction,attachHistogramChart,histogramCharts,device:()=>compute.device(),
     prepare:(source,name,rows,categories=[],opts={})=>project(source,name,rows,categories,null,opts),
     prepareSnapshot(source,name,json,data_id,opts={}){
       if(typeof json!=="string"||typeof data_id!=="string")
@@ -2492,7 +2549,8 @@ function linkedRenderer(device,format,gpu,colors){
     const port=linkedDensityPorts.get(live)
     if(port?.owner===owner){
       port.active=false
-      linkedOrigins.get(live)?.child?.suspendDensity()
+      const origin=linkedOrigins.get(live)
+      if(origin)for(const child of origin.outputs.values())child.suspendDensity()
     }
   }
   function bind(next){
@@ -2745,10 +2803,16 @@ function linkedRenderer(device,format,gpu,colors){
         compute.end()
         stats.equal_tail_dispatches++
       }
-      const child=linkedOrigins.get(live)?.child
-      const childFrame=child?.encode(encoder,{
-        reduce,densityPort:density?.port,densityUpdate:!!(densityFull||densityBrush),
-      },floats.subarray(8,40))
+      const outputs=linkedOrigins.get(live)?.outputs
+      let childFrames
+      if(outputs?.size){
+        const inputs={reduce,densityPort:density?.port,densityUpdate:!!(densityFull||densityBrush)}
+        const palette=floats.subarray(8,40)
+        for(const child of outputs.values()){
+          const frame=child.encode(encoder,inputs,palette)
+          if(frame)(childFrames??=[]).push([child,frame])
+        }
+      }
       stats.equal_tail=equalTail
       stats.equal_tail_bytes=live.distribution?.equalTailBytes??0
       stats.distribution=cumulative?"cumulative":"histogram"
@@ -2821,7 +2885,7 @@ function linkedRenderer(device,format,gpu,colors){
       companion?.submitted(drawGrid,drawFocus)
       stats.render_submissions++
       live.distribution?.submitted(owner,reduce,scan,rank)
-      if(childFrame)child.submitted(childFrame)
+      if(childFrames)for(const [child,frame] of childFrames)child.submitted(frame)
       if(live.compacted)live.histogramRevision=live.revision
     },
     async inspectDensity(column,row){
@@ -4965,7 +5029,7 @@ function createFractionControls({changed=()=>{}}={}){
   const standalone=location.protocol==="file:"||location.pathname.endsWith(".html")
   $("example").href=(standalone?"./viz-lang-Studio.html":"/studio")+"#std_brush_fraction"
   let runtime,chart,view,child,plan,canvas,generation=0,request=0,busy=false,pending=false,inspection=null
-  let density,direction=null,movement=0,moving=false
+  let density,direction=null,movement=0,moving=false,sharedBin=null
   const fixedIndex=()=>direction==="row"?1:0
   const slotName=()=>direction==="row"?"Column":"Row"
   const fixedName=()=>direction==="row"?"Row":"Column"
@@ -4976,6 +5040,136 @@ function createFractionControls({changed=()=>{}}={}){
   const eligible=()=>!!chart?.resident?.distribution?.equalTailRecipe
   const stable=()=>!!child&&!busy&&!child.state().closed&&(!direction||!!density.cell)
   const number=new Intl.NumberFormat("en-US")
+  // The comparison reads the same two density planes, but keeps its own
+  // selector, guard, mark buffer and revision. Only the sample index is shared.
+  const peerPlot=$("peer-chart"),peerPanel=$("peer"),pin=$("pin")
+  const peerLine=$("peer-line"),peerDirection=$("peer-direction")
+  let peer=null,peerCanvas=null,peerInspection=null,peerOpening=false,peerMoving=false
+  let peerReading=false,peerGeneration=0,peerMovement=0,peerRequest=0
+  function clearPeerRead(){
+    peerRequest++
+    peerReading=false
+    peerInspection=null
+    $("peer-result").textContent=""
+  }
+  function closePeer(){
+    peerGeneration++
+    peerMovement++
+    peerOpening=peerMoving=false
+    clearPeerRead()
+    peer?.destroy()
+    peer=null
+    if(peerCanvas){
+      observer.unobserve(peerPlot)
+      peerCanvas.remove()
+      peerCanvas=null
+    }
+    peerPanel.hidden=true
+    $("plots").classList.remove("has-peer")
+    pin.setAttribute("aria-expanded","false")
+    $("peer-error").textContent=""
+  }
+  function describePeer(){
+    const row=peerDirection.value==="row"
+    const i=peerLine.valueAsNumber
+    const name=(row?"Row ":"Column ")+i
+    $("peer-fixed").textContent=String(i)
+    peerLine.setAttribute("aria-valuetext",name+" of 0–31")
+    $("peer-axis").textContent=axisName(plan.projectionAxes[row?0:1])+" · normalized"
+    $("peer-label").textContent=name+" · "+axisName(plan.projectionAxes[row?1:0])
+    $("peer-guide").style.left=(bin()+.5)/32*100+"%"
+    $("peer-read").textContent="Read "+(row?"column ":"row ")+bin()
+  }
+  function peerSelector(){
+    return {[peerDirection.value]:peerLine.valueAsNumber}
+  }
+  async function pinLine(orientation,index,focus){
+    if(!stable()||!direction||peer||peerOpening)return
+    const token=++peerGeneration
+    peerOpening=true
+    peerDirection.value=orientation
+    peerLine.value=String(index)
+    peerPanel.hidden=false
+    $("plots").classList.add("has-peer")
+    pin.setAttribute("aria-expanded","true")
+    peerCanvas=document.createElement("canvas")
+    peerCanvas.setAttribute("aria-hidden","true")
+    peerPlot.append(peerCanvas)
+    describePeer()
+    sizeCanvas(peerCanvas,peerPlot)
+    controls()
+    try{
+      const handle=await runtime.attachHistogramChart(chart,{slot:"secondary",canvas:peerCanvas,line:peerSelector()})
+      if(token!==peerGeneration){handle.destroy();return}
+      peer=handle
+      observer.observe(peerPlot)
+      view.redraw()
+      await view.ready()
+      if(token!==peerGeneration)return
+      peerOpening=false
+      describePeer()
+      controls()
+      changed()
+      if(focus)peerLine.focus()
+    }catch(error){
+      if(token!==peerGeneration)return
+      closePeer()
+      $("peer-error").textContent=error.message
+      controls()
+      changed()
+    }
+  }
+  async function movePeer(){
+    if(!peer||!stable())return
+    const token=++peerMovement
+    clearPeerRead()
+    peerMoving=true
+    describePeer()
+    controls()
+    try{
+      await peer.setLine(peerSelector())
+    }catch(error){
+      if(token!==peerMovement)return
+      closePeer()
+      $("peer-error").textContent=error.message
+      controls()
+      changed()
+    }finally{
+      if(token===peerMovement){peerMoving=false;controls();changed()}
+    }
+  }
+  peerLine.oninput=peerDirection.onchange=movePeer
+  pin.onclick=()=>void pinLine(direction,density.cell[fixedIndex()],true)
+  $("peer-close").onclick=()=>{
+    closePeer()
+    controls()
+    changed()
+    pin.focus()
+  }
+  $("peer-read").onclick=async()=>{
+    if(!peer||peerReading||peerMoving||!stable())return
+    const token=++peerRequest
+    peerReading=true
+    controls()
+    $("peer-result").textContent="Reading comparison…"
+    try{
+      await view.ready()
+      if(token!==peerRequest)return
+      const read=await peer.inspect({bin:bin(),counts:true})
+      if(token!==peerRequest)return
+      peerInspection=read
+      const i=peerLine.valueAsNumber
+      const cell=peerDirection.value==="row"?[bin(),i]:[i,bin()]
+      $("peer-result").textContent=read?shareText(read,"Cell ("+cell.join(", ")+")",true):""
+    }catch(error){if(token===peerRequest)$("peer-result").textContent=error.message}
+    finally{if(token===peerRequest){peerReading=false;controls();changed()}}
+  }
+  function shareText(read,label,cell){
+    const message=read.guard?"The device guard suppressed these marks.":
+      read.total?number.format(read.selected)+" of "+number.format(read.total)+" selected · "+
+        (read.marks[0][1]*100).toFixed(1)+"%":cell?"Empty cell":"Empty bin"
+    return label+" · "+message+" · "+read.bytes+" B read"
+  }
   function controls(){
     toggle.hidden=!eligible()
     toggle.disabled=!eligible()||busy
@@ -4983,15 +5177,21 @@ function createFractionControls({changed=()=>{}}={}){
     const disabled=!stable()
     for(const name of ["inspect","slice","half","reset","bin","direction","line"])$(name).disabled=disabled
     if(pending||moving)$("inspect").disabled=true
+    if(direction)$("title").textContent=peer||peerOpening?"Compare selected shares":"Selected share by "+slotName().toLowerCase()
+    pin.hidden=!direction||peerOpening||!!peer
+    pin.disabled=disabled||moving
+    peerLine.disabled=peerDirection.disabled=disabled||peerOpening||!peer
+    $("peer-read").disabled=peerLine.disabled||peerReading||peerMoving
   }
-  function invalidate(){
+  function invalidate(clearComparison=true){
     request++
+    if(clearComparison)clearPeerRead()
     pending=false
     inspection=null
     if($("result").textContent)$("result").textContent=""
     if(child)controls()
   }
-  function resize(){
+  function sizeCanvas(canvas,plot){
     if(!canvas)return false
     const scale=Math.min(2,window.devicePixelRatio||1)
     const width=Math.max(128,Math.round(plot.clientWidth*scale))
@@ -5002,7 +5202,9 @@ function createFractionControls({changed=()=>{}}={}){
     return true
   }
   const observer=new ResizeObserver(()=>{
-    if(child&&resize()){view.redraw();changed()}
+    if(!child)return
+    const mainResized=sizeCanvas(canvas,plot)
+    if(sizeCanvas(peerCanvas,peerPlot)||mainResized){view.redraw();changed()}
   })
   function close(){
     generation++
@@ -5013,6 +5215,7 @@ function createFractionControls({changed=()=>{}}={}){
       view.setProjectionLine(null)
       direction=null
     }
+    closePeer()
     observer.disconnect()
     child?.destroy()
     child=null
@@ -5026,11 +5229,16 @@ function createFractionControls({changed=()=>{}}={}){
   function choose(value){
     if(!plan)return
     slider.value=String(value)
+    // The range input already contains the new value for a keyboard or touch
+    // edit. Remember the previous shared bin independently of the thumb.
+    const binChanged=sharedBin!==bin()
+    sharedBin=bin()
     const label=(direction?slotName():"Bin")+" "+bin()+" of 0–"+(plan.bins-1)
     $("index").textContent=label
     slider.setAttribute("aria-valuetext",label)
+    if(peer)describePeer()
     $("guide").style.left=(bin()+.5)/plan.bins*100+"%"
-    invalidate()
+    invalidate(binChanged)
     changed()
   }
   function note(text){
@@ -5049,7 +5257,6 @@ function createFractionControls({changed=()=>{}}={}){
     $("line").setAttribute("aria-label","Choose a density "+direction)
     $("line").setAttribute("aria-valuetext",fixedName()+" "+fixed+" of 0–31")
     $("fixed").textContent=String(fixed)
-    $("title").textContent="Selected share by "+slotName().toLowerCase()
     $("axis").textContent=along+" · normalized"
     $("note").textContent=fixedName()+" "+fixed+" · "+across+" · normalized interval "+extent+"."
     $("half").textContent=direction==="column"?"Brush lower half":"Brush left half"
@@ -5096,7 +5303,7 @@ function createFractionControls({changed=()=>{}}={}){
     canvas=document.createElement("canvas")
     canvas.setAttribute("aria-hidden","true")
     plot.append(canvas)
-    resize()
+    sizeCanvas(canvas,plot)
     try{
       if(direction)await view.ready()
       if(token!==generation)return
@@ -5155,7 +5362,7 @@ function createFractionControls({changed=()=>{}}={}){
     busy=disabled
     controls()
   }
-  function openFromURL(){
+  async function openFromURL(){
     const query=new URLSearchParams(location.search)
     const [raw,...bins]=query.getAll("fraction")
     const [line,...lines]=query.getAll("line")
@@ -5167,7 +5374,16 @@ function createFractionControls({changed=()=>{}}={}){
         note("Live density lines need WebGPU. Open the fixed ridge histogram on Canvas to compare selected shares.")
         return
       }
-      if(density.cell)return open(density.cell[line==="row"?0:1],line)
+      const [comparison,...extras]=query.getAll("compareLine")
+      if(extras.length||comparison!==undefined&&!/^(row|column),([0-9]|[12][0-9]|3[01])$/.test(comparison))return
+      if(density.cell){
+        const base=chart
+        await open(density.cell[line==="row"?0:1],line)
+        if(comparison&&chart===base){
+          const [orientation,index]=comparison.split(",")
+          await pinLine(orientation,Number(index),false)
+        }
+      }
       return
     }
     if(bins.length||!raw||!/^\d{1,3}$/.test(raw))return
@@ -5187,9 +5403,9 @@ function createFractionControls({changed=()=>{}}={}){
     direction=$("direction").value
     void followCell(density.cell)
   }
-  plot.onclick=event=>{
+  plot.onclick=peerPlot.onclick=event=>{
     if(!stable())return
-    const bounds=plot.getBoundingClientRect()
+    const bounds=event.currentTarget.getBoundingClientRect()
     const x=(event.clientX-bounds.left-72)/(bounds.width-90)
     if(x<0||x>1)return
     select(1-fixedIndex(),Math.min(plan.bins-1,Math.floor(x*plan.bins)))
@@ -5219,15 +5435,18 @@ function createFractionControls({changed=()=>{}}={}){
       if(token!==request)return
       inspection=read
       if(!read){$("result").textContent="";return}
-      const message=read.guard?"The device guard suppressed these marks.":
-        read.total?number.format(read.selected)+" of "+number.format(read.total)+" selected · "+
-          (read.marks[0][1]*100).toFixed(1)+"%":direction?"Empty cell":"Empty bin"
       const label=direction?"Cell ("+density.cell.join(", ")+")":"Bin "+bin()
-      $("result").textContent=label+" · "+message+" · "+read.bytes+" B read"
+      $("result").textContent=shareText(read,label,!!direction)
     }catch(error){if(token===request)$("result").textContent=error.message}
     finally{
       if(token===request){pending=false;controls();changed()}
     }
+  }
+  function receipt(handle,plan,lastRead){
+    const activity=handle.state()
+    const current=lastRead&&activity.revision&&Object.keys(activity.revision)
+      .every(key=>activity.revision[key]===lastRead.revision[key])
+    return {plan,activity,inspection:current?lastRead:null}
   }
   return {attach,openFromURL,invalidate,followCell,
     connectDensity(control){density=control},
@@ -5238,12 +5457,11 @@ function createFractionControls({changed=()=>{}}={}){
       return open(null,"row")
     },
     get report(){
-    if(!child)return null
-    const activity=child.state()
-    const current=inspection&&activity.revision&&Object.keys(activity.revision)
-      .every(key=>activity.revision[key]===inspection.revision[key])
-    return {plan,activity,inspection:current?inspection:null}
-  }}
+      if(!child)return null
+      const report=receipt(child,plan,inspection)
+      if(peer)report.peer=receipt(peer,peer.plan(),peerInspection)
+      return report
+    }}
 }
 
 // A link can refer only to the immutable synthetic survey in this build.
@@ -8930,6 +9148,7 @@ function navigate(sample,time,specimen=null,ridge=null){
   const url=new URL(location.href)
   url.searchParams.delete("density")
   url.searchParams.delete("line")
+  url.searchParams.delete("compareLine")
   url.searchParams.delete("fraction")
   url.searchParams.delete("feature")
   url.searchParams.delete("view")
@@ -10056,6 +10275,7 @@ function fromHash(){
   if(!["braid","spiral"].includes(item?.name)){
     url.searchParams.delete("density")
     url.searchParams.delete("line")
+    url.searchParams.delete("compareLine")
     url.searchParams.delete("fraction")
   }
   if(!item?.catalogue)url.searchParams.delete("feature")
@@ -10077,6 +10297,7 @@ function setComparisonRoute(study,specimen=null,push=false){
   const url=new URL(location.href)
   url.searchParams.delete("density")
   url.searchParams.delete("line")
+  url.searchParams.delete("compareLine")
   url.searchParams.delete("fraction")
   url.searchParams.delete("feature")
   url.searchParams.delete("t")
@@ -10194,7 +10415,7 @@ try{
 </script>
 <script type="module">// All destinations come from the same generated gallery graph. A switch
 // within a page keeps draft handles alive. Other apps get a fresh tab.
-const {page,studies,routes,filters}={"page":"studio","studies":{"braid":["Braided field",["studio-spiral","studio-scatter","stream","studio-std_brush_fraction","studio-std_path","studio-trajectory"]],"compare":["One flower, two measurements",["studio-iris_scores","studio-means","studio-station_shift"]],"station_shift":["Across the coast",["studio-compare","studio-faceted_bands","studio-fixture_station"]],"surface":["Ridge study",["stream","studio-interference","studio-normalize"]],"scatter":["Attractor",["studio-interference","studio-braid"]],"spiral":["Spiral arms",["studio-braid","stream","studio-std_brush_fraction","studio-std_polar"]],"interference":["Wave interference",["studio-surface","studio-scatter"]],"summary":["Flower measurements",["studio-mean_error","studio-quartiles"]],"mean_error":["Precision of the mean",["studio-summary","studio-std_interval"]],"means":["Iris lengths",["studio-iris_summary","studio-compare","studio-std_bars","studio-shares"]],"profile":["Wave profile",["studio-envelope","studio-std_profile","studio-calibration","signal"]],"calibration":["Where the dial stops",["studio-area_plot","studio-profile"]],"area_plot":["Overlapping peaks",["studio-std_area","studio-calibration"]],"petals":["Petal dimensions",["studio-iris_scores","studio-flowers"]],"iris_scores":["Lengths on a common scale",["studio-compare","studio-petals"]],"lengths":["Petal length distribution",["studio-std_histogram","studio-percentiles"]],"field":["Radial distance",["studio-std_heatmap"]],"shares":["Sepal length groups",["studio-means","studio-std_proportions"]],"terrain":["Terrain grid",["studio-std_heatmap","studio-normalize"]],"flowers":["Iris measurements in 3D",["studio-petals","studio-iris_row","studio-std_cloud"]],"coil":["Conical helix",["studio-trajectory","studio-std_path"]],"multiplication":["Signed products",["studio-std_columns"]],"polar":["Seasonal rose",["studio-std_polar"]],"faceted_bands":["Station bands",["studio-station_shift","studio-tide_watch"]],"envelope":["Sensor trace",["studio-tide_watch","studio-profile"]],"ridge_east":["East across the ridge",["studio-normalize","studio-ridge_north","stream"]],"ridge_north":["North across the ridge",["studio-ridge_east","stream","studio-plume_profile"]],"flow_speed":["Particle speed",["flow","flow-cell"]],"plume_profile":["Through the plume",["studio-ridge_north","volume","studio-shelf_profile"]],"shelf_profile":["Shelf temperatures",["studio-plume_profile","volume-strata"]],"tide_watch":["Tide gauge bounds",["studio-faceted_bands","studio-envelope","signal"]],"percentiles":["Petal percentiles",["studio-lengths","studio-quartiles"]],"quartiles":["Iris quartiles",["studio-percentiles","studio-summary"]],"normalize":["Normalized terrain",["studio-ridge_east","studio-terrain","studio-surface","stream","architecture"]],"trajectory":["Orbital ribbon",["studio-coil","studio-braid"]],"iris_row":["Sepals and petals",["studio-flowers","studio-iris_summary"]],"iris_summary":["Iris species means",["studio-iris_row","studio-means","proof"]],"fixture_station":["Test a station chart",["architecture-review","studio-station_shift","proof"]],"latency":["Capped latency",["studio-latency_classes"]],"latency_classes":["Latency bands",["studio-latency","proof"]],"altitude":["Ascent profile",["atlas-launch"]],"lunar_features":["Lunar diameters",["atlas-moon","studio-apollo_sites"]],"apollo_sites":["Apollo landing sites",["studio-lunar_features","atlas-moon"]],"lunar_range":["A month of distance",["atlas-orbit","studio-orbit_depth"]],"orbit_depth":["The missing dimension",["studio-lunar_range","studio-orbit_path"]],"orbit_path":["Lunar ellipse",["studio-basin_path","studio-orbit_depth","atlas-launch"]],"coastal_speed":["Coastal flight speeds",["instruments","studio-basin_path"]],"basin_path":["Basin survey path",["studio-coastal_speed","instruments-basin","studio-orbit_path"]],"std_profile":["Tide gauge",["studio-profile","studio-std_area"]],"std_area":["Solar output",["studio-area_plot","studio-std_profile"]],"std_bars":["Monthly change",["studio-means","studio-std_proportions"]],"std_histogram":["Two populations",["studio-std_brush_fraction","studio-std_interval","studio-lengths"]],"std_brush_fraction":["Selected fraction",["stream","studio-braid","studio-spiral","studio-std_histogram"]],"std_heatmap":["Crossing waves",["stream","studio-field","studio-terrain"]],"std_proportions":["Day budget",["studio-shares","studio-std_bars"]],"std_interval":["Sensor spread",["studio-mean_error","studio-std_histogram"]],"std_path":["Torus knot",["studio-coil","studio-braid"]],"std_cloud":["Fibonacci sphere",["studio-std_columns","studio-flowers"]],"std_columns":["Radial pulse",["studio-multiplication","studio-std_cloud"]],"std_flow_map":["Feedback loop",["architecture","studio-std_row_flow"]],"std_row_flow":["Filter balance",["architecture-population","stream","studio-std_flow_map","studio-std_dependency_matrix"]],"std_dependency_matrix":["Module calls",["architecture-dependencies","studio-std_row_flow"]],"std_polar":["Sunflower",["studio-polar","studio-spiral"]]},"routes":{"studio-braid":{"title":"Braided field","description":"Orbit 1,048,576 points. Drag in either companion plot and watch the same filaments light up in three dimensions. The full field uses WebGPU. A smaller interactive sample runs on the CPU.","route":"/studio#braid","offline":"./viz-lang-Studio.html#braid"},"studio-compare":{"title":"One flower, two measurements","description":"Brush a cluster of irises in the sepal plot. Find the same specimens in the petal plot and compare their dimensions in centimetres.","route":"/studio#compare","offline":"./viz-lang-Studio.html#compare"},"studio-station_shift":{"title":"Across the coast","description":"Pick one of 24 synthetic stations to follow the change in temperature. Edit both charts while preserving their keys and units.","route":"/studio#station_shift","offline":"./viz-lang-Studio.html#station_shift"},"signal":{"title":"A delayed sensor pulse","description":"Slide two voltage traces into alignment. Read the strongest correlation and follow each pair back to its original timestamps.","route":"/signal","offline":"./viz-lang-Signal.html"},"architecture":{"title":"From source to a frame","description":"Trace a checked graph into Rust, Wasm and WebGPU. Inspect each step and run the flowchart source.","route":"/architecture","offline":"./viz-lang-Architecture.html"},"architecture-review":{"title":"From draft to revision","description":"Follow a private edit through review. See why a failed change returns to the author.","route":"/architecture#review","offline":"./viz-lang-Architecture.html#review"},"architecture-population":{"title":"Where the rows go","description":"Follow 2,401 synthetic ridge samples through a brush and compare the two elevation bands.","route":"/architecture#population","offline":"./viz-lang-Architecture.html#population"},"architecture-dependencies":{"title":"Inside the standard library","description":"Pick a cell to see each direct call between two checked modules.","route":"/architecture#dependencies","offline":"./viz-lang-Architecture.html#dependencies"},"studio-surface":{"title":"Ridge study","description":"Choose a grid of up to 1,024 × 1,024 samples. The GPU builds the mesh and computes its bounds.","route":"/studio#surface","offline":"./viz-lang-Studio.html#surface"},"studio-scatter":{"title":"Attractor","description":"Zoom around a million points and pick an individual observation from the density field.","route":"/studio#scatter","offline":"./viz-lang-Studio.html#scatter"},"studio-spiral":{"title":"Spiral arms","description":"Brush a synthetic disk and slice its height distribution to separate the central cloud from the four arms.","route":"/studio#spiral","offline":"./viz-lang-Studio.html#spiral"},"studio-interference":{"title":"Wave interference","description":"Orbit the crests and troughs of two synthetic waves. Edit the source spacing and compare the new pattern.","route":"/studio#interference","offline":"./viz-lang-Studio.html#interference"},"stream":{"title":"Streamed ridge","description":"Trace a survey sample through five batches of synthetic terrain. WebGPU adds linked brushes and a density map.","route":"/stream","offline":"./viz-lang-Stream.html"},"flow":{"title":"Oscillating double gyre","description":"Release particles into two moving currents. Inspect a path or change the release time to watch the flow shift.","route":"/flow","offline":"./viz-lang-Flow.html"},"flow-cell":{"title":"Circulation cell","description":"Follow a synthetic current around a basin. Compare particle speeds at the centre and near the walls.","route":"/flow#cell","offline":"./viz-lang-Flow.html#cell"},"volume":{"title":"Thermal plume","description":"Rotate two synthetic rising filaments, clip layers and trace contours of the temperature anomaly in kelvin.","route":"/volume","offline":"./viz-lang-Volume.html"},"volume-strata":{"title":"Shelf thermocline","description":"Follow a warm lens through a synthetic shelf grid. Trace an isotherm, turn the slice and compare temperatures at the same voxel.","route":"/volume#strata","offline":"./viz-lang-Volume.html#strata"},"atlas-moon":{"title":"Moon atlas","description":"Find craters and landing sites in satellite imagery.","route":"/atlas#moon","offline":"./viz-lang-Atlas.html#moon"},"instruments":{"title":"Coastal transect","description":"Scrub a simulated altitude trace and move linked instruments around an original glTF model.","route":"/instruments","offline":"./viz-lang-Instruments.html"},"instruments-basin":{"title":"Basin survey","description":"Scrub a synthetic survey loop, compare the ground track and altitude trace, or load a local flight scene.","route":"/instruments#basin","offline":"./viz-lang-Instruments.html#basin"},"proof":{"title":"Guarded latency","description":"Inspect a checked integer transform on Arrow data and compare its WebGPU and Wasm outputs.","route":"/proof","offline":"./viz-lang-Proved-GPU.html"},"atlas-orbit":{"title":"Lunar orbit","description":"Track the Moon through a modeled month. Scrub the distance chart or switch to true scale.","route":"/atlas#orbit","offline":"./viz-lang-Atlas.html#orbit"},"atlas-launch":{"title":"To low orbit","description":"Follow a fictional research flight. A checked altitude curve moves the vehicle toward a circular orbit.","route":"/atlas#launch","offline":"./viz-lang-Atlas.html#launch"},"studio-summary":{"title":"Flower measurements","description":"Compare mean petal length and sample standard deviation across three species.","route":"/studio#summary","offline":"./viz-lang-Studio.html#summary"},"studio-mean_error":{"title":"Precision of the mean","description":"Compare standard error with the spread of individual petals. Inspect the group size behind each whisker.","route":"/studio#mean_error","offline":"./viz-lang-Studio.html#mean_error"},"studio-means":{"title":"Iris lengths","description":"Compare mean sepal and petal lengths by species.","route":"/studio#means","offline":"./viz-lang-Studio.html#means"},"studio-profile":{"title":"Wave profile","description":"See how four missing observations leave gaps in two signals.","route":"/studio#profile","offline":"./viz-lang-Studio.html#profile"},"studio-calibration":{"title":"Where the dial stops","description":"Follow a simulated transducer beyond its rated range. Toggle the clipped display to reveal the linear estimate.","route":"/studio#calibration","offline":"./viz-lang-Studio.html#calibration"},"studio-area_plot":{"title":"Overlapping peaks","description":"Compare two functions filled down to zero.","route":"/studio#area_plot","offline":"./viz-lang-Studio.html#area_plot"},"studio-petals":{"title":"Petal dimensions","description":"Compare petal lengths and widths across the three iris species.","route":"/studio#petals","offline":"./viz-lang-Studio.html#petals"},"studio-iris_scores":{"title":"Lengths on a common scale","description":"Explore petal and sepal length in standard deviations from the pooled means. Isolate each species.","route":"/studio#iris_scores","offline":"./viz-lang-Studio.html#iris_scores"},"studio-lengths":{"title":"Petal length distribution","description":"Change the bin count to see how the distribution changes.","route":"/studio#lengths","offline":"./viz-lang-Studio.html#lengths"},"studio-field":{"title":"Radial distance","description":"Read distance from the center in four bands of color.","route":"/studio#field","offline":"./viz-lang-Studio.html#field"},"studio-shares":{"title":"Sepal length groups","description":"Count flowers within four sepal length intervals.","route":"/studio#shares","offline":"./viz-lang-Studio.html#shares"},"studio-terrain":{"title":"Terrain grid","description":"Rotate a surface computed from a 49 × 49 coordinate grid.","route":"/studio#terrain","offline":"./viz-lang-Studio.html#terrain"},"studio-flowers":{"title":"Iris measurements in 3D","description":"Rotate three dimensions of iris measurements.","route":"/studio#flowers","offline":"./viz-lang-Studio.html#flowers"},"studio-coil":{"title":"Conical helix","description":"Follow a widening spiral across four turns.","route":"/studio#coil","offline":"./viz-lang-Studio.html#coil"},"studio-multiplication":{"title":"Signed products","description":"Compare products above and below zero.","route":"/studio#multiplication","offline":"./viz-lang-Studio.html#multiplication"},"studio-polar":{"title":"Seasonal rose","description":"Follow a synthetic annual cycle around a circle.","route":"/studio#polar","offline":"./viz-lang-Studio.html#polar"},"studio-faceted_bands":{"title":"Station bands","description":"Compare four synthetic signals on shared scales. Follow the supplied bounds through each gap.","route":"/studio#faceted_bands","offline":"./viz-lang-Studio.html#faceted_bands"},"studio-envelope":{"title":"Sensor trace","description":"Find three spikes in 100,000 synthetic voltage readings. Inspect the original rows and adjust the sample budget.","route":"/studio#envelope","offline":"./viz-lang-Studio.html#envelope"},"studio-ridge_east":{"title":"East across the ridge","description":"Start at survey point 101. Follow the synthetic ridge east, then turn north at a crest.","route":"/studio#ridge_east","offline":"./viz-lang-Studio.html#ridge_east"},"studio-ridge_north":{"title":"North across the ridge","description":"Read elevation along a north–south section. Find the same point in Stream Lab’s source grid.","route":"/studio#ridge_north","offline":"./viz-lang-Studio.html#ridge_north"},"studio-plume_profile":{"title":"Through the plume","description":"Follow a column of 64 synthetic temperature anomalies. Select a sample to find its exact position in the volume.","route":"/studio#plume_profile","offline":"./viz-lang-Studio.html#plume_profile"},"studio-shelf_profile":{"title":"Shelf temperatures","description":"Find the steepest temperature change in a synthetic water column. Return to the shelf grid and explore another slice.","route":"/studio#shelf_profile","offline":"./viz-lang-Studio.html#shelf_profile"},"studio-tide_watch":{"title":"Tide gauge bounds","description":"Explore 86,400 synthetic readings. Lower the sample budget and check which sharp changes survive in the line and its shaded bounds.","route":"/studio#tide_watch","offline":"./viz-lang-Studio.html#tide_watch"},"studio-percentiles":{"title":"Petal percentiles","description":"Compare the 10th, 50th and 90th percentiles in each species. Change the probability to explore the distribution.","route":"/studio#percentiles","offline":"./viz-lang-Studio.html#percentiles"},"studio-quartiles":{"title":"Iris quartiles","description":"Compare the spread and median of each species.","route":"/studio#quartiles","offline":"./viz-lang-Studio.html#quartiles"},"studio-normalize":{"title":"Normalized terrain","description":"Explore the synthetic terrain used in the compiler example.","route":"/studio#normalize","offline":"./viz-lang-Studio.html#normalize"},"studio-trajectory":{"title":"Orbital ribbon","description":"Rotate a synthetic trajectory and follow its two edges.","route":"/studio#trajectory","offline":"./viz-lang-Studio.html#trajectory"},"studio-iris_row":{"title":"Sepals and petals","description":"Compare two measurements in centimetres across 150 flowers from the Observatory crate.","route":"/studio#iris_row","offline":"./viz-lang-Studio.html#iris_row"},"studio-iris_summary":{"title":"Iris species means","description":"Group the same flowers by species, then compare the mean petal length.","route":"/studio#iris_summary","offline":"./viz-lang-Studio.html#iris_summary"},"studio-fixture_station":{"title":"Test a station chart","description":"Try two edits to the same synthetic signal. See why a title change passes and moving a reading outside its selection fails.","route":"/studio#fixture_station","offline":"./viz-lang-Studio.html#fixture_station"},"studio-latency":{"title":"Capped latency","description":"Inspect a synthetic latency trace and edit the guarded cap. The proof demo includes a native receipt.","route":"/studio#latency","offline":"./viz-lang-Studio.html#latency"},"studio-latency_classes":{"title":"Latency bands","description":"Sort the latency samples into ten 100 ms bands. Inspect how the upper edge and late responses share the final band.","route":"/studio#latency_classes","offline":"./viz-lang-Studio.html#latency_classes"},"studio-lunar_features":{"title":"Lunar diameters","description":"Compare 15 named features by latitude and diameter. Locate a record on the lunar globe.","route":"/studio#lunar_features","offline":"./viz-lang-Studio.html#lunar_features"},"studio-apollo_sites":{"title":"Apollo landing sites","description":"Explore six Lunar Module positions in the DE421 reference frame. Find the same mission in Atlas.","route":"/studio#apollo_sites","offline":"./viz-lang-Studio.html#apollo_sites"},"studio-lunar_range":{"title":"A month of distance","description":"Follow the Earth–Moon centre distance over one cycle of the educational model.","route":"/studio#lunar_range","offline":"./viz-lang-Studio.html#lunar_range"},"studio-orbit_depth":{"title":"The missing dimension","description":"See how much distance a flat view hides. Follow a point to the lunar ellipse in Atlas at the same model time.","route":"/studio#orbit_depth","offline":"./viz-lang-Studio.html#orbit_depth"},"studio-orbit_path":{"title":"Lunar ellipse","description":"Inspect and turn the orbit that supplies the Atlas distance curve.","route":"/studio#orbit_path","offline":"./viz-lang-Studio.html#orbit_path"},"studio-coastal_speed":{"title":"Coastal flight speeds","description":"Compare true airspeed and wind speed in m/s, then open the same instant on the flight instruments.","route":"/studio#coastal_speed","offline":"./viz-lang-Studio.html#coastal_speed"},"studio-basin_path":{"title":"Basin survey path","description":"Rotate the synthetic survey loop in local ENU metres and inspect height above the basin origin.","route":"/studio#basin_path","offline":"./viz-lang-Studio.html#basin_path"},"studio-std_profile":{"title":"Tide gauge","description":"Find a missing reading in a simulated 48-hour tidal record.","route":"/studio#std_profile","offline":"./viz-lang-Studio.html#std_profile"},"studio-std_area":{"title":"Solar output","description":"Follow a day of power generation with a midday dip.","route":"/studio#std_area","offline":"./viz-lang-Studio.html#std_area"},"studio-std_bars":{"title":"Monthly change","description":"Read positive and negative temperature departures.","route":"/studio#std_bars","offline":"./viz-lang-Studio.html#std_bars"},"studio-std_histogram":{"title":"Two populations","description":"Reveal overlapping distributions by changing bin width.","route":"/studio#std_histogram","offline":"./viz-lang-Studio.html#std_histogram"},"studio-std_brush_fraction":{"title":"Selected fraction","description":"Compare the brushed share in each of 28 elevation bins from the synthetic ridge. Empty bins have no point. A populated bin with no selected rows shows zero.","route":"/studio#std_brush_fraction","offline":"./viz-lang-Studio.html#std_brush_fraction"},"studio-std_heatmap":{"title":"Crossing waves","description":"Trace alternating peaks in a two-dimensional wave field.","route":"/studio#std_heatmap","offline":"./viz-lang-Studio.html#std_heatmap"},"studio-std_proportions":{"title":"Day budget","description":"Read how 24 hours divide between five activities.","route":"/studio#std_proportions","offline":"./viz-lang-Studio.html#std_proportions"},"studio-std_interval":{"title":"Sensor spread","description":"Compare signal variation across three simulated sensors.","route":"/studio#std_interval","offline":"./viz-lang-Studio.html#std_interval"},"studio-std_path":{"title":"Torus knot","description":"Turn a closed path to follow it across crossings.","route":"/studio#std_path","offline":"./viz-lang-Studio.html#std_path"},"studio-std_cloud":{"title":"Fibonacci sphere","description":"Orbit 1,600 points distributed on a unit sphere.","route":"/studio#std_cloud","offline":"./viz-lang-Studio.html#std_cloud"},"studio-std_columns":{"title":"Radial pulse","description":"Look down on a signed wave or tilt to see the height.","route":"/studio#std_columns","offline":"./viz-lang-Studio.html#std_columns"},"studio-std_flow_map":{"title":"Feedback loop","description":"See how a failed check returns to an earlier step.","route":"/studio#std_flow_map","offline":"./viz-lang-Studio.html#std_flow_map"},"studio-std_row_flow":{"title":"Filter balance","description":"Follow the branches of a 100-row table.","route":"/studio#std_row_flow","offline":"./viz-lang-Studio.html#std_row_flow"},"studio-std_dependency_matrix":{"title":"Module calls","description":"Compare calls within and between four modules.","route":"/studio#std_dependency_matrix","offline":"./viz-lang-Studio.html#std_dependency_matrix"},"studio-std_polar":{"title":"Sunflower","description":"Explore phyllotaxis generated with the golden angle.","route":"/studio#std_polar","offline":"./viz-lang-Studio.html#std_polar"}},"filters":{"topic":["linked","diagrams","statistics","large","patterns","spatial","maps","time","cargo","standard"],"action":["brush","orbit","time","trace","follow","density","density-line","fraction","review","match","slice","surface","local"]}}
+const {page,studies,routes,filters}={"page":"studio","studies":{"braid":["Braided field",["studio-spiral","studio-scatter","stream","studio-std_brush_fraction","studio-std_path","studio-trajectory"]],"compare":["One flower, two measurements",["studio-iris_scores","studio-means","studio-station_shift"]],"station_shift":["Across the coast",["studio-compare","studio-faceted_bands","studio-fixture_station"]],"surface":["Ridge study",["stream","studio-interference","studio-normalize"]],"scatter":["Attractor",["studio-interference","studio-braid"]],"spiral":["Spiral arms",["studio-braid","stream","studio-std_brush_fraction","studio-std_polar"]],"interference":["Wave interference",["studio-surface","studio-scatter"]],"summary":["Flower measurements",["studio-mean_error","studio-quartiles"]],"mean_error":["Precision of the mean",["studio-summary","studio-std_interval"]],"means":["Iris lengths",["studio-iris_summary","studio-compare","studio-std_bars","studio-shares"]],"profile":["Wave profile",["studio-envelope","studio-std_profile","studio-calibration","signal"]],"calibration":["Where the dial stops",["studio-area_plot","studio-profile"]],"area_plot":["Overlapping peaks",["studio-std_area","studio-calibration"]],"petals":["Petal dimensions",["studio-iris_scores","studio-flowers"]],"iris_scores":["Lengths on a common scale",["studio-compare","studio-petals"]],"lengths":["Petal length distribution",["studio-std_histogram","studio-percentiles"]],"field":["Radial distance",["studio-std_heatmap"]],"shares":["Sepal length groups",["studio-means","studio-std_proportions"]],"terrain":["Terrain grid",["studio-std_heatmap","studio-normalize"]],"flowers":["Iris measurements in 3D",["studio-petals","studio-iris_row","studio-std_cloud"]],"coil":["Conical helix",["studio-trajectory","studio-std_path"]],"multiplication":["Signed products",["studio-std_columns"]],"polar":["Seasonal rose",["studio-std_polar"]],"faceted_bands":["Station bands",["studio-station_shift","studio-tide_watch"]],"envelope":["Sensor trace",["studio-tide_watch","studio-profile"]],"ridge_east":["East across the ridge",["studio-normalize","studio-ridge_north","stream"]],"ridge_north":["North across the ridge",["studio-ridge_east","stream","studio-plume_profile"]],"flow_speed":["Particle speed",["flow","flow-cell"]],"plume_profile":["Through the plume",["studio-ridge_north","volume","studio-shelf_profile"]],"shelf_profile":["Shelf temperatures",["studio-plume_profile","volume-strata"]],"tide_watch":["Tide gauge bounds",["studio-faceted_bands","studio-envelope","signal"]],"percentiles":["Petal percentiles",["studio-lengths","studio-quartiles"]],"quartiles":["Iris quartiles",["studio-percentiles","studio-summary"]],"normalize":["Normalized terrain",["studio-ridge_east","studio-terrain","studio-surface","stream","architecture"]],"trajectory":["Orbital ribbon",["studio-coil","studio-braid"]],"iris_row":["Sepals and petals",["studio-flowers","studio-iris_summary"]],"iris_summary":["Iris species means",["studio-iris_row","studio-means","proof"]],"fixture_station":["Test a station chart",["architecture-review","studio-station_shift","proof"]],"latency":["Capped latency",["studio-latency_classes"]],"latency_classes":["Latency bands",["studio-latency","proof"]],"altitude":["Ascent profile",["atlas-launch"]],"lunar_features":["Lunar diameters",["atlas-moon","studio-apollo_sites"]],"apollo_sites":["Apollo landing sites",["studio-lunar_features","atlas-moon"]],"lunar_range":["A month of distance",["atlas-orbit","studio-orbit_depth"]],"orbit_depth":["The missing dimension",["studio-lunar_range","studio-orbit_path"]],"orbit_path":["Lunar ellipse",["studio-basin_path","studio-orbit_depth","atlas-launch"]],"coastal_speed":["Coastal flight speeds",["instruments","studio-basin_path"]],"basin_path":["Basin survey path",["studio-coastal_speed","instruments-basin","studio-orbit_path"]],"std_profile":["Tide gauge",["studio-profile","studio-std_area"]],"std_area":["Solar output",["studio-area_plot","studio-std_profile"]],"std_bars":["Monthly change",["studio-means","studio-std_proportions"]],"std_histogram":["Two populations",["studio-std_brush_fraction","studio-std_interval","studio-lengths"]],"std_brush_fraction":["Selected fraction",["stream","studio-braid","studio-spiral","studio-std_histogram"]],"std_heatmap":["Crossing waves",["stream","studio-field","studio-terrain"]],"std_proportions":["Day budget",["studio-shares","studio-std_bars"]],"std_interval":["Sensor spread",["studio-mean_error","studio-std_histogram"]],"std_path":["Torus knot",["studio-coil","studio-braid"]],"std_cloud":["Fibonacci sphere",["studio-std_columns","studio-flowers"]],"std_columns":["Radial pulse",["studio-multiplication","studio-std_cloud"]],"std_flow_map":["Feedback loop",["architecture","studio-std_row_flow"]],"std_row_flow":["Filter balance",["architecture-population","stream","studio-std_flow_map","studio-std_dependency_matrix"]],"std_dependency_matrix":["Module calls",["architecture-dependencies","studio-std_row_flow"]],"std_polar":["Sunflower",["studio-polar","studio-spiral"]]},"routes":{"studio-braid":{"title":"Braided field","description":"Orbit 1,048,576 points. Drag in either companion plot and watch the same filaments light up in three dimensions. The full field uses WebGPU. A smaller interactive sample runs on the CPU.","route":"/studio#braid","offline":"./viz-lang-Studio.html#braid"},"studio-compare":{"title":"One flower, two measurements","description":"Brush a cluster of irises in the sepal plot. Find the same specimens in the petal plot and compare their dimensions in centimetres.","route":"/studio#compare","offline":"./viz-lang-Studio.html#compare"},"studio-station_shift":{"title":"Across the coast","description":"Pick one of 24 synthetic stations to follow the change in temperature. Edit both charts while preserving their keys and units.","route":"/studio#station_shift","offline":"./viz-lang-Studio.html#station_shift"},"signal":{"title":"A delayed sensor pulse","description":"Slide two voltage traces into alignment. Read the strongest correlation and follow each pair back to its original timestamps.","route":"/signal","offline":"./viz-lang-Signal.html"},"architecture":{"title":"From source to a frame","description":"Trace a checked graph into Rust, Wasm and WebGPU. Inspect each step and run the flowchart source.","route":"/architecture","offline":"./viz-lang-Architecture.html"},"architecture-review":{"title":"From draft to revision","description":"Follow a private edit through review. See why a failed change returns to the author.","route":"/architecture#review","offline":"./viz-lang-Architecture.html#review"},"architecture-population":{"title":"Where the rows go","description":"Follow 2,401 synthetic ridge samples through a brush and compare the two elevation bands.","route":"/architecture#population","offline":"./viz-lang-Architecture.html#population"},"architecture-dependencies":{"title":"Inside the standard library","description":"Pick a cell to see each direct call between two checked modules.","route":"/architecture#dependencies","offline":"./viz-lang-Architecture.html#dependencies"},"studio-surface":{"title":"Ridge study","description":"Choose a grid of up to 1,024 × 1,024 samples. The GPU builds the mesh and computes its bounds.","route":"/studio#surface","offline":"./viz-lang-Studio.html#surface"},"studio-scatter":{"title":"Attractor","description":"Zoom around a million points and pick an individual observation from the density field.","route":"/studio#scatter","offline":"./viz-lang-Studio.html#scatter"},"studio-spiral":{"title":"Spiral arms","description":"Brush a synthetic disk and slice its height distribution to separate the central cloud from the four arms.","route":"/studio#spiral","offline":"./viz-lang-Studio.html#spiral"},"studio-interference":{"title":"Wave interference","description":"Orbit the crests and troughs of two synthetic waves. Edit the source spacing and compare the new pattern.","route":"/studio#interference","offline":"./viz-lang-Studio.html#interference"},"stream":{"title":"Streamed ridge","description":"Trace a survey sample through five batches of synthetic terrain. WebGPU adds linked brushes and a density map.","route":"/stream","offline":"./viz-lang-Stream.html"},"flow":{"title":"Oscillating double gyre","description":"Release particles into two moving currents. Inspect a path or change the release time to watch the flow shift.","route":"/flow","offline":"./viz-lang-Flow.html"},"flow-cell":{"title":"Circulation cell","description":"Follow a synthetic current around a basin. Compare particle speeds at the centre and near the walls.","route":"/flow#cell","offline":"./viz-lang-Flow.html#cell"},"volume":{"title":"Thermal plume","description":"Rotate two synthetic rising filaments, clip layers and trace contours of the temperature anomaly in kelvin.","route":"/volume","offline":"./viz-lang-Volume.html"},"volume-strata":{"title":"Shelf thermocline","description":"Follow a warm lens through a synthetic shelf grid. Trace an isotherm, turn the slice and compare temperatures at the same voxel.","route":"/volume#strata","offline":"./viz-lang-Volume.html#strata"},"atlas-moon":{"title":"Moon atlas","description":"Find craters and landing sites in satellite imagery.","route":"/atlas#moon","offline":"./viz-lang-Atlas.html#moon"},"instruments":{"title":"Coastal transect","description":"Scrub a simulated altitude trace and move linked instruments around an original glTF model.","route":"/instruments","offline":"./viz-lang-Instruments.html"},"instruments-basin":{"title":"Basin survey","description":"Scrub a synthetic survey loop, compare the ground track and altitude trace, or load a local flight scene.","route":"/instruments#basin","offline":"./viz-lang-Instruments.html#basin"},"proof":{"title":"Guarded latency","description":"Inspect a checked integer transform on Arrow data and compare its WebGPU and Wasm outputs.","route":"/proof","offline":"./viz-lang-Proved-GPU.html"},"atlas-orbit":{"title":"Lunar orbit","description":"Track the Moon through a modeled month. Scrub the distance chart or switch to true scale.","route":"/atlas#orbit","offline":"./viz-lang-Atlas.html#orbit"},"atlas-launch":{"title":"To low orbit","description":"Follow a fictional research flight. A checked altitude curve moves the vehicle toward a circular orbit.","route":"/atlas#launch","offline":"./viz-lang-Atlas.html#launch"},"studio-summary":{"title":"Flower measurements","description":"Compare mean petal length and sample standard deviation across three species.","route":"/studio#summary","offline":"./viz-lang-Studio.html#summary"},"studio-mean_error":{"title":"Precision of the mean","description":"Compare standard error with the spread of individual petals. Inspect the group size behind each whisker.","route":"/studio#mean_error","offline":"./viz-lang-Studio.html#mean_error"},"studio-means":{"title":"Iris lengths","description":"Compare mean sepal and petal lengths by species.","route":"/studio#means","offline":"./viz-lang-Studio.html#means"},"studio-profile":{"title":"Wave profile","description":"See how four missing observations leave gaps in two signals.","route":"/studio#profile","offline":"./viz-lang-Studio.html#profile"},"studio-calibration":{"title":"Where the dial stops","description":"Follow a simulated transducer beyond its rated range. Toggle the clipped display to reveal the linear estimate.","route":"/studio#calibration","offline":"./viz-lang-Studio.html#calibration"},"studio-area_plot":{"title":"Overlapping peaks","description":"Compare two functions filled down to zero.","route":"/studio#area_plot","offline":"./viz-lang-Studio.html#area_plot"},"studio-petals":{"title":"Petal dimensions","description":"Compare petal lengths and widths across the three iris species.","route":"/studio#petals","offline":"./viz-lang-Studio.html#petals"},"studio-iris_scores":{"title":"Lengths on a common scale","description":"Explore petal and sepal length in standard deviations from the pooled means. Isolate each species.","route":"/studio#iris_scores","offline":"./viz-lang-Studio.html#iris_scores"},"studio-lengths":{"title":"Petal length distribution","description":"Change the bin count to see how the distribution changes.","route":"/studio#lengths","offline":"./viz-lang-Studio.html#lengths"},"studio-field":{"title":"Radial distance","description":"Read distance from the center in four bands of color.","route":"/studio#field","offline":"./viz-lang-Studio.html#field"},"studio-shares":{"title":"Sepal length groups","description":"Count flowers within four sepal length intervals.","route":"/studio#shares","offline":"./viz-lang-Studio.html#shares"},"studio-terrain":{"title":"Terrain grid","description":"Rotate a surface computed from a 49 × 49 coordinate grid.","route":"/studio#terrain","offline":"./viz-lang-Studio.html#terrain"},"studio-flowers":{"title":"Iris measurements in 3D","description":"Rotate three dimensions of iris measurements.","route":"/studio#flowers","offline":"./viz-lang-Studio.html#flowers"},"studio-coil":{"title":"Conical helix","description":"Follow a widening spiral across four turns.","route":"/studio#coil","offline":"./viz-lang-Studio.html#coil"},"studio-multiplication":{"title":"Signed products","description":"Compare products above and below zero.","route":"/studio#multiplication","offline":"./viz-lang-Studio.html#multiplication"},"studio-polar":{"title":"Seasonal rose","description":"Follow a synthetic annual cycle around a circle.","route":"/studio#polar","offline":"./viz-lang-Studio.html#polar"},"studio-faceted_bands":{"title":"Station bands","description":"Compare four synthetic signals on shared scales. Follow the supplied bounds through each gap.","route":"/studio#faceted_bands","offline":"./viz-lang-Studio.html#faceted_bands"},"studio-envelope":{"title":"Sensor trace","description":"Find three spikes in 100,000 synthetic voltage readings. Inspect the original rows and adjust the sample budget.","route":"/studio#envelope","offline":"./viz-lang-Studio.html#envelope"},"studio-ridge_east":{"title":"East across the ridge","description":"Start at survey point 101. Follow the synthetic ridge east, then turn north at a crest.","route":"/studio#ridge_east","offline":"./viz-lang-Studio.html#ridge_east"},"studio-ridge_north":{"title":"North across the ridge","description":"Read elevation along a north–south section. Find the same point in Stream Lab’s source grid.","route":"/studio#ridge_north","offline":"./viz-lang-Studio.html#ridge_north"},"studio-plume_profile":{"title":"Through the plume","description":"Follow a column of 64 synthetic temperature anomalies. Select a sample to find its exact position in the volume.","route":"/studio#plume_profile","offline":"./viz-lang-Studio.html#plume_profile"},"studio-shelf_profile":{"title":"Shelf temperatures","description":"Find the steepest temperature change in a synthetic water column. Return to the shelf grid and explore another slice.","route":"/studio#shelf_profile","offline":"./viz-lang-Studio.html#shelf_profile"},"studio-tide_watch":{"title":"Tide gauge bounds","description":"Explore 86,400 synthetic readings. Lower the sample budget and check which sharp changes survive in the line and its shaded bounds.","route":"/studio#tide_watch","offline":"./viz-lang-Studio.html#tide_watch"},"studio-percentiles":{"title":"Petal percentiles","description":"Compare the 10th, 50th and 90th percentiles in each species. Change the probability to explore the distribution.","route":"/studio#percentiles","offline":"./viz-lang-Studio.html#percentiles"},"studio-quartiles":{"title":"Iris quartiles","description":"Compare the spread and median of each species.","route":"/studio#quartiles","offline":"./viz-lang-Studio.html#quartiles"},"studio-normalize":{"title":"Normalized terrain","description":"Explore the synthetic terrain used in the compiler example.","route":"/studio#normalize","offline":"./viz-lang-Studio.html#normalize"},"studio-trajectory":{"title":"Orbital ribbon","description":"Rotate a synthetic trajectory and follow its two edges.","route":"/studio#trajectory","offline":"./viz-lang-Studio.html#trajectory"},"studio-iris_row":{"title":"Sepals and petals","description":"Compare two measurements in centimetres across 150 flowers from the Observatory crate.","route":"/studio#iris_row","offline":"./viz-lang-Studio.html#iris_row"},"studio-iris_summary":{"title":"Iris species means","description":"Group the same flowers by species, then compare the mean petal length.","route":"/studio#iris_summary","offline":"./viz-lang-Studio.html#iris_summary"},"studio-fixture_station":{"title":"Test a station chart","description":"Try two edits to the same synthetic signal. See why a title change passes and moving a reading outside its selection fails.","route":"/studio#fixture_station","offline":"./viz-lang-Studio.html#fixture_station"},"studio-latency":{"title":"Capped latency","description":"Inspect a synthetic latency trace and edit the guarded cap. The proof demo includes a native receipt.","route":"/studio#latency","offline":"./viz-lang-Studio.html#latency"},"studio-latency_classes":{"title":"Latency bands","description":"Sort the latency samples into ten 100 ms bands. Inspect how the upper edge and late responses share the final band.","route":"/studio#latency_classes","offline":"./viz-lang-Studio.html#latency_classes"},"studio-lunar_features":{"title":"Lunar diameters","description":"Compare 15 named features by latitude and diameter. Locate a record on the lunar globe.","route":"/studio#lunar_features","offline":"./viz-lang-Studio.html#lunar_features"},"studio-apollo_sites":{"title":"Apollo landing sites","description":"Explore six Lunar Module positions in the DE421 reference frame. Find the same mission in Atlas.","route":"/studio#apollo_sites","offline":"./viz-lang-Studio.html#apollo_sites"},"studio-lunar_range":{"title":"A month of distance","description":"Follow the Earth–Moon centre distance over one cycle of the educational model.","route":"/studio#lunar_range","offline":"./viz-lang-Studio.html#lunar_range"},"studio-orbit_depth":{"title":"The missing dimension","description":"See how much distance a flat view hides. Follow a point to the lunar ellipse in Atlas at the same model time.","route":"/studio#orbit_depth","offline":"./viz-lang-Studio.html#orbit_depth"},"studio-orbit_path":{"title":"Lunar ellipse","description":"Inspect and turn the orbit that supplies the Atlas distance curve.","route":"/studio#orbit_path","offline":"./viz-lang-Studio.html#orbit_path"},"studio-coastal_speed":{"title":"Coastal flight speeds","description":"Compare true airspeed and wind speed in m/s, then open the same instant on the flight instruments.","route":"/studio#coastal_speed","offline":"./viz-lang-Studio.html#coastal_speed"},"studio-basin_path":{"title":"Basin survey path","description":"Rotate the synthetic survey loop in local ENU metres and inspect height above the basin origin.","route":"/studio#basin_path","offline":"./viz-lang-Studio.html#basin_path"},"studio-std_profile":{"title":"Tide gauge","description":"Find a missing reading in a simulated 48-hour tidal record.","route":"/studio#std_profile","offline":"./viz-lang-Studio.html#std_profile"},"studio-std_area":{"title":"Solar output","description":"Follow a day of power generation with a midday dip.","route":"/studio#std_area","offline":"./viz-lang-Studio.html#std_area"},"studio-std_bars":{"title":"Monthly change","description":"Read positive and negative temperature departures.","route":"/studio#std_bars","offline":"./viz-lang-Studio.html#std_bars"},"studio-std_histogram":{"title":"Two populations","description":"Reveal overlapping distributions by changing bin width.","route":"/studio#std_histogram","offline":"./viz-lang-Studio.html#std_histogram"},"studio-std_brush_fraction":{"title":"Selected fraction","description":"Compare the brushed share in each of 28 elevation bins from the synthetic ridge. Empty bins have no point. A populated bin with no selected rows shows zero.","route":"/studio#std_brush_fraction","offline":"./viz-lang-Studio.html#std_brush_fraction"},"studio-std_heatmap":{"title":"Crossing waves","description":"Trace alternating peaks in a two-dimensional wave field.","route":"/studio#std_heatmap","offline":"./viz-lang-Studio.html#std_heatmap"},"studio-std_proportions":{"title":"Day budget","description":"Read how 24 hours divide between five activities.","route":"/studio#std_proportions","offline":"./viz-lang-Studio.html#std_proportions"},"studio-std_interval":{"title":"Sensor spread","description":"Compare signal variation across three simulated sensors.","route":"/studio#std_interval","offline":"./viz-lang-Studio.html#std_interval"},"studio-std_path":{"title":"Torus knot","description":"Turn a closed path to follow it across crossings.","route":"/studio#std_path","offline":"./viz-lang-Studio.html#std_path"},"studio-std_cloud":{"title":"Fibonacci sphere","description":"Orbit 1,600 points distributed on a unit sphere.","route":"/studio#std_cloud","offline":"./viz-lang-Studio.html#std_cloud"},"studio-std_columns":{"title":"Radial pulse","description":"Look down on a signed wave or tilt to see the height.","route":"/studio#std_columns","offline":"./viz-lang-Studio.html#std_columns"},"studio-std_flow_map":{"title":"Feedback loop","description":"See how a failed check returns to an earlier step.","route":"/studio#std_flow_map","offline":"./viz-lang-Studio.html#std_flow_map"},"studio-std_row_flow":{"title":"Filter balance","description":"Follow the branches of a 100-row table.","route":"/studio#std_row_flow","offline":"./viz-lang-Studio.html#std_row_flow"},"studio-std_dependency_matrix":{"title":"Module calls","description":"Compare calls within and between four modules.","route":"/studio#std_dependency_matrix","offline":"./viz-lang-Studio.html#std_dependency_matrix"},"studio-std_polar":{"title":"Sunflower","description":"Explore phyllotaxis generated with the golden angle.","route":"/studio#std_polar","offline":"./viz-lang-Studio.html#std_polar"}},"filters":{"topic":["linked","diagrams","statistics","large","patterns","spatial","maps","time","cargo","standard"],"action":["brush","orbit","time","trace","follow","density","density-line","compare-lines","fraction","review","match","slice","surface","local"]}}
 const filePage=location.protocol==="file:"
 const offline=filePage||location.pathname.endsWith(".html")
 const adjacent=new URL("./",location.href).pathname

@@ -144,3 +144,22 @@ The line added 197,844 logical bytes including its 256 × 192 color target.
 No automatic readback ran in the timed frames. The post-timing check
 explicitly inspected 32 bytes. These are queue-complete frame timings from
 one host. They include rendering and do not isolate the individual kernels.
+
+## Compare two lines
+
+[Compare two density lines](https://cahaber.github.io/viz-lang/viz-lang-Stream.html?density=14,10&line=row&compareLine=column,14) on the synthetic folded ridge or choose **Compare two density lines** in the [gallery](https://cahaber.github.io/viz-lang/?action=compare-lines). Each view has an independent fixed-coordinate selector. Both start from the same retained 32 × 32 density map and share the normalized brush, slice and sample index. For opposite orientations the same index refers to different physical axes. A cell without observations has no plotted mark.
+
+```sh
+viz stream-review viz/examples/stream-lab.viz streamed_ridge \
+  arrow/fixtures/normalized.arrows 2401 --brush 0 0 0.5 1 \
+  --density-line row 10 --compare-line column 14 \
+  --fraction-bin 14 --fraction-counts
+```
+
+The primary cell is column 14, row 10. The comparison cell is column 14, row 14. `--move-density-line` moves only the primary. Each chart has independent `activity`, `plan` and `bin_inspection` fields under `brush_fraction` and `comparison_fraction`. Omitting `--fraction-bin` avoids both inspections. Requesting one bin on both charts reads 48 bytes altogether, or 64 with counts. `--fraction-png` exports only the primary. Native activity separates logical RGBA bytes and mapped staging bytes with row padding from the inspection traffic.
+
+Rust methods with the `_at` suffix take a `LinkedChartSlot` after the surface or compacted graph. Methods without a slot use `Primary`. For example, call `attach_compacted_density_line_chart_at(&mut graph, LinkedChartSlot::Secondary, &recipe, line, size)` to install a second chart. A replacement is validated before the slot changes. Each attachment gets a distinct revision token. Moving one selector uploads four bytes and redraws its own chart. A new range or brush updates both consumers in the parent's submission. Camera motion alone reuses both. Failed projection guards suppress the affected output and a failed source guard suppresses both.
+
+`surface.histogram_charts()` reports each plan. Its `referenced_bytes` covers the resources used by the consumers, counting their common source buffers once. Add only `additional_peak_bytes` to a producer total. `graph.plan().peak_resident_bytes` already includes both outputs. In this example each chart adds 1,056 bytes of data and guards, 176 bytes of settings, a four-byte selector and its own color target. Both reference the same 8,216-byte count planes and header and the same producer domain. These logical sizes exclude driver bookkeeping and separate export staging.
+
+The [native tests](../runtime/tests/density_line.rs) check revisions, controls, ownership, exact counts, shared storage and teardown. The [browser tests](../viz/tests/histogram-chart.mjs) also exercise failed attachment and a suspended viewport while a sibling remains active.

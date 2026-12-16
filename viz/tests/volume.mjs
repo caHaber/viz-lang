@@ -99,7 +99,7 @@ async function open({mobile=false,cpu=false,hash=""}={}){
   })
   else await page.addInitScript(()=>{
     window.volumeBufferMaps=0
-    window.volumeGpuAudit={failBinding:false,pushes:0,pops:0,destroyedTextures:0}
+    window.volumeGpuAudit={failBinding:false,pushes:0,pops:0,destroyedTextures:0,textureWrites:[]}
     if(!window.GPUBuffer)return
     const {pushErrorScope,popErrorScope,createTexture,createBindGroup}=GPUDevice.prototype
     GPUDevice.prototype.pushErrorScope=function(...args){volumeGpuAudit.pushes++;return pushErrorScope.apply(this,args)}
@@ -109,6 +109,12 @@ async function open({mobile=false,cpu=false,hash=""}={}){
       const texture=createTexture.call(this,descriptor)
       if(descriptor.label==="Checked scalar volume")textures.add(texture)
       return texture
+    }
+    const {writeTexture}=GPUQueue.prototype
+    GPUQueue.prototype.writeTexture=function(destination,data,layout,size){
+      const result=writeTexture.call(this,destination,data,layout,size)
+      if(textures.has(destination.texture))volumeGpuAudit.textureWrites.push(data.byteLength)
+      return result
     }
     const {destroy}=GPUTexture.prototype
     GPUTexture.prototype.destroy=function(...args){
@@ -269,7 +275,11 @@ try{
   await ready(desktop)
   const failed=await getReceipt(desktop)
   assert.equal(failed.observed.renderer,"canvas2d")
-  assert.equal(failed.observed.webgpu.session.texture_writes,1)
+  // The texture transfer completes before the injected binding failure.
+  // The fallback must retain the cost of the abandoned candidate.
+  assert.deepEqual(await desktop.evaluate(()=>volumeGpuAudit.textureWrites),[917_504,13_440])
+  assert.equal(failed.observed.webgpu.session.texture_writes,2)
+  assert.equal(failed.observed.webgpu.session.texture_upload_bytes,917_504+13_440)
   await desktop.waitForFunction(()=>volumeGpuAudit.destroyedTextures===1)
   assert.equal(await desktop.evaluate(()=>volumeGpuAudit.pushes-volumeGpuAudit.pops),0)
   await desktop.selectOption("#volumeDataset","plume")
@@ -280,8 +290,9 @@ try{
   assert.equal(await desktop.textContent("#volumeTitle"),"Shelf thermocline")
   await ready(desktop)
   const afterSwitch=await getReceipt(desktop)
-  assert.equal(afterSwitch.observed.webgpu.session.texture_upload_bytes,2*917_504+13_440)
-  assert.equal(afterSwitch.observed.webgpu.session.texture_writes,3)
+  assert.deepEqual(await desktop.evaluate(()=>volumeGpuAudit.textureWrites),[917_504,13_440,917_504,13_440])
+  assert.equal(afterSwitch.observed.webgpu.session.texture_upload_bytes,2*(917_504+13_440))
+  assert.equal(afterSwitch.observed.webgpu.session.texture_writes,4)
   assert.equal(await desktop.evaluate(()=>volumeGpuAudit.pushes-volumeGpuAudit.pops),0)
   assert.equal(await desktop.evaluate(()=>window.volumeBufferMaps),0)
   assert.ok(desktop.url().endsWith("#strata"))

@@ -191,6 +191,10 @@ try{
     assert.equal(line.searchParams.get("density"),map.cell.join(","))
     assert.equal(line.searchParams.get("line"),study.density_line.direction)
     assert.equal(await phone.locator("#inspect-line-command").textContent(),study.density_line.command)
+    const pair=new URL(await phone.locator("#inspect-pair-open").evaluate(a=>a.href))
+    const comparison=study.density_line.comparison
+    assert.equal(pair.searchParams.get("compareLine"),comparison.direction+","+comparison.index)
+    assert.equal(await phone.locator("#inspect-pair-command").textContent(),comparison.command)
     await phone.locator("#inspect-close").tap()
     await phone.locator("#example-inspector").waitFor({state:"hidden"})
   }
@@ -207,6 +211,13 @@ try{
   assert.equal(params(phone).get("density"),"16,16")
   assert.equal(params(phone).get("line"),"column")
   assert.equal(params(phone).get("gallery"),"action=density-line")
+  assert.match(await phone.locator("#fraction-note").textContent(),/WebGPU/)
+  await phone.goto(publicOrigin+"/project/index.html?action=compare-lines")
+  await card(phone,"studio-spiral").tap()
+  await phone.locator('#plot[data-availability="preview"]').waitFor()
+  assert.equal(params(phone).get("line"),"column")
+  assert.equal(params(phone).get("compareLine"),"row,16")
+  assert.equal(params(phone).get("gallery"),"action=compare-lines")
   assert.match(await phone.locator("#fraction-note").textContent(),/WebGPU/)
   const fractionUrl=publicOrigin+"/project/index.html?action=fraction"
   await phone.goto(fractionUrl)

@@ -19,6 +19,7 @@ mod density;
 use consumer::{Consumer, Producer};
 pub use consumer::{
     HistogramChartActivity, HistogramChartInspection, HistogramChartPlan, HistogramChartRevision,
+    LinkedChartResources, LinkedChartSlot,
 };
 use density::Density;
 pub use density::{LinkedDensityActivity, LinkedDensityCell};
@@ -33,7 +34,7 @@ pub struct LinkedSurface {
     owner: Arc<DeviceOwner>,
     frame: Mutex<HistogramChartRevision>,
     consumer_source: Option<Producer>,
-    consumer: Option<Consumer>,
+    consumers: [Option<Consumer>; 2],
     view: wgpu::TextureView,
     uniform: wgpu::Buffer,
     counters: wgpu::Buffer,
@@ -816,7 +817,7 @@ impl Runtime {
                 domain: input.domain.clone(),
                 counted: input.counted.is_some(),
             }),
-            consumer: None,
+            consumers: [None, None],
             pipeline_reused,
             linked_marks,
             target: ColorTarget { color },
@@ -1098,9 +1099,10 @@ impl Runtime {
             grid.encode(&mut enc);
         }
         let refresh_histogram = !matches!(refresh, LinkedRefresh::Draw);
-        let consumer = surface.consumer.as_ref().filter(|_| refresh_histogram);
-        if let Some(consumer) = consumer {
-            consumer.encode(&mut enc);
+        if refresh_histogram {
+            for consumer in surface.consumers.iter().flatten() {
+                consumer.encode(&mut enc);
+            }
         }
         self.queue_handle().submit(Some(enc.finish()));
         if refresh_histogram {
@@ -1111,8 +1113,8 @@ impl Runtime {
             if matches!(refresh, LinkedRefresh::Full) {
                 frame.range += 1;
             }
-            if let Some(consumer) = consumer {
-                consumer.submitted(*frame);
+            for consumer in surface.consumers.iter().flatten() {
+                consumer.submitted(*frame, false);
             }
         }
     }

@@ -470,6 +470,12 @@ export async function writeGallery(runtime,studioModules,output,fixtureLesson,ar
       command:"viz stream-review "+name+".viz "+name+" "+file+" "+rows+
         " --brush "+half.join(" ")+" --slice 0 1 --density-line "+direction+" "+fixed+
         " --fraction-bin "+slot+" --fraction-counts"}
+    const other=column?"row":"column"
+    const compare=route=>route.replace(/(#|$)/,"&compareLine="+other+","+slot+"$1")
+    if(!e.actions.includes("compare-lines"))throw Error("No density comparison for "+name)
+    e.density_line.comparison={direction:other,index:slot,
+      route:compare(e.density_line.route),offline:compare(e.density_line.offline),
+      command:e.density_line.command+" --compare-line "+other+" "+slot}
     link(e,standardFraction.id)
   }
   for(const e of entries){
@@ -503,6 +509,7 @@ export function decorateGallery(html,index){
       if(!map||!["row","column"].includes(line.direction)||line.cell?.join(",")!==map.cell.join(","))
         throw Error("Invalid gallery density line for "+id)
       attribute+=' data-density-line="'+line.direction+'"'
+      attribute+=' data-compare-line="'+line.comparison.direction+','+line.comparison.index+'"'
     }
     if(!library||library.some(key=>!/^([a-z0-9_]+)::([a-z0-9_]+)$/.test(key)))
       throw Error("Invalid gallery dependency list for "+id)

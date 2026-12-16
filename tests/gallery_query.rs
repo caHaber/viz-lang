@@ -640,9 +640,7 @@ fn projection_density_discovery_needs_a_checked_cell_and_exposes_costs() {
     }
 }
 
-#[test]
-fn histogram_chart_discovery_checks_replay_and_revalidates_its_checked_port() {
-    let files = Fixture::new();
+fn cloud_replay(density: bool) -> (Value, Value, String) {
     let source = "pub chart cloud(x:f64,y:f64,z:f64) {
         compute gpu; missing reject;
         link { projection x, y; histogram z, 28; }
@@ -655,29 +653,44 @@ fn histogram_chart_discovery_checks_replay_and_revalidates_its_checked_port() {
     let kernel = gpu_kernel(&producer, &report.facts, "cloud").unwrap();
     let plan = kernel.plan_linked_rows(&producer["cloud"], 2401).unwrap();
     let standard = stdlib::linked("charts", "brush_fraction").unwrap();
-    let mut replay = HistogramChart::compile(&plan, false, &standard, "brush_fraction")
+    let compile = |counted| {
+        if density {
+            HistogramChart::compile_density_line(&plan, counted, &standard, "brush_fraction")
+        } else {
+            HistogramChart::compile(&plan, counted, &standard, "brush_fraction")
+        }
         .unwrap()
-        .description();
-    let native = HistogramChart::compile(&plan, true, &standard, "brush_fraction").unwrap();
+    };
+    let mut study = example();
+    study["id"] = json!("studio-cloud");
+    study["route"] = json!("/studio#cloud");
+    study["offline"] = json!("./viz-lang-Studio.html#cloud");
+    study["input"] = json!({"kind":"dense","generator":"cloud","rows":2401});
+    study["programs"] = json!([chart_record(source, "cloud")]);
+    (
+        study,
+        compile(false).description(),
+        compile(true).id().to_owned(),
+    )
+}
+
+#[test]
+fn histogram_chart_discovery_checks_replay_and_revalidates_its_checked_port() {
+    let files = Fixture::new();
+    let (mut study, mut replay, native_id) = cloud_replay(false);
     let command = "viz stream-review cloud.viz cloud cloud.arrows 2401 --brush 0 0 0.5 1 --slice 0 1 --brush-fraction --fraction-bin 8";
     replay.as_object_mut().unwrap().extend(
         json!({
             "producer_chart":"cloud","bin":8,"brush":[0,0,0.5,1],"slice":[0,1],
             "route":"/studio?fraction=8#cloud","offline":"./viz-lang-Studio.html?fraction=8#cloud",
             "asset":{"kind":"dense","generator":"cloud","file":"cloud.arrows"},
-            "command":command,"native_recipe_id":native.id()
+            "command":command,"native_recipe_id":native_id
         })
         .as_object()
         .unwrap()
         .clone(),
     );
-    let mut study = example();
-    study["id"] = json!("studio-cloud");
-    study["route"] = json!("/studio#cloud");
-    study["offline"] = json!("./viz-lang-Studio.html#cloud");
-    study["input"] = json!({"kind":"dense","generator":"cloud","rows":2401});
     study["actions"] = json!(["brush", "fraction"]);
-    study["programs"] = json!([chart_record(source, "cloud")]);
     study["histogram_chart"] = replay;
     let path = files.index(&index(study.clone()));
     for filters in [
@@ -691,7 +704,7 @@ fn histogram_chart_discovery_checks_replay_and_revalidates_its_checked_port() {
         assert_eq!(chart["bins"], 28);
         assert_eq!(chart["producer_counted"], false);
         assert_eq!(chart["automatic_readback_bytes"], 0);
-        assert_eq!(chart["native_recipe_id"], native.id());
+        assert_eq!(chart["native_recipe_id"], native_id);
         assert_eq!(chart["command"], command);
     }
     let detail = files.run(&path, &["studio-cloud"], true);
@@ -721,4 +734,59 @@ fn histogram_chart_discovery_checks_replay_and_revalidates_its_checked_port() {
         forged["details"]["field"],
         "histogram_chart.native_recipe_id"
     );
+}
+
+#[test]
+fn paired_density_search_rejects_an_inconsistent_comparison() {
+    let files = Fixture::new();
+    let (mut study, mut replay, native_id) = cloud_replay(true);
+    let command = "viz stream-review cloud.viz cloud cloud.arrows 2401 --brush 0 0 0.5 1 --slice 0 1 --density-line row 10 --fraction-bin 14 --fraction-counts";
+    study["actions"] = json!(["brush", "density", "density-line", "compare-lines"]);
+    study["projection_density"] = json!({
+        "abi":"viz-lang:linked-density@1", "side":32,"cell":[14,10],
+        "bytes":8216,"shaderHash":replay["densityLine"]["shaderHash"],"counted":false,
+        "cellInspectionBytes":12,"automaticReadbackBytes":0
+    });
+    replay.as_object_mut().unwrap().extend(
+        json!({
+            "producer_chart":"cloud","bin":14,"cell":[14,10],"direction":"row",
+            "brush":[0,0,0.5,1],"slice":[0,1],
+            "route":"/studio?density=14,10&line=row#cloud",
+            "offline":"./viz-lang-Studio.html?density=14,10&line=row#cloud",
+            "asset":{"kind":"dense","generator":"cloud","file":"cloud.arrows"},
+            "command":command,"native_recipe_id":native_id,
+            "comparison":{
+                "direction":"column","index":14,
+                "route":"/studio?density=14,10&line=row&compareLine=column,14#cloud",
+                "offline":"./viz-lang-Studio.html?density=14,10&line=row&compareLine=column,14#cloud",
+                "command":format!("{command} --compare-line column 14")
+            }
+        }).as_object().unwrap().clone()
+    );
+    study["density_line"] = replay;
+    let filters = ["--action", "compare-lines"];
+    let result = files.run(&files.index(&index(study.clone())), &filters, true);
+    assert_eq!(
+        result["examples"][0]["density_line"]["comparison"],
+        study["density_line"]["comparison"]
+    );
+    for (field, value) in [
+        ("index", json!(13)),
+        ("direction", json!("row")),
+        ("route", json!("/studio#cloud")),
+        ("offline", json!("./viz-lang-Studio.html#cloud")),
+        ("command", json!(format!("{command} --compare-line row 14"))),
+        ("extra", json!(true)),
+    ] {
+        let mut malformed = study.clone();
+        malformed["density_line"]["comparison"][field] = value;
+        let result = files.run(&files.index(&index(malformed)), &filters, true);
+        assert_eq!(result["examples"], json!([]), "{field}");
+    }
+    study["density_line"]
+        .as_object_mut()
+        .unwrap()
+        .remove("comparison");
+    let path = files.index(&index(study));
+    assert_eq!(files.run(&path, &filters, true)["examples"], json!([]));
 }

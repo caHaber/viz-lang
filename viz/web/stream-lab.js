@@ -423,6 +423,7 @@ import {createView} from "./view.js"
     const plan=s.graph.plan()
     const draw=s.chart.resident.interaction
     const histogramChart=fractionControls.report
+    const comparison=histogramChart?.peer?.activity
     const input=s.stream.storage
     const group=(name,owner,bytes)=>({name,owner,bytes})
     const stage=(name,buffers)=>({name,buffers,bytes:buffers.reduce((total,item)=>total+item.bytes,0)})
@@ -445,6 +446,11 @@ import {createView} from "./view.js"
         group("Histogram chart settings","Checked scatter",histogramChart.activity.settingsBytes),
         ...(histogramChart.activity.selectorBytes?[
           group("Density line selector","Checked scatter",histogramChart.activity.selectorBytes)]:[]),
+      ]:[]),
+      ...(comparison?[
+        group("Comparison chart storage","Comparison scatter",comparison.storageBytes),
+        group("Comparison chart settings","Comparison scatter",comparison.settingsBytes),
+        group("Comparison selector","Comparison scatter",comparison.selectorBytes),
       ]:[]),
       ...(graph.densityBytes?[group("Projection density","Linked view",graph.densityBytes)]:[]),
       ...(graph.equalTailBytes?[group("Equal-tail marker summary","Linked view",graph.equalTailBytes)]:[]),
@@ -481,6 +487,9 @@ import {createView} from "./view.js"
           selectorWrites:histogramChart.activity.selectorWrites,
           selectorUploadBytes:histogramChart.activity.selectorUploadBytes,
           additionalSubmissions:histogramChart.activity.additionalSubmissions}}:{}),
+        ...(comparison?{comparisonLine:{
+          selectorWrites:comparison.selectorWrites,selectorUploadBytes:comparison.selectorUploadBytes,
+          additionalSubmissions:comparison.additionalSubmissions}}:{}),
         sourceGrid:{draws:graph.sourceGridDraws,settingsUploadBytes:graph.sourceGridSettingsUploadBytes,
           focusOrdinal:graph.sourceFocusOrdinal,focusDraws:graph.sourceFocusDraws,
           focusWrites:graph.sourceFocusWrites,focusUploadBytes:graph.sourceFocusUploadBytes},
@@ -501,6 +510,7 @@ import {createView} from "./view.js"
       densityInspection:densityControls.inspection,
       presentation:draw.presentation?{...draw.presentation,includedInLogicalStorage:false,
         histogramChart:histogramChart?{colorBytes:histogramChart.activity.colorBytes,includedInLogicalStorage:false}:null,
+        ...(comparison?{comparisonChart:{colorBytes:comparison.colorBytes,includedInLogicalStorage:false}}:{}),
         sourceGrid:plan.sourceGrid?{...plan.sourceGrid,includedInLogicalStorage:false}:null}:null,
     }
   }

@@ -138,6 +138,97 @@ fn assert_marks(runtime: &Runtime, surface: &LinkedSurface, expected: &[[f32; 4]
 }
 
 #[test]
+#[ignore = "requires a native wgpu adapter"]
+fn guarded_secondary_does_not_hide_valid_marks_or_charge_primary_exports() {
+    use viz_gpu::LinkedChartSlot::Secondary;
+    let mut runtime = pollster::block_on(Runtime::new()).unwrap();
+    let other = pollster::block_on(Runtime::new()).unwrap();
+    let projection = admit(&mut runtime, 4, "x,y,z", &CLOUD);
+    let mut surface = runtime
+        .render_linked_plan(projection.resident(), projection.plan(), SIZE, CAMERA)
+        .unwrap();
+    let valid = chart(&projection, false);
+    let invalid = custom(&projection, "0.5, 1.5");
+    runtime
+        .attach_histogram_chart(&mut surface, &valid, SIZE)
+        .unwrap();
+    let first = surface.histogram_chart_activity().unwrap();
+    assert!(
+        other
+            .attach_histogram_chart_at(&mut surface, Secondary, &valid, SIZE)
+            .is_err()
+    );
+    runtime
+        .attach_histogram_chart_at(&mut surface, Secondary, &invalid, [193, 129])
+        .unwrap();
+    assert_eq!(surface.histogram_chart_activity().unwrap(), first);
+    let resources = surface.histogram_charts();
+    let (a, b) = (resources.primary.unwrap(), resources.secondary.unwrap());
+    assert_eq!(
+        resources.referenced_bytes,
+        a.shared_histogram_bytes
+            + a.shared_domain_bytes
+            + a.additional_peak_bytes
+            + b.additional_peak_bytes
+    );
+    assert_eq!(resources.shared_density_bytes, 0);
+    assert!(
+        runtime
+            .inspect_histogram_chart_at(&surface, Secondary, first.revision, None)
+            .is_err()
+    );
+    let guarded = runtime
+        .inspect_histogram_chart_at(&surface, Secondary, None, None)
+        .unwrap();
+    assert_eq!((guarded.guard, guarded.plotted), (2, 0));
+    assert!(guarded.marks.is_empty());
+    let brush = [0., 0., 0.5, 1.];
+    let slice = [0., 1.];
+    runtime
+        .set_linked_selection(&surface, brush, slice)
+        .unwrap();
+    assert_marks(&runtime, &surface, &expected(&CLOUD, 4, brush, slice));
+    assert!(
+        other
+            .read_histogram_chart_rgba_at(&surface, Secondary)
+            .is_err()
+    );
+    let pixels = runtime
+        .read_histogram_chart_rgba_at(&surface, Secondary)
+        .unwrap();
+    assert_eq!(pixels.len(), 193 * 129 * 4);
+    let activity = surface.histogram_chart_activity_at(Secondary).unwrap();
+    assert_eq!(activity.inspection_bytes, guarded.readback_bytes);
+    assert_eq!(activity.exports, 1);
+    assert_eq!(activity.export_bytes, 193 * 129 * 4);
+    assert_eq!(activity.export_staging_bytes, 1024 * 129);
+    assert_eq!(surface.histogram_chart_activity().unwrap().exports, 0);
+    let prior = activity.revision;
+    runtime
+        .attach_histogram_chart_at(&mut surface, Secondary, &valid, SIZE)
+        .unwrap();
+    assert!(
+        runtime
+            .inspect_histogram_chart_at(&surface, Secondary, prior, None)
+            .is_err()
+    );
+    assert_eq!(
+        surface
+            .histogram_chart_activity_at(Secondary)
+            .unwrap()
+            .exports,
+        0
+    );
+    runtime.detach_histogram_chart(&mut surface).unwrap();
+    assert_eq!(surface.histogram_charts().primary, None);
+    let valid = runtime
+        .inspect_histogram_chart_at(&surface, Secondary, None, None)
+        .unwrap();
+    assert_eq!(valid.guard, 0);
+    assert!(!valid.marks.is_empty());
+}
+
+#[test]
 #[ignore = "requires native WebGPU"]
 fn direct_consumer_checks_identity_brush_precision_and_replacement() {
     let mut runtime = pollster::block_on(Runtime::new()).unwrap();

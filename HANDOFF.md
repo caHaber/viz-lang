@@ -68,7 +68,9 @@ Open a gallery closure as a new private project after building native and Wasm f
 target/debug/viz gallery target/viz/gallery.json --mark sankey
 target/debug/viz gallery target/viz/gallery.json --mark line --unit m/s
 target/debug/viz gallery target/viz/gallery.json --capability projection-density --action density
-target/debug/viz gallery target/viz/gallery.json --capability density-line
+target/debug/viz gallery target/viz/gallery.json --capability density-line --action density-line
+target/debug/viz gallery target/viz/gallery.json --action compare-lines
+target/debug/viz stream-review viz/examples/stream-lab.viz streamed_ridge arrow/fixtures/normalized.arrows 2401 --brush 0 0 0.5 1 --density-line row 10 --compare-line column 14 --fraction-bin 14 --fraction-counts
 target/debug/viz signal-lag viz/examples/signal/delayed.json viz/examples/signal/request.json
 target/debug/viz gallery target/viz/gallery.json --action follow
 target/debug/viz gallery target/viz/gallery.json --capability histogram-chart --action fraction
@@ -149,6 +151,8 @@ xvfb-run -a node viz/tests/gallery-journey.mjs
 On Linux ARM64, the native runtime keeps one Vulkan instance per process and requests fresh adapters and devices. The [adapter selector](docs/native-adapters.md) tries hardware Vulkan and then hardware GL before software candidates. EGL contexts remain local to each call. This worked around crashes during concurrent device setup and object naming with Vulkan loader 1.4.309 on the Pi. Validation remains enabled in debug builds. A debugger stress run completed 16 batches of four concurrent linked brush tests. That observation applies to this host and loader.
 
 ## Fast feedback and measured comparisons
+
+The published architecture build `7ae6375` passed the workspace with 475 tests, including normally ignored checks with Z3, PyArrow and the Pi V3D adapter. The browser used a separate software WebGPU adapter. Disabled-WebGPU checks visited 85 studies at desktop and phone widths. These counts describe that revision. Always rerun the affected checks for newer changes.
 
 See the [Pi measurements](docs/local-performance.md) for the matched release and intermediate workloads, including queue-complete resident updates, Wasm memory and wire costs. Public pages are generated from the same sources with `npm --prefix viz run site`. Select an unused loopback port with `PORT=4174 npm --prefix viz start` if the default port already serves another project. A visitor on a different machine needs an HTTPS origin for WebGPU.
 
@@ -240,6 +244,8 @@ Use [graph dependency groups](docs/graph-dependencies.md) to scope edits and kee
 The [layout operations](docs/cartesian-ticks.md), [type-7 interpolation](docs/quantiles.md) and [sample SD and SE](docs/deviation.md) finalizers are generated from checked source. Ordered quantiles, [facets and uncertainty](docs/line-layers.md) and [sampling](docs/sampling.md) execute on the reference path. [Dense tables](viz/docs/dense.md) expose an explicit reference layout path and a separate GPU planner. [Flow](viz/docs/flow.md) and [volume](viz/docs/volume.md) each have native plan and render commands plus standalone browser studies. The [surface plan](docs/volume-surface.md) generates its crossing rule and lighting from checked helpers. The [native benchmark](docs/volume-benchmark.md) times reuse and re-extraction separately. The [contour API](docs/contours.md) extracts isolines in physical sample-centre coordinates. The [lunar charts](viz/docs/lunar.md) keep each feature in its named catalogue.
 
 A [guarded requirements patch](docs/requirement-review.md) can change existing numeric assertions in a pinned JSON fixture. Use `viz requirement-fields CHART FIXTURE` or Studio’s **Edit requirement** to obtain the exact field identities, review the change in isolation and run `viz preview` on the whole project. After a publication, use `viz --db DB transfer-requirements PATCH CHART` or **Review on a newer snapshot**. Review the changed fields and context, keep the original and preview the replacement separately. A successful transfer does not publish it.
+
+[Compare two density lines](https://cahaber.github.io/viz-lang/viz-lang-Stream.html?density=14,10&line=row&compareLine=column,14) in Stream or use **Pin a line to compare** in Studio. The [two consumer slots](docs/linked-density.md#compare-two-lines) have separate identities and guards. Their shared producer is charged once. Run `cargo test --locked -p viz-gpu --test density_line --test histogram_chart -- --include-ignored --skip queue_complete_cost` and the `density-line-ui` and `histogram-chart` browser checks.
 
 The [checked histogram consumer](docs/histogram-chart.md) binds a named scatter chart to an existing raw GPU histogram. The [browser controls](viz/docs/histogram-chart.md) work in both Studio and Stream Lab. The [ridge profiles](docs/ridge-profile.md) use an independent, immutable Arrow source, and open only with the matching definition, asset, grid and ordinal.
 

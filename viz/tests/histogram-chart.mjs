@@ -337,6 +337,97 @@ try{
     assert.equal(resumed.selected,1)
     assert.equal(closed,true)
   }
+  for(const counted of [false,true]){
+    const dual=await page.evaluate(async({src,rows,counted})=>{
+      const {runtime,view,output,calls,rejects}=window.fixture
+      const second=Object.assign(document.createElement("canvas"),{width:540,height:260})
+      document.body.append(second)
+      const original=await runtime.prepare(src,"cloud",rows,[],{resident:true})
+      const workspace=counted?await runtime.prepareLinkedCompaction(original):null
+      const chart=workspace?await workspace.select({min:[0,0,0],max:[1,1,1]}):original
+      if(workspace)original.resident.destroy()
+      view.update(chart)
+      view.setProjection("points")
+      view.clearSelection()
+      await view.ready()
+      const attach=(canvas,opts={})=>runtime.attachHistogramChart(chart,{canvas,...opts})
+      const primary=await attach(output)
+      await rejects(()=>attach(second),/already|slot|primary/i)
+      await rejects(()=>attach(second,{slot:"primary"}),/already|slot|primary/i)
+      await rejects(()=>attach(output,{slot:"secondary"}),/unused WebGPU canvas/)
+      await rejects(()=>attach(second,{slot:"third"}),/slot|primary|secondary/i)
+      const secondary=await attach(second,{slot:"secondary"})
+      await rejects(()=>attach(document.createElement("canvas"),{slot:"secondary"}),/already|slot|secondary/i)
+      view.redraw();await view.ready()
+      const joint=runtime.histogramCharts(chart)
+      const p0=primary.state(),s0=secondary.state()
+      view.rotate(.08,-.07);await view.ready()
+      const pCam=primary.state(),sCam=secondary.state()
+      const before={...calls}
+      view.brush([0,0,.5,1]);await view.ready()
+      const afterBrush={...calls}
+      const pBrush=primary.state(),sBrush=secondary.state()
+      await rejects(()=>secondary.inspect({expected:pBrush.revision}),/current revision/)
+      await rejects(()=>primary.inspect({expected:sBrush.revision}),/current revision/)
+      const pAll=await primary.inspect({expected:pBrush.revision})
+      const sAll=await secondary.inspect({expected:sBrush.revision})
+      const afterInspect={...calls}
+      const wsRes=workspace?workspace.residency():null
+      const desc=runtime.compiler.closure("use std::charts::brush_fraction;","brush_fraction").source
+      const ch=runtime.compiler.fields(desc,"brush_fraction").find(f=>f.id==="marks/0/y")
+      const edit=v=>runtime.compiler.preview(desc,"brush_fraction",[{id:ch.id,hash:ch.hash,value:v}]).source
+      primary.destroy();secondary.destroy()
+      const pInv=await attach(output,{source:edit("1.0 - selected / total")})
+      const sBad=await attach(second,{slot:"secondary",source:edit("1.25")})
+      view.redraw();await view.ready()
+      const pIso=await pInv.inspect(),sIso=await sBad.inspect()
+      // A suspended viewport should not invalidate its sibling or the producer.
+      second.width=40
+      view.brush([.75,0,1,1]);await view.ready()
+      const active=await pInv.inspect(),suspended=runtime.histogramCharts(chart)
+      sBad.destroy()
+      const detached={sClosed:sBad.state().closed,pClosed:pInv.state().closed,slots:Object.keys(runtime.histogramCharts(chart).views)}
+      second.width=540
+      const reattached=await attach(second,{slot:"secondary"})
+      view.redraw();await view.ready()
+      const rNext=await reattached.inspect()
+      chart.resident.destroy()
+      const destroyed={pClosed:pInv.state().closed,sClosed:reattached.state().closed}
+      second.remove()
+      return {p0,s0,joint,active,suspended,pCam,sCam,before,afterBrush,afterInspect,pBrush,sBrush,pAll,sAll,wsRes,pIso,sIso,detached,rNext,destroyed}
+    },{src:source(4),rows,counted})
+    const {joint,p0,s0}=dual
+    assert.deepEqual(joint.views,{primary:p0,secondary:s0})
+    assert.notEqual(p0.revision.attachment,s0.revision.attachment)
+    assert.equal(joint.referencedBytes,p0.sharedHistogramBytes+p0.sharedDomainBytes+p0.additionalPeakBytes+s0.additionalPeakBytes)
+    assert.equal(joint.sharedDensityBytes,0)
+    assert.equal(dual.suspended.views.secondary.suspended,"viewport")
+    assert.equal(dual.suspended.views.secondary.revision,null)
+    assert.equal(dual.active.guard,0)
+    assert.deepEqual(dual.pCam.revision,dual.p0.revision)
+    assert.deepEqual(dual.sCam.revision,dual.s0.revision)
+    assert.equal(dual.pCam.draws,dual.p0.draws)
+    assert.equal(dual.sCam.draws,dual.s0.draws)
+    assert.equal(dual.pBrush.uniformUploadBytes,dual.p0.uniformUploadBytes)
+    assert.equal(dual.sBrush.uniformUploadBytes,dual.s0.uniformUploadBytes)
+    assert.equal(dual.afterBrush.submits-dual.before.submits,1)
+    assert.equal(dual.afterBrush.copies,dual.before.copies)
+    assert.equal(dual.afterBrush.mapped,dual.before.mapped)
+    assert.equal(dual.afterInspect.copies-dual.afterBrush.copies,dual.pAll.bytes+dual.sAll.bytes)
+    assert.equal(dual.afterInspect.mapped-dual.afterBrush.mapped,2)
+    if(counted)assert.equal(dual.wsRes.explicitInspectionBytes,dual.pAll.bytes+dual.sAll.bytes)
+    const exp=oracle(4,x=>x<=.5)
+    checkMarks(dual.pAll.marks,exp)
+    checkMarks(dual.sAll.marks,exp)
+    assert.equal(dual.pIso.guard,0)
+    assert.equal(dual.sIso.guard,2)
+    assert.deepEqual(dual.sIso.marks,[])
+    checkMarks(dual.pIso.marks,exp.map(([x,y,z,on])=>[x,on?Math.fround(1-y):0,z,on]))
+    assert.deepEqual(dual.detached,{sClosed:true,pClosed:false,slots:["primary"]})
+    assert.notEqual(dual.sBrush.revision.attachment,dual.rNext.revision.attachment)
+    checkMarks(dual.rNext.marks,oracle(4,x=>x>=.75))
+    assert.deepEqual(dual.destroyed,{pClosed:true,sClosed:true})
+  }
   await page.evaluate(async({src,rows})=>{
     const {runtime,view,output,rejects}=window.fixture
     const invalidSource=src.replace("scatter3d(x,y,z)","scatter3d(x,y,sqrt(z))")

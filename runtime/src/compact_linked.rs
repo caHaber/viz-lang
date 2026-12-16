@@ -1,7 +1,7 @@
 //! Connect a checked linked projection to stable compaction and indirect draws.
 use crate::{
-    Compaction, CompactionPlan, DeviceOwner, HistogramChartPlan, LinkedSurface, ResidentProjection,
-    Runtime, SelectionBox,
+    Compaction, CompactionPlan, DeviceOwner, HistogramChartPlan, LinkedChartSlot, LinkedSurface,
+    ResidentProjection, Runtime, SelectionBox,
     compact::Pass,
     error,
     linked::{CountedLinked, LINKED_ARGUMENT_BYTES, LINKED_SETTINGS_BYTES, LinkedInput},
@@ -32,6 +32,7 @@ pub struct LinkedCompactionPlan {
     /// Additional retained projection density storage when requested.
     pub density_bytes: u64,
     pub histogram_chart: Option<HistogramChartPlan>,
+    pub secondary_chart: Option<HistogramChartPlan>,
     pub indirect_arguments_bytes: u64,
     pub view_settings_bytes: u64,
     pub color_bytes: u64,
@@ -77,8 +78,9 @@ impl LinkedCompactionPlan {
             .chain(draw.iter().copied())
             .chain(indexed.then_some("draw linked source grid"))
             .chain(
-                self.histogram_chart
+                [self.histogram_chart, self.secondary_chart]
                     .into_iter()
+                    .flatten()
                     .flat_map(HistogramChartPlan::stages),
             )
     }
@@ -107,10 +109,10 @@ pub struct LinkedCompaction {
 impl LinkedCompaction {
     pub fn plan(&self) -> LinkedCompactionPlan {
         let mut plan = self.plan;
-        plan.histogram_chart = self.surface.histogram_chart_plan();
-        if let Some(consumer) = plan.histogram_chart {
-            plan.peak_resident_bytes += consumer.additional_peak_bytes;
-        }
+        let views = self.surface.histogram_charts();
+        plan.histogram_chart = views.primary;
+        plan.secondary_chart = views.secondary;
+        plan.peak_resident_bytes += views.additional_peak_bytes;
         plan
     }
 
@@ -346,6 +348,7 @@ impl Runtime {
                 equal_tail_bytes,
                 density_bytes,
                 histogram_chart: None,
+                secondary_chart: None,
                 indirect_arguments_bytes: LINKED_ARGUMENT_BYTES,
                 view_settings_bytes: LINKED_SETTINGS_BYTES,
                 color_bytes,
@@ -366,8 +369,18 @@ impl Runtime {
         chart: &HistogramChart,
         size: [u32; 2],
     ) -> VizResult<()> {
+        self.attach_compacted_histogram_chart_at(graph, LinkedChartSlot::Primary, chart, size)
+    }
+
+    pub fn attach_compacted_histogram_chart_at(
+        &self,
+        graph: &mut LinkedCompaction,
+        slot: LinkedChartSlot,
+        chart: &HistogramChart,
+        size: [u32; 2],
+    ) -> VizResult<()> {
         graph.validate_owner(self)?;
-        self.attach_histogram_chart(&mut graph.surface, chart, size)
+        self.attach_histogram_chart_at(&mut graph.surface, slot, chart, size)
     }
 
     pub fn attach_compacted_density_line_chart(
@@ -377,13 +390,38 @@ impl Runtime {
         line: DensityLine,
         size: [u32; 2],
     ) -> VizResult<()> {
+        self.attach_compacted_density_line_chart_at(
+            graph,
+            LinkedChartSlot::Primary,
+            chart,
+            line,
+            size,
+        )
+    }
+
+    pub fn attach_compacted_density_line_chart_at(
+        &self,
+        graph: &mut LinkedCompaction,
+        slot: LinkedChartSlot,
+        chart: &HistogramChart,
+        line: DensityLine,
+        size: [u32; 2],
+    ) -> VizResult<()> {
         graph.validate_owner(self)?;
-        self.attach_density_line_chart(&mut graph.surface, chart, line, size)
+        self.attach_density_line_chart_at(&mut graph.surface, slot, chart, line, size)
     }
 
     pub fn detach_compacted_histogram_chart(&self, graph: &mut LinkedCompaction) -> VizResult<()> {
+        self.detach_compacted_histogram_chart_at(graph, LinkedChartSlot::Primary)
+    }
+
+    pub fn detach_compacted_histogram_chart_at(
+        &self,
+        graph: &mut LinkedCompaction,
+        slot: LinkedChartSlot,
+    ) -> VizResult<()> {
         graph.validate_owner(self)?;
-        self.detach_histogram_chart(&mut graph.surface)
+        self.detach_histogram_chart_at(&mut graph.surface, slot)
     }
 
     /// Select, compact, update bounds and histogram, then render in one submission.

@@ -90,7 +90,9 @@ The [checked histogram chart](docs/histogram-chart.md) consumes raw counters on 
 
 [Density lines](docs/linked-density.md) bind a row or column of two GPU count planes to the checked scatter. Moving the line uploads a four-byte selector. A [volume column](docs/volume-column.md) reads an existing scalar texture and preserves sample-centre coordinates for inspection. Both retain their existing portable references.
 
-**Next acceptance test.** Allow the same retained producer to serve two independently controlled chart consumers at once. Verify ownership, isolation on a failed chart, per-view telemetry and once-only accounting for shared storage.
+[Two chart slots](docs/linked-density.md#compare-two-lines) share a producer in native wgpu and browser WebGPU. Both work on direct and compacted projections. Tests cover wrong owners, rejected replacement, independent line selection, stale revisions, one suppressed chart, resource accounting and zero automatic reads. The gallery offers three replayable two-line comparisons.
+
+**Next acceptance test.** Carry a checked selection between a histogram chart and a density line on the same producer. Attribute the affected passes to each operation, exercise partial teardown and verify the combined result against independent counters before considering general graph fan-out.
 
 ### 3. Make Studio a complete agent client
 

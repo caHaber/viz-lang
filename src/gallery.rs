@@ -270,6 +270,7 @@ impl<'a> Options<'a> {
                                     | "density"
                                     | "fraction"
                                     | "density-line"
+                                    | "compare-lines"
                                     | "follow"
                                     | "review"
                                     | "match"
@@ -371,7 +372,7 @@ impl<'a> Options<'a> {
             ),
             (
                 Companion::DensityLine,
-                self.action == Some("density-line")
+                matches!(self.action, Some("density-line" | "compare-lines"))
                     || matches!(self.capability, Some(Capability::DensityLine)),
             ),
         ] {
@@ -394,6 +395,10 @@ impl<'a> Options<'a> {
                 brief[key]["direction"] = replay["direction"].clone();
                 brief[key]["selector_bytes"] = replay["densityLine"]["selectorBytes"].clone();
                 brief[key]["shared_density_bytes"] = replay["densityLine"]["bytes"].clone();
+                if self.action == Some("compare-lines") {
+                    let comparison = replay.get("comparison")?;
+                    brief[key]["comparison"] = comparison.clone();
+                }
             }
         }
         if matches!(self.capability, Some(Capability::VolumeContours)) {
@@ -579,6 +584,24 @@ impl Companion {
         };
         let command =
             format!("viz stream-review {producer}.viz {producer} {file}.arrows {rows} {options}");
+        if self == Self::DensityLine {
+            let paired = example.actions.iter().any(|a| a == "compare-lines");
+            if paired || replay.get("comparison").is_some() {
+                let other = if replay["direction"] == "column" {
+                    "row"
+                } else {
+                    "column"
+                };
+                let params = format!("{query}&compareLine={other},{bin}");
+                let expected = json!({"direction":other,"index":bin,
+                    "route":replay_route(&example.route, &params),
+                    "offline":replay_route(&example.offline, &params),
+                    "command":format!("{command} --compare-line {other} {bin}")});
+                if !paired || replay["comparison"] != expected {
+                    return None;
+                }
+            }
+        }
         (slug(file) && replay["command"] == command).then_some(replay)
     }
 

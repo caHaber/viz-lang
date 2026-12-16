@@ -259,7 +259,7 @@ function retireLinkedResident(resident){
   if(!origin)return
   linkedOrigins.delete(resident)
   linkedDensityPorts.delete(resident)
-  origin.child?.destroy()
+  for(const child of origin.outputs.values())child.destroy()
 }
 
 // Host for the compiler's viz-lang:webgpu@1 import. WGSL, binding layout, row
@@ -740,6 +740,7 @@ async function createRuntime(input = new URL("./viz.wasm", import.meta.url), opt
     const rows=resident.grid.points,counted=!!resident.compacted
     let density
     const origin={source,name,kernel,resident,rows,counted,readActivity,producer:++producerSerial,
+      outputs:new Map(),pending:new Set(),
       valid:()=>!destroyed&&linkedOrigins.get(resident)===origin&&resident.bins===bins&&
         resident.domain===domain&&resident.output===output&&resident.device===device&&resident.shader===shader&&
         resident.linkedHistogram===linkedHistogram&&resident.grid.points===rows&&!!resident.compacted===counted&&
@@ -974,11 +975,29 @@ async function createRuntime(input = new URL("./viz.wasm", import.meta.url), opt
       return workspace
     }catch(error){lease.release();throw error}
   }
-  async function attachHistogramChart(producer,{canvas,source,name,expectedId,line}={}){
+  function histogramCharts(producer){
     const origin=checkedLinkedCharts.get(producer)
     if(!origin?.valid())throw Error("Expected this Runtime's live checked linked chart")
-    if(origin.pending||origin.child)throw Error("This linked chart already supplies a histogram consumer")
-    origin.pending=true
+    const views={}
+    let sharedHistogramBytes=0,sharedDensityBytes=0,sharedDomainBytes=0,additionalPeakBytes=0
+    for(const [slot,child] of origin.outputs){
+      const view=child.handle.state()
+      views[slot]=view
+      sharedDomainBytes=Math.max(sharedDomainBytes,view.sharedDomainBytes)
+      sharedHistogramBytes=Math.max(sharedHistogramBytes,view.sharedHistogramBytes)
+      sharedDensityBytes=Math.max(sharedDensityBytes,view.sharedDensityBytes)
+      additionalPeakBytes+=view.additionalPeakBytes
+    }
+    return {views,sharedDomainBytes,sharedHistogramBytes,sharedDensityBytes,additionalPeakBytes,
+      referencedBytes:sharedDomainBytes+sharedHistogramBytes+sharedDensityBytes+additionalPeakBytes}
+  }
+  async function attachHistogramChart(producer,{canvas,source,name,expectedId,line,slot="primary"}={}){
+    const origin=checkedLinkedCharts.get(producer)
+    if(!origin?.valid())throw Error("Expected this Runtime's live checked linked chart")
+    if(slot!=="primary"&&slot!=="secondary")throw RangeError("Expected a primary or secondary chart slot")
+    if(origin.pending.has(slot)||origin.outputs.has(slot))
+      throw Error("This linked chart already supplies a histogram consumer in the "+slot+" slot")
+    origin.pending.add(slot)
     let child
     try{
       const port=line===undefined?undefined:"density-line"
@@ -989,13 +1008,13 @@ async function createRuntime(input = new URL("./viz.wasm", import.meta.url), opt
       if(!origin.valid())throw Error("Histogram producer was released")
       child=await factory({recipe,canvas,origin,compute,line,onDestroy:()=>{
         children.delete(child)
-        if(origin.child===child)origin.child=null
+        if(origin.outputs.get(slot)===child)origin.outputs.delete(slot)
       }})
       if(!origin.valid()){child.destroy();throw Error("Histogram producer was released")}
-      origin.child=child
+      origin.outputs.set(slot,child)
       children.add(child)
       return child.handle
-    }finally{origin.pending=false}
+    }finally{origin.pending.delete(slot)}
   }
   // A layout snapshot owns a checked materialized chart in this Wasm instance.
   // Its handle never crosses the JS API. Scenes remain independent copies so
@@ -1292,7 +1311,7 @@ async function createRuntime(input = new URL("./viz.wasm", import.meta.url), opt
     volumeShader:(style="ray_march")=>request(encode({op:"volume_shader",style})),
     retainLayout:typeof api.layout_close==="function"?retainLayout:undefined,
     retainTableLayout:typeof api.execute_packed==="function"?retainTableLayout:undefined,
-    compiler,std,bind,table,prepareTable,prepareArrowStream,prepareLinkedCompaction,attachHistogramChart,device:()=>compute.device(),
+    compiler,std,bind,table,prepareTable,prepareArrowStream,prepareLinkedCompaction,attachHistogramChart,histogramCharts,device:()=>compute.device(),
     prepare:(source,name,rows,categories=[],opts={})=>project(source,name,rows,categories,null,opts),
     prepareSnapshot(source,name,json,data_id,opts={}){
       if(typeof json!=="string"||typeof data_id!=="string")
@@ -1724,7 +1743,8 @@ function linkedRenderer(device,format,gpu,colors){
     const port=linkedDensityPorts.get(live)
     if(port?.owner===owner){
       port.active=false
-      linkedOrigins.get(live)?.child?.suspendDensity()
+      const origin=linkedOrigins.get(live)
+      if(origin)for(const child of origin.outputs.values())child.suspendDensity()
     }
   }
   function bind(next){
@@ -1977,10 +1997,16 @@ function linkedRenderer(device,format,gpu,colors){
         compute.end()
         stats.equal_tail_dispatches++
       }
-      const child=linkedOrigins.get(live)?.child
-      const childFrame=child?.encode(encoder,{
-        reduce,densityPort:density?.port,densityUpdate:!!(densityFull||densityBrush),
-      },floats.subarray(8,40))
+      const outputs=linkedOrigins.get(live)?.outputs
+      let childFrames
+      if(outputs?.size){
+        const inputs={reduce,densityPort:density?.port,densityUpdate:!!(densityFull||densityBrush)}
+        const palette=floats.subarray(8,40)
+        for(const child of outputs.values()){
+          const frame=child.encode(encoder,inputs,palette)
+          if(frame)(childFrames??=[]).push([child,frame])
+        }
+      }
       stats.equal_tail=equalTail
       stats.equal_tail_bytes=live.distribution?.equalTailBytes??0
       stats.distribution=cumulative?"cumulative":"histogram"
@@ -2053,7 +2079,7 @@ function linkedRenderer(device,format,gpu,colors){
       companion?.submitted(drawGrid,drawFocus)
       stats.render_submissions++
       live.distribution?.submitted(owner,reduce,scan,rank)
-      if(childFrame)child.submitted(childFrame)
+      if(childFrames)for(const [child,frame] of childFrames)child.submitted(frame)
       if(live.compacted)live.histogramRevision=live.revision
     },
     async inspectDensity(column,row){
@@ -4626,7 +4652,7 @@ function linkedTime(){
 })()
 </script><script type="module">// All destinations come from the same generated gallery graph. A switch
 // within a page keeps draft handles alive. Other apps get a fresh tab.
-const {page,studies,routes,filters}={"page":"instruments","studies":{"":["Coastal transect",["atlas-placement","studio-coastal_speed","instruments-basin"]],"basin":["Basin survey",["studio-basin_path","instruments","atlas-placement"]]},"routes":{"atlas-placement":{"title":"Aircraft over Earth","description":"Orbit a synthetic aircraft above a reference sphere. Change the display scale and see where a true-size mesh disappears.","route":"/atlas#placement","offline":"./viz-lang-Atlas.html#placement"},"instruments":{"title":"Coastal transect","description":"Scrub a simulated altitude trace and move linked instruments around an original glTF model.","route":"/instruments","offline":"./viz-lang-Instruments.html"},"instruments-basin":{"title":"Basin survey","description":"Scrub a synthetic survey loop, compare the ground track and altitude trace, or load a local flight scene.","route":"/instruments#basin","offline":"./viz-lang-Instruments.html#basin"},"studio-coastal_speed":{"title":"Coastal flight speeds","description":"Compare true airspeed and wind speed in m/s, then open the same instant on the flight instruments.","route":"/studio#coastal_speed","offline":"./viz-lang-Studio.html#coastal_speed"},"studio-basin_path":{"title":"Basin survey path","description":"Rotate the synthetic survey loop in local ENU metres and inspect height above the basin origin.","route":"/studio#basin_path","offline":"./viz-lang-Studio.html#basin_path"}},"filters":{"topic":["linked","diagrams","statistics","large","patterns","spatial","maps","time","cargo","standard"],"action":["brush","orbit","time","trace","follow","density","density-line","fraction","review","match","slice","surface","local"]}}
+const {page,studies,routes,filters}={"page":"instruments","studies":{"":["Coastal transect",["atlas-placement","studio-coastal_speed","instruments-basin"]],"basin":["Basin survey",["studio-basin_path","instruments","atlas-placement"]]},"routes":{"atlas-placement":{"title":"Aircraft over Earth","description":"Orbit a synthetic aircraft above a reference sphere. Change the display scale and see where a true-size mesh disappears.","route":"/atlas#placement","offline":"./viz-lang-Atlas.html#placement"},"instruments":{"title":"Coastal transect","description":"Scrub a simulated altitude trace and move linked instruments around an original glTF model.","route":"/instruments","offline":"./viz-lang-Instruments.html"},"instruments-basin":{"title":"Basin survey","description":"Scrub a synthetic survey loop, compare the ground track and altitude trace, or load a local flight scene.","route":"/instruments#basin","offline":"./viz-lang-Instruments.html#basin"},"studio-coastal_speed":{"title":"Coastal flight speeds","description":"Compare true airspeed and wind speed in m/s, then open the same instant on the flight instruments.","route":"/studio#coastal_speed","offline":"./viz-lang-Studio.html#coastal_speed"},"studio-basin_path":{"title":"Basin survey path","description":"Rotate the synthetic survey loop in local ENU metres and inspect height above the basin origin.","route":"/studio#basin_path","offline":"./viz-lang-Studio.html#basin_path"}},"filters":{"topic":["linked","diagrams","statistics","large","patterns","spatial","maps","time","cargo","standard"],"action":["brush","orbit","time","trace","follow","density","density-line","compare-lines","fraction","review","match","slice","surface","local"]}}
 const filePage=location.protocol==="file:"
 const offline=filePage||location.pathname.endsWith(".html")
 const adjacent=new URL("./",location.href).pathname

@@ -8,7 +8,7 @@ import {launchChrome,webGpuAdapter} from "./chrome.mjs"
 
 const root=new URL("../../",import.meta.url)
 const wasm=resolve(process.env.VIZ_SURFACE_WASM??fileURLToPath(new URL("target/viz/viz.wasm",root)))
-const modules=["engine.js","volume-render.js","volume-data.js"]
+const modules=["engine.js","volume-render.js","volume-data.js","volume-column.js","stream.js"]
 const origin="http://127.0.0.1"
 const browser=await launchChrome()
 try{
@@ -70,7 +70,7 @@ try{
     }
     const failures=[]
     const canvas=document.querySelector("canvas")
-    const renderer=await createVolumeGpu(canvas,{device:()=>rt.device(),volumeShader(style){
+    const renderer=await createVolumeGpu(canvas,{device:()=>rt.device(),admitVolumeTexture:rt.admitVolumeTexture,volumeShader(style){
       counts.shaderReads.push(style??"ray_march")
       return rt.volumeShader(style)
     }},error=>failures.push(error))
@@ -117,15 +117,25 @@ try{
     const wrongOwner=await draw()
     await draw({},"surface",false,b)
     const secondCount=await renderer.inspectSurface()
-    const bad={plan:b.plan,frame(...args){
-      const frame=b.frame(...args)
-      if(args[3]==="surface")frame.plan.surface.point_bytes=device.limits.maxBufferSize+4
-      return frame
-    }}
-    await renderer.upload(bad,(await grid(1)).takeValues(),()=>true)
+    // Reject a lookalike before any upload. Exercise allocation failure with
+    // a real admitted handle so that recovery uses the same resident texture.
+    const c=await grid(1),samples=c.takeValues()
+    let lookalike
+    try{await renderer.upload({plan:c.plan,frame:c.frame},samples,()=>true)}
+    catch(error){lookalike=error.code}
+    if(lookalike!=="E_VOLUME_HANDLE")throw Error("Unregistered volume recipe was accepted")
+    await renderer.upload(c,samples,()=>true)
+    const create=GPUDevice.prototype.createBuffer
     let rejected
-    try{await draw({},"surface",false,bad)}catch(error){rejected=error.code}
-    const recovered=await draw({},"ray_march",false,bad)
+    try{
+      GPUDevice.prototype.createBuffer=function(desc){
+        if(desc.label==="Volume surface edges")throw Error("Injected edge allocation failure")
+        return create.call(this,desc)
+      }
+      await draw({},"surface",false,c)
+    }catch(error){rejected=error.code}
+    finally{GPUDevice.prototype.createBuffer=create}
+    const recovered=await draw({},"ray_march",false,c)
     const final=renderer.traffic()
     renderer.destroy()
     await device.queue.onSubmittedWorkDone()

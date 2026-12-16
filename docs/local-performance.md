@@ -56,7 +56,16 @@ The [full-library benchmark](../bench/library.mjs) ran against the published 63-
 | Inspect 17 chart graphs, compile and validate 46 Wasm modules, exercise bin boundaries and reject a bad edit | 640.79 / 689.11 | 377.73 / 447.20 |
 | Native CLI plus proof gate | 146.30 / 181.56 | 77.94 / 107.86 |
 
-The compiled program and compiler have separate SHA-256 values in the machine-readable report. The artifact and checkout must match. These workloads exclude browser startup, GPU execution and the full test suite. They predate the three new diagram definitions. Repeat with the current checkout to measure the larger library.
+The [architecture build](https://github.com/caHaber/viz-lang/commit/7ae6375) added three diagram charts. A second pair of runs checked all 66 definitions in six modules using the 3,177,445-byte Wasm compiler with SHA-256 prefix `646634e6ec61`. The release CLI and Wasm reported identical definition IDs. The proof gate covered the same two integer obligations. The Pi was warm at the start of the quieter run and reported a soft temperature limit at the end. Treat these as feedback times for the stated workloads. The chart count and compiler changed between builds.
+
+| Work in milliseconds | Browser regressions running, 11 samples p50 / p95 | No competing builds, 21 samples p50 / p95 |
+| --- | ---: | ---: |
+| Fresh Wasm instance and first full check | 42.77 / 55.88 | 24.65 / 27.58 |
+| Repeated full Wasm check | 2.58 / 2.87 | 1.54 / 1.95 |
+| Inspect 20 chart graphs, compile and validate 46 Wasm modules, exercise bin boundaries and reject a bad edit | 607.27 / 656.59 | 358.96 / 428.00 |
+| Native CLI plus proof gate | 150.14 / 170.11 | 76.58 / 80.03 |
+
+The compiled program and compiler have separate SHA-256 values in the machine-readable report. The artifact and checkout must match. These workloads exclude browser startup, GPU execution and the full test suite.
 
 ```sh
 npm --prefix viz run test:library

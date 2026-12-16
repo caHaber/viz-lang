@@ -26,7 +26,7 @@ export function createFractionControls({changed=()=>{}}={}){
   const standalone=location.protocol==="file:"||location.pathname.endsWith(".html")
   $("example").href=(standalone?"./viz-lang-Studio.html":"/studio")+"#std_brush_fraction"
   let runtime,chart,view,child,plan,canvas,generation=0,request=0,busy=false,pending=false,inspection=null
-  let density,direction=null,movement=0,moving=false
+  let density,direction=null,movement=0,moving=false,sharedBin=null
   const fixedIndex=()=>direction==="row"?1:0
   const slotName=()=>direction==="row"?"Column":"Row"
   const fixedName=()=>direction==="row"?"Row":"Column"
@@ -37,6 +37,136 @@ export function createFractionControls({changed=()=>{}}={}){
   const eligible=()=>!!chart?.resident?.distribution?.equalTailRecipe
   const stable=()=>!!child&&!busy&&!child.state().closed&&(!direction||!!density.cell)
   const number=new Intl.NumberFormat("en-US")
+  // The comparison reads the same two density planes, but keeps its own
+  // selector, guard, mark buffer and revision. Only the sample index is shared.
+  const peerPlot=$("peer-chart"),peerPanel=$("peer"),pin=$("pin")
+  const peerLine=$("peer-line"),peerDirection=$("peer-direction")
+  let peer=null,peerCanvas=null,peerInspection=null,peerOpening=false,peerMoving=false
+  let peerReading=false,peerGeneration=0,peerMovement=0,peerRequest=0
+  function clearPeerRead(){
+    peerRequest++
+    peerReading=false
+    peerInspection=null
+    $("peer-result").textContent=""
+  }
+  function closePeer(){
+    peerGeneration++
+    peerMovement++
+    peerOpening=peerMoving=false
+    clearPeerRead()
+    peer?.destroy()
+    peer=null
+    if(peerCanvas){
+      observer.unobserve(peerPlot)
+      peerCanvas.remove()
+      peerCanvas=null
+    }
+    peerPanel.hidden=true
+    $("plots").classList.remove("has-peer")
+    pin.setAttribute("aria-expanded","false")
+    $("peer-error").textContent=""
+  }
+  function describePeer(){
+    const row=peerDirection.value==="row"
+    const i=peerLine.valueAsNumber
+    const name=(row?"Row ":"Column ")+i
+    $("peer-fixed").textContent=String(i)
+    peerLine.setAttribute("aria-valuetext",name+" of 0–31")
+    $("peer-axis").textContent=axisName(plan.projectionAxes[row?0:1])+" · normalized"
+    $("peer-label").textContent=name+" · "+axisName(plan.projectionAxes[row?1:0])
+    $("peer-guide").style.left=(bin()+.5)/32*100+"%"
+    $("peer-read").textContent="Read "+(row?"column ":"row ")+bin()
+  }
+  function peerSelector(){
+    return {[peerDirection.value]:peerLine.valueAsNumber}
+  }
+  async function pinLine(orientation,index,focus){
+    if(!stable()||!direction||peer||peerOpening)return
+    const token=++peerGeneration
+    peerOpening=true
+    peerDirection.value=orientation
+    peerLine.value=String(index)
+    peerPanel.hidden=false
+    $("plots").classList.add("has-peer")
+    pin.setAttribute("aria-expanded","true")
+    peerCanvas=document.createElement("canvas")
+    peerCanvas.setAttribute("aria-hidden","true")
+    peerPlot.append(peerCanvas)
+    describePeer()
+    sizeCanvas(peerCanvas,peerPlot)
+    controls()
+    try{
+      const handle=await runtime.attachHistogramChart(chart,{slot:"secondary",canvas:peerCanvas,line:peerSelector()})
+      if(token!==peerGeneration){handle.destroy();return}
+      peer=handle
+      observer.observe(peerPlot)
+      view.redraw()
+      await view.ready()
+      if(token!==peerGeneration)return
+      peerOpening=false
+      describePeer()
+      controls()
+      changed()
+      if(focus)peerLine.focus()
+    }catch(error){
+      if(token!==peerGeneration)return
+      closePeer()
+      $("peer-error").textContent=error.message
+      controls()
+      changed()
+    }
+  }
+  async function movePeer(){
+    if(!peer||!stable())return
+    const token=++peerMovement
+    clearPeerRead()
+    peerMoving=true
+    describePeer()
+    controls()
+    try{
+      await peer.setLine(peerSelector())
+    }catch(error){
+      if(token!==peerMovement)return
+      closePeer()
+      $("peer-error").textContent=error.message
+      controls()
+      changed()
+    }finally{
+      if(token===peerMovement){peerMoving=false;controls();changed()}
+    }
+  }
+  peerLine.oninput=peerDirection.onchange=movePeer
+  pin.onclick=()=>void pinLine(direction,density.cell[fixedIndex()],true)
+  $("peer-close").onclick=()=>{
+    closePeer()
+    controls()
+    changed()
+    pin.focus()
+  }
+  $("peer-read").onclick=async()=>{
+    if(!peer||peerReading||peerMoving||!stable())return
+    const token=++peerRequest
+    peerReading=true
+    controls()
+    $("peer-result").textContent="Reading comparison…"
+    try{
+      await view.ready()
+      if(token!==peerRequest)return
+      const read=await peer.inspect({bin:bin(),counts:true})
+      if(token!==peerRequest)return
+      peerInspection=read
+      const i=peerLine.valueAsNumber
+      const cell=peerDirection.value==="row"?[bin(),i]:[i,bin()]
+      $("peer-result").textContent=read?shareText(read,"Cell ("+cell.join(", ")+")",true):""
+    }catch(error){if(token===peerRequest)$("peer-result").textContent=error.message}
+    finally{if(token===peerRequest){peerReading=false;controls();changed()}}
+  }
+  function shareText(read,label,cell){
+    const message=read.guard?"The device guard suppressed these marks.":
+      read.total?number.format(read.selected)+" of "+number.format(read.total)+" selected · "+
+        (read.marks[0][1]*100).toFixed(1)+"%":cell?"Empty cell":"Empty bin"
+    return label+" · "+message+" · "+read.bytes+" B read"
+  }
   function controls(){
     toggle.hidden=!eligible()
     toggle.disabled=!eligible()||busy
@@ -44,15 +174,21 @@ export function createFractionControls({changed=()=>{}}={}){
     const disabled=!stable()
     for(const name of ["inspect","slice","half","reset","bin","direction","line"])$(name).disabled=disabled
     if(pending||moving)$("inspect").disabled=true
+    if(direction)$("title").textContent=peer||peerOpening?"Compare selected shares":"Selected share by "+slotName().toLowerCase()
+    pin.hidden=!direction||peerOpening||!!peer
+    pin.disabled=disabled||moving
+    peerLine.disabled=peerDirection.disabled=disabled||peerOpening||!peer
+    $("peer-read").disabled=peerLine.disabled||peerReading||peerMoving
   }
-  function invalidate(){
+  function invalidate(clearComparison=true){
     request++
+    if(clearComparison)clearPeerRead()
     pending=false
     inspection=null
     if($("result").textContent)$("result").textContent=""
     if(child)controls()
   }
-  function resize(){
+  function sizeCanvas(canvas,plot){
     if(!canvas)return false
     const scale=Math.min(2,window.devicePixelRatio||1)
     const width=Math.max(128,Math.round(plot.clientWidth*scale))
@@ -63,7 +199,9 @@ export function createFractionControls({changed=()=>{}}={}){
     return true
   }
   const observer=new ResizeObserver(()=>{
-    if(child&&resize()){view.redraw();changed()}
+    if(!child)return
+    const mainResized=sizeCanvas(canvas,plot)
+    if(sizeCanvas(peerCanvas,peerPlot)||mainResized){view.redraw();changed()}
   })
   function close(){
     generation++
@@ -74,6 +212,7 @@ export function createFractionControls({changed=()=>{}}={}){
       view.setProjectionLine(null)
       direction=null
     }
+    closePeer()
     observer.disconnect()
     child?.destroy()
     child=null
@@ -87,11 +226,16 @@ export function createFractionControls({changed=()=>{}}={}){
   function choose(value){
     if(!plan)return
     slider.value=String(value)
+    // The range input already contains the new value for a keyboard or touch
+    // edit. Remember the previous shared bin independently of the thumb.
+    const binChanged=sharedBin!==bin()
+    sharedBin=bin()
     const label=(direction?slotName():"Bin")+" "+bin()+" of 0–"+(plan.bins-1)
     $("index").textContent=label
     slider.setAttribute("aria-valuetext",label)
+    if(peer)describePeer()
     $("guide").style.left=(bin()+.5)/plan.bins*100+"%"
-    invalidate()
+    invalidate(binChanged)
     changed()
   }
   function note(text){
@@ -110,7 +254,6 @@ export function createFractionControls({changed=()=>{}}={}){
     $("line").setAttribute("aria-label","Choose a density "+direction)
     $("line").setAttribute("aria-valuetext",fixedName()+" "+fixed+" of 0–31")
     $("fixed").textContent=String(fixed)
-    $("title").textContent="Selected share by "+slotName().toLowerCase()
     $("axis").textContent=along+" · normalized"
     $("note").textContent=fixedName()+" "+fixed+" · "+across+" · normalized interval "+extent+"."
     $("half").textContent=direction==="column"?"Brush lower half":"Brush left half"
@@ -157,7 +300,7 @@ export function createFractionControls({changed=()=>{}}={}){
     canvas=document.createElement("canvas")
     canvas.setAttribute("aria-hidden","true")
     plot.append(canvas)
-    resize()
+    sizeCanvas(canvas,plot)
     try{
       if(direction)await view.ready()
       if(token!==generation)return
@@ -216,7 +359,7 @@ export function createFractionControls({changed=()=>{}}={}){
     busy=disabled
     controls()
   }
-  function openFromURL(){
+  async function openFromURL(){
     const query=new URLSearchParams(location.search)
     const [raw,...bins]=query.getAll("fraction")
     const [line,...lines]=query.getAll("line")
@@ -228,7 +371,16 @@ export function createFractionControls({changed=()=>{}}={}){
         note("Live density lines need WebGPU. Open the fixed ridge histogram on Canvas to compare selected shares.")
         return
       }
-      if(density.cell)return open(density.cell[line==="row"?0:1],line)
+      const [comparison,...extras]=query.getAll("compareLine")
+      if(extras.length||comparison!==undefined&&!/^(row|column),([0-9]|[12][0-9]|3[01])$/.test(comparison))return
+      if(density.cell){
+        const base=chart
+        await open(density.cell[line==="row"?0:1],line)
+        if(comparison&&chart===base){
+          const [orientation,index]=comparison.split(",")
+          await pinLine(orientation,Number(index),false)
+        }
+      }
       return
     }
     if(bins.length||!raw||!/^\d{1,3}$/.test(raw))return
@@ -248,9 +400,9 @@ export function createFractionControls({changed=()=>{}}={}){
     direction=$("direction").value
     void followCell(density.cell)
   }
-  plot.onclick=event=>{
+  plot.onclick=peerPlot.onclick=event=>{
     if(!stable())return
-    const bounds=plot.getBoundingClientRect()
+    const bounds=event.currentTarget.getBoundingClientRect()
     const x=(event.clientX-bounds.left-72)/(bounds.width-90)
     if(x<0||x>1)return
     select(1-fixedIndex(),Math.min(plan.bins-1,Math.floor(x*plan.bins)))
@@ -280,15 +432,18 @@ export function createFractionControls({changed=()=>{}}={}){
       if(token!==request)return
       inspection=read
       if(!read){$("result").textContent="";return}
-      const message=read.guard?"The device guard suppressed these marks.":
-        read.total?number.format(read.selected)+" of "+number.format(read.total)+" selected · "+
-          (read.marks[0][1]*100).toFixed(1)+"%":direction?"Empty cell":"Empty bin"
       const label=direction?"Cell ("+density.cell.join(", ")+")":"Bin "+bin()
-      $("result").textContent=label+" · "+message+" · "+read.bytes+" B read"
+      $("result").textContent=shareText(read,label,!!direction)
     }catch(error){if(token===request)$("result").textContent=error.message}
     finally{
       if(token===request){pending=false;controls();changed()}
     }
+  }
+  function receipt(handle,plan,lastRead){
+    const activity=handle.state()
+    const current=lastRead&&activity.revision&&Object.keys(activity.revision)
+      .every(key=>activity.revision[key]===lastRead.revision[key])
+    return {plan,activity,inspection:current?lastRead:null}
   }
   return {attach,openFromURL,invalidate,followCell,
     connectDensity(control){density=control},
@@ -299,10 +454,9 @@ export function createFractionControls({changed=()=>{}}={}){
       return open(null,"row")
     },
     get report(){
-    if(!child)return null
-    const activity=child.state()
-    const current=inspection&&activity.revision&&Object.keys(activity.revision)
-      .every(key=>activity.revision[key]===inspection.revision[key])
-    return {plan,activity,inspection:current?inspection:null}
-  }}
+      if(!child)return null
+      const report=receipt(child,plan,inspection)
+      if(peer)report.peer=receipt(peer,peer.plan(),peerInspection)
+      return report
+    }}
 }

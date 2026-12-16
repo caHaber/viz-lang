@@ -84,35 +84,42 @@ pre{font-size:14px;line-height:1.75;tab-size:2;white-space:pre-wrap;overflow-wra
 #fraction-panel .fraction-buttons{flex-wrap:wrap;justify-content:flex-start;gap:4px 18px}
 #fraction-panel button{min-height:44px;font-weight:600;color:var(--primary);text-decoration:underline;text-underline-offset:3px;border:0;background:none;padding:0}
 #fraction-panel button:disabled{opacity:.48}
-#fraction-panel #fraction-inspect{background:var(--primary);color:var(--paper);padding:10px 14px;text-decoration:none}
+#fraction-panel :is(#fraction-inspect,#fraction-peer-read){background:var(--primary);color:var(--paper);padding:10px 14px;text-decoration:none}
 #fraction-panel .fraction-selector{min-height:44px;font:13px var(--mono);margin:0}
 #fraction-panel .fraction-selector output{white-space:nowrap}
 #fraction-panel .fraction-selector input{width:100%;min-width:0;height:44px;accent-color:var(--primary);margin:0}
-#fraction-line-controls{display:grid;grid-template-columns:auto 2ch minmax(0,1fr);gap:12px;align-items:center;font:13px var(--mono);margin-block:8px}
-#fraction-line-controls[hidden]{display:none!important}
-#fraction-panel #fraction-line-controls select{min-height:44px;width:auto;padding:7px 8px;border:1px solid var(--grid);background:var(--paper);color:var(--ink);font:inherit}
-#fraction-panel #fraction-line{width:100%;height:44px;min-width:0;margin:0;accent-color:var(--primary)}
+:is(#fraction-line-controls,#fraction-peer-line-controls){display:grid;grid-template-columns:auto 2ch minmax(0,1fr);gap:12px;align-items:center;font:13px var(--mono);margin-block:8px}
+:is(#fraction-line-controls,#fraction-peer-line-controls)[hidden]{display:none!important}
+#fraction-panel :is(#fraction-line-controls,#fraction-peer-line-controls) select{min-height:44px;width:auto;padding:7px 8px;border:1px solid var(--grid);background:var(--paper);color:var(--ink);font:inherit}
+#fraction-panel :is(#fraction-line,#fraction-peer-line){width:100%;height:44px;min-width:0;margin:0;accent-color:var(--primary)}
 #fraction-panel :is(input,select):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-#fraction-panel #fraction-axis{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#fraction-panel :is(#fraction-axis,#fraction-peer-axis){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #fraction-panel details{margin-top:12px}
 #fraction-panel summary{cursor:pointer;font-weight:600}
 #fraction-panel pre{overflow:auto;max-height:220px;padding:12px 0;font:12px/1.6 var(--mono)}
 #fraction-panel :is(.fraction-guide,#fraction-note){color:var(--muted)}
-#fraction-panel #fraction-result{font-variant-numeric:tabular-nums;margin-top:10px;font-weight:600}
-#fraction-chart{height:220px;position:relative;min-width:128px;background:var(--paper);cursor:crosshair;isolation:isolate}
-#fraction-chart canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
-#fraction-chart .fraction-grid{position:absolute;left:72px;right:18px;top:34px;bottom:57px;border-inline-start:1px solid var(--grid);font:12px var(--mono);color:var(--muted)}
-#fraction-chart .fraction-grid span{position:absolute;border-top:1px solid var(--grid);width:100%;text-indent:-48px;line-height:0}
-#fraction-chart .fraction-grid span:nth-child(2){top:50%}
-#fraction-chart .fraction-grid span:nth-child(3){top:100%}
-#fraction-guide{position:absolute;top:-10px;bottom:-7px;border-left:2px solid var(--accent);transform:translateX(-1px)}
-#fraction-chart .fraction-scale{position:absolute;top:calc(100% + 10px);width:100%;display:flex;justify-content:space-between}
-#fraction-chart .fraction-scale b{font-weight:400}
-#fraction-axis{position:absolute;top:calc(100% + 33px);width:100%;text-align:center;font:12px sans-serif}
+#fraction-panel :is(#fraction-result,#fraction-peer-result){font-variant-numeric:tabular-nums;margin-top:10px;font-weight:600}
+:is(#fraction-chart,#fraction-peer-chart){height:220px;position:relative;min-width:128px;background:var(--paper);cursor:crosshair;isolation:isolate}
+:is(#fraction-chart,#fraction-peer-chart) canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
+:is(#fraction-chart,#fraction-peer-chart) .fraction-grid{position:absolute;left:72px;right:18px;top:34px;bottom:57px;border-inline-start:1px solid var(--grid);font:12px var(--mono);color:var(--muted)}
+:is(#fraction-chart,#fraction-peer-chart) .fraction-grid span{position:absolute;border-top:1px solid var(--grid);width:100%;text-indent:-48px;line-height:0}
+:is(#fraction-chart,#fraction-peer-chart) .fraction-grid span:nth-child(2){top:50%}
+:is(#fraction-chart,#fraction-peer-chart) .fraction-grid span:nth-child(3){top:100%}
+:is(#fraction-guide,#fraction-peer-guide){position:absolute;top:-10px;bottom:-7px;border-left:2px solid var(--accent);transform:translateX(-1px)}
+:is(#fraction-chart,#fraction-peer-chart) .fraction-scale{position:absolute;top:calc(100% + 10px);width:100%;display:flex;justify-content:space-between}
+:is(#fraction-chart,#fraction-peer-chart) .fraction-scale b{font-weight:400}
+:is(#fraction-axis,#fraction-peer-axis){position:absolute;top:calc(100% + 33px);width:100%;text-align:center;font:12px sans-serif}
 #fraction-panel{grid-column:1/-1}
 #fraction-panel :is(button,summary):focus-visible,#fraction-toggle:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .stream-figure #fraction-panel{padding-inline:13px}
 .fraction-link{font-weight:600;color:var(--primary);text-decoration:underline;text-underline-offset:3px}
+#fraction-plots{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+#fraction-plots.has-peer{grid-template-columns:repeat(auto-fit,minmax(min(100%,315px),1fr))}
+#fraction-plots>*,#fraction-peer{min-width:0}
+#fraction-peer{margin:0;padding:0;border:0;background:none}
+#fraction-peer[hidden],#fraction-pin[hidden]{display:none!important}
+#fraction-peer-label{min-height:44px;display:flex;align-items:center;font:13px var(--mono)}
+#fraction-peer-error:empty{display:none}
 
 .equal-tail-report{padding:6px 0;font-size:12px}
 .equal-tail-report p{margin:5px 0;overflow-wrap:anywhere}
@@ -358,33 +365,64 @@ body{min-width:0}
   </div>
   <p id="fraction-note" role="status"></p>
   <div id="fraction-live" hidden>
-    <div id="fraction-line-controls" hidden>
-      <select id="fraction-direction" aria-label="Density line orientation">
-        <option value="row">Row</option>
-        <option value="column">Column</option>
-      </select>
-      <output id="fraction-fixed" for="fraction-line"></output>
-      <input id="fraction-line" type="range" min="0" max="31" step="1" aria-label="Choose a density line">
-    </div>
-    <div id="fraction-chart">
-      <div class="fraction-grid" aria-hidden="true">
-        <span>100%</span><span>50%</span><span>0%</span>
-        <i id="fraction-guide"></i>
-        <div class="fraction-scale"><b>0</b><b>0.5</b><b>1</b></div>
-        <div id="fraction-axis"></div>
+    <div id="fraction-plots">
+      <div>
+        <div id="fraction-line-controls" hidden>
+          <select id="fraction-direction" aria-label="Density line orientation">
+            <option value="row">Row</option>
+            <option value="column">Column</option>
+          </select>
+          <output id="fraction-fixed" for="fraction-line"></output>
+          <input id="fraction-line" type="range" min="0" max="31" step="1" aria-label="Choose a density line">
+        </div>
+        <div id="fraction-chart">
+          <div class="fraction-grid" aria-hidden="true">
+            <span>100%</span><span>50%</span><span>0%</span>
+            <i id="fraction-guide"></i>
+            <div class="fraction-scale"><b>0</b><b>0.5</b><b>1</b></div>
+            <div id="fraction-axis"></div>
+          </div>
+        </div>
+        <label class="fraction-selector" for="fraction-bin">
+          <output id="fraction-index" for="fraction-bin"></output>
+          <input type="range" id="fraction-bin" min="0" step="1" aria-label="Choose a histogram bin">
+        </label>
+        <div class="fraction-buttons">
+          <button id="fraction-inspect" type="button">Inspect bin</button>
+          <button id="fraction-slice" type="button">Slice this bin</button>
+          <button id="fraction-reset" type="button">Clear slice</button>
+          <button id="fraction-half" type="button">Brush left half</button>
+        </div>
+        <p id="fraction-result" role="status"></p>
+        <button id="fraction-pin" type="button" aria-expanded="false" aria-controls="fraction-peer" hidden>Pin a line to compare</button>
+        <p id="fraction-peer-error" role="status"></p>
       </div>
+      <section id="fraction-peer" aria-label="Comparison line" hidden>
+        <div id="fraction-peer-line-controls">
+          <select id="fraction-peer-direction" aria-label="Comparison orientation">
+            <option value="row">Row</option>
+            <option value="column">Column</option>
+          </select>
+          <output id="fraction-peer-fixed" for="fraction-peer-line"></output>
+          <input id="fraction-peer-line" type="range" min="0" max="31" step="1" aria-label="Choose comparison line">
+        </div>
+        <div id="fraction-peer-chart">
+          <div class="fraction-grid" aria-hidden="true">
+            <span>100%</span><span>50%</span><span>0%</span>
+            <i id="fraction-peer-guide"></i>
+            <div class="fraction-scale"><b>0</b><b>0.5</b><b>1</b></div>
+            <div id="fraction-peer-axis"></div>
+          </div>
+        </div>
+        <p id="fraction-peer-label"></p>
+        <div class="fraction-buttons">
+          <button id="fraction-peer-read" type="button">Read comparison</button>
+          <button id="fraction-peer-close" type="button">Remove comparison</button>
+        </div>
+        <p id="fraction-peer-result" role="status"></p>
+        <p class="fraction-guide">Both guides follow the same index. Move this line independently. Reading one cell transfers 32 B.</p>
+      </section>
     </div>
-    <label class="fraction-selector" for="fraction-bin">
-      <output id="fraction-index" for="fraction-bin"></output>
-      <input type="range" id="fraction-bin" min="0" step="1" aria-label="Choose a histogram bin">
-    </label>
-    <div class="fraction-buttons">
-      <button id="fraction-inspect" type="button">Inspect bin</button>
-      <button id="fraction-slice" type="button">Slice this bin</button>
-      <button id="fraction-reset" type="button">Clear slice</button>
-      <button id="fraction-half" type="button">Brush left half</button>
-    </div>
-    <p id="fraction-result" role="status"></p>
     <p class="fraction-guide" id="fraction-help">Tap the plot or use the slider. An empty bin has no dot. Only Inspect bin reads a result from the GPU.</p>
     <details>
       <summary>Checked chart and transfer costs</summary>
@@ -548,7 +586,7 @@ function retireLinkedResident(resident){
   if(!origin)return
   linkedOrigins.delete(resident)
   linkedDensityPorts.delete(resident)
-  origin.child?.destroy()
+  for(const child of origin.outputs.values())child.destroy()
 }
 
 // Host for the compiler's viz-lang:webgpu@1 import. WGSL, binding layout, row
@@ -1029,6 +1067,7 @@ async function createRuntime(input = new URL("./viz.wasm", import.meta.url), opt
     const rows=resident.grid.points,counted=!!resident.compacted
     let density
     const origin={source,name,kernel,resident,rows,counted,readActivity,producer:++producerSerial,
+      outputs:new Map(),pending:new Set(),
       valid:()=>!destroyed&&linkedOrigins.get(resident)===origin&&resident.bins===bins&&
         resident.domain===domain&&resident.output===output&&resident.device===device&&resident.shader===shader&&
         resident.linkedHistogram===linkedHistogram&&resident.grid.points===rows&&!!resident.compacted===counted&&
@@ -1263,11 +1302,29 @@ async function createRuntime(input = new URL("./viz.wasm", import.meta.url), opt
       return workspace
     }catch(error){lease.release();throw error}
   }
-  async function attachHistogramChart(producer,{canvas,source,name,expectedId,line}={}){
+  function histogramCharts(producer){
     const origin=checkedLinkedCharts.get(producer)
     if(!origin?.valid())throw Error("Expected this Runtime's live checked linked chart")
-    if(origin.pending||origin.child)throw Error("This linked chart already supplies a histogram consumer")
-    origin.pending=true
+    const views={}
+    let sharedHistogramBytes=0,sharedDensityBytes=0,sharedDomainBytes=0,additionalPeakBytes=0
+    for(const [slot,child] of origin.outputs){
+      const view=child.handle.state()
+      views[slot]=view
+      sharedDomainBytes=Math.max(sharedDomainBytes,view.sharedDomainBytes)
+      sharedHistogramBytes=Math.max(sharedHistogramBytes,view.sharedHistogramBytes)
+      sharedDensityBytes=Math.max(sharedDensityBytes,view.sharedDensityBytes)
+      additionalPeakBytes+=view.additionalPeakBytes
+    }
+    return {views,sharedDomainBytes,sharedHistogramBytes,sharedDensityBytes,additionalPeakBytes,
+      referencedBytes:sharedDomainBytes+sharedHistogramBytes+sharedDensityBytes+additionalPeakBytes}
+  }
+  async function attachHistogramChart(producer,{canvas,source,name,expectedId,line,slot="primary"}={}){
+    const origin=checkedLinkedCharts.get(producer)
+    if(!origin?.valid())throw Error("Expected this Runtime's live checked linked chart")
+    if(slot!=="primary"&&slot!=="secondary")throw RangeError("Expected a primary or secondary chart slot")
+    if(origin.pending.has(slot)||origin.outputs.has(slot))
+      throw Error("This linked chart already supplies a histogram consumer in the "+slot+" slot")
+    origin.pending.add(slot)
     let child
     try{
       const port=line===undefined?undefined:"density-line"
@@ -1278,13 +1335,13 @@ async function createRuntime(input = new URL("./viz.wasm", import.meta.url), opt
       if(!origin.valid())throw Error("Histogram producer was released")
       child=await factory({recipe,canvas,origin,compute,line,onDestroy:()=>{
         children.delete(child)
-        if(origin.child===child)origin.child=null
+        if(origin.outputs.get(slot)===child)origin.outputs.delete(slot)
       }})
       if(!origin.valid()){child.destroy();throw Error("Histogram producer was released")}
-      origin.child=child
+      origin.outputs.set(slot,child)
       children.add(child)
       return child.handle
-    }finally{origin.pending=false}
+    }finally{origin.pending.delete(slot)}
   }
   // A layout snapshot owns a checked materialized chart in this Wasm instance.
   // Its handle never crosses the JS API. Scenes remain independent copies so
@@ -1581,7 +1638,7 @@ async function createRuntime(input = new URL("./viz.wasm", import.meta.url), opt
     volumeShader:(style="ray_march")=>request(encode({op:"volume_shader",style})),
     retainLayout:typeof api.layout_close==="function"?retainLayout:undefined,
     retainTableLayout:typeof api.execute_packed==="function"?retainTableLayout:undefined,
-    compiler,std,bind,table,prepareTable,prepareArrowStream,prepareLinkedCompaction,attachHistogramChart,device:()=>compute.device(),
+    compiler,std,bind,table,prepareTable,prepareArrowStream,prepareLinkedCompaction,attachHistogramChart,histogramCharts,device:()=>compute.device(),
     prepare:(source,name,rows,categories=[],opts={})=>project(source,name,rows,categories,null,opts),
     prepareSnapshot(source,name,json,data_id,opts={}){
       if(typeof json!=="string"||typeof data_id!=="string")
@@ -2013,7 +2070,8 @@ function linkedRenderer(device,format,gpu,colors){
     const port=linkedDensityPorts.get(live)
     if(port?.owner===owner){
       port.active=false
-      linkedOrigins.get(live)?.child?.suspendDensity()
+      const origin=linkedOrigins.get(live)
+      if(origin)for(const child of origin.outputs.values())child.suspendDensity()
     }
   }
   function bind(next){
@@ -2266,10 +2324,16 @@ function linkedRenderer(device,format,gpu,colors){
         compute.end()
         stats.equal_tail_dispatches++
       }
-      const child=linkedOrigins.get(live)?.child
-      const childFrame=child?.encode(encoder,{
-        reduce,densityPort:density?.port,densityUpdate:!!(densityFull||densityBrush),
-      },floats.subarray(8,40))
+      const outputs=linkedOrigins.get(live)?.outputs
+      let childFrames
+      if(outputs?.size){
+        const inputs={reduce,densityPort:density?.port,densityUpdate:!!(densityFull||densityBrush)}
+        const palette=floats.subarray(8,40)
+        for(const child of outputs.values()){
+          const frame=child.encode(encoder,inputs,palette)
+          if(frame)(childFrames??=[]).push([child,frame])
+        }
+      }
       stats.equal_tail=equalTail
       stats.equal_tail_bytes=live.distribution?.equalTailBytes??0
       stats.distribution=cumulative?"cumulative":"histogram"
@@ -2342,7 +2406,7 @@ function linkedRenderer(device,format,gpu,colors){
       companion?.submitted(drawGrid,drawFocus)
       stats.render_submissions++
       live.distribution?.submitted(owner,reduce,scan,rank)
-      if(childFrame)child.submitted(childFrame)
+      if(childFrames)for(const [child,frame] of childFrames)child.submitted(frame)
       if(live.compacted)live.histogramRevision=live.revision
     },
     async inspectDensity(column,row){
@@ -4486,7 +4550,7 @@ function createFractionControls({changed=()=>{}}={}){
   const standalone=location.protocol==="file:"||location.pathname.endsWith(".html")
   $("example").href=(standalone?"./viz-lang-Studio.html":"/studio")+"#std_brush_fraction"
   let runtime,chart,view,child,plan,canvas,generation=0,request=0,busy=false,pending=false,inspection=null
-  let density,direction=null,movement=0,moving=false
+  let density,direction=null,movement=0,moving=false,sharedBin=null
   const fixedIndex=()=>direction==="row"?1:0
   const slotName=()=>direction==="row"?"Column":"Row"
   const fixedName=()=>direction==="row"?"Row":"Column"
@@ -4497,6 +4561,136 @@ function createFractionControls({changed=()=>{}}={}){
   const eligible=()=>!!chart?.resident?.distribution?.equalTailRecipe
   const stable=()=>!!child&&!busy&&!child.state().closed&&(!direction||!!density.cell)
   const number=new Intl.NumberFormat("en-US")
+  // The comparison reads the same two density planes, but keeps its own
+  // selector, guard, mark buffer and revision. Only the sample index is shared.
+  const peerPlot=$("peer-chart"),peerPanel=$("peer"),pin=$("pin")
+  const peerLine=$("peer-line"),peerDirection=$("peer-direction")
+  let peer=null,peerCanvas=null,peerInspection=null,peerOpening=false,peerMoving=false
+  let peerReading=false,peerGeneration=0,peerMovement=0,peerRequest=0
+  function clearPeerRead(){
+    peerRequest++
+    peerReading=false
+    peerInspection=null
+    $("peer-result").textContent=""
+  }
+  function closePeer(){
+    peerGeneration++
+    peerMovement++
+    peerOpening=peerMoving=false
+    clearPeerRead()
+    peer?.destroy()
+    peer=null
+    if(peerCanvas){
+      observer.unobserve(peerPlot)
+      peerCanvas.remove()
+      peerCanvas=null
+    }
+    peerPanel.hidden=true
+    $("plots").classList.remove("has-peer")
+    pin.setAttribute("aria-expanded","false")
+    $("peer-error").textContent=""
+  }
+  function describePeer(){
+    const row=peerDirection.value==="row"
+    const i=peerLine.valueAsNumber
+    const name=(row?"Row ":"Column ")+i
+    $("peer-fixed").textContent=String(i)
+    peerLine.setAttribute("aria-valuetext",name+" of 0–31")
+    $("peer-axis").textContent=axisName(plan.projectionAxes[row?0:1])+" · normalized"
+    $("peer-label").textContent=name+" · "+axisName(plan.projectionAxes[row?1:0])
+    $("peer-guide").style.left=(bin()+.5)/32*100+"%"
+    $("peer-read").textContent="Read "+(row?"column ":"row ")+bin()
+  }
+  function peerSelector(){
+    return {[peerDirection.value]:peerLine.valueAsNumber}
+  }
+  async function pinLine(orientation,index,focus){
+    if(!stable()||!direction||peer||peerOpening)return
+    const token=++peerGeneration
+    peerOpening=true
+    peerDirection.value=orientation
+    peerLine.value=String(index)
+    peerPanel.hidden=false
+    $("plots").classList.add("has-peer")
+    pin.setAttribute("aria-expanded","true")
+    peerCanvas=document.createElement("canvas")
+    peerCanvas.setAttribute("aria-hidden","true")
+    peerPlot.append(peerCanvas)
+    describePeer()
+    sizeCanvas(peerCanvas,peerPlot)
+    controls()
+    try{
+      const handle=await runtime.attachHistogramChart(chart,{slot:"secondary",canvas:peerCanvas,line:peerSelector()})
+      if(token!==peerGeneration){handle.destroy();return}
+      peer=handle
+      observer.observe(peerPlot)
+      view.redraw()
+      await view.ready()
+      if(token!==peerGeneration)return
+      peerOpening=false
+      describePeer()
+      controls()
+      changed()
+      if(focus)peerLine.focus()
+    }catch(error){
+      if(token!==peerGeneration)return
+      closePeer()
+      $("peer-error").textContent=error.message
+      controls()
+      changed()
+    }
+  }
+  async function movePeer(){
+    if(!peer||!stable())return
+    const token=++peerMovement
+    clearPeerRead()
+    peerMoving=true
+    describePeer()
+    controls()
+    try{
+      await peer.setLine(peerSelector())
+    }catch(error){
+      if(token!==peerMovement)return
+      closePeer()
+      $("peer-error").textContent=error.message
+      controls()
+      changed()
+    }finally{
+      if(token===peerMovement){peerMoving=false;controls();changed()}
+    }
+  }
+  peerLine.oninput=peerDirection.onchange=movePeer
+  pin.onclick=()=>void pinLine(direction,density.cell[fixedIndex()],true)
+  $("peer-close").onclick=()=>{
+    closePeer()
+    controls()
+    changed()
+    pin.focus()
+  }
+  $("peer-read").onclick=async()=>{
+    if(!peer||peerReading||peerMoving||!stable())return
+    const token=++peerRequest
+    peerReading=true
+    controls()
+    $("peer-result").textContent="Reading comparison…"
+    try{
+      await view.ready()
+      if(token!==peerRequest)return
+      const read=await peer.inspect({bin:bin(),counts:true})
+      if(token!==peerRequest)return
+      peerInspection=read
+      const i=peerLine.valueAsNumber
+      const cell=peerDirection.value==="row"?[bin(),i]:[i,bin()]
+      $("peer-result").textContent=read?shareText(read,"Cell ("+cell.join(", ")+")",true):""
+    }catch(error){if(token===peerRequest)$("peer-result").textContent=error.message}
+    finally{if(token===peerRequest){peerReading=false;controls();changed()}}
+  }
+  function shareText(read,label,cell){
+    const message=read.guard?"The device guard suppressed these marks.":
+      read.total?number.format(read.selected)+" of "+number.format(read.total)+" selected · "+
+        (read.marks[0][1]*100).toFixed(1)+"%":cell?"Empty cell":"Empty bin"
+    return label+" · "+message+" · "+read.bytes+" B read"
+  }
   function controls(){
     toggle.hidden=!eligible()
     toggle.disabled=!eligible()||busy
@@ -4504,15 +4698,21 @@ function createFractionControls({changed=()=>{}}={}){
     const disabled=!stable()
     for(const name of ["inspect","slice","half","reset","bin","direction","line"])$(name).disabled=disabled
     if(pending||moving)$("inspect").disabled=true
+    if(direction)$("title").textContent=peer||peerOpening?"Compare selected shares":"Selected share by "+slotName().toLowerCase()
+    pin.hidden=!direction||peerOpening||!!peer
+    pin.disabled=disabled||moving
+    peerLine.disabled=peerDirection.disabled=disabled||peerOpening||!peer
+    $("peer-read").disabled=peerLine.disabled||peerReading||peerMoving
   }
-  function invalidate(){
+  function invalidate(clearComparison=true){
     request++
+    if(clearComparison)clearPeerRead()
     pending=false
     inspection=null
     if($("result").textContent)$("result").textContent=""
     if(child)controls()
   }
-  function resize(){
+  function sizeCanvas(canvas,plot){
     if(!canvas)return false
     const scale=Math.min(2,window.devicePixelRatio||1)
     const width=Math.max(128,Math.round(plot.clientWidth*scale))
@@ -4523,7 +4723,9 @@ function createFractionControls({changed=()=>{}}={}){
     return true
   }
   const observer=new ResizeObserver(()=>{
-    if(child&&resize()){view.redraw();changed()}
+    if(!child)return
+    const mainResized=sizeCanvas(canvas,plot)
+    if(sizeCanvas(peerCanvas,peerPlot)||mainResized){view.redraw();changed()}
   })
   function close(){
     generation++
@@ -4534,6 +4736,7 @@ function createFractionControls({changed=()=>{}}={}){
       view.setProjectionLine(null)
       direction=null
     }
+    closePeer()
     observer.disconnect()
     child?.destroy()
     child=null
@@ -4547,11 +4750,16 @@ function createFractionControls({changed=()=>{}}={}){
   function choose(value){
     if(!plan)return
     slider.value=String(value)
+    // The range input already contains the new value for a keyboard or touch
+    // edit. Remember the previous shared bin independently of the thumb.
+    const binChanged=sharedBin!==bin()
+    sharedBin=bin()
     const label=(direction?slotName():"Bin")+" "+bin()+" of 0–"+(plan.bins-1)
     $("index").textContent=label
     slider.setAttribute("aria-valuetext",label)
+    if(peer)describePeer()
     $("guide").style.left=(bin()+.5)/plan.bins*100+"%"
-    invalidate()
+    invalidate(binChanged)
     changed()
   }
   function note(text){
@@ -4570,7 +4778,6 @@ function createFractionControls({changed=()=>{}}={}){
     $("line").setAttribute("aria-label","Choose a density "+direction)
     $("line").setAttribute("aria-valuetext",fixedName()+" "+fixed+" of 0–31")
     $("fixed").textContent=String(fixed)
-    $("title").textContent="Selected share by "+slotName().toLowerCase()
     $("axis").textContent=along+" · normalized"
     $("note").textContent=fixedName()+" "+fixed+" · "+across+" · normalized interval "+extent+"."
     $("half").textContent=direction==="column"?"Brush lower half":"Brush left half"
@@ -4617,7 +4824,7 @@ function createFractionControls({changed=()=>{}}={}){
     canvas=document.createElement("canvas")
     canvas.setAttribute("aria-hidden","true")
     plot.append(canvas)
-    resize()
+    sizeCanvas(canvas,plot)
     try{
       if(direction)await view.ready()
       if(token!==generation)return
@@ -4676,7 +4883,7 @@ function createFractionControls({changed=()=>{}}={}){
     busy=disabled
     controls()
   }
-  function openFromURL(){
+  async function openFromURL(){
     const query=new URLSearchParams(location.search)
     const [raw,...bins]=query.getAll("fraction")
     const [line,...lines]=query.getAll("line")
@@ -4688,7 +4895,16 @@ function createFractionControls({changed=()=>{}}={}){
         note("Live density lines need WebGPU. Open the fixed ridge histogram on Canvas to compare selected shares.")
         return
       }
-      if(density.cell)return open(density.cell[line==="row"?0:1],line)
+      const [comparison,...extras]=query.getAll("compareLine")
+      if(extras.length||comparison!==undefined&&!/^(row|column),([0-9]|[12][0-9]|3[01])$/.test(comparison))return
+      if(density.cell){
+        const base=chart
+        await open(density.cell[line==="row"?0:1],line)
+        if(comparison&&chart===base){
+          const [orientation,index]=comparison.split(",")
+          await pinLine(orientation,Number(index),false)
+        }
+      }
       return
     }
     if(bins.length||!raw||!/^\d{1,3}$/.test(raw))return
@@ -4708,9 +4924,9 @@ function createFractionControls({changed=()=>{}}={}){
     direction=$("direction").value
     void followCell(density.cell)
   }
-  plot.onclick=event=>{
+  plot.onclick=peerPlot.onclick=event=>{
     if(!stable())return
-    const bounds=plot.getBoundingClientRect()
+    const bounds=event.currentTarget.getBoundingClientRect()
     const x=(event.clientX-bounds.left-72)/(bounds.width-90)
     if(x<0||x>1)return
     select(1-fixedIndex(),Math.min(plan.bins-1,Math.floor(x*plan.bins)))
@@ -4740,15 +4956,18 @@ function createFractionControls({changed=()=>{}}={}){
       if(token!==request)return
       inspection=read
       if(!read){$("result").textContent="";return}
-      const message=read.guard?"The device guard suppressed these marks.":
-        read.total?number.format(read.selected)+" of "+number.format(read.total)+" selected · "+
-          (read.marks[0][1]*100).toFixed(1)+"%":direction?"Empty cell":"Empty bin"
       const label=direction?"Cell ("+density.cell.join(", ")+")":"Bin "+bin()
-      $("result").textContent=label+" · "+message+" · "+read.bytes+" B read"
+      $("result").textContent=shareText(read,label,!!direction)
     }catch(error){if(token===request)$("result").textContent=error.message}
     finally{
       if(token===request){pending=false;controls();changed()}
     }
+  }
+  function receipt(handle,plan,lastRead){
+    const activity=handle.state()
+    const current=lastRead&&activity.revision&&Object.keys(activity.revision)
+      .every(key=>activity.revision[key]===lastRead.revision[key])
+    return {plan,activity,inspection:current?lastRead:null}
   }
   return {attach,openFromURL,invalidate,followCell,
     connectDensity(control){density=control},
@@ -4759,12 +4978,11 @@ function createFractionControls({changed=()=>{}}={}){
       return open(null,"row")
     },
     get report(){
-    if(!child)return null
-    const activity=child.state()
-    const current=inspection&&activity.revision&&Object.keys(activity.revision)
-      .every(key=>activity.revision[key]===inspection.revision[key])
-    return {plan,activity,inspection:current?inspection:null}
-  }}
+      if(!child)return null
+      const report=receipt(child,plan,inspection)
+      if(peer)report.peer=receipt(peer,peer.plan(),peerInspection)
+      return report
+    }}
 }
 
 // A link can refer only to the immutable synthetic survey in this build.
@@ -5513,6 +5731,7 @@ function streamReferenceGrid(canvas,{filtered,retained}){
     const plan=s.graph.plan()
     const draw=s.chart.resident.interaction
     const histogramChart=fractionControls.report
+    const comparison=histogramChart?.peer?.activity
     const input=s.stream.storage
     const group=(name,owner,bytes)=>({name,owner,bytes})
     const stage=(name,buffers)=>({name,buffers,bytes:buffers.reduce((total,item)=>total+item.bytes,0)})
@@ -5535,6 +5754,11 @@ function streamReferenceGrid(canvas,{filtered,retained}){
         group("Histogram chart settings","Checked scatter",histogramChart.activity.settingsBytes),
         ...(histogramChart.activity.selectorBytes?[
           group("Density line selector","Checked scatter",histogramChart.activity.selectorBytes)]:[]),
+      ]:[]),
+      ...(comparison?[
+        group("Comparison chart storage","Comparison scatter",comparison.storageBytes),
+        group("Comparison chart settings","Comparison scatter",comparison.settingsBytes),
+        group("Comparison selector","Comparison scatter",comparison.selectorBytes),
       ]:[]),
       ...(graph.densityBytes?[group("Projection density","Linked view",graph.densityBytes)]:[]),
       ...(graph.equalTailBytes?[group("Equal-tail marker summary","Linked view",graph.equalTailBytes)]:[]),
@@ -5571,6 +5795,9 @@ function streamReferenceGrid(canvas,{filtered,retained}){
           selectorWrites:histogramChart.activity.selectorWrites,
           selectorUploadBytes:histogramChart.activity.selectorUploadBytes,
           additionalSubmissions:histogramChart.activity.additionalSubmissions}}:{}),
+        ...(comparison?{comparisonLine:{
+          selectorWrites:comparison.selectorWrites,selectorUploadBytes:comparison.selectorUploadBytes,
+          additionalSubmissions:comparison.additionalSubmissions}}:{}),
         sourceGrid:{draws:graph.sourceGridDraws,settingsUploadBytes:graph.sourceGridSettingsUploadBytes,
           focusOrdinal:graph.sourceFocusOrdinal,focusDraws:graph.sourceFocusDraws,
           focusWrites:graph.sourceFocusWrites,focusUploadBytes:graph.sourceFocusUploadBytes},
@@ -5591,6 +5818,7 @@ function streamReferenceGrid(canvas,{filtered,retained}){
       densityInspection:densityControls.inspection,
       presentation:draw.presentation?{...draw.presentation,includedInLogicalStorage:false,
         histogramChart:histogramChart?{colorBytes:histogramChart.activity.colorBytes,includedInLogicalStorage:false}:null,
+        ...(comparison?{comparisonChart:{colorBytes:comparison.colorBytes,includedInLogicalStorage:false}}:{}),
         sourceGrid:plan.sourceGrid?{...plan.sourceGrid,includedInLogicalStorage:false}:null}:null,
     }
   }
@@ -5985,7 +6213,7 @@ function streamReferenceGrid(canvas,{filtered,retained}){
 </script>
 <script type="module">// All destinations come from the same generated gallery graph. A switch
 // within a page keeps draft handles alive. Other apps get a fresh tab.
-const {page,studies,routes,filters}={"page":"stream","studies":{"":["Streamed ridge",["studio-spiral","studio-surface","studio-braid","studio-std_heatmap","studio-std_brush_fraction","studio-ridge_north","studio-ridge_east","studio-normalize","flow","studio-std_row_flow"]]},"routes":{"studio-braid":{"title":"Braided field","description":"Orbit 1,048,576 points. Drag in either companion plot and watch the same filaments light up in three dimensions. The full field uses WebGPU. A smaller interactive sample runs on the CPU.","route":"/studio#braid","offline":"./viz-lang-Studio.html#braid"},"studio-surface":{"title":"Ridge study","description":"Choose a grid of up to 1,024 × 1,024 samples. The GPU builds the mesh and computes its bounds.","route":"/studio#surface","offline":"./viz-lang-Studio.html#surface"},"studio-spiral":{"title":"Spiral arms","description":"Brush a synthetic disk and slice its height distribution to separate the central cloud from the four arms.","route":"/studio#spiral","offline":"./viz-lang-Studio.html#spiral"},"flow":{"title":"Oscillating double gyre","description":"Release particles into two moving currents. Inspect a path or change the release time to watch the flow shift.","route":"/flow","offline":"./viz-lang-Flow.html"},"studio-ridge_east":{"title":"East across the ridge","description":"Start at survey point 101. Follow the synthetic ridge east, then turn north at a crest.","route":"/studio#ridge_east","offline":"./viz-lang-Studio.html#ridge_east"},"studio-ridge_north":{"title":"North across the ridge","description":"Read elevation along a north–south section. Find the same point in Stream Lab’s source grid.","route":"/studio#ridge_north","offline":"./viz-lang-Studio.html#ridge_north"},"studio-normalize":{"title":"Normalized terrain","description":"Explore the synthetic terrain used in the compiler example.","route":"/studio#normalize","offline":"./viz-lang-Studio.html#normalize"},"studio-std_brush_fraction":{"title":"Selected fraction","description":"Compare the brushed share in each of 28 elevation bins from the synthetic ridge. Empty bins have no point. A populated bin with no selected rows shows zero.","route":"/studio#std_brush_fraction","offline":"./viz-lang-Studio.html#std_brush_fraction"},"studio-std_heatmap":{"title":"Crossing waves","description":"Trace alternating peaks in a two-dimensional wave field.","route":"/studio#std_heatmap","offline":"./viz-lang-Studio.html#std_heatmap"},"studio-std_row_flow":{"title":"Filter balance","description":"Follow the branches of a 100-row table.","route":"/studio#std_row_flow","offline":"./viz-lang-Studio.html#std_row_flow"}},"filters":{"topic":["linked","diagrams","statistics","large","patterns","spatial","maps","time","cargo","standard"],"action":["brush","orbit","time","trace","follow","density","density-line","fraction","review","match","slice","surface","local"]}}
+const {page,studies,routes,filters}={"page":"stream","studies":{"":["Streamed ridge",["studio-spiral","studio-surface","studio-braid","studio-std_heatmap","studio-std_brush_fraction","studio-ridge_north","studio-ridge_east","studio-normalize","flow","studio-std_row_flow"]]},"routes":{"studio-braid":{"title":"Braided field","description":"Orbit 1,048,576 points. Drag in either companion plot and watch the same filaments light up in three dimensions. The full field uses WebGPU. A smaller interactive sample runs on the CPU.","route":"/studio#braid","offline":"./viz-lang-Studio.html#braid"},"studio-surface":{"title":"Ridge study","description":"Choose a grid of up to 1,024 × 1,024 samples. The GPU builds the mesh and computes its bounds.","route":"/studio#surface","offline":"./viz-lang-Studio.html#surface"},"studio-spiral":{"title":"Spiral arms","description":"Brush a synthetic disk and slice its height distribution to separate the central cloud from the four arms.","route":"/studio#spiral","offline":"./viz-lang-Studio.html#spiral"},"flow":{"title":"Oscillating double gyre","description":"Release particles into two moving currents. Inspect a path or change the release time to watch the flow shift.","route":"/flow","offline":"./viz-lang-Flow.html"},"studio-ridge_east":{"title":"East across the ridge","description":"Start at survey point 101. Follow the synthetic ridge east, then turn north at a crest.","route":"/studio#ridge_east","offline":"./viz-lang-Studio.html#ridge_east"},"studio-ridge_north":{"title":"North across the ridge","description":"Read elevation along a north–south section. Find the same point in Stream Lab’s source grid.","route":"/studio#ridge_north","offline":"./viz-lang-Studio.html#ridge_north"},"studio-normalize":{"title":"Normalized terrain","description":"Explore the synthetic terrain used in the compiler example.","route":"/studio#normalize","offline":"./viz-lang-Studio.html#normalize"},"studio-std_brush_fraction":{"title":"Selected fraction","description":"Compare the brushed share in each of 28 elevation bins from the synthetic ridge. Empty bins have no point. A populated bin with no selected rows shows zero.","route":"/studio#std_brush_fraction","offline":"./viz-lang-Studio.html#std_brush_fraction"},"studio-std_heatmap":{"title":"Crossing waves","description":"Trace alternating peaks in a two-dimensional wave field.","route":"/studio#std_heatmap","offline":"./viz-lang-Studio.html#std_heatmap"},"studio-std_row_flow":{"title":"Filter balance","description":"Follow the branches of a 100-row table.","route":"/studio#std_row_flow","offline":"./viz-lang-Studio.html#std_row_flow"}},"filters":{"topic":["linked","diagrams","statistics","large","patterns","spatial","maps","time","cargo","standard"],"action":["brush","orbit","time","trace","follow","density","density-line","compare-lines","fraction","review","match","slice","surface","local"]}}
 const filePage=location.protocol==="file:"
 const offline=filePage||location.pathname.endsWith(".html")
 const adjacent=new URL("./",location.href).pathname

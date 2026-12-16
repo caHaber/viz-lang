@@ -125,7 +125,7 @@ a[data-example]{scroll-margin-block:14px}
 #example-inspector summary{color:var(--blue);cursor:pointer;padding-block:8px}
 #example-inspector :is(summary,select):focus-visible{outline:3px solid var(--orange);outline-offset:3px}
 #example-inspector pre{height:auto;max-height:20rem;resize:none;background:var(--ink);color:white;padding:12px}
-#inspect-command,#inspect-density-command,#inspect-line-command,#inspect-fraction-command,#inspect-grid-command,#inspect-contour-command,#inspect-generated-command{white-space:pre-wrap;overflow-wrap:anywhere}
+#inspect-command,#inspect-density-command,#inspect-line-command,#inspect-pair-command,#inspect-fraction-command,#inspect-grid-command,#inspect-contour-command,#inspect-generated-command{white-space:pre-wrap;overflow-wrap:anywhere}
 #example-inspector dl{display:grid;grid-template-columns:minmax(90px,auto) minmax(0,1fr);gap:5px 14px;font-size:13px}
 #example-inspector dt{font-weight:600}
 #example-inspector dd{margin:0;overflow-wrap:anywhere}
@@ -172,7 +172,8 @@ a[data-example]{scroll-margin-block:14px}
 <option value="trace">Trace a row</option>
 <option value="follow">Follow a point</option>
 <option value="density">Explore density</option>
-<option value="density-line">Compare a density row or column</option>
+<option value="density-line">Explore a density row or column</option>
+<option value="compare-lines">Compare two density lines</option>
 <option value="fraction">Compare selected fractions</option>
 <option value="review">Test a chart edit</option>
 <option value="match">Match locations</option>
@@ -183,7 +184,7 @@ a[data-example]{scroll-margin-block:14px}
 <div class="find-summary"><span id="matches" aria-live="polite"></span><div class="find-actions">
 <button id="show-results" type="button" hidden>Show results</button><button id="reset-search" type="button" hidden>Clear</button></div></div>
 </div>
-<a class="hero" href="/studio#braid" data-example="studio-braid" data-kernels="linked_bin linked_selected linked_density_gain braid_radius braid_height wave_turn" data-actions="brush orbit slice density fraction density-line">
+<a class="hero" href="/studio#braid" data-example="studio-braid" data-kernels="linked_bin linked_selected linked_density_gain braid_radius braid_height wave_turn" data-actions="brush orbit slice density fraction density-line compare-lines">
 <img src="/preview/linked.webp" width="1120" height="730" fetchpriority="high" decoding="async" alt="One million particles tracing a braided torus knot with a linked projection and histogram">
 <div class="pitch"><small>Linked views</small><h2>Braided field</h2><p>Orbit 1,048,576 points. Drag in either companion plot and watch the same filaments light up in three dimensions.</p><p>The full field uses WebGPU. A smaller interactive sample runs on the CPU.</p><span class="btn">Open in Studio ↗</span></div></a>
 <section id="studies" aria-labelledby="studies-heading">
@@ -198,9 +199,9 @@ a[data-example]{scroll-margin-block:14px}
 <a class="tile" href="/architecture#dependencies" data-example="architecture-dependencies" data-actions="follow"><img src="/preview/architecture-dependencies.webp" width="640" height="320" loading="lazy" decoding="async" alt=""><div><small>Dependency matrix</small><h3>Inside the standard library</h3><p>Pick a cell to see each direct call between two checked modules.</p></div></a>
 <a class="tile" href="/studio#surface" data-example="studio-surface" data-actions="orbit"><img src="/preview/ridge.webp" width="640" height="455" loading="lazy" decoding="async" alt=""><div><small>Surface</small><h3>Ridge study</h3><p>Choose a grid of up to 1,024 × 1,024 samples. The GPU builds the mesh and computes its bounds.</p></div></a>
 <a class="tile" href="/studio#scatter" data-example="studio-scatter" data-actions="orbit"><img src="/preview/attractor.webp" width="640" height="455" loading="lazy" decoding="async" alt=""><div><small>Scatter</small><h3>Attractor</h3><p>Zoom around a million points and pick an individual observation from the density field.</p></div></a>
-<a class="tile" href="/studio#spiral" data-example="studio-spiral" data-kernels="linked_bin linked_selected linked_density_gain spiral_phase spiral_lift wave_turn" data-actions="brush orbit slice density fraction density-line"><img src="/preview/spiral.webp" width="640" height="455" loading="lazy" decoding="async" alt=""><div><small>Linked scatter · WebGPU</small><h3>Spiral arms</h3><p>Brush a synthetic disk and slice its height distribution to separate the central cloud from the four arms.</p></div></a>
+<a class="tile" href="/studio#spiral" data-example="studio-spiral" data-kernels="linked_bin linked_selected linked_density_gain spiral_phase spiral_lift wave_turn" data-actions="brush orbit slice density fraction density-line compare-lines"><img src="/preview/spiral.webp" width="640" height="455" loading="lazy" decoding="async" alt=""><div><small>Linked scatter · WebGPU</small><h3>Spiral arms</h3><p>Brush a synthetic disk and slice its height distribution to separate the central cloud from the four arms.</p></div></a>
 <a class="tile" href="/studio#interference" data-example="studio-interference" data-kernels="interference_height radial_wave wave_turn" data-actions="orbit"><img src="/preview/interference.webp" width="640" height="455" loading="lazy" decoding="async" alt=""><div><small>Surface · WebGPU</small><h3>Wave interference</h3><p>Orbit the crests and troughs of two synthetic waves. Edit the source spacing and compare the new pattern.</p></div></a>
-<a class="tile" href="/stream" data-example="stream" data-kernels="linked_bin linked_selected linked_density_gain linked_unit_disk_q10" data-actions="brush slice trace density follow fraction density-line"><img src="/preview/stream.webp" width="640" height="444" loading="lazy" decoding="async" alt=""><div><small>Arrow stream · WebGPU or CPU</small><h3>Streamed ridge</h3><p>Trace a survey sample through five batches of synthetic terrain. WebGPU adds linked brushes and a density map.</p></div></a>
+<a class="tile" href="/stream" data-example="stream" data-kernels="linked_bin linked_selected linked_density_gain linked_unit_disk_q10" data-actions="brush slice trace density follow fraction density-line compare-lines"><img src="/preview/stream.webp" width="640" height="444" loading="lazy" decoding="async" alt=""><div><small>Arrow stream · WebGPU or CPU</small><h3>Streamed ridge</h3><p>Trace a survey sample through five batches of synthetic terrain. WebGPU adds linked brushes and a density map.</p></div></a>
 <a class="tile" href="/flow" data-example="flow" data-kernels="gyre_u gyre_v wave_turn" data-actions="time follow"><img src="/preview/gyre.webp" width="640" height="348" loading="lazy" decoding="async" alt=""><div><small>Vector field · time</small><h3>Oscillating double gyre</h3><p>Release particles into two moving currents. Inspect a path or change the release time to watch the flow shift.</p></div></a>
 <a class="tile" href="/flow#cell" data-example="flow-cell" data-kernels="cell_u cell_v" data-actions="time follow"><img src="/preview/cell.webp" width="640" height="348" loading="lazy" decoding="async" alt=""><div><small>Vector field · trajectories</small><h3>Circulation cell</h3><p>Follow a synthetic current around a basin. Compare particle speeds at the centre and near the walls.</p></div></a>
 <a class="tile" href="/volume" data-example="volume" data-kernels="thermal_plume" data-actions="orbit slice local follow"><img src="/preview/plume.webp" width="640" height="391" loading="lazy" decoding="async" alt=""><div><small>Volume · WebGPU and slices</small><h3>Thermal plume</h3><p>Rotate two synthetic rising filaments, clip layers and trace contours of the temperature anomaly in kelvin.</p></div></a>
@@ -373,6 +374,10 @@ a[data-example]{scroll-margin-block:14px}
         <p id="inspect-line-summary"></p>
         <div class="inspect-actions"><a id="inspect-line-open">Plot a density line</a></div>
         <pre id="inspect-line-command" tabindex="0" aria-label="Native density line command"></pre>
+        <h3>Compare two lines</h3>
+        <p>Move a row and a column independently on the same density map. Both charts follow one brush. Each exact cell reading transfers 32 bytes.</p>
+        <div class="inspect-actions"><a id="inspect-pair-open">Compare two lines</a></div>
+        <pre id="inspect-pair-command" tabindex="0" aria-label="Native two-line comparison command"></pre>
       </div>
     </section>
     <section id="inspect-fraction" hidden aria-labelledby="inspect-fraction-title">
@@ -546,10 +551,11 @@ a[data-example]{scroll-margin-block:14px}
   showResults.onclick=focusFirstResult
   function carryFilters(event){
     if(event.defaultPrevented)return
-    const link=event.target.closest?.("a[data-example],#inspect-open,#inspect-contour-open,#inspect-grid-open,#inspect-density-open,#inspect-line-open,#inspect-fraction-open")
+    const link=event.target.closest?.("a[data-example],#inspect-open,#inspect-contour-open,#inspect-grid-open,#inspect-density-open,#inspect-line-open,#inspect-pair-open,#inspect-fraction-open")
     if(!link?.href)return
     const fractionReplay=action.value==="fraction"&&link.dataset.fractionBin!==undefined
-    const lineReplay=action.value==="density-line"&&link.dataset.densityLine&&link.dataset.densityCell
+    const pair=action.value==="compare-lines"&&link.dataset.compareLine
+    const lineReplay=(action.value==="density-line"||pair)&&link.dataset.densityLine&&link.dataset.densityCell
     const densityReplay=action.value==="density"&&link.dataset.densityCell
     const offline=location.protocol==="file:"
     if(offline&&!fractionReplay&&!lineReplay&&!densityReplay)return
@@ -564,6 +570,7 @@ a[data-example]{scroll-margin-block:14px}
     const original=link.getAttribute("href")
     if(densityReplay||lineReplay)url.searchParams.set("density",link.dataset.densityCell)
     if(lineReplay)url.searchParams.set("line",link.dataset.densityLine)
+    if(pair)url.searchParams.set("compareLine",pair)
     if(fractionReplay)url.searchParams.set("fraction",link.dataset.fractionBin)
     if(!offline)url.searchParams.set("gallery",context)
     link.href=url.href

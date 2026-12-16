@@ -7,7 +7,9 @@ use std::{
     io::{self, Read, Write},
     time::{Duration, Instant},
 };
-use viz_gpu::{CompactionShape, LinkedCompactionPlan, Runtime, SelectionBox, StreamInput};
+use viz_gpu::{
+    CompactionShape, LinkedChartSlot, LinkedCompactionPlan, Runtime, SelectionBox, StreamInput,
+};
 use viz_lang_compiler::{
     Axis, Def, DensityLine, Diagnostic, GpuKernel, HistogramChart, LinkedDistribution,
     LinkedProgram, LinkedViewOptions, Precision, VizResult, stdlib, webgpu::MAX_GPU_PAIRS,
@@ -38,6 +40,7 @@ struct Options<'a> {
     density_cell: Option<[u32; 2]>,
     density_line: Option<DensityLine>,
     move_density_line: Option<DensityLine>,
+    compare_line: Option<DensityLine>,
     brush_fraction: bool,
     fraction_bin: Option<u32>,
     fraction_counts: bool,
@@ -68,6 +71,7 @@ impl<'a> Options<'a> {
             density_cell: None,
             density_line: None,
             move_density_line: None,
+            compare_line: None,
             brush_fraction: false,
             fraction_bin: None,
             fraction_counts: false,
@@ -166,6 +170,12 @@ impl<'a> Options<'a> {
                     options.density_line = Some(density_line(direction, index, "--density-line")?);
                     args = rest;
                 }
+                ["--compare-line", direction, index, rest @ ..]
+                    if options.compare_line.is_none() =>
+                {
+                    options.compare_line = Some(density_line(direction, index, "--compare-line")?);
+                    args = rest;
+                }
                 ["--move-density-line", direction, index, rest @ ..]
                     if options.move_density_line.is_none() =>
                 {
@@ -216,7 +226,7 @@ impl<'a> Options<'a> {
                 }
                 _ => {
                     return Err(usage(
-                        "expected unique --box, --ellipse, --cumulative, --equal-tail, --inspect, --png, --source-grid, --grid-png, --source-row, --focus-row, --density, --density-cell, --density-line, --move-density-line, --brush, --brush-cell, --slice, --brush-fraction, --fraction-bin, --fraction-counts or --fraction-png options",
+                        "expected unique --box, --ellipse, --cumulative, --equal-tail, --inspect, --png, --source-grid, --grid-png, --source-row, --focus-row, --density, --density-cell, --density-line, --compare-line, --move-density-line, --brush, --brush-cell, --slice, --brush-fraction, --fraction-bin, --fraction-counts or --fraction-png options",
                     ));
                 }
             }
@@ -241,6 +251,9 @@ impl<'a> Options<'a> {
         if options.density_line.is_some() {
             options.density = true;
             options.brush_fraction = true;
+        }
+        if options.compare_line.is_some() && options.density_line.is_none() {
+            return Err(usage("--compare-line requires --density-line"));
         }
         if let Some(next) = options.move_density_line {
             let first = options
@@ -501,15 +514,19 @@ fn graph_resources(p: &LinkedCompactionPlan) -> Value {
     if p.density_bytes > 0 {
         resources["projection_density"] = json!(p.density_bytes);
     }
-    if let Some(chart) = p.histogram_chart {
+    for (key, chart) in [
+        ("histogram_chart", p.histogram_chart),
+        ("comparison_chart", p.secondary_chart),
+    ] {
+        let Some(chart) = chart else { continue };
         if chart.selector_bytes > 0 {
-            resources["histogram_chart_selector"] = json!(chart.selector_bytes);
+            resources[format!("{key}_selector")] = json!(chart.selector_bytes);
         }
-        resources["histogram_chart_packed_rows"] = json!(chart.packed_bytes);
-        resources["histogram_chart_projected_marks"] = json!(chart.marks_bytes);
-        resources["histogram_chart_domain"] = json!(chart.domain_bytes);
-        resources["histogram_chart_settings"] = json!(chart.settings_bytes);
-        resources["histogram_chart_color_texture"] = json!(chart.color_bytes);
+        resources[format!("{key}_packed_rows")] = json!(chart.packed_bytes);
+        resources[format!("{key}_projected_marks")] = json!(chart.marks_bytes);
+        resources[format!("{key}_domain")] = json!(chart.domain_bytes);
+        resources[format!("{key}_settings")] = json!(chart.settings_bytes);
+        resources[format!("{key}_color_texture")] = json!(chart.color_bytes);
     }
     resources
 }
@@ -530,6 +547,10 @@ fn passes(options: &Options<'_>, plan: &LinkedCompactionPlan) -> Vec<Value> {
             stages.push(json!({"pass":"initialize density line selector","placement":"host → device","phase":"initial","bytes":chart.selector_bytes}));
         }
     }
+    if let Some(chart) = plan.secondary_chart {
+        stages.push(json!({"pass":"initialize comparison draw settings","placement":"host → device","phase":"initial","bytes":chart.settings_bytes}));
+        stages.push(json!({"pass":"initialize comparison line selector","placement":"host → device","phase":"initial","bytes":chart.selector_bytes}));
+    }
     for phase in ["initial and reselect", "brush"] {
         if phase == "brush" {
             stages.push(
@@ -541,6 +562,7 @@ fn passes(options: &Options<'_>, plan: &LinkedCompactionPlan) -> Vec<Value> {
             .stages()
             .filter(|_| !brush)
             .chain(plan.brush_stages().filter(|_| brush));
+        let mut line_draws = 0;
         for pass in stages_for_phase {
             let dispatch = match pass {
                 "reduce compacted bounds indirectly"
@@ -558,8 +580,21 @@ fn passes(options: &Options<'_>, plan: &LinkedCompactionPlan) -> Vec<Value> {
                 "draw linked panels" => "indirect points, direct bars",
                 _ => "direct",
             };
-            stages
-                .push(json!({"pass":pass,"placement":"device","dispatch":dispatch,"phase":phase}));
+            let mut entry =
+                json!({"pass":pass,"placement":"device","dispatch":dispatch,"phase":phase});
+            if plan.secondary_chart.is_some()
+                && viz_gpu::HistogramChartPlan::DENSITY_STAGES.contains(&pass)
+            {
+                entry["slot"] = json!(if line_draws == 0 {
+                    LinkedChartSlot::Primary
+                } else {
+                    LinkedChartSlot::Secondary
+                });
+                if pass == "draw density line chart" {
+                    line_draws += 1;
+                }
+            }
+            stages.push(entry);
         }
     }
     if options.move_density_line.is_some() {
@@ -602,6 +637,9 @@ fn passes(options: &Options<'_>, plan: &LinkedCompactionPlan) -> Vec<Value> {
     }
     if options.fraction_bin.is_some() {
         stages.push(json!({"pass":"inspect histogram chart domain and one projected bin","placement":"device → host","phase":"optional inspection","counts":options.fraction_counts}));
+    }
+    if options.fraction_bin.is_some() && options.compare_line.is_some() {
+        stages.push(json!({"pass":"inspect comparison chart domain and one projected bin","placement":"device → host","phase":"optional inspection","counts":options.fraction_counts}));
     }
     if options.fraction_png.is_some() {
         stages.extend([
@@ -835,6 +873,22 @@ pub fn run(unit: &Unit, name: &str, data: &str, rows: &str, args: &[&str]) -> Vi
             Ok::<f64, Diagnostic>(millis(started.elapsed()))
         })
         .transpose()?;
+    let comparison_attach = if let Some(line) = options.compare_line {
+        let started = Instant::now();
+        let chart = fraction
+            .as_ref()
+            .expect("comparison requires the checked density chart");
+        rt.attach_compacted_density_line_chart_at(
+            &mut graph,
+            LinkedChartSlot::Secondary,
+            chart,
+            line,
+            VIEWPORT,
+        )?;
+        Some(millis(started.elapsed()))
+    } else {
+        None
+    };
     let graph_plan = graph.plan();
     let (_, select) = queue_complete(&rt, || {
         rt.select_linked_predicate(&mut graph, options.selection, options.shape)
@@ -937,33 +991,42 @@ pub fn run(unit: &Unit, name: &str, data: &str, rows: &str, args: &[&str]) -> Vi
         });
     }
 
-    let fraction_inspection = options
-        .fraction_bin
-        .map(|bin| {
-            let started = Instant::now();
-            let revision = surface
-                .histogram_chart_activity()
-                .and_then(|activity| activity.revision)
-                .expect("attached chart drawn with final brush");
-            let observed = if options.fraction_counts {
-                rt.inspect_histogram_chart_counts(surface, Some(revision), bin)?
-            } else {
-                rt.inspect_histogram_chart(surface, Some(revision), Some(bin))?
-            };
-            inspection_bytes += observed.readback_bytes;
-            let mut reading = json!({
-                "bin":bin,"revision":observed.revision,"guard_code":observed.guard,
-                "plotted":observed.plotted,"mark":observed.marks.first(),
-                "readback_bytes":observed.readback_bytes,
-                "readback_queue_complete_ms":millis(started.elapsed()),
-            });
-            if let Some([total, selected]) = observed.counts {
-                reading["total"] = json!(total);
-                reading["selected"] = json!(selected);
-            }
-            Ok::<_, Diagnostic>(reading)
-        })
-        .transpose()?;
+    let mut inspect_fraction = |slot| {
+        options
+            .fraction_bin
+            .map(|bin| {
+                let started = Instant::now();
+                let revision = surface
+                    .histogram_chart_activity_at(slot)
+                    .and_then(|activity| activity.revision)
+                    .expect("attached chart drawn with final brush");
+                let observed = if options.fraction_counts {
+                    rt.inspect_histogram_chart_counts_at(surface, slot, Some(revision), bin)?
+                } else {
+                    rt.inspect_histogram_chart_at(surface, slot, Some(revision), Some(bin))?
+                };
+                inspection_bytes += observed.readback_bytes;
+                let mut reading = json!({
+                    "bin":bin,"revision":observed.revision,"guard_code":observed.guard,
+                    "plotted":observed.plotted,"mark":observed.marks.first(),
+                    "readback_bytes":observed.readback_bytes,
+                    "readback_queue_complete_ms":millis(started.elapsed()),
+                });
+                if let Some([total, selected]) = observed.counts {
+                    reading["total"] = json!(total);
+                    reading["selected"] = json!(selected);
+                }
+                Ok::<_, Diagnostic>(reading)
+            })
+            .transpose()
+    };
+
+    let fraction_inspection = inspect_fraction(LinkedChartSlot::Primary)?;
+    let comparison_inspection = if options.compare_line.is_some() {
+        inspect_fraction(LinkedChartSlot::Secondary)?
+    } else {
+        None
+    };
 
     let mut exported = Value::Null;
     let mut export_bytes = 0;
@@ -1117,6 +1180,24 @@ pub fn run(unit: &Unit, name: &str, data: &str, rows: &str, args: &[&str]) -> Vi
         report["transfers"]["reuse"]["brush_fraction_upload_bytes"] =
             json!(plan.update_upload_bytes);
         report["timings_ms"]["attach_brush_fraction"] = json!(fraction_attach);
+    }
+    if let (Some(line), Some(plan)) = (options.compare_line, graph_plan.secondary_chart) {
+        let activity = surface
+            .histogram_chart_activity_at(LinkedChartSlot::Secondary)
+            .expect("comparison activity");
+        let description = line_description(line, graph_plan.projection_axes)?;
+        report["workload"]["comparison_line"] = description.clone();
+        report["comparison_fraction"] = json!({
+            "plan":plan, "activity":activity,"density_line":description,
+            "bin_inspection":comparison_inspection,
+            "source":"projection density counters and producer domain",
+        });
+        report["chart_resources"] = json!(surface.histogram_charts());
+        report["transfers"]["initial"]["comparison_settings_bytes"] = json!(plan.settings_bytes);
+        report["transfers"]["initial"]["comparison_selector_bytes"] = json!(plan.selector_bytes);
+        report["transfers"]["reuse"]["comparison_selector_bytes"] =
+            json!(activity.selector_upload_bytes);
+        report["timings_ms"]["attach_comparison"] = json!(comparison_attach);
     }
     if let Some(ordinal) = options.focus_row {
         report["source_focus"] = json!({

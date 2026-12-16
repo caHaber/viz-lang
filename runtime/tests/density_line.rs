@@ -448,3 +448,264 @@ fn density_line_queue_complete_cost() {
         );
     }
 }
+
+fn check_counts_at(
+    runtime: &Runtime,
+    surface: &LinkedSurface,
+    slot: viz_gpu::LinkedChartSlot,
+    counts: [[u32; 2]; 32],
+    line: DensityLine,
+) {
+    let rev = surface.histogram_chart_activity_at(slot).unwrap().revision;
+    let bin = counts.iter().position(|c| c[0] > 0).unwrap_or(0);
+    let observed = runtime
+        .inspect_histogram_chart_counts_at(surface, slot, rev, bin as u32)
+        .unwrap();
+    assert_eq!(observed.guard, 0);
+    assert_eq!(observed.density_line, Some(line));
+    assert_eq!(observed.counts, Some(counts[bin]));
+    assert_eq!(observed.readback_bytes, 32);
+}
+
+#[test]
+#[ignore = "requires native WebGPU"]
+fn density_line_dual_slots_isolation_and_detach() {
+    use viz_gpu::LinkedChartSlot::{Primary, Secondary};
+
+    let mut runtime = pollster::block_on(Runtime::new()).unwrap();
+    let projection = admit(&mut runtime, "x,y,z", &CLOUD);
+    let recipe = consumer(&projection, false);
+    let mut surface = runtime
+        .render_linked_plan_with_density(
+            projection.resident(),
+            projection.plan(),
+            SIZE,
+            CAMERA,
+            LinkedViewOptions::default(),
+        )
+        .unwrap();
+
+    let row = DensityLine::Row(0);
+    let col = DensityLine::Column(16);
+    runtime
+        .attach_density_line_chart(&mut surface, &recipe, row, SIZE)
+        .unwrap();
+    runtime
+        .attach_density_line_chart_at(&mut surface, Secondary, &recipe, col, SIZE)
+        .unwrap();
+    assert_eq!(
+        surface.histogram_chart_plan_at(Primary),
+        surface.histogram_chart_plan()
+    );
+    assert!(surface.histogram_chart_plan_at(Secondary).is_some());
+
+    let brush = [0., 0., 0.5, 1.];
+    let slice = [0., 0.5];
+    runtime
+        .set_linked_selection(&surface, brush, slice)
+        .unwrap();
+    check(&runtime, &surface, oracle(&CLOUD, row, brush, slice), row);
+    check_counts_at(
+        &runtime,
+        &surface,
+        Secondary,
+        oracle(&CLOUD, col, brush, slice),
+        col,
+    );
+
+    let act_p = surface.histogram_chart_activity().unwrap();
+    let act_s = surface.histogram_chart_activity_at(Secondary).unwrap();
+    assert_ne!(act_p.revision, act_s.revision);
+
+    // Cross-slot revision rejection.
+    assert!(
+        runtime
+            .inspect_histogram_chart_counts_at(&surface, Secondary, act_p.revision, 0)
+            .is_err()
+    );
+    assert!(
+        runtime
+            .inspect_histogram_chart_counts(&surface, act_s.revision, 0)
+            .is_err()
+    );
+
+    // Moving a column stales only its previous revision.
+    let col2 = DensityLine::Column(31);
+    let parent = surface.density_activity().unwrap();
+    runtime
+        .set_density_line_chart_at(&surface, Secondary, col2)
+        .unwrap();
+    assert_eq!(surface.density_activity().unwrap(), parent);
+    assert_eq!(surface.histogram_chart_activity().unwrap(), act_p);
+    assert!(
+        runtime
+            .inspect_histogram_chart_counts_at(&surface, Secondary, act_s.revision, 0)
+            .is_err()
+    );
+    let act_s2 = surface.histogram_chart_activity_at(Secondary).unwrap();
+    assert_eq!(act_s2.selector_upload_bytes, 4);
+    assert_eq!(
+        act_s2.revision.unwrap().density,
+        act_s.revision.unwrap().density
+    );
+    assert_eq!(
+        act_s2.revision.unwrap().line,
+        act_s.revision.unwrap().line + 1
+    );
+    check_counts_at(
+        &runtime,
+        &surface,
+        Secondary,
+        oracle(&CLOUD, col2, brush, slice),
+        col2,
+    );
+
+    let after_inspection = surface.histogram_chart_activity_at(Secondary).unwrap();
+    assert_eq!(
+        after_inspection.inspection_bytes,
+        act_s2.inspection_bytes + 32
+    );
+    // Camera motion reuses both outputs.
+    runtime.set_linked_camera(&surface, [0.7, 0.6]).unwrap();
+    assert_eq!(surface.histogram_chart_activity().unwrap(), act_p);
+    assert_eq!(
+        surface.histogram_chart_activity_at(Secondary).unwrap(),
+        after_inspection
+    );
+
+    // Brush update advances both slots independently.
+    let brush2 = [0.5, 0., 1., 1.];
+    let slice2 = [0., 1.];
+    runtime
+        .set_linked_selection(&surface, brush2, slice2)
+        .unwrap();
+    check(&runtime, &surface, oracle(&CLOUD, row, brush2, slice2), row);
+    check_counts_at(
+        &runtime,
+        &surface,
+        Secondary,
+        oracle(&CLOUD, col2, brush2, slice2),
+        col2,
+    );
+
+    // Validate the replacement before releasing either chart.
+    let before_fail = surface.histogram_chart_activity_at(Secondary).unwrap();
+    assert!(
+        runtime
+            .attach_density_line_chart_at(
+                &mut surface,
+                Secondary,
+                &recipe,
+                DensityLine::Column(32),
+                SIZE,
+            )
+            .is_err()
+    );
+    assert_eq!(
+        surface.histogram_chart_activity_at(Secondary).unwrap(),
+        before_fail
+    );
+    check_counts_at(
+        &runtime,
+        &surface,
+        Secondary,
+        oracle(&CLOUD, col2, brush2, slice2),
+        col2,
+    );
+
+    // The primary chart remains available after the secondary detaches.
+    runtime
+        .detach_histogram_chart_at(&mut surface, Secondary)
+        .unwrap();
+    assert!(surface.histogram_chart_plan_at(Secondary).is_none());
+    assert!(surface.histogram_chart_activity_at(Secondary).is_none());
+    assert!(
+        runtime
+            .inspect_histogram_chart_counts_at(&surface, Secondary, None, 0)
+            .is_err()
+    );
+    check(&runtime, &surface, oracle(&CLOUD, row, brush2, slice2), row);
+}
+
+#[test]
+#[ignore = "requires native WebGPU"]
+fn density_line_compacted_dual_slots_peak_and_detach() {
+    use viz_gpu::LinkedChartSlot::Secondary;
+
+    let mut runtime = pollster::block_on(Runtime::new()).unwrap();
+    let projection = admit(&mut runtime, "x,y,z", &CLOUD);
+    let recipe = consumer(&projection, true);
+    let mut graph = runtime
+        .prepare_linked_compaction_with_density(
+            &projection,
+            SIZE,
+            CAMERA,
+            LinkedViewOptions::default(),
+            None,
+        )
+        .unwrap();
+    let base_peak = graph.plan().peak_resident_bytes;
+
+    let row = DensityLine::Row(0);
+    let col = DensityLine::Column(16);
+    runtime
+        .attach_compacted_density_line_chart(&mut graph, &recipe, row, SIZE)
+        .unwrap();
+    runtime
+        .attach_compacted_density_line_chart_at(&mut graph, Secondary, &recipe, col, SIZE)
+        .unwrap();
+
+    let plan = graph.plan();
+    let p = plan.histogram_chart.unwrap();
+    let s = plan.secondary_chart.unwrap();
+    assert_eq!(p.shared_density_bytes, 8216);
+    assert_eq!(s.shared_density_bytes, 8216);
+    assert_eq!(
+        plan.peak_resident_bytes,
+        base_peak + p.additional_peak_bytes + s.additional_peak_bytes
+    );
+    assert_eq!(plan.automatic_readback_bytes, 0);
+
+    runtime.select_linked_compaction(&mut graph, FULL).unwrap();
+    let brush = [0., 0., 1., 1.];
+    let slice = [0., 1.];
+    assert_eq!(
+        plan.stages()
+            .filter(|stage| *stage == "pack resident density line")
+            .count(),
+        2
+    );
+    assert_eq!(
+        plan.brush_stages()
+            .filter(|stage| *stage == "reduce linked selected projection density")
+            .count(),
+        1
+    );
+    let surface = graph.surface().unwrap();
+    check(&runtime, surface, oracle(&CLOUD, row, brush, slice), row);
+    check_counts_at(
+        &runtime,
+        surface,
+        Secondary,
+        oracle(&CLOUD, col, brush, slice),
+        col,
+    );
+
+    runtime
+        .detach_compacted_histogram_chart_at(&mut graph, Secondary)
+        .unwrap();
+    let after = graph.plan();
+    assert!(after.secondary_chart.is_none());
+    assert!(after.histogram_chart.is_some());
+    assert_eq!(
+        after.peak_resident_bytes,
+        base_peak + p.additional_peak_bytes
+    );
+    runtime.select_linked_compaction(&mut graph, FULL).unwrap();
+    check(
+        &runtime,
+        graph.surface().unwrap(),
+        oracle(&CLOUD, row, brush, slice),
+        row,
+    );
+}

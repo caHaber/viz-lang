@@ -568,7 +568,7 @@ pub mod linked;
 pub mod mesh;
 pub use linked::{
     HistogramChartActivity, HistogramChartInspection, HistogramChartPlan, HistogramChartRevision,
-    LinkedDensityActivity, LinkedDensityCell, LinkedSurface,
+    LinkedChartResources, LinkedChartSlot, LinkedDensityActivity, LinkedDensityCell, LinkedSurface,
 };
 mod volume;
 pub use volume::{

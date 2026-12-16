@@ -225,6 +225,11 @@ export function createGalleryInspector({examples,openDetails}){
         find("line-summary").textContent="See the share selected in each occupied cell. Start with the "+
           (column?"lower":"left")+" half brushed. Move the line with a four-byte update and keep the same density map."
         find("line-command").textContent=line.command
+        const other=line.comparison
+        url.searchParams.set("compareLine",other.direction+","+other.index)
+        find("pair-open").href=url.href
+        find("pair-open").textContent="Compare "+line.direction+" "+fixed+" with "+other.direction+" "+other.index
+        find("pair-command").textContent=other.command
       }
     }
     const fraction=example.histogram_chart

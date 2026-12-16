@@ -31,7 +31,7 @@ Usage: viz [--db PATH] COMMAND [ARGS...]
       [--depends MODULE::DEFINITION] [--module MODULE] [--capability CAPABILITY] [--action ACTION]
       List local gallery examples. Types: f64, i64, bool, string.
       Capabilities: source, arrow-ipc, dense-input, typed-input, comparison-input, sampled-input, kernel, volume-contours, volume-surface, projection-density, histogram-chart, density-line.
-      Actions: brush, orbit, time, slice, local, trace, review, match, surface, density, fraction, density-line, follow.
+      Actions: brush, orbit, time, slice, local, trace, review, match, surface, density, fraction, density-line, compare-lines, follow.
   gallery INDEX [ID] [--assets] [--source NAME]  Verify an example or print its checked .viz closure
   plan FILE NAME DATA    Explain workgroups, residency and transfer bytes
   compute FILE NAME DATA Run a checked wgpu kernel and return its results
@@ -40,7 +40,7 @@ Usage: viz [--db PATH] COMMAND [ARGS...]
       [--source-grid COLUMNS] [--focus-row ORDINAL] [--source-row ORDINAL] [--grid-png PATH]
       [--brush LEFT BOTTOM RIGHT TOP | --brush-cell COLUMN ROW] [--slice LOW HIGH]
       [--density] [--density-cell COLUMN ROW] [--density-line row|column INDEX]
-      [--move-density-line row|column INDEX]
+      [--compare-line row|column INDEX] [--move-density-line row|column INDEX]
       [--fraction-counts] [--fraction-png PATH]
                          Measure the Arrow stream, GPU selection and redraws
   histogram-plan FILE PRODUCER ROWS CONSUMER_FILE CHART [--counted] [--density-line]

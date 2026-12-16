@@ -5,33 +5,64 @@
   </div>
   <p id="fraction-note" role="status"></p>
   <div id="fraction-live" hidden>
-    <div id="fraction-line-controls" hidden>
-      <select id="fraction-direction" aria-label="Density line orientation">
-        <option value="row">Row</option>
-        <option value="column">Column</option>
-      </select>
-      <output id="fraction-fixed" for="fraction-line"></output>
-      <input id="fraction-line" type="range" min="0" max="31" step="1" aria-label="Choose a density line">
-    </div>
-    <div id="fraction-chart">
-      <div class="fraction-grid" aria-hidden="true">
-        <span>100%</span><span>50%</span><span>0%</span>
-        <i id="fraction-guide"></i>
-        <div class="fraction-scale"><b>0</b><b>0.5</b><b>1</b></div>
-        <div id="fraction-axis"></div>
+    <div id="fraction-plots">
+      <div>
+        <div id="fraction-line-controls" hidden>
+          <select id="fraction-direction" aria-label="Density line orientation">
+            <option value="row">Row</option>
+            <option value="column">Column</option>
+          </select>
+          <output id="fraction-fixed" for="fraction-line"></output>
+          <input id="fraction-line" type="range" min="0" max="31" step="1" aria-label="Choose a density line">
+        </div>
+        <div id="fraction-chart">
+          <div class="fraction-grid" aria-hidden="true">
+            <span>100%</span><span>50%</span><span>0%</span>
+            <i id="fraction-guide"></i>
+            <div class="fraction-scale"><b>0</b><b>0.5</b><b>1</b></div>
+            <div id="fraction-axis"></div>
+          </div>
+        </div>
+        <label class="fraction-selector" for="fraction-bin">
+          <output id="fraction-index" for="fraction-bin"></output>
+          <input type="range" id="fraction-bin" min="0" step="1" aria-label="Choose a histogram bin">
+        </label>
+        <div class="fraction-buttons">
+          <button id="fraction-inspect" type="button">Inspect bin</button>
+          <button id="fraction-slice" type="button">Slice this bin</button>
+          <button id="fraction-reset" type="button">Clear slice</button>
+          <button id="fraction-half" type="button">Brush left half</button>
+        </div>
+        <p id="fraction-result" role="status"></p>
+        <button id="fraction-pin" type="button" aria-expanded="false" aria-controls="fraction-peer" hidden>Pin a line to compare</button>
+        <p id="fraction-peer-error" role="status"></p>
       </div>
+      <section id="fraction-peer" aria-label="Comparison line" hidden>
+        <div id="fraction-peer-line-controls">
+          <select id="fraction-peer-direction" aria-label="Comparison orientation">
+            <option value="row">Row</option>
+            <option value="column">Column</option>
+          </select>
+          <output id="fraction-peer-fixed" for="fraction-peer-line"></output>
+          <input id="fraction-peer-line" type="range" min="0" max="31" step="1" aria-label="Choose comparison line">
+        </div>
+        <div id="fraction-peer-chart">
+          <div class="fraction-grid" aria-hidden="true">
+            <span>100%</span><span>50%</span><span>0%</span>
+            <i id="fraction-peer-guide"></i>
+            <div class="fraction-scale"><b>0</b><b>0.5</b><b>1</b></div>
+            <div id="fraction-peer-axis"></div>
+          </div>
+        </div>
+        <p id="fraction-peer-label"></p>
+        <div class="fraction-buttons">
+          <button id="fraction-peer-read" type="button">Read comparison</button>
+          <button id="fraction-peer-close" type="button">Remove comparison</button>
+        </div>
+        <p id="fraction-peer-result" role="status"></p>
+        <p class="fraction-guide">Both guides follow the same index. Move this line independently. Reading one cell transfers 32 B.</p>
+      </section>
     </div>
-    <label class="fraction-selector" for="fraction-bin">
-      <output id="fraction-index" for="fraction-bin"></output>
-      <input type="range" id="fraction-bin" min="0" step="1" aria-label="Choose a histogram bin">
-    </label>
-    <div class="fraction-buttons">
-      <button id="fraction-inspect" type="button">Inspect bin</button>
-      <button id="fraction-slice" type="button">Slice this bin</button>
-      <button id="fraction-reset" type="button">Clear slice</button>
-      <button id="fraction-half" type="button">Brush left half</button>
-    </div>
-    <p id="fraction-result" role="status"></p>
     <p class="fraction-guide" id="fraction-help">Tap the plot or use the slider. An empty bin has no dot. Only Inspect bin reads a result from the GPU.</p>
     <details>
       <summary>Checked chart and transfer costs</summary>

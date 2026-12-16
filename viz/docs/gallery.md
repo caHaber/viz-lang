@@ -13,7 +13,7 @@ Choose **Diagrams** to see the [architecture and goals](https://cahaber.github.i
 
 ## Find a study by its controls
 
-Use **What can I do?** to find examples with brushing, camera motion, timeline controls, slices, local input, [geographic matching](atlas-match.md), [fixture review](studio-edits.md) or [tracing one source row](stream-grid.md). Choose **Patterns and form** for studies such as braided filaments, wave interference, and sunflower phyllotaxis. A card lists the featured controls beneath its preview. Combine an interaction with a topic or text search. The address carries the active filters as `action`, `topic`, and `q`, so you can share the results or return after opening an example.
+Use **What can I do?** to find examples with brushing, camera motion, timeline controls, slices, local input, [geographic matching](atlas-match.md), [fixture review](studio-edits.md) or [tracing one source row](stream-grid.md). Choose **Compare two density lines** for the three GPU examples with two independently movable charts. Choose **Patterns and form** for studies such as braided filaments, wave interference, and sunflower phyllotaxis. A card lists the featured controls beneath its preview. Combine an interaction with a topic or text search. The address carries the active filters as `action`, `topic`, and `q`, so you can share the results or return after opening an example.
 
 Press `/` to focus search, Enter in search to focus the first match, or Escape there to clear the filters. When filters are active, **Show results** jumps to the first match. Browser Back restores the previous filter choice or returns from an opened study. Following a collection section link clears the filters for that visit and keeps the previous filtered page in history.
 

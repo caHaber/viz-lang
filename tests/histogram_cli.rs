@@ -442,3 +442,129 @@ fn stream_fraction_reuses_raw_histogram_without_implicit_readbacks() {
     assert!(reading["mark"].is_null());
     assert_eq!(reading["readback_bytes"], 24);
 }
+
+#[test]
+fn compare_line_arguments_fail_before_opening_gpu() {
+    for (args, message) in [
+        (
+            vec!["--compare-line", "row", "9"],
+            "requires --density-line",
+        ),
+        (
+            vec!["--density-line", "row", "9", "--compare-line", "axis", "2"],
+            "requires row or column",
+        ),
+        (
+            vec!["--density-line", "row", "9", "--compare-line", "row", "32"],
+            "index in 0..=31",
+        ),
+        (
+            vec![
+                "--density-line",
+                "row",
+                "9",
+                "--compare-line",
+                "column",
+                "-1",
+            ],
+            "index in 0..=31",
+        ),
+        (
+            vec![
+                "--density-line",
+                "row",
+                "9",
+                "--compare-line",
+                "row",
+                "10",
+                "--compare-line",
+                "column",
+                "10",
+            ],
+            "expected unique",
+        ),
+    ] {
+        reject(stream(&args), "E_USAGE", message);
+    }
+}
+
+#[test]
+#[ignore = "requires a working wgpu adapter"]
+fn compare_line_attaches_second_chart_and_reads_shared_bin_without_moving_comparison() {
+    let output = report(stream(&[
+        "--brush",
+        "0",
+        "0",
+        "0.5",
+        "1",
+        "--density-line",
+        "row",
+        "10",
+        "--compare-line",
+        "column",
+        "8",
+        "--move-density-line",
+        "row",
+        "31",
+        "--fraction-bin",
+        "14",
+        "--fraction-counts",
+    ]));
+
+    let primary = &output["brush_fraction"];
+    let compare = &output["comparison_fraction"];
+    assert_eq!(primary["density_line"]["selector"]["row"], 31);
+    assert_eq!(primary["density_line"]["fixed_axis"], "y");
+    assert_eq!(primary["density_line"]["varying_axis"], "x");
+    assert_eq!(primary["density_line"]["upper_inclusive"], true);
+    assert_eq!(primary["activity"]["updates"], 4);
+    assert_eq!(primary["activity"]["additional_submissions"], 1);
+    assert_eq!(primary["activity"]["selector_upload_bytes"], 4);
+
+    assert_eq!(compare["density_line"]["selector"]["column"], 8);
+    assert_eq!(compare["density_line"]["fixed_axis"], "x");
+    assert_eq!(compare["density_line"]["varying_axis"], "y");
+    assert_eq!(compare["density_line"]["upper_inclusive"], false);
+    assert_eq!(
+        compare["density_line"]["fixed_normalized_interval"],
+        serde_json::json!([0.25, 0.28125])
+    );
+    assert_eq!(compare["plan"]["shared_density_bytes"], 8216);
+    assert_eq!(compare["plan"]["selector_bytes"], 4);
+    assert_eq!(compare["activity"]["updates"], 3);
+    assert_eq!(compare["activity"]["additional_submissions"], 0);
+    assert_eq!(compare["activity"]["selector_upload_bytes"], 0);
+
+    for chart in [primary, compare] {
+        let bin = &chart["bin_inspection"];
+        assert_eq!(bin["bin"], 14);
+        assert_eq!(bin["guard_code"], 0);
+        assert_eq!(bin["revision"], chart["activity"]["revision"]);
+        assert_eq!(bin["readback_bytes"], 32);
+    }
+    let resources = &output["chart_resources"];
+    assert_eq!(resources["shared_density_bytes"], 8216);
+    assert_ne!(
+        primary["activity"]["revision"]["attachment"],
+        compare["activity"]["revision"]["attachment"]
+    );
+    assert_eq!(
+        primary["activity"]["revision"]["producer"],
+        compare["activity"]["revision"]["producer"]
+    );
+    let memory = &output["memory"];
+    let sum = memory["resident_graph_resources"]
+        .as_object()
+        .unwrap()
+        .values()
+        .map(|v| v.as_u64().unwrap())
+        .sum::<u64>();
+    assert_eq!(memory["resident_graph_bytes"], sum);
+    let cmp_bin = &compare["bin_inspection"];
+    assert!(cmp_bin["total"].as_u64().unwrap() > 0);
+    assert_eq!(cmp_bin["selected"], cmp_bin["total"]);
+    assert_eq!(cmp_bin["mark"][0].as_f64().unwrap(), 14.5 / 32.0);
+    assert_eq!(cmp_bin["mark"][1], 1.0);
+    assert_eq!(output["transfers"]["automatic_readback_bytes"], 0);
+    assert_eq!(output["transfers"]["explicit_inspection_bytes"], 64);
+}

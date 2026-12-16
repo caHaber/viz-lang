@@ -134,6 +134,7 @@ function navigate(sample,time,specimen=null,ridge=null){
   const url=new URL(location.href)
   url.searchParams.delete("density")
   url.searchParams.delete("line")
+  url.searchParams.delete("compareLine")
   url.searchParams.delete("fraction")
   url.searchParams.delete("feature")
   url.searchParams.delete("view")
@@ -1260,6 +1261,7 @@ function fromHash(){
   if(!["braid","spiral"].includes(item?.name)){
     url.searchParams.delete("density")
     url.searchParams.delete("line")
+    url.searchParams.delete("compareLine")
     url.searchParams.delete("fraction")
   }
   if(!item?.catalogue)url.searchParams.delete("feature")
@@ -1281,6 +1283,7 @@ function setComparisonRoute(study,specimen=null,push=false){
   const url=new URL(location.href)
   url.searchParams.delete("density")
   url.searchParams.delete("line")
+  url.searchParams.delete("compareLine")
   url.searchParams.delete("fraction")
   url.searchParams.delete("feature")
   url.searchParams.delete("t")
