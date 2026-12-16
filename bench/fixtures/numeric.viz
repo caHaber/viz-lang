@@ -1,0 +1,20 @@
+// Synthetic f64 kernels for the direct CPU and device comparison.
+// Preserve the order of the operations and the left operand on ties.
+pub kernel affine(value: f64, gain: f64, bias: f64) -> f64 {
+    value * gain + bias
+}
+
+pub kernel window(value: f64, low: f64, high: f64) -> f64 {
+    fmin(fmax(value, low), high)
+}
+
+pub kernel contrast(sample: f64, background: f64, gain: f64) -> f64 {
+    (sample - background) / (sample + background) * gain
+}
+
+pub fn guarded(value: f64, divisor: f64, bias: f64) -> f64
+    requires divisor > 0.0
+    ensures result >= 0.0
+{
+    value / divisor + bias
+}

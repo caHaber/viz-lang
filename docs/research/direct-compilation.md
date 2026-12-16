@@ -54,3 +54,27 @@ Key compiled artifacts by transitive semantic identity, representation version, 
 ## Bootstrap sequence
 
 Move small deterministic compiler passes into checked `.viz` with an independent reference, differential tests and explicit input bounds. Progress from numerical helpers to lowering decisions, typed transforms and code emission. Keep allocation, validation, executable memory and device access small and auditable. A self-hosting claim requires a bootstrapped compiler that can rebuild itself, reproduce checked identities or explain reproducible differences, and pass the same acceptance matrix in the next generation.
+
+## Frozen numeric comparison
+
+The [four functions](../../bench/fixtures/numeric.viz) use three f64 inputs and one f64 result. Affine arithmetic tests rounding between multiplication and addition. A bounded window exercises both ordered choices. Contrast uses a ratio with a checked denominator. The guarded function has a precondition and a postcondition. The [25 boundary cases](../../bench/fixtures/numeric.json) store decimal values as strings so a host can preserve negative zero, subnormals and the largest finite value. Each rejected case names its expected interpreter diagnostic. A Wasm trap confirms rejection. The richer diagnostic comes from the reference interpreter.
+
+```sh
+VIZ_BIN=target/release/viz node bench/numeric.mjs docs/viz.wasm 101 >target/bench/numeric.jsonl
+node bench/direct.mjs docs/viz.wasm 501 >target/bench/direct.json
+```
+
+For each function, the [portable harness](../../bench/numeric.mjs) checks all boundary cases and 4,096 deterministic, finite calls against an independent reference. It then sums those same calls in order eight times for warmup and once per measured sample. SHA-256 identities in the [frozen outputs](../../bench/fixtures/numeric.expected.json) cover the scalar Wasm bytes and the three eligible kernels’ WGSL text. Review any change with disassembly, validation and execution evidence before revising a digest. A guarded CPU function has no device shader in this workload.
+
+### Raspberry Pi 5 before the common IR
+
+Using [the original emitters](https://github.com/caHaber/viz-lang/commit/e98a26c), Node 26.13.1 on Linux ARM64 and 101 samples, JS to Wasm calls plus summation took the times below. Each run used the same local compiler image and input sequence. The CPU throttle flag was clear at each sampling boundary. The harness records the compiler’s Wasm linear memory separately from process RSS.
+
+| Function | Module bytes | p50 µs per 4,096 | p95 µs per 4,096 |
+| --- | ---: | ---: | ---: |
+| Affine | 144 | 151.887 | 311.478 |
+| Window | 130 | 150.220 | 298.848 |
+| Contrast | 194 | 152.294 | 282.422 |
+| Guarded | 183 | 151.739 | 311.237 |
+
+On the separate small edit workload, 501 iterations measured 0.094 / 0.160 ms for a warm check, 0.518 / 0.814 ms for an edited check, 0.670 / 1.111 ms from edit to scalar module and 0.799 / 1.266 ms from edit to GPU launch module and shader. These measurements exclude GPU pipeline creation. Compare like-for-like before and after lowering changes. A native call inside one Rust process will have a different host boundary.

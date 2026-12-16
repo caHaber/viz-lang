@@ -1,0 +1,23 @@
+{
+  "schema": "viz-lang:numeric-artifacts@1",
+  "source_sha256": "43af55932b43b6ea681a26187738bbe4158878e3454006eb2f18516e179cef8e",
+  "cases_sha256": "aa2b12099ee6be10e63abd1a08e4b0a160c6ae5f7eab52670e00df2a105b56f5",
+  "artifacts": {
+    "affine": {
+      "module_sha256": "d24e6a73a60b401c6b1e87538ef99e9bf1ae32994aca2b2b9d3832e0d3f93a2b",
+      "shader_sha256": "cf2272b0355461e8f78fcea5f5d9082a51937fb927d2f9878cc635e0a2e648c7"
+    },
+    "window": {
+      "module_sha256": "f416cc31145967d8201cc49966a4f301ca8befdaa67048cba017b6a352203bb4",
+      "shader_sha256": "33f42bffe3ac611ef2111533e6c9d717e023980d4c6dfbc040aa51965b7b12ac"
+    },
+    "contrast": {
+      "module_sha256": "2a1ae0d3582070d6283f87ea7a7a4118907106e08f5eed4be46abc861190ab2e",
+      "shader_sha256": "43b68d96a25cbe395d5891615c6d65b337cfcdeab9a55eee300014341059e572"
+    },
+    "guarded": {
+      "module_sha256": "c56e35442f22ae6374cdf9c4cd780061534c0a5de946925ca27a1f8131156ad3",
+      "shader_sha256": null
+    }
+  }
+}
