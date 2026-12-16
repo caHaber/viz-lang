@@ -180,3 +180,127 @@ fn malformed_receipts_and_nonadvancing_steps_are_refused() {
     let forged: Chart = serde_json::from_value(doc).unwrap();
     assert_eq!(forged.layout(640., 420.).unwrap_err().code, "E_INTERACTION");
 }
+
+fn checked_replay(range: [f64; 2], step: f64, domain: [f64; 2], siblings: &str) -> BrushPlacement {
+    let [start, end] = range;
+    let source = format!(
+        r#"chart c(x:f64,y:f64){{
+        missing reject;
+        region "Interval" at x({start:?},{end:?});
+        interact brush "Interval" step {step:?};
+        {siblings}
+        line(x,y);
+    }}"#
+    );
+    let program = viz_lang_compiler::parse(&source).unwrap();
+    viz_lang_compiler::verify(&program).unwrap();
+    let model = bind(
+        &source,
+        "c",
+        &[json!([domain[0], 1.]), json!([domain[1], 2.])],
+        vec![],
+    )
+    .unwrap();
+    let scene = model
+        .layout_with_domains(640., 420., Some([domain, [0., 3.]]))
+        .unwrap();
+    scene.brush.unwrap()
+}
+
+#[test]
+fn narrowed_decimal_and_sibling_collisions_remain_checked_after_redraw() {
+    let domain = [0., 2.];
+    let receipt = checked_replay([0., 1.5], 1., domain, "");
+    let close = brush_endpoint(&receipt, Start, 1.).unwrap();
+    assert_eq!(close.range, [1., 1.5]);
+    let replay = checked_replay(close.range, receipt.step, domain, "");
+    assert_eq!(replay.range, close.range);
+    assert_eq!(brush_endpoint(&replay, Start, 0.).unwrap().range, [0., 1.5]);
+
+    let receipt = checked_replay([0.1, 0.4], 0.1, [0., 1.], "");
+    let close = brush_endpoint(&receipt, Start, 0.4).unwrap();
+    assert_eq!(close.range, [0.30000000000000004, 0.4]);
+    checked_replay(close.range, receipt.step, receipt.domain, "");
+    let receipt = checked_replay([0.1, 0.9], 0.1, [0., 1.], "");
+    // 0.1*5 + 0.1 double-rounds to 0.6. The portable tick uses one rounding.
+    assert_eq!(
+        brush_endpoint(&receipt, Start, 0.6).unwrap().range[0].to_bits(),
+        0.6_f64.next_up().to_bits()
+    );
+
+    let siblings = r#"
+        region "Occupied start" at x(1.0, 3.0);
+        region "Occupied end" at x(0.0, 2.0);
+    "#;
+    let receipt = checked_replay([0., 3.], 1., [0., 3.], siblings);
+    assert_eq!(receipt.other_ranges, [[1., 3.], [0., 2.]]);
+    let moved = brush_endpoint(&receipt, Start, 1.).unwrap();
+    assert_eq!(moved.range, [0., 3.]);
+    let moved = brush_endpoint(&receipt, End, 2.).unwrap();
+    assert_eq!(moved.range, [0., 1.]);
+    checked_replay(moved.range, receipt.step, receipt.domain, siblings);
+    let clipped = checked_replay([0., 3.], 1., [1., 1.5], siblings);
+    assert_eq!(clipped.limits[0], None);
+    assert_eq!(
+        brush_endpoint(&clipped, Start, 1.).unwrap_err().code,
+        "E_INTERACTION"
+    );
+    let clipped = checked_replay([0., 3.], 1., [1., 3.], siblings);
+    assert_eq!(clipped.limits[0], Some([2., 2.]));
+    assert_eq!(brush_endpoint(&clipped, Start, 1.).unwrap().range, [2., 3.]);
+    let mut forged = receipt;
+    forged.other_ranges.push([0., 3.]);
+    assert_eq!(
+        brush_endpoint(&forged, Start, 1.).unwrap_err().code,
+        "E_INTERACTION"
+    );
+}
+
+#[test]
+fn accepted_wire_proposals_recheck_over_a_precision_and_clipping_corpus() {
+    let big = (1u64 << 53) as f64;
+    let tiny = f64::from_bits(1);
+    let max = f64::MAX;
+    for (range, step, domain, probe) in [
+        ([0., 1.5], 1., [0., 2.], 1.25),
+        ([0.1, 0.4], 0.1, [-0.2, 0.9], 0.3),
+        ([-0., 3.], 0.125, [-2., 2.], -0.),
+        ([-tiny, tiny], tiny, [-1., 1.], 0.),
+        ([big - 4., big], 1., [big - 16., big + 16.], big),
+        ([-big, -big + 4.], 1., [-big - 16., -big + 16.], -big),
+        ([-8e307, 8e307], 8e307, [-max, max], 0.),
+        ([20., 60.], 3., [35., 80.], 45.),
+        ([20., 60.], 1., [-10., 0.], -5.),
+    ] {
+        let receipt = checked_replay(range, step, domain, "");
+        let wire = serde_json::to_string(&receipt).unwrap();
+        let receipt: BrushPlacement = serde_json::from_str(&wire).unwrap();
+        if range[1] == big || range[0] == -big {
+            assert!(
+                receipt
+                    .limits
+                    .iter()
+                    .flatten()
+                    .flatten()
+                    .all(|x| x.abs() <= big)
+            );
+        }
+        for (slot, endpoint) in [Start, End].into_iter().enumerate() {
+            for candidate in [domain[0], probe, domain[1]] {
+                let result = brush_endpoint(&receipt, endpoint, candidate);
+                let Some(limits) = receipt.limits[slot] else {
+                    assert_eq!(result.unwrap_err().code, "E_INTERACTION");
+                    continue;
+                };
+                let proposed = result.unwrap().range;
+                assert_eq!(
+                    proposed[1 - slot].to_bits(),
+                    receipt.range[1 - slot].to_bits()
+                );
+                assert!((limits[0]..=limits[1]).contains(&proposed[slot]));
+                let checked = checked_replay(proposed, step, domain, "");
+                assert_eq!(checked.range.map(f64::to_bits), proposed.map(f64::to_bits));
+            }
+        }
+    }
+}

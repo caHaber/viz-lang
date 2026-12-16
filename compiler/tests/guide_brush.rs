@@ -140,7 +140,6 @@ fn invalid_brushes_fail_syntax_or_semantic_validation_including_typed_packets() 
         format!("{REGIONS} {}", BRUSH.replace("1.0", "0.0")),
         format!("{REGIONS} {}", BRUSH.replace("1.0", "-0.0")),
         format!("{REGIONS} {}", BRUSH.replace("1.0", "-1.0")),
-        format!("{REGIONS} {}", BRUSH.replace("1.0", "41.0")),
         format!("{REGIONS} {}", BRUSH.replace("1.0", "1e-300")),
         format!("{BRUSH} region \"Interval\" at x(0.0, 10000000000000000.0);")
             .replace("step 1.0", "step 0.125"),
@@ -163,7 +162,9 @@ fn invalid_brushes_fail_syntax_or_semantic_validation_including_typed_packets() 
             "E_INTERACTION"
         );
     }
-    verify(&parse(&source.replace("step 1.0", "step 40.0")).unwrap()).unwrap();
+    for step in ["40.0", "41.0"] {
+        verify(&parse(&source.replace("step 1.0", &format!("step {step}"))).unwrap()).unwrap();
+    }
 
     let mut ast = parse(&source).unwrap();
     let Body::Chart(plot) = &mut ast.get_mut("trace").unwrap().body else {
@@ -220,7 +221,12 @@ fn guarded_brush_edits_cannot_retarget_unrelated_or_stale_regions() {
     };
     assert_only_presentation_changed(groups(&base, &facts), groups(&changed, &new_facts));
 
-    for value in [json!(0.0), json!(null), json!("2.0"), json!(41.0)] {
+    for value in [
+        json!(0.0),
+        json!(null),
+        json!("2.0"),
+        json!(f64::from_bits(1)),
+    ] {
         assert!(
             editor::edit(
                 &base,
@@ -278,13 +284,31 @@ fn guarded_brush_edits_cannot_retarget_unrelated_or_stale_regions() {
             .code,
         "E_INTERACTION"
     );
-    let too_wide = make("interaction/brush/step", json!(20.0));
+    let wide_step = make("interaction/brush/step", json!(20.0));
     let narrow_region = make("interaction/brush/label", json!("Survey"));
+    let narrow = editor::edit(&base, &facts, "trace", &[wide_step, narrow_region]).unwrap();
+    verify(&narrow).unwrap();
     assert_eq!(
-        editor::edit(&base, &facts, "trace", &[too_wide, narrow_region])
-            .unwrap_err()
-            .code,
-        "E_INTERACTION"
+        interaction(&narrow).brush.as_ref().unwrap().step.get(),
+        20.0
     );
     assert_eq!(interaction(&base).brush.as_ref().unwrap().step.get(), 1.0);
+}
+
+#[test]
+fn inward_gap_requirement_is_exact_at_binades_and_subnormals() {
+    use viz_lang_compiler::validate_brush_range;
+
+    let big = (1u64 << 53) as f64;
+    assert!(validate_brush_range([big - 1.0, big], 1.0).is_ok());
+    assert!(validate_brush_range([big, big + 4.0], 1.0).is_err());
+    assert!(validate_brush_range([big + 2.0, big + 6.0], 1.25).is_err());
+    assert!(validate_brush_range([big, big + 2.0], 2.0).is_ok());
+    let minimum = f64::from_bits(1);
+    for start in [-0.0, 0.0] {
+        assert!(validate_brush_range([start, minimum], minimum).is_ok());
+        assert!(validate_brush_range([start, minimum], 1.0).is_ok());
+    }
+    assert!(validate_brush_range([0.0, 0.0], minimum).is_err());
+    assert!(validate_brush_range([-f64::MAX, f64::MAX], f64::MAX).is_ok());
 }
