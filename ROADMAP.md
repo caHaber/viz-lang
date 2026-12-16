@@ -184,3 +184,14 @@ A person or agent must be able to iterate with a distributed `viz` executable an
 **Performance objectives.** Warm checks for small programs should take under one millisecond. Incremental compilation should take milliseconds. Report p50 and p95 separately from fresh process startup. Compare native throughput against equivalent optimized native code. Track peak memory, artifact size, first execution and repeated execution for every supported target.
 
 **Acceptance.** On a machine without a Rust toolchain, use only the distribution and named runtime dependencies to check, compile and run supported `.viz` programs. Compare outputs, numeric precision, contract enforcement, diagnostics and deliberate rejections across every claimed backend. Retain explicit diagnostics for unsupported targets. The [target diagram](https://cahaber.github.io/viz-lang/viz-lang-Architecture.html#targets) separates planned native code generation from shipped paths.
+
+### 7. Make interaction, annotation and animation part of the language
+
+An agent should be able to inspect, edit, execute and test how a chart responds to a person using it. Keep the behavior with the checked chart and carry it into Studio, browser exports and compatible native hosts.
+
+1. Give selection a stable identity. Distinguish transient inspection from a committed selection. Link views through declared fields or verified source identities. Cover keyboard, pointer, touch, cancellation and clear. Never guess a source row from a filtered or grouped position.
+2. Support callouts attached to a specific mark or to the active selection. Preserve units and original text, keep leaders legible at phone width and explain missing or stale anchors. Extend this to rule lines, regions and annotation layers.
+3. Make timing and easing inspectable. Start with a bounded transition between selected marks, then support data updates, keyframes, scrubbing and replay. Use a monotonic clock, predictable interruption, reduced motion and an immediate settled state for export.
+4. Expose semantic fields, dependency identities and guarded edits. Keep presentation-only changes independent of table work. Preserve resident buffers and count automatic, inspection and export transfers separately. Measure CPU frame work, submitted draws and queue completion at their own boundaries.
+
+**First acceptance test.** Follow a selected observation through two charts with distinct axes. Inspect a fixed annotation and the selection callout. Change the easing or label with a guarded field edit, reject a stale or invalid change and confirm the same geometry in native and Wasm reference layout. Exercise keyboard, touch, resize, missing rows, interruption, reduced motion and offline export. Measure the work during a transition and report unsupported paths.

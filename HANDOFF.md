@@ -81,6 +81,8 @@ Open [localhost:4173/examples](http://127.0.0.1:4173/examples) on that computer.
 | [Coastal instruments](http://127.0.0.1:4173/instruments) and [Basin survey](http://127.0.0.1:4173/instruments#basin) | Scrub the linked synthetic flight and inspect the aircraft mesh. |
 | [Proved transform](http://127.0.0.1:4173/proof) | Review the capped latency example with a native proof receipt. |
 
+The [interactive graphics directive](ROADMAP.md#7-make-interaction-annotation-and-animation-part-of-the-language) covers first-class interaction, callout anchors and animation. Keep source identity, animation interruption, reduced motion, device transfers and guarded edit tests in scope.
+
 ## What is in this checkout
 
 The [gallery index](viz/docs/gallery.md) covers 88 studies, with 102 checked program entries and 90 distinct asset paths. Together they reach all 68 standard definitions. The [query guide](docs/gallery-query.md) shows how to combine actions, library dependencies and typed signatures. Studio opens 62 individual examples and two linked comparisons. Another 24 entries cover specialist scenes and the proof demo. Together they exercise all 20 standard charts and 41 project chart definitions plus a native visual fixture. The 238 related-study links are reciprocal. Source coverage checks compare actual checked closures, mark kinds and dependencies. Generated files live in `docs` and the local build under `target/viz`. The public Pages deployment can lag a local checkout.

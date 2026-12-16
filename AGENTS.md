@@ -19,6 +19,7 @@ viz-lang is an independent, agent-first visualization language. Keep the executa
 - Prefer semantic inspection and guarded proposals to text edits when operating on a checked program. Separate implementation changes from changes to requirements. Exercise both positive and deliberately rejected transactions.
 - For resident charts, preserve device buffers across filtering, transforms, reductions, layout, brushing and redraw. Account separately for ingestion, upload, automatic readback, inspection, exports and queue completion. Expose fallbacks and precision loss.
 - A solver proof, a runtime guard, an executable example and a benchmark support different claims. Report exactly what was checked. Keep open data provenance, units, frames, assumptions and synthetic-data labels visible.
+- Treat [interaction, annotations and animation](ROADMAP.md#7-make-interaction-annotation-and-animation-part-of-the-language) as checked language features. Preserve selection identity, accessible keyboard and touch controls, reduced motion and explicit transfer accounting.
 - Follow the selected chart-block syntax, typed columns, explicit missing policy, table verbs and Coastal visual direction. Keep interactions workable with pointer, keyboard and touch. Use compiler field descriptors when editing charts in Studio.
 
 ## Workflows
