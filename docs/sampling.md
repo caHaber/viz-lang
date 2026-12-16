@@ -59,3 +59,13 @@ CARGO_BUILD_JOBS=1 cargo test --locked -p viz-runtime --test sampling synthetic_
 ```
 
 The fixture has 100,000 observations with two deliberately filtered intervals, ten one-slot gaps, and positive and negative spikes. In the debug smoke run, all 100,000 slots were projected and 2,048 were retained, including 12 gap separators and both short spikes. The test reports ingestion, projection plus sampling, and layout separately. Collect repeated timings on the same machine before comparing performance.
+
+## Measure a recording gap
+
+Open [Tide gauge bounds](viz-lang-Studio.html#tide_watch) and **Measure an interval around the morning gap**. Endpoints are inclusive, zero-based positions in a synthetic day of 86,400 one-second slots. The first selection covers 06:59:59 through 07:15:01. There are three observed slots and 900 missing slots. Elapsed time is 902 seconds. Only one pair of adjacent samples is present, so observed duration is one second. A single reading has zero duration. A wholly missing interval has no extrema.
+
+The receipt records `projected_gaps` as half-open intervals in the projected series **before sampling**. The sampler retains the boundary observations of every run and a separator per gap. The runtime reconstructs the full ranges from those indices in time proportional to retained slots. When rows have been dropped, projected slots can differ from original positions. Use `source_rows` to map each retained slot to the input.
+
+The public tide study keeps the original positions. It measures levels and both band boundaries over every observed input in the interval. Endpoints distinguish observed and retained, observed and omitted, and missing. Only retained endpoints can be inspected as plotted marks. Change the budget from 1,024 to 256 and compare the summary. The number of plotted slots may be lower than the budget when extrema coincide.
+
+A public link binds the exact Float32 fixture fingerprint, the projected gap ranges and the interval. Replaying it recomputes the summary. An edit confined to the sampling budget keeps the link. Stale fingerprints, changed schedules, private inputs and other drafts cannot carry it forward. The [model tests](../viz/tests/tide-interval.mjs) and [browser tests](../viz/tests/tide-interval-ui.mjs) cover history navigation, original extrema, large gaps and changes of budget.

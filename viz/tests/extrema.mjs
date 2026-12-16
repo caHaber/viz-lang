@@ -6,6 +6,7 @@ import {createRuntime} from "../web/engine.js"
 
 const bytes=readFileSync(process.argv[2]??new URL("../../target/viz/viz.wasm",import.meta.url))
 const runtime=await createRuntime(bytes,{compute:"wasm"})
+const lowering=runtime.compiler.library().definitions.find(d=>d.module==="compiler"&&d.name==="gpu_lowering").id
 const chart=reducers=>`chart limits(g:String,x:f64) {
   missing drop; compute gpu;
   data rows |> group_by(g) |> summarize(${reducers});
@@ -31,7 +32,7 @@ try{
     const groups=graph.dependency_groups
     assert.deepEqual(Object.keys(groups.data.definitions),names)
     assert.equal(groups.eligible_device.eligible,true)
-    assert.deepEqual(groups.eligible_device.definitions,groups.data.definitions)
+    assert.deepEqual(groups.eligible_device.definitions,{"std::compiler::gpu_lowering":lowering,...groups.data.definitions})
     for(const symbol of names){
       const node=graph.nodes["summary/"+symbol.split("::").at(-1)]
       assert.equal(node.metadata.implementation,"viz-lang:extrema-fold@1")

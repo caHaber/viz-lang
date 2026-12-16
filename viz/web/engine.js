@@ -53,6 +53,9 @@ function retireLinkedResident(resident){
   if(!origin)return
   linkedOrigins.delete(resident)
   linkedDensityPorts.delete(resident)
+  for(const attempt of origin.replacements.values())attempt.controller.abort(new ChartError({
+    code:"E_STALE",message:"Histogram producer was released during replacement",
+  }))
   for(const child of origin.outputs.values())child.destroy()
 }
 
@@ -531,7 +534,7 @@ export async function createRuntime(input = new URL("./viz.wasm", import.meta.ur
     return chart
   }
   const checkedLinkedCharts=new WeakMap()
-  const compactors=new Set(),children=new Set()
+  const compactors=new Set(),children=new Set(),replacements=new Set()
   function registerLinked(chart,source,name,kernel,readActivity) {
     const resident=chart.resident
     const {bins,domain,device,output,shader,links,linkedHistogram,projectionDensity}=resident
@@ -539,7 +542,7 @@ export async function createRuntime(input = new URL("./viz.wasm", import.meta.ur
     const rows=resident.grid.points,counted=!!resident.compacted
     let density
     const origin={source,name,kernel,resident,rows,counted,readActivity,producer:++producerSerial,
-      outputs:new Map(),pending:new Set(),
+      outputs:new Map(),pending:new Set(),replacements:new Map(),
       valid:()=>!destroyed&&linkedOrigins.get(resident)===origin&&resident.bins===bins&&
         resident.domain===domain&&resident.output===output&&resident.device===device&&resident.shader===shader&&
         resident.linkedHistogram===linkedHistogram&&resident.grid.points===rows&&!!resident.compacted===counted&&
@@ -721,6 +724,10 @@ export async function createRuntime(input = new URL("./viz.wasm", import.meta.ur
     histogramChart:(source,name,rows,options)=>histogramPlan(source,name,rows,options),
     projectionDensity:(source,name,counted=false)=>request(encode({op:"projection_density",source,name,counted})),
     fields:(source,name)=>request(encode({op:"fields",source,name})),
+    reviewArrow(before,after){
+      if(destroyed)throw new Error("Runtime closed")
+      return request(encode({op:"review_arrow",before,after}))
+    },
     reviewData(before,after){
       if(destroyed)throw new Error("Runtime closed")
       return request(encode({op:"review_data",before,after}))
@@ -812,32 +819,124 @@ export async function createRuntime(input = new URL("./viz.wasm", import.meta.ur
       additionalPeakBytes+=view.additionalPeakBytes
     }
     return {views,sharedDomainBytes,sharedHistogramBytes,sharedDensityBytes,additionalPeakBytes,
-      referencedBytes:sharedDomainBytes+sharedHistogramBytes+sharedDensityBytes+additionalPeakBytes}
+      referencedBytes:sharedDomainBytes+sharedHistogramBytes+sharedDensityBytes+additionalPeakBytes,
+      ...(origin.replacementPeak?{replacement:{
+        logicalBytes:Array.from(origin.replacements.values()).reduce((n,a)=>n+a.logicalBytes,0),
+        colorBytes:Array.from(origin.replacements.values()).reduce((n,a)=>n+a.colorBytes,0),
+        ...origin.replacementPeak,
+      }}:{})}
   }
-  async function attachHistogramChart(producer,{canvas,source,name,expectedId,line,slot="primary"}={}){
+  function histogramOrigin(producer,slot){
     const origin=checkedLinkedCharts.get(producer)
     if(!origin?.valid())throw Error("Expected this Runtime's live checked linked chart")
     if(slot!=="primary"&&slot!=="secondary")throw RangeError("Expected a primary or secondary chart slot")
+    return origin
+  }
+  async function createHistogramSlot(origin,slot,{canvas,source,name,expectedId,line,attempt}){
+    const port=line===undefined?undefined:"density-line"
+    const recipe=histogramPlan(origin.source,origin.name,origin.rows,{source,name,counted:origin.counted,port},origin.kernel)
+    if(expectedId!==undefined&&recipe.id!==expectedId)throw Error("Checked histogram chart identity changed")
+    const factory=typeof createHistogramOutput==="function"?createHistogramOutput:
+      (await import("./histogram-chart.js")).createHistogramOutput
+    if(!origin.valid())throw Error("Histogram producer was released")
+    let child
+    attempt?.controller.signal.throwIfAborted()
+    child=await factory({recipe,canvas,origin,compute,line,attempt,onDestroy:()=>{
+      if(!child)return
+      children.delete(child)
+      if(origin.outputs.get(slot)===child)origin.outputs.delete(slot)
+    }})
+    if(!origin.valid()){
+      child.destroy()
+      throw Error("Histogram producer was released")
+    }
+    return child
+  }
+  function commitHistogramSlot(origin,slot,child){
+    origin.outputs.set(slot,child)
+    children.add(child)
+    return child.handle
+  }
+  async function attachHistogramChart(producer,{canvas,source,name,expectedId,line,slot="primary"}={}){
+    const origin=histogramOrigin(producer,slot)
     if(origin.pending.has(slot)||origin.outputs.has(slot))
       throw Error("This linked chart already supplies a histogram consumer in the "+slot+" slot")
     origin.pending.add(slot)
-    let child
     try{
-      const port=line===undefined?undefined:"density-line"
-      const recipe=histogramPlan(origin.source,origin.name,origin.rows,{source,name,counted:origin.counted,port},origin.kernel)
-      if(expectedId!==undefined&&recipe.id!==expectedId)throw Error("Checked histogram chart identity changed")
-      const factory=typeof createHistogramOutput==="function"?createHistogramOutput:
-        (await import("./histogram-chart.js")).createHistogramOutput
-      if(!origin.valid())throw Error("Histogram producer was released")
-      child=await factory({recipe,canvas,origin,compute,line,onDestroy:()=>{
-        children.delete(child)
-        if(origin.outputs.get(slot)===child)origin.outputs.delete(slot)
-      }})
+      const child=await createHistogramSlot(origin,slot,{canvas,source,name,expectedId,line})
       if(!origin.valid()){child.destroy();throw Error("Histogram producer was released")}
-      origin.outputs.set(slot,child)
-      children.add(child)
-      return child.handle
+      return commitHistogramSlot(origin,slot,child)
     }finally{origin.pending.delete(slot)}
+  }
+  async function replaceHistogramChart(producer,{canvas,source,name,expectedId,expected,slot="primary",signal}={}){
+    const origin=histogramOrigin(producer,slot)
+    const previous=origin.outputs.get(slot)
+    const revision=expected&&typeof expected==="object"?{...expected}:null
+    function requireCurrent(){
+      const current=previous?.handle.state().revision
+      if(!origin.valid()||origin.outputs.get(slot)!==previous||!current||!revision||
+        Object.keys(current).length!==Object.keys(revision).length||
+        Object.keys(current).some(key=>current[key]!==revision[key]))
+        throw new ChartError({code:"E_STALE",message:"Histogram chart replacement requires the current rendered slot revision"})
+    }
+    requireCurrent()
+    if(previous.densityLine)throw Error("Histogram chart replacement requires a histogram slot")
+    if(origin.pending.has(slot))throw Error("A histogram chart update is already pending in the "+slot+" slot")
+    signal?.throwIfAborted()
+    const controller=new AbortController()
+    const cancel=()=>controller.abort(signal.reason)
+    signal?.addEventListener("abort",cancel,{once:true})
+    const work={submissions:0,computePasses:0,draws:0,settingsUploadBytes:0,automaticReadbackBytes:0}
+    let peakLogicalBytes=0,peakColorBytes=0
+    const attempt={controller,work,logicalBytes:0,colorBytes:0,receipt:null,resources(logicalBytes,colorBytes){
+      attempt.logicalBytes=logicalBytes
+      attempt.colorBytes=colorBytes
+      peakLogicalBytes=Math.max(peakLogicalBytes,logicalBytes)
+      peakColorBytes=Math.max(peakColorBytes,colorBytes)
+      if(!logicalBytes&&!colorBytes)return
+      const active=Array.from(origin.replacements.values())
+      const peak=origin.replacementPeak??={}
+      peak.peakLogicalBytes=Math.max(peak.peakLogicalBytes??0,active.reduce((n,a)=>n+a.logicalBytes,0))
+      peak.peakColorBytes=Math.max(peak.peakColorBytes??0,active.reduce((n,a)=>n+a.colorBytes,0))
+    }}
+    const receipt=status=>Object.freeze({status,work:Object.freeze({...work}),peakLogicalBytes,peakColorBytes})
+    origin.pending.add(slot)
+    origin.replacements.set(slot,attempt)
+    const releaseSlot=()=>{
+      if(origin.replacements.get(slot)!==attempt)return
+      origin.replacements.delete(slot)
+      origin.pending.delete(slot)
+    }
+    controller.signal.addEventListener("abort",releaseSlot,{once:true})
+    replacements.add(controller)
+    let candidate
+    try{
+      candidate=await createHistogramSlot(origin,slot,{canvas,source,name,expectedId,attempt})
+      controller.signal.throwIfAborted()
+      requireCurrent()
+      await candidate.drawReplacement(previous,requireCurrent)
+      controller.signal.throwIfAborted()
+      requireCurrent()
+      if(!candidate.handle.state().revision)throw Error("The replacement histogram draw is no longer current")
+      attempt.receipt=receipt("committed")
+      const handle=commitHistogramSlot(origin,slot,candidate)
+      previous.destroy()
+      return handle
+    }catch(error){
+      candidate?.destroy()
+      if(peakLogicalBytes||work.settingsUploadBytes||work.submissions){
+        const rejected=new Error(error?.message??String(error),{cause:error})
+        rejected.code=error?.code
+        rejected.replacement=receipt("rejected")
+        throw rejected
+      }
+      throw error
+    }finally{
+      signal?.removeEventListener("abort",cancel)
+      replacements.delete(controller)
+      controller.signal.removeEventListener("abort",releaseSlot)
+      releaseSlot()
+    }
   }
   // A layout snapshot owns a checked materialized chart in this Wasm instance.
   // Its handle never crosses the JS API. Scenes remain independent copies so
@@ -1134,7 +1233,7 @@ export async function createRuntime(input = new URL("./viz.wasm", import.meta.ur
     volumeShader:(style="ray_march")=>request(encode({op:"volume_shader",style})),
     retainLayout:typeof api.layout_close==="function"?retainLayout:undefined,
     retainTableLayout:typeof api.execute_packed==="function"?retainTableLayout:undefined,
-    compiler,std,bind,table,prepareTable,prepareArrowStream,prepareLinkedCompaction,attachHistogramChart,histogramCharts,device:()=>compute.device(),
+    compiler,std,bind,table,prepareTable,prepareArrowStream,prepareLinkedCompaction,attachHistogramChart,replaceHistogramChart,histogramCharts,device:()=>compute.device(),
     prepare:(source,name,rows,categories=[],opts={})=>project(source,name,rows,categories,null,opts),
     prepareSnapshot(source,name,json,data_id,opts={}){
       if(typeof json!=="string"||typeof data_id!=="string")
@@ -1213,6 +1312,9 @@ export async function createRuntime(input = new URL("./viz.wasm", import.meta.ur
       for(const held of volumes)held.destroy()
       for(const held of flights)held.destroy()
       streamer?.destroy()
+      for(const controller of replacements)controller.abort(new ChartError({
+        code:"E_STALE",message:"Runtime closed during histogram replacement",
+      }))
       for(const child of children)child.destroy()
       for(const workspace of compactors)workspace.destroy()
       for(const handle of blocks.keys())handle.destroy()

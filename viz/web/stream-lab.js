@@ -29,6 +29,7 @@ import {createView} from "./view.js"
   let current
   let ridgeReplayed=false
   const fractionControls=createFractionControls({
+    replacementProducer:{source,name:"streamed_ridge",rows:totalRows,counted:true},
     changed(){if(live(current)&&current.ready)renderMetrics(current)},
   })
   const densityControls=createProjectionControls({
@@ -372,6 +373,7 @@ import {createView} from "./view.js"
     const draw=s.chart.resident.interaction
     const histogramChart=fractionControls.report
     const comparison=histogramChart?.peer?.activity
+    const replacement=s.runtime.histogramCharts(s.chart).replacement
     const input=s.stream.storage
     const group=(name,owner,bytes)=>({name,owner,bytes})
     const stage=(name,buffers)=>({name,buffers,bytes:buffers.reduce((total,item)=>total+item.bytes,0)})
@@ -426,6 +428,8 @@ import {createView} from "./view.js"
         rangeQueueComplete:s.settledRangeRevision??null,brush:s.viewVersion},
       storage:{liveLogicalBytes:live.bytes,peakLogicalBytes:Math.max(...stages.map(stage=>stage.bytes)),stages,
         explicitStagingLiveBytes:graph.inspectionStagingLiveBytes,explicitStagingPeakBytes:graph.inspectionStagingPeakBytes,
+        ...(replacement?{histogramReplacement:{liveLogicalBytes:replacement.logicalBytes,
+          peakLogicalBytes:replacement.peakLogicalBytes}}:{}),
         driverAllocatedBytes:null},
       activity:{
         stream:{ipcSha256:s.inputProfile.ipc_sha256,uploadBytes:s.stream.uploadBytes,firstUploadBytes:s.stream.firstUploadBytes,
@@ -459,6 +463,8 @@ import {createView} from "./view.js"
       presentation:draw.presentation?{...draw.presentation,includedInLogicalStorage:false,
         histogramChart:histogramChart?{colorBytes:histogramChart.activity.colorBytes,includedInLogicalStorage:false}:null,
         ...(comparison?{comparisonChart:{colorBytes:comparison.colorBytes,includedInLogicalStorage:false}}:{}),
+        ...(replacement?{histogramReplacement:{colorBytes:replacement.colorBytes,
+          peakColorBytes:replacement.peakColorBytes,includedInLogicalStorage:false}}:{}),
         sourceGrid:plan.sourceGrid?{...plan.sourceGrid,includedInLogicalStorage:false}:null}:null,
     }
   }

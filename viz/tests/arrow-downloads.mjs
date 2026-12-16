@@ -90,7 +90,11 @@ try{
   for(const [name,rows,columns] of names){
     const mobile=name==="tide_watch"
     const page=await open(name,mobile)
-    await checked(page,name)
+    await page.locator("#plot [data-webgpu-error]").waitFor()
+    await page.waitForFunction(()=>document.getElementById("statusText").textContent.startsWith("Source checked"))
+    assert.equal(await page.locator("#plot canvas").count(),0)
+    assert.equal(await page.locator("#png").isDisabled(),true)
+    assert.deepEqual(await page.evaluate(()=>generatedTables),[])
     const original=await page.locator("#editor").inputValue()
     assert.ok(await page.locator("#saveArrow").isHidden())
     if(mobile)await page.locator("#dataTab").tap()
@@ -98,6 +102,7 @@ try{
     assert.equal(await page.locator("#dataTab").getAttribute("aria-selected"),"true")
     const before=await recipe(page)
     assert.equal(JSON.parse(before).rows,rows)
+    assert.deepEqual(await page.evaluate(()=>generatedTables),[rows*columns.length])
     assert.equal(await page.locator("#editor").evaluate(el=>el.readOnly),true)
     const input=await save(page,"#saveArrow",name+".arrows",mobile)
     const reference=readFileSync(new URL(name+".arrows",assets))
@@ -145,6 +150,8 @@ try{
       assert.ok(await page.locator("#saveArrow").isHidden())
       assert.equal(digest(await save(page,"#downloadSource","private-input.arrows",true)),digest(input))
     }
+    assert.equal(await page.locator("#plot [data-webgpu-error]").count(),1)
+    assert.equal(await page.locator("#plot canvas").count(),0)
     all[name]={rows,batches:metadata.batches,bytes:input.length,sha256:digest(input)}
     await page.close()
   }

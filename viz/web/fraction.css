@@ -45,3 +45,9 @@
 #fraction-panel :is(#fraction-peer,#fraction-pin,#fraction-add-line,#fraction-peer-selector)[hidden]{display:none!important}
 #fraction-peer-label{min-height:44px;display:flex;align-items:center;font:13px var(--mono)}
 #fraction-peer-error:empty{display:none}
+
+#fraction-swap:not([hidden]){border-block:1px solid var(--grid);padding:0 0 8px}
+#fraction-swap summary{min-height:44px;padding:12px 0;color:var(--primary)}
+#fraction-swap-revision,#fraction-swap-cost{font:12px/1.5 var(--mono)}
+#fraction-swap-status{font-weight:650}
+#fraction-panel .fraction-swap-candidate{visibility:hidden;pointer-events:none}

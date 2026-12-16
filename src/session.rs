@@ -25,6 +25,10 @@ enum Request {
         #[serde(default)]
         canonical: bool,
     },
+    ReviewArrow {
+        before: viz_runtime::arrow_revision::ArrowSnapshotInput,
+        after: viz_runtime::arrow_revision::ArrowSnapshotInput,
+    },
     ReviewData {
         before: viz_runtime::data_revision::SnapshotInput,
         after: viz_runtime::data_revision::SnapshotInput,
@@ -254,6 +258,9 @@ impl Session {
             .map_err(|e| Diagnostic::new("E_REQUEST", e.to_string()))?;
         match req {
             Request::Check { source, canonical } => self.check(&source, canonical),
+            Request::ReviewArrow { before, after } => Ok(json!(
+                viz_runtime::arrow_revision::review_arrow_snapshots(&before, &after)?
+            )),
             Request::ReviewData { before, after } => Ok(json!(
                 viz_runtime::data_revision::review_data(&before, &after)?
             )),

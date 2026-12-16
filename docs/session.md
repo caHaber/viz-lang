@@ -53,6 +53,7 @@ with subprocess.Popen(["viz", "session"], stdin=subprocess.PIPE,
 | `graph` | `program`, chart `name` | The compiler's typed visual graph. |
 | `flow` | `program`, chart `name`, optional node `focus` | A [directed flow table](diagrams.md) for the same graph. |
 | `review_data` | `before`, `after` | [Pinned input comparison](#compare-pinned-inputs). Independent of program handles. |
+| `review_arrow` | `before`, `after` | [Two pinned Arrow IPC streams](#compare-arrow-streams). Independent of program handles. |
 | `fields` | `program`, chart `name` | The array of editable fields and their guards. |
 
 Use a lossless JSON client for full-range signed integers. A GPU result describes emitted code. Device setup, dispatch, inspection and completion require a compatible host. No GPU buffers or inputs are cached by this command. Use a Wasm engine to execute an emitted scalar module. Checked failures there trap. Use `run` for the detailed diagnostic. The command accepts neither caller-supplied proof records nor requests to write project state. Use [guarded proposals](transactions.md) to publish a reviewed change.
@@ -89,4 +90,28 @@ else:
 
 The checker verifies the canonical input fingerprints. A mismatch returns `E_SNAPSHOT_DATA`. The report contains counts and up to eight zero-based positions per list. It excludes row values and category names. Positions refer to original input slots before table operations. Insertions and reordering can change many following slots. `changed` compares shared positions. `added` and `removed` count trailing slots. Distinct category keys are compared separately, with the first original or imported position reported for each missing or new key. A repeated category can affect slot counts without introducing a new key.
 
-Each input is bounded to 1 MiB of UTF-8, 20,000 rows and 2,000 category slots. A larger input returns `unavailable` inside the session's request limit. The byte cap is applied before decoding. The operation compares JSON snapshots. Studio leaves Arrow comparisons for explicit separate inspection. A changed input identity blocks draft transfer in all cases.
+Each input is bounded to 1 MiB of UTF-8, 20,000 rows and 2,000 category slots. A larger input returns `unavailable` inside the session's request limit. The byte cap is applied before decoding. The operation compares JSON snapshots. For typed files use a [separate Arrow review](#compare-arrow-streams). A changed input identity blocks draft transfer in all cases.
+
+## Compare Arrow streams
+
+Each handle contains the standard base64 encoding of a complete, supported IPC **stream** and the lowercase SHA-256 of its original bytes. Use the [before](../arrow/fixtures/buoy-before.arrows) and [after](../arrow/fixtures/buoy-after.arrows) synthetic fixtures with the session helper above.
+
+```python
+import hashlib
+
+def arrow_input(side):
+    raw = Path(f"arrow/fixtures/buoy-{side}.arrows").read_bytes()
+    return {"ipc": base64.b64encode(raw).decode("ascii"),
+            "data_id": hashlib.sha256(raw).hexdigest()}
+
+report = ask(op="review_arrow", before=arrow_input("before"), after=arrow_input("after"))
+assert report["rows"]["added"]["count"] == 1
+assert report["cells"]["values"]["count"] == 8
+assert report["cells"]["missingness"]["count"] == 2
+```
+
+The Wasm API is `runtime.compiler.reviewArrow(before, after)`. The [native and Wasm implementation](../viz/src/arrow_revision.rs) checks the pinned bytes and aligns rows by absolute input position, across empty batches or changed batch boundaries. An insertion can change every later position. Additions and removals count the unmatched tail. Only transitions between present and null count as missingness changes. A row can have both kinds of change.
+
+The ordered field names, types, nullability and field and schema metadata must agree. Boolean and UTF-8 cells compare by value. Integers and floating-point values compare by fixed-width bits, including signed zero. Null payloads, packing and padding do not affect `logical_equal`. The independent `bytes_equal` flag also detects a pure repack.
+
+The response contains counts and up to eight zero-based row positions or `[row, column]` pairs per change type. It omits cell values, names and metadata. Each input allows at most 1 MiB decoded, 20,000 rows, 64 columns and 128 record batches. The [reader](../arrow/src/revision.rs) also bounds each IPC metadata block and the decoded schema to 32 KiB. Schema differences and exceeded review limits give `unavailable` within the outer session request limit. Malformed bytes and wrong fingerprints fail with `E_ARROW_REVISION`. The operation keeps no input handle and confers no permission to transfer a proposal to a changed dataset.

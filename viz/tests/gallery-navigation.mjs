@@ -50,8 +50,13 @@ async function open(mobile=false){
       await handler.fulfill({contentType:"text/html",body:decorateGallery(path==="/index.html"?pagesHTML:source,manifest)})
     }else if(path==="/studio"||path==="/viz-lang-Studio.html"){
       await handler.fulfill({contentType:"text/html",body:readFileSync(new URL("viz-lang-Studio.html",build))})
+    }else if(path==="/viz-lang-Stream.html"){
+      await handler.fulfill({contentType:"text/html",body:readFileSync(new URL("viz-lang-Stream.html",build))})
     }else if(path==="/viz-lang-Volume.html"){
       await handler.fulfill({contentType:"text/html",body:readFileSync(new URL("viz-lang-Volume.html",build))})
+    }else if(path==="/data/normalized.arrows"){
+      await handler.fulfill({contentType:"application/vnd.apache.arrow.stream",
+        body:readFileSync(new URL("../../docs/data/normalized.arrows",import.meta.url))})
     }else if(path==="/gallery-inspect.js"){
       await handler.fulfill({contentType:"text/javascript",body:readFileSync(new URL("gallery-inspect.js",web))})
     }else if(path==="/gallery.json"){
@@ -71,7 +76,7 @@ async function waitForPeer(page){
     await page.locator("#fraction-peer-read:enabled").waitFor()
     if(process.env.VIZ_GALLERY_TRACE==="1")console.log(new Date().toISOString(),"linked charts ready")
   }catch(error){
-    const detail=await page.locator("#statusText,#fraction-note,#fraction-peer-error,[data-webgpu-error]")
+    const detail=await page.locator("#statusText,#stream-status,#fraction-note,#fraction-peer-error,[data-webgpu-error]")
       .evaluateAll(elements=>elements.map(el=>el.textContent.trim()).filter(Boolean))
     throw Error("Linked views failed on "+page.url()+" · "+detail.join(" · "),{cause:error})
   }
@@ -97,7 +102,7 @@ try{
   ]))
   const indexed=new Map(manifest.examples.map(({id,actions})=>[id,actions]))
   for(const [id,actions] of declared)assert.deepEqual(actions,indexed.get(id),id+" interaction metadata")
-  for(const [value,id] of Object.entries({density:"studio-braid",fraction:"studio-braid",follow:"studio-shelf_profile",review:"studio-fixture_station",match:"atlas-match",trace:"stream",brush:"studio-compare",orbit:"studio-flowers",time:"flow",surface:"volume-plume-surface",slice:"volume",local:"atlas-local"})){
+  for(const [value,id] of Object.entries({interval:"studio-tide_watch",swap:"stream","arrow-review":"studio-envelope",density:"studio-braid",fraction:"studio-braid",follow:"studio-shelf_profile",review:"studio-fixture_station",match:"atlas-match",trace:"stream",brush:"studio-compare",orbit:"studio-flowers",time:"flow",surface:"volume-plume-surface",slice:"volume",local:"atlas-local"})){
     await action(page).selectOption(value)
     const result=await cards(page).evaluateAll(anchors=>anchors.map(a=>a.dataset.example))
     assert.ok(result.includes(id),value+" examples include "+id)
@@ -306,6 +311,29 @@ try{
     assert.equal(frame.request.view.threshold,entry.surface.request.view.threshold)
     assert.equal(frame.grid_id,entry.surface.grid)
     await phone.goto(surfaceUrl)
+  }
+  for(const [route,id] of [["swap","stream"],["interval","studio-tide_watch"],["arrow-review","studio-envelope"]]){
+    await phone.goto(publicOrigin+"/project/index.html?action="+route)
+    assert.equal(await cards(phone).count(),1)
+    await card(phone,id).tap()
+    if(route==="swap"){
+      await phone.locator('#stream-status[data-mode="gpu"][data-ready="true"]').waitFor()
+      await waitForPeer(phone)
+      assert.ok(mobile.requests.includes("/project/data/normalized.arrows"))
+      assert.equal(params(phone).get("line"),"histogram")
+      assert.equal(params(phone).get("compareLine"),"column,14")
+      assert.ok(await phone.locator("#fraction-swap summary").isVisible())
+    }else if(route==="interval"){
+      await phone.locator("#tideInterval").waitFor()
+      const tide=manifest.examples.find(e=>e.id===id).tide_interval
+      assert.deepEqual(JSON.parse(params(phone).get("interval")),tide)
+      assert.match(await phone.textContent("#tideReport"),/900 missing samples/)
+    }else{
+      await phone.locator("#arrowReviewResult dd").first().waitFor()
+      assert.equal(params(phone).has("reviewArrow"),false)
+      assert.equal(await phone.locator("#arrowReviewResult dd").nth(7).textContent(),"8")
+    }
+    assert.equal(params(phone).get("gallery"),"action="+route)
   }
   await phone.goto(publicOrigin+"/project/index.html?action=slice&action=local&topic=invalid")
   assert.equal(params(phone).has("action"),false)

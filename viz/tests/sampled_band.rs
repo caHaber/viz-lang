@@ -51,6 +51,7 @@ fn native_scene_keeps_original_center_and_band_and_does_not_bridge_gaps() {
     );
     assert_eq!(sample.input_rows, 27);
     assert_eq!(sample.gap_slots, 1);
+    assert_eq!(sample.projected_gaps, [[13, 14]]);
     assert!(sample.preserves_uncertainty);
     assert_eq!(chart.axes, ["Time (s)", "Voltage (mV)", ""]);
     let band = chart.uncertainty.as_ref().unwrap();

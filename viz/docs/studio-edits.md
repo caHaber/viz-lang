@@ -93,3 +93,11 @@ A successful review uses the newer revision’s independently checked field hash
 ```
 
 The export contains a revision, a reason and guarded field edits. It carries no replacement chart or fixture rows. Browser review checks the portable subset using the declared input and layout. The store preserves native-only assertions and runs the complete publication gates. The JavaScript API is `compiler.previewRequirements(source, name, inputJson, fixtureReviewJson, fixture, edits)`. Pass the original JSON strings. An empty edit array describes the fields and baseline.
+
+## Compare two Arrow inputs
+
+[Open the synthetic buoy comparison](../../docs/viz-lang-Studio.html?reviewArrow=sample#envelope), or choose **Data → Review Arrow** from a chart. **Try the sample** compares four original records with five revised records split into different batches. Expand the fingerprints and change positions to see how one new row, two changes in missingness and eight changed readings are counted.
+
+For a private comparison choose a before and after file, then **Compare files**. The [bounded comparison](../../docs/session.md#compare-arrow-streams) runs locally in Wasm. Opening these streams leaves the editor and active input untouched. Replacing either file, closing the dialog or leaving the study discards any pending result. To use a different stream as the chart input, open it through the regular file picker.
+
+Without WebGPU the plot shows the required warning. Review, source checks and Arrow downloads remain available. Generated inputs are materialized on the Data tab. PNG export needs a live plot.

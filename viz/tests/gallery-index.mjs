@@ -21,7 +21,7 @@ const cards=[...gallery.matchAll(/<a class="(?:hero|tile|chart-link)" href="([^"
 assert.equal(index.format,"viz-lang:gallery@1")
 assert.deepEqual(index.examples.map(e=>[e.route,e.id]),cards.map(([,route,id])=>[route,id]))
 assert.equal(index.examples.length,examples.size)
-assert.deepEqual(new Set(index.examples.flatMap(e=>e.actions)),new Set(["brush","orbit","time","slice","surface","local","trace","review","match","density","follow","fraction","density-line","compare-lines","compare-histogram"]))
+assert.deepEqual(new Set(index.examples.flatMap(e=>e.actions)),new Set(["brush","orbit","time","slice","surface","local","trace","review","match","density","follow","fraction","density-line","compare-lines","compare-histogram","interval","swap","arrow-review"]))
 for(const e of index.examples){
   const opening=gallery.split('data-example="'+e.id+'"')[1].split(">")[0]
   assert.deepEqual(e.actions,opening.match(/data-actions="([^"]+)"/)?.[1].split(/\s+/)??[],e.id)
@@ -161,7 +161,7 @@ try{
         assert.equal(createHash("sha256").update(bytes).digest("hex"),asset.sha256)
         emit(cwd,basename(asset.href),bytes)
         assets.add(asset.href)
-        if(e.input?.kind==="typed"&&asset.href.endsWith(".arrows")){
+        if(e.input?.kind==="typed"&&basename(asset.href)===e.programs[0].name+".arrows"){
           const rows=await runtime.inspectArrow(bytes)
           assert.equal(rows.rows,e.input.rows)
           assert.equal(rows.metadata["viz.definition"],e.programs[0].id)
@@ -171,10 +171,22 @@ try{
           assert.ok(model.execution.sampling.retained_slots<=model.execution.sampling.budget)
           if(e.id==="studio-tide_watch"){
             assert.equal(model.execution.sampling.preserves_uncertainty,true)
+            assert.deepEqual(e.tide_interval.gaps,model.execution.sampling.projected_gaps)
+            assert.deepEqual(e.tide_interval.interval,[25199,26101])
             for(const row of [19647,38243,62571])assert.ok(model.execution.sampling.source_rows.includes(row))
           }
           arrows++
         }
+      }
+      if(e.id==="studio-envelope"){
+        const input=side=>{
+          const asset=e.assets.find(a=>a.href.endsWith("/buoy-"+side+".arrows"))
+          return {ipc:readFileSync(join(build,asset.href)).toString("base64"),data_id:asset.sha256}
+        }
+        const {columns,rows,cells}=compiler.reviewArrow(input("before"),input("after"))
+        assert.deepEqual({columns,rows,cells,description:e.arrow_review.description},e.arrow_review)
+        assert.deepEqual([rows.before,rows.after,cells.values.count,cells.missingness.count],[4,5,8,2])
+        arrows+=2
       }
       if(e.id==="buoys"){
         const [program]=e.programs

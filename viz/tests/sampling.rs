@@ -108,6 +108,7 @@ fn source_rows_map_through_ingestion_drops_and_filtered_gap_slots() {
     assert_eq!(report.input_rows, 8);
     assert_eq!(report.projected_slots, 7);
     assert_eq!(report.gap_slots, 1);
+    assert_eq!(report.projected_gaps, [[2, 3]]);
     assert_eq!(report.source_rows, [0, 2, 3, 4, 5, 7]);
     assert!(chart.series[0].points[2].is_none());
     assert_eq!(
@@ -152,4 +153,37 @@ fn synthetic_reference_trace_timings() {
     );
     assert_eq!(report.gap_slots, 12);
     assert!(report.source_rows.contains(&10_000) && report.source_rows.contains(&40_000));
+}
+
+#[test]
+fn gap_lengths_and_observation_endpoints_survive_display_budget_changes() {
+    for budget in [10, 32, 96] {
+        let source = format!(
+            "chart trace(x:f64,y:f64) {{missing gap; sample minmax({budget}); line(x,y);}}"
+        );
+        let program = parse(&source).unwrap();
+        verify(&program).unwrap();
+        let def = &program["trace"];
+        // Include gaps at both ends, an isolated observation, a one-row gap
+        // and a full day without any observed marks.
+        for gaps in [
+            vec![],
+            vec![[0, 8], [9, 15], [25, 26], [72, 96]],
+            vec![[0, 96]],
+            vec![[0, 1], [95, 96]],
+            vec![[2, 94]],
+        ] {
+            let rows = (0..96)
+                .map(|i| {
+                    let missing = gaps.iter().any(|&[a, b]| (a..b).contains(&i));
+                    json!([i, (!missing).then_some(i)])
+                })
+                .collect::<Vec<_>>();
+            let table = Frame::json(def, &rows).unwrap().reference(def).unwrap();
+            let (_, sample) = bind_table_with_sampling(&program, "trace", &table, vec![]).unwrap();
+            let sample = sample.unwrap();
+            assert_eq!(sample.projected_gaps, gaps);
+            assert!(sample.projected_gaps.len() <= sample.gap_slots);
+        }
+    }
 }

@@ -8,7 +8,9 @@ target/arrow-fixture-build/venv/bin/python -m pip install 'pyarrow==21.0.0'
 target/arrow-fixture-build/venv/bin/python arrow/fixtures/generate.py
 ```
 
-The build directory is ignored by Git. The generator writes the six Arrow files in this directory and also writes `viz/examples/normalized.json`; that JSON file is the three-column `x`, `y`, `z` view of `normalized.arrows`. Keep both generated outputs together when updating the fixtures.
+The build directory is ignored by Git. The generator writes the eight Arrow files in this directory and also writes `viz/examples/normalized.json`; that JSON file is the three-column `x`, `y`, `z` view of `normalized.arrows`. Keep both generated outputs together when updating the fixtures.
+
+To regenerate just the buoy comparison pair, pass `--buoy-only` to the same generator. It uses no additional files.
 
 ## Contents and provenance
 
@@ -17,5 +19,9 @@ The build directory is ignored by Git. The generator writes the six Arrow files 
 - `signed.arrows` has six rows in three two-row batches. Columns are `i32` (Int32), `i64` (Int64), `f32` (Float32), `f64` (Float64), `bool` (Boolean), and `utf8` (UTF8). In column order, rows cover signed integer limits, negative and positive values, nulls, negative zero, empty and multibyte UTF8 strings. Exact values are authored in `generate.py`.
 - `terrain.arrows` has one batch of 2,401 rows with Float32 `x` and `y` columns. Both axes run from -3 through 3 in steps of 0.125; `x` varies fastest. Values are synthetic.
 - `normalized.arrows` has 2,401 synthetic rows in batches of 512, 512, 512, 512, and 353. Its Float32 columns are `x`, `y`, and `z`. The schema carries field metadata (`x`: km/east, `y`: km/north, `z`: cm/elevation) and schema metadata (`frame`: local-enu, `source`: viz-lang synthetic folded ridge). Coordinates use the same grid as `terrain.arrows`; `z` is a folded ridge surface defined in `generate.py`.
+
+- `buoy-before.arrows` and `buoy-after.arrows` contain four and five synthetic rows respectively, contributed under CC0-1.0. The fictional station codes, temperatures and available oxygen values come from the illustrative 09:00 and 12:00 UTC snapshots in `viz/examples/buoys.json`. The generator creates exact Int64 sample IDs and signed drift values, and introduces a controlled gap in the 09:00 input. The identical ordered schemas contain `station` (UTF8), `sample_id` (Int64), `temperature` (Float32, °C), `oxygen` (nullable Float32, mg/L), and `drift` (Float32, m). Record-batch lengths are 1 and 3 before, and 2, 1 and 2 after. The record-batch messages carry different illustrative snapshot times, while schema and field metadata agree.
+
+For a positional review of the buoy pair, expect four changed value rows (0–3), two changed missingness rows (1–2), one appended row (4) and zero removed rows. The report should count eight changed value cells and two changed missingness cells. Row 0 includes the exact sample ID change from 9007199254740992 to 9007199254740993 and the drift change from negative to positive zero. Row 1 loses an oxygen reading and row 2 gains one. Studio can report these counts without exposing cell contents.
 
 The iris and latency fixtures derive from the repository JSON sources noted above. The signed, terrain, and normalized data are synthetic and defined by the generator. Arrow IPC and PyArrow are Apache-2.0 licensed.

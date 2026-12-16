@@ -18,6 +18,8 @@ All live plots require WebGPU. If a device cannot start or is lost, show the war
 
 Use the [session data review](docs/session.md#compare-pinned-inputs) with the two original JSON inputs. The same Rust code backs Wasm and Studio. Diffs count changed slots and distinct category keys, with at most eight indices in each list. They exclude cell contents. Preserve the draft and block transfer on every data identity change, even if review is unavailable. Keep the tests in `viz/tests/data_revision.rs`, `tests/session.rs`, `viz/tests/data-revision.mjs` and `viz/tests/studio-revision.mjs` together.
 
+For [pinned Arrow streams](docs/session.md#compare-arrow-streams) run `viz session` with `review_arrow`, or open [the buoy review](http://127.0.0.1:4173/studio?reviewArrow=sample#envelope). Compare the original IPC bytes by position across batches. An unavailable comparison never establishes input equivalence. Keep checks and explicit file operations usable when WebGPU is absent. Typed inputs should be generated on demand in this case.
+
 ## Compiler self-hosting
 
 The [GPU routing policy](docs/compiler-policy.md) is a sealed, checked function in `compiler/std/compiler.viz`. Rust constructs the descriptor and checks shader eligibility. Keep its ID in WebGPU artifact keys. Run the 48-case differential check, the guarded edit, the graph comparison, Z3 mutation and the nine Architecture presets after changes. The browser exposes both the candidate route and the final decision in [Compiler](https://cahaber.github.io/viz-lang/viz-lang-Architecture.html#compiler).
@@ -75,6 +77,8 @@ Open [localhost:4173/examples](http://127.0.0.1:4173/examples) on that computer.
 | [Row 101](http://127.0.0.1:4173/stream?study=source-row) | Follow the ring through the three linked panels. Raise the minimum to exclude it, restore it and request the slot separately. |
 | [Signal delay](http://127.0.0.1:4173/signal) | Move the delay between two synthetic traces. Follow each observed pair to its original samples and compare with the peak at +0.8 s. |
 | [Density line](http://127.0.0.1:4173/stream?density=14,10&line=row) | Move a row across the population map, switch to a column, and request one cell’s selected share. |
+| [Recording gaps](http://127.0.0.1:4173/examples?action=interval) | Measure the morning gap, edit the sampling budget and check the original endpoints. The 902-second interval has one second of connected observations. |
+| [Swap a histogram](http://127.0.0.1:4173/stream?density=14,10&line=histogram&compareLine=column,14) | Stage the unselected share. Change a slice and try to apply the stale edit. Stage it again and inspect the complementary count without changing the density column. |
 | [Tide gauge](http://127.0.0.1:4173/studio#tide_watch) | Lower the sample budget, verify the three independent extrema and two recording gaps, then save the original 86,400 Arrow rows in Data. |
 | [Through the plume](http://127.0.0.1:4173/studio#plume_profile) and [shelf temperature](http://127.0.0.1:4173/studio#shelf_profile) | Choose **Measure interval**, move both ends, locate a voxel in Volume and change axis. Reopen Studio and follow **Open measured axis** to recover the original column, spacing and endpoint values. |
 | [Particle speed](http://127.0.0.1:4173/studio#flow_speed) | Step the elapsed-time slider and replay the same seed at the selected time in Flow. |
@@ -104,9 +108,19 @@ The [interactive graphics directive](ROADMAP.md#7-make-interaction-annotation-an
 
 [Selection and annotation](docs/interactions.md) are checked in chart source. Preserve the semantic field, the qualified easing identity and the explicit limits on reference charts. Never infer that an ordinal in changed or reduced data retains its identity. Run both `interaction` Rust test targets and `VIZ_BIN=target/debug/viz node viz/tests/run.mjs interaction-view interaction-browser dot-motion dot-engine motion buoys`. The [timing harness](bench/interaction.mjs) separates layout, selection and overlay work. [Buoy Watch](docs/interactions.md#follow-a-station-through-a-data-update) carries a unique typed key through reordering, changed values, gaps and absence. Keyed single-series scatter updates upload XY origins once and change a four-byte progress value on each intermediate draw. Keep the pin and hit locations on the same eased clock. Measure setup, traffic and queue completion with [the motion benchmark](bench/motion.mjs).
 
+Run the focused host tests after rebuilding the site and CLI. `consumer-replacement`, `consumer-swap-ui`, `tide-interval-ui` and `gallery-navigation` need WebGPU. The Arrow review and download UI tests deliberately remove WebGPU.
+
+```sh
+cargo test --locked --test session_arrow --test gallery_query
+cargo test --locked -p viz-runtime --test arrow_revision --test sampling --test sampled_band
+cargo test --locked -p viz-gpu --test consumer_replacement -- --include-ignored
+VIZ_BIN=target/debug/viz node viz/tests/run.mjs arrow-revision arrow-review-ui arrow-downloads tide-interval tide-interval-ui consumer-replacement consumer-swap-ui gallery-navigation
+node bench/consumer_swap.mjs --samples 31 --out target/bench/consumer-swap.json
+```
+
 ## What is in this checkout
 
-The [gallery index](viz/docs/gallery.md) covers 93 studies, with 110 checked program entries and 101 distinct asset paths. Together they reach all 71 standard definitions. The [query guide](docs/gallery-query.md) shows how to combine actions, library dependencies and typed signatures. Studio opens 64 individual examples and two linked comparisons. Another 27 entries cover specialist scenes and the proof demo. Together they exercise all 20 standard charts and 44 project chart definitions plus a native visual fixture. The 258 related-study links are reciprocal. Source coverage checks compare actual checked closures, mark kinds and dependencies. Generated files live in `docs` and the local build under `target/viz`. The public Pages deployment can lag a local checkout.
+The [gallery index](viz/docs/gallery.md) covers 93 studies, with 110 checked program entries and 103 distinct asset paths. Together they reach all 71 standard definitions. The [query guide](docs/gallery-query.md) shows how to combine actions, library dependencies and typed signatures. Studio opens 64 individual examples and two linked comparisons. Another 27 entries cover specialist scenes and the proof demo. Together they exercise all 20 standard charts and 44 project chart definitions plus a native visual fixture. The 258 related-study links are reciprocal. Source coverage checks compare actual checked closures, mark kinds and dependencies. Generated files live in `docs` and the local build under `target/viz`. The public Pages deployment can lag a local checkout.
 
 Open a gallery closure as a new private project after building native and Wasm from the same sources. The first query only filters metadata. The second checks the example, its dependencies and local asset bytes before writing source to stdout.
 
@@ -117,6 +131,9 @@ target/debug/viz gallery target/viz/gallery.json --capability projection-density
 target/debug/viz gallery target/viz/gallery.json --capability density-line --action density-line
 target/debug/viz gallery target/viz/gallery.json --action compare-lines
 target/debug/viz gallery target/viz/gallery.json --action compare-histogram
+target/debug/viz gallery target/viz/gallery.json --action interval
+target/debug/viz gallery target/viz/gallery.json --action arrow-review
+target/debug/viz gallery target/viz/gallery.json --action swap
 target/debug/viz stream-review viz/examples/stream-lab.viz streamed_ridge arrow/fixtures/normalized.arrows 2401 --brush 0 0 0.5 1 --density-line row 10 --compare-line column 14 --fraction-bin 14 --fraction-counts
 target/debug/viz signal-lag viz/examples/signal/delayed.json viz/examples/signal/request.json
 target/debug/viz gallery target/viz/gallery.json --action follow

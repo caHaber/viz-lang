@@ -20,13 +20,27 @@ export function fractionSlice(index,bins){
   return [start,value[0]]
 }
 
-export function createFractionControls({changed=()=>{}}={}){
+const selectedFraction={name:"brush_fraction",source:"use std::charts::brush_fraction;",label:"Selected fraction",outside:false}
+const unselectedFraction={
+  name:"brush_complement",label:"Unselected fraction",outside:true,
+  source:`chart brush_complement(bin: f64, bins: f64, total: f64, selected: f64) {
+    compute gpu;
+    missing reject;
+    title "Unselected fraction by bin";
+    axes "Normalized elevation", "Unselected fraction";
+    scatter((bin + 0.5) / bins, (total - selected) / total) when total > 0.0;
+}`,
+}
+
+export function createFractionControls({changed=()=>{},replacementProducer=null}={}){
   const $=name=>document.getElementById("fraction-"+name)
   const toggle=$("toggle"),panel=$("panel"),plot=$("chart"),slider=$("bin")
   const standalone=location.protocol==="file:"||location.pathname.endsWith(".html")
   $("example").href=(standalone?"./viz-lang-Studio.html":"/studio")+"#std_brush_fraction"
   let runtime,chart,view,child,plan,canvas,generation=0,request=0,busy=false,pending=false,inspection=null
   let density,direction=null,movement=0,moving=false,sharedBin=null
+  let variant=selectedFraction,staged=null,swapBusy=false,swapCanvas=null,swapAbort=null,lastSwap=null
+  const replacementAvailable=()=>!!replacementProducer&&typeof runtime?.replaceHistogramChart==="function"
   const fixedIndex=()=>direction==="row"?1:0
   const slotName=()=>direction==="row"?"Column":"Row"
   const fixedName=()=>direction==="row"?"Row":"Column"
@@ -190,9 +204,10 @@ export function createFractionControls({changed=()=>{}}={}){
     }catch(error){if(token===peerRequest)$("peer-result").textContent=error.message}
     finally{if(token===peerRequest){peerReading=false;controls();changed()}}
   }
-  function shareText(read,label,cell){
+  function shareText(read,label,cell,outside=false){
+    const amount=outside?read.total-read.selected:read.selected
     const message=read.guard?"The device guard suppressed these marks.":
-      read.total?number.format(read.selected)+" of "+number.format(read.total)+" selected · "+
+      read.total?number.format(amount)+" of "+number.format(read.total)+(outside?" unselected · ":" selected · ")+
         (read.marks[0][1]*100).toFixed(1)+"%":cell?"Empty cell":"Empty bin"
     return label+" · "+message+" · "+read.bytes+" B read"
   }
@@ -210,6 +225,11 @@ export function createFractionControls({changed=()=>{}}={}){
     peerLine.disabled=peerDirection.disabled=disabled||peerOpening||!peer
     peerSlider.disabled=peerLine.disabled
     $("peer-read").disabled=peerLine.disabled||peerReading||peerMoving
+    $("swap").hidden=!replacementAvailable()||!!direction||!child
+    $("swap-stage").disabled=disabled||swapBusy
+    $("swap-stage").textContent="Stage "+(variant.outside?"selected share":"unselected share")
+    $("swap-apply").disabled=disabled||swapBusy||!staged
+    $("swap-discard").disabled=swapBusy||!staged
   }
   function invalidate(clearComparison=true){
     request++
@@ -232,12 +252,24 @@ export function createFractionControls({changed=()=>{}}={}){
   const observer=new ResizeObserver(()=>{
     if(!child)return
     const mainResized=sizeCanvas(canvas,plot)
+    sizeCanvas(swapCanvas,plot)
     if(sizeCanvas(peerCanvas,peerPlot)||mainResized){view.redraw();changed()}
   })
   function close(){
     generation++
     movement++
     moving=false
+    swapAbort?.abort()
+    swapAbort=null
+    swapCanvas?.remove()
+    swapCanvas=null
+    staged=lastSwap=null
+    swapBusy=false
+    variant=selectedFraction
+    $("swap").open=false
+    $("swap-status").textContent=""
+    $("swap-preview").hidden=true
+    $("swap-cost").textContent=""
     if(direction){
       density.comparing(false)
       view.setProjectionLine(null)
@@ -319,6 +351,115 @@ export function createFractionControls({changed=()=>{}}={}){
     density.select(cell)
     void followCell(cell)
   }
+  function describeHistogram(){
+    $("title").textContent=plan.title
+    $("axis").textContent=plan.axes[0]
+    $("note").textContent=axisName(plan.axis)+" · "+plan.bins+" bins · "+
+      (variant.outside?"Dots show the fraction excluded by the brush or slice.":"Dots show the share of each bin inside the brush and slice.")
+  }
+  async function stageReplacement(){
+    if(!replacementAvailable()||direction||!stable()||swapBusy)return
+    const token=generation
+    const candidate=variant.outside?selectedFraction:unselectedFraction
+    staged=null
+    swapBusy=true
+    $("swap-preview").hidden=true
+    $("swap-status").textContent="Checking the proposed histogram…"
+    controls()
+    try{
+      await view.ready()
+      if(token!==generation)return
+      const expected=child.state().revision
+      if(!expected)throw Error("Draw the current histogram before staging a replacement.")
+      const {source,name,rows,counted}=replacementProducer
+      const planned=runtime.compiler.histogramChart(source,name,rows,{counted,source:candidate.source,name:candidate.name})
+      const closure=runtime.compiler.closure(candidate.source,candidate.name)
+      if(planned.definition!==closure.id)throw Error("The checked replacement source differs from the plan.")
+      staged={candidate,expected,id:planned.id,definition:planned.definition,source:closure.source}
+      $("swap-revision").textContent="Histogram revision "+expected.histogram+" · attachment "+expected.attachment
+      $("swap-source").textContent=closure.source
+      $("swap-preview").hidden=false
+      $("swap-status").textContent=candidate.label+" staged. Apply uses the exact rendered revision shown below."
+    }catch(error){if(token===generation)$("swap-status").textContent=error.message}
+    finally{if(token===generation){swapBusy=false;controls()}}
+  }
+  async function applyReplacement(){
+    if(!staged||direction||!stable()||swapBusy)return
+    const token=generation
+    const {candidate,expected,id,definition,source}=staged
+    const before=plan.id
+    const returnFocus=document.activeElement===$("swap-apply")
+    const target=document.createElement("canvas")
+    target.className="fraction-swap-candidate"
+    target.setAttribute("aria-hidden","true")
+    plot.append(target)
+    sizeCanvas(target,plot)
+    swapCanvas=target
+    const controller=new AbortController()
+    swapAbort=controller
+    swapBusy=true
+    $("swap-cost").textContent=""
+    $("swap-status").textContent="Submitting the checked replacement. The current chart stays live until the GPU finishes."
+    controls()
+    try{
+      const next=await runtime.replaceHistogramChart(chart,{
+        canvas:target,source:candidate.source,name:candidate.name,expected,expectedId:id,signal:controller.signal,
+      })
+      if(token!==generation){next.destroy();return}
+      canvas.remove()
+      target.classList.remove("fraction-swap-candidate")
+      canvas=target
+      child=next
+      variant=candidate
+      plan=child.plan()
+      $("source").textContent=source
+      describeHistogram()
+      invalidate(false)
+      const activity=next.state()
+      const receipt=next.replacement()
+      const {work}=receipt
+      lastSwap={...receipt,before,after:plan.id,definition,expected,revision:activity.revision}
+      $("swap-status").textContent=candidate.label+" is live. The brush and slice are preserved."+
+        (peer?" The density line is unchanged.":"")
+      $("swap-cost").textContent=work.submissions+" child submission · "+work.computePasses+" compute passes · "+
+        work.draws+" draw · "+work.settingsUploadBytes+" B settings upload · "+work.automaticReadbackBytes+" B automatic readback"
+    }catch(error){
+      target.remove()
+      if(token!==generation)return
+      lastSwap={status:"rejected",...error.replacement,before,proposed:id,definition,expected,
+        code:error.code??null,message:error.message}
+      $("swap-status").textContent=error.code==="E_STALE"?
+        "The histogram changed after staging. The current chart is still live. Stage again to use its latest revision.":
+        "Replacement rejected. "+error.message
+      if(error.replacement){
+        const {work}=error.replacement
+        $("swap-cost").textContent=work.submissions+" discarded child submission · "+work.computePasses+
+          " compute passes · "+work.settingsUploadBytes+" B settings upload · 0 B automatic readback"
+      }
+    }finally{
+      if(token===generation){
+        staged=null
+        swapAbort=null
+        swapCanvas=null
+        swapBusy=false
+        $("swap-preview").hidden=true
+        controls()
+        if(returnFocus&&(document.activeElement===document.body||document.activeElement===$("swap-apply")))
+          $("swap-stage").focus({preventScroll:true})
+        changed()
+      }
+    }
+  }
+  $("swap-stage").onclick=()=>void stageReplacement()
+  $("swap-apply").onclick=()=>void applyReplacement()
+  $("swap-discard").onclick=()=>{
+    if(!staged||swapBusy)return
+    staged=null
+    $("swap-preview").hidden=true
+    $("swap-status").textContent="Staged replacement discarded."
+    controls()
+    $("swap-stage").focus({preventScroll:true})
+  }
   async function open(initial=null,line=null,replayBrush=initial!==null){
     if(!eligible()||busy||!panel.hidden)return
     const token=++generation
@@ -357,12 +498,9 @@ export function createFractionControls({changed=()=>{}}={}){
         if(!density.cell){close();return}
         describeLine(density.cell)
       }else{
-        $("title").textContent=plan.title
-        $("axis").textContent=plan.axes[0]
+        describeHistogram()
         $("half").textContent="Brush left half"
         slider.setAttribute("aria-label","Choose a histogram bin")
-        $("note").textContent=axisName(plan.axis)+" · "+plan.bins+" bins"+
-          " · Dots show the share of each bin inside the brush and slice."
         choose(Math.min(plan.bins-1,initial??Math.floor(plan.bins/2)))
       }
       observer.observe(plot)
@@ -475,7 +613,7 @@ export function createFractionControls({changed=()=>{}}={}){
       inspection=read
       if(!read){$("result").textContent="";return}
       const label=direction?"Cell ("+density.cell.join(", ")+")":"Bin "+bin()
-      $("result").textContent=shareText(read,label,!!direction)
+      $("result").textContent=shareText(read,label,!!direction,variant.outside)
     }catch(error){if(token===request)$("result").textContent=error.message}
     finally{
       if(token===request){pending=false;controls();changed()}
@@ -504,6 +642,7 @@ export function createFractionControls({changed=()=>{}}={}){
       if(!child)return null
       const report=receipt(child,plan,inspection)
       if(peer)report.peer=receipt(peer,peer.plan(),peerInspection)
+      if(lastSwap)report.replacement=structuredClone(lastSwap)
       return report
     }}
 }

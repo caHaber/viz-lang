@@ -184,6 +184,10 @@ pub struct SamplingEvidence {
     pub retained_slots: usize,
     pub budget: usize,
     pub gap_slots: usize,
+    /// Half-open ranges of missing projected slots before display sampling.
+    /// After ingestion drops, these ordinals differ from input row numbers.
+    #[serde(default)]
+    pub projected_gaps: Vec<[usize; 2]>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub preserves_uncertainty: bool,
     /// Original zero-based source row for every output slot, including gaps.
@@ -253,15 +257,34 @@ pub fn bind_table_with_sampling(
             None => viz_lang_compiler::minmax_sample_indices(points, policy.budget),
         }
         .map_err(|error| error.at(name))?;
+        // Minmax preserves the first and last point of every observed run,
+        // plus a separator in each gap. Their neighbours recover the entire
+        // original gap in O(retained slots), even with just one separator.
+        let mut projected_gaps = Vec::new();
+        let mut gap_slots = 0;
+        let mut gap = None;
+        let mut next = 0;
+        for &slot in &selected {
+            if points[slot].is_none() {
+                gap_slots += 1;
+                gap.get_or_insert(next);
+            } else {
+                if let Some(start) = gap.take() {
+                    projected_gaps.push([start, slot]);
+                }
+                next = slot + 1;
+            }
+        }
+        if let Some(start) = gap {
+            projected_gaps.push([start, points.len()]);
+        }
         let evidence = SamplingEvidence {
             input_rows: table.retained.len() + table.dropped,
             projected_slots: points.len(),
             retained_slots: selected.len(),
             budget: policy.budget,
-            gap_slots: selected
-                .iter()
-                .filter(|&&slot| points[slot].is_none())
-                .count(),
+            gap_slots,
+            projected_gaps,
             preserves_uncertainty: uncertainty.is_some(),
             source_rows: selected.iter().map(|&slot| table.retained[slot]).collect(),
         };
@@ -546,6 +569,7 @@ mod stream;
 #[cfg(target_arch = "wasm32")]
 mod wasm;
 
+pub mod arrow_revision;
 pub mod compare;
 pub mod data_revision;
 pub mod expectation;

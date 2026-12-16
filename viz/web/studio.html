@@ -52,6 +52,18 @@ body.expanded :is(#orbitLinks,#lunarLinks,#instrumentLinks,#ridgeLinks,#volumeLi
 #irisLinks small{font:12px/1.4 Arial,sans-serif;letter-spacing:normal;text-transform:none;flex-basis:100%;color:var(--muted)}
 
 :is(#irisLinks,#compareIris,#flowLinks,#ridgeLinks,#volumeLinks,#instrumentLinks) label{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}
+#tideLinks{margin-block:6px 12px;font-size:13px;line-height:1.45}
+#tideLinks button{min-height:44px;color:var(--primary);font-weight:600}
+#tideLinks input{min-height:44px;max-width:100%;padding:6px 8px;border:1px solid var(--grid);background:var(--paper);color:var(--ink)}
+#tideLinks input[type=number]{width:8.5rem}
+#tideLinks input[type=text]{width:100%}
+.tide-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:6px 12px}
+.tide-fields label,.tide-fields output,#tideReport{display:block}
+.tide-fields output{min-height:2.8em}
+#tideLinks :is(p,output){margin-block:4px}
+#tideReport,#tideFromDetails,#tideToDetails{font-variant-numeric:tabular-nums}
+.tide-actions{display:flex;gap:4px 16px;flex-wrap:wrap}
+body.expanded #tideLinks{display:none}
 #ridgeMeasure{flex:1 0 100%;min-width:0}
 #ridgeMeasure summary{color:var(--primary);font-weight:600;padding-block:12px;min-height:44px;width:fit-content;cursor:pointer}
 .ridge-measure-controls{display:flex;align-items:center;flex-wrap:wrap;gap:6px 18px}
@@ -208,6 +220,33 @@ body.expanded #footer{grid-column:1/-1;margin-top:8px;padding:10px 0}
 @media(max-width:740px){#expand{display:none}#sceneTools{gap:13px}#sceneTime{margin:0}#plot[data-linked=true]{height:clamp(420px,62dvh,640px)}#hints{flex-wrap:wrap}header .actions a{font-size:12px;padding:6px!important}#footer{margin-top:12px}#counts{font-size:10px}}
 @media(max-width:480px){header .actions a{display:none!important}#sceneTools button,#sceneTools select{font-size:11px}}
 /*EDITOR_CSS*/
+#panel .file:has(#reviewArrow:not([hidden])){flex-wrap:wrap;gap:8px}
+#arrowReview{width:min(580px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:clamp(15px,4vw,28px);border:1px solid var(--grid);border-radius:12px;background:var(--paper);color:var(--ink);font-size:14px;line-height:1.45;box-sizing:border-box}
+#arrowReview::backdrop{background:#17204275}
+#arrowReview h2,#arrowReview h3,#arrowReview p{margin:0}
+#arrowReview header,#arrowReview .arrow-review-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:0}
+#arrowReview > * + *,#arrowReviewResult > * + *{margin-top:12px}
+#arrowReview label{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;font-weight:600;margin-block:10px}
+#arrowReview input{min-width:0;width:100%;font-weight:400;border:1px solid var(--grid);padding-inline:6px}
+#arrowReview input::file-selector-button{min-height:42px;font:inherit;font-weight:600;margin-inline-end:8px;background:transparent;border:0;border-right:1px solid var(--grid);color:var(--ink);cursor:pointer}
+#arrowReview input:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+#arrowReview .arrow-review-actions button{padding:6px 10px;background:var(--primary);color:var(--major)}
+#arrowReview .arrow-review-actions #arrowReviewSample{background:var(--light);color:var(--ink)}
+#arrowReview .arrow-review-actions button:enabled:hover,#arrowReview .arrow-review-actions #arrowReviewSample:hover{background:var(--ink);color:var(--paper)}
+#arrowReviewResult h3{font:500 23px/1.15 var(--serif);letter-spacing:-.035em}
+#arrowReviewResult{border-top:1px solid var(--grid);padding-top:13px}
+#arrowReview summary{cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+#arrowReview summary:hover{color:var(--muted)}
+#arrowReview input,#arrowReview button,#reviewArrow{min-height:44px;max-width:100%}
+#arrowReview button[aria-disabled="true"]{opacity:.55;cursor:default}
+#arrowReview #arrowReviewStatus{margin-top:12px;font-weight:600}
+#arrowReview #arrowReviewIntro{margin-top:12px}
+#arrowReview details p{overflow-wrap:anywhere;margin-top:6px}
+#arrowReview dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;margin-bottom:0}
+#arrowReview dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+#arrowReview details code{overflow-wrap:anywhere}
+#arrowReview details ul{padding-inline-start:22px}
+#arrowReviewResult[hidden]{display:none}
 #panel .tabs{gap:18px}
 #panel:has(#editTab[aria-selected=true]){grid-template-rows:auto minmax(340px,1fr) auto}
 #panel:has(#editTab[aria-selected=true]) .file,#panel:has(#editTab[aria-selected=true]) #toolbar{display:none}
@@ -278,6 +317,35 @@ body.expanded #footer{grid-column:1/-1;margin-top:8px;padding:10px 0}
   </details>
   <a id="toStream">Locate in Stream Lab ↗</a>
 </section>
+<section id="tideLinks" aria-label="Tide gauge interval" hidden>
+  <button id="tideMeasure" type="button">Measure an interval around the morning gap</button>
+  <div id="tideInterval" hidden>
+    <div class="tide-fields">
+      <div>
+        <label for="tideFrom">Start row</label>
+        <input id="tideFrom" type="number" min="0" step="1" inputmode="numeric" aria-describedby="tideFromDetails">
+        <output id="tideFromDetails" for="tideFrom"></output>
+        <button id="tideInspectFrom" type="button" hidden>Inspect start on plot</button>
+      </div>
+      <div>
+        <label for="tideTo">End row</label>
+        <input id="tideTo" type="number" min="0" step="1" inputmode="numeric" aria-describedby="tideToDetails">
+        <output id="tideToDetails" for="tideTo"></output>
+        <button id="tideInspectTo" type="button" hidden>Inspect end on plot</button>
+      </div>
+    </div>
+    <output id="tideReport" for="tideFrom tideTo" aria-live="polite"></output>
+    <small>Observed duration counts time between adjacent observations.</small>
+    <p id="tideExtrema"></p>
+    <p id="tideMembership"></p>
+    <div class="tide-actions">
+      <button id="tideCopy" type="button">Copy interval link</button>
+      <button id="tideClear" type="button">Clear interval</button>
+    </div>
+    <input id="tideAddress" aria-label="Tide interval replay address" type="text" readonly hidden>
+    <p id="tideFeedback" role="status"></p>
+  </div>
+</section>
 <div id="volumeLinks" hidden>
   <span id="volumeColumn"></span>
   <label>Column sample <input id="volumeRecord" type="range" min="0" step="1" value="0"></label>
@@ -329,7 +397,7 @@ body.expanded #footer{grid-column:1/-1;margin-top:8px;padding:10px 0}
 <section id="panel" class="ink">
 <div class="bar spread"><div class="tabs" role="tablist" aria-label="Editor"><button id="sourceTab" role="tab" data-tab="source" aria-controls="buffer" aria-selected="true">Source</button><button id="dataTab" role="tab" data-tab="data" aria-controls="buffer" aria-selected="false" tabindex="-1">Data</button><button id="editTab" role="tab" data-tab="edit" aria-controls="buffer" aria-selected="false" tabindex="-1">Edit</button></div>
 <button id="reset" title="Restore this example">Restore</button></div>
-<div class="file spread"><span id="filename"></span><button id="saveArrow" hidden title="Save all generated input rows as an Arrow IPC stream">Save Arrow ↓</button><button id="downloadSource">Save file ↓</button></div>
+<div class="file spread"><span id="filename"></span><button id="saveArrow" hidden title="Save all generated input rows as an Arrow IPC stream">Save Arrow ↓</button><button id="reviewArrow" type="button" hidden>Review Arrow</button><button id="downloadSource">Save file ↓</button></div>
 <div class="editor" id="buffer" role="tabpanel" aria-labelledby="sourceTab">
 <div id="fieldEditor" hidden></div>
 <pre id="mirror" aria-hidden="true"></pre>
@@ -345,6 +413,20 @@ body.expanded #footer{grid-column:1/-1;margin-top:8px;padding:10px 0}
 </section>
 </main>
 <!--COMPARE-->
+<dialog id="arrowReview" aria-labelledby="arrowReviewTitle" aria-describedby="arrowReviewIntro">
+  <header><h2 id="arrowReviewTitle" tabindex="-1">Review Arrow inputs</h2><button id="arrowReviewClose" type="button">Close</button></header>
+  <p id="arrowReviewIntro">Choose two local Arrow IPC streams up to 1 MiB each. Files stay in this tab. Your current chart and data stay unchanged.</p>
+  <form id="arrowReviewForm">
+    <label>Before <input id="arrowReviewBefore" type="file" accept=".arrows,.ipc"></label>
+    <label>After <input id="arrowReviewAfter" type="file" accept=".arrows,.ipc"></label>
+    <div class="arrow-review-actions">
+      <button id="arrowReviewRun" type="submit" disabled>Compare files</button>
+      <button id="arrowReviewSample" type="button" hidden>Try the sample</button>
+    </div>
+  </form>
+  <p id="arrowReviewStatus" role="status"></p>
+  <section id="arrowReviewResult" aria-labelledby="arrowReviewResultTitle" hidden></section>
+</dialog>
 <dialog id="studioRevision" aria-labelledby="studioRevisionHeading">
   <h2 id="studioRevisionHeading" tabindex="-1"></h2>
   <p id="studioRevisionStatus" role="status"></p>

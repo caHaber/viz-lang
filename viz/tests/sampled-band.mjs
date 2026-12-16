@@ -27,6 +27,7 @@ try {
   assert.equal(execution.transfers.readback,0) // CPU sampling has no device pass.
   assert.equal(sample.preserves_uncertainty,true)
   assert.equal(sample.gap_slots,1)
+  assert.deepEqual(sample.projected_gaps,[[13,14]])
   assert.deepEqual(sample.source_rows,sourceRows)
   assert.deepEqual(filing.axes,["Time (s)","Voltage (mV)",""])
   assert.deepEqual(filing.uncertainty,sourceRows.map(i=>i===13?null:rows[i].slice(2)))

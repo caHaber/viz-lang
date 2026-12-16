@@ -1,6 +1,7 @@
 // Machine-readable public examples. Resolve the same Studio factories as the
 // standalone page and the same Rust checker used by its interactive editor.
 import {decodeVolume,volumeContourPlane,volumeContourReplay,volumeSurfaceDefaults} from "./web/volume-data.js"
+import {prepareTideInterval} from "./web/tide-interval.js"
 import {generatedArrowOptions} from "./web/dense.js"
 import {createHash} from "node:crypto"
 import {readFileSync,writeFileSync,mkdirSync} from "node:fs"
@@ -103,7 +104,7 @@ const sources={
   proof:"Synthetic service latency in milliseconds. This portable example includes a native proof receipt for its integer cap.",
 }
 
-export async function writeGallery(runtime,studioModules,output,fixtureLesson,architecture){
+export async function writeGallery(runtime,studioModules,output,fixtureLesson,architecture,review){
   // The modules are trusted repository build inputs, before HTML wrapping.
   const code=studioModules.join("\n")+"\nexport {samples,studioCatalogue,denseExamples,standardExamples,projectExamples,stationDemo,comparisonDemo}"
   const data=await import("data:text/javascript;base64,"+Buffer.from(code).toString("base64"))
@@ -211,6 +212,24 @@ export async function writeGallery(runtime,studioModules,output,fixtureLesson,ar
         const sampling=compiler.graph(p.source,p.name).nodes.sampling?.metadata
         e.input={kind:"typed",rows:table.rows,columns,precision:"f32",recipe,fields,sampling}
         asset(e,"Samples · Arrow IPC",sample.name+".arrows",bytes)
+        if(sample.name==="tide_watch"){
+          const handle=await prepareTideInterval({values,columns,fields},{publicView:true})
+          const chart=await runtime.prepareTable(p.source,p.name,table)
+          const display=handle.display(chart.execution.sampling)
+          e.tide_interval=JSON.parse(display.encode(display.initialSpan()))
+        }
+        if(sample.name==="envelope"){
+          const inputs={}
+          for(const side of ["before","after"]){
+            const {name,ipc,data_id}=review[side]
+            const data=Buffer.from(ipc,"base64")
+            if(data_id!==digest(data))throw Error("Unpinned Arrow review sample")
+            asset(e,"Buoy review · "+side,name,data)
+            inputs[side]={ipc,data_id}
+          }
+          const {columns,rows,cells}=compiler.reviewArrow(inputs.before,inputs.after)
+          e.arrow_review={description:review.description,columns,rows,cells}
+        }
         e.command="viz plot "+p.name+".viz "+p.name+" "+sample.name+".arrows"
       }finally{table.destroy()}
     }else{
@@ -569,7 +588,8 @@ export async function writeGallery(runtime,studioModules,output,fixtureLesson,ar
 export function decorateGallery(html,index){
   const matches=new Map(index.examples.map(e=>[e.id,e]))
   return html.replace(/data-example="([a-z0-9_-]+)"/g,(attribute,id)=>{
-    const {library,projection_density:map,histogram_chart:fraction,density_line:line}=matches.get(id)??{}
+    const {library,projection_density:map,histogram_chart:fraction,density_line:line,tide_interval:interval}=matches.get(id)??{}
+    if(interval)attribute+=' data-tide-interval="'+encodeURIComponent(JSON.stringify(interval))+'"'
     if(map){
       if(!Array.isArray(map.cell)||map.cell.length!==2||map.cell.some(n=>!Number.isInteger(n)||n<0||n>=32))
         throw Error("Invalid gallery density cell for "+id)

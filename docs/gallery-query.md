@@ -21,12 +21,15 @@ viz gallery target/viz/gallery.json --capability histogram-chart --action fracti
 viz gallery target/viz/gallery.json --capability density-line --action density-line
 viz gallery target/viz/gallery.json --action compare-lines
 viz gallery target/viz/gallery.json --action compare-histogram
+viz gallery target/viz/gallery.json --action swap
+viz gallery target/viz/gallery.json --action interval
+viz gallery target/viz/gallery.json --action arrow-review
 ```
 
 - `--depends MODULE::DEFINITION` matches an exact key in the example’s transitive standard-library list. `--module MODULE` matches the exact module component. If both are given, one key must satisfy both. Keys are written as published, such as `stats::cartesian_tick_step`.
 - `--param NAME:TYPE` matches an exact name and type in one embedded definition. Use `f64`, `i64`, `bool`, or `string`. If used with mark or unit filters, all must match that same definition.
 - `--capability` selects a recorded feature of the example. `source` and `kernel` look for an embedded definition. `arrow-ipc` looks for a published Arrow asset reference. `dense-input`, `typed-input`, and `comparison-input` match the recorded input kind. `sampled-input` finds recorded sampling metadata. `volume-contours` finds a contour request with a recorded profile, grid digest and replay identity. `volume-surface` finds a recorded surface-nets plan and guarded frame request. `projection-density` locates a checked grid description and a valid cell. Its summary includes the shader hash, resident and readback bytes, replay link and native command. `histogram-chart` finds a checked companion chart that consumes the selected histogram on the device. `density-line` finds a row or column profile with selected shares from the same resident grid.
-- `--action` matches the gallery author’s recorded interaction label. Accepted identifiers are `brush`, `orbit`, `time`, `slice`, `local`, `match`, `review`, `trace`, `surface`, `density`, `fraction`, `density-line`, `compare-lines`, `compare-histogram` and `follow`. Use `follow` to track a point between studies and `trace` for source ordinal lookup. Older indexes without action labels return no matches for this filter.
+- `--action` matches the gallery author’s recorded interaction label. Accepted identifiers are `brush`, `orbit`, `time`, `slice`, `local`, `match`, `review`, `trace`, `surface`, `density`, `fraction`, `density-line`, `compare-lines`, `compare-histogram`, `swap`, `interval`, `arrow-review` and `follow`. Use `follow` to track a point between studies and `trace` for source ordinal lookup. Older indexes without action labels return no matches for this filter.
 
 Discovery accepts at most one value for each filter. Results stay compact and report `verification.scope: index_only`. `matched_programs` identifies signatures or charts that matched, and `matched_dependencies` lists matching entry-wide library keys. An entry can attach a library key or interaction to the entire study, so those filters do not attribute a feature to a particular sibling definition. Capability and action matches describe metadata and do not establish successful execution, asset integrity, or device eligibility. Discover first, then select an ID to verify checked source. Combine the detail query with `--assets` to verify published byte counts and SHA-256.
 
@@ -35,6 +38,19 @@ Discovery accepts at most one value for each filter. Results stay compact and re
 Use `--action compare-lines` for the braid, spiral and folded ridge. The `density_line.comparison` object supplies the second selector, hosted and standalone routes, and a [native command](linked-density.md#compare-two-lines). The two lines reference the same checked `brush_fraction` program and density map. Native discovery requires the comparison link and command to agree with the primary cell, orientation and slot.
 
 Use `--action compare-histogram` for one histogram and one density line. Look up `density_line.mixed` for the [combined replay](linked-density.md#compare-a-histogram-and-a-density-line). Its own brush, slice, bin, direction and index replace each single-view starting selection. Both port descriptions refer to one producer and one dataset. A malformed link, mismatched producer or invalid focus bin rejects the mixed replay.
+
+Use `--action swap` to find studies that offer live consumer replacement. The compact result includes the same validated mixed-replay metadata as `compare-histogram`. The index label describes the action available in the study. It does not record a replacement execution.
+
+## Discover an interval or Arrow revision review
+
+`--action interval` returns the tide replay's data fingerprint, declared gap ranges and initial span. The span uses inclusive original row ordinals and the gap ranges are half-open. Native detail reports this metadata as `index_only`, including with `--assets`. Asset verification reads and hashes the file without decoding the tide schedule or replaying its selection.
+
+`--action arrow-review` returns the recorded counts and sampled positions plus the two published Arrow inputs. The **Buoy review · before** and **Buoy review · after** labels identify the pair. The envelope's own Arrow input is separate. A detail query with `--assets` verifies the published lengths and SHA-256 digests and uses the bounded Arrow revision evaluator to reproduce the reviewed counts and sampled ordinals. Success reports `verification.arrow_review: counts_and_ordinals`. The detail query without assets reports `index_only`.
+
+```sh
+viz gallery target/viz/gallery.json studio-tide_watch
+viz gallery target/viz/gallery.json studio-envelope --assets
+```
 
 ## Inspect a diagram
 

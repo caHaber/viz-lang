@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Regenerate compact Arrow IPC fixtures; requires pyarrow (tested with 21.0.0)."""
+import argparse
 import json
 from pathlib import Path
 import pyarrow as pa
@@ -16,6 +17,51 @@ def write_file(name, schema, batches):
     with (OUT / name).open('wb') as f:
         with ipc.new_file(f, schema, options=ipc.IpcWriteOptions(compression=None)) as w:
             for batch in batches: w.write_batch(batch)
+
+def write_buoys():
+    schema = pa.schema([
+        pa.field('station', pa.string(), nullable=False),
+        pa.field('sample_id', pa.int64(), nullable=False),
+        pa.field('temperature', pa.float32(), nullable=False, metadata={'unit': 'degC'}),
+        pa.field('oxygen', pa.float32(), metadata={'unit': 'mg/L'}),
+        pa.field('drift', pa.float32(), nullable=False, metadata={'unit': 'm'}),
+    ], metadata={'source': 'viz-lang synthetic buoy observations', 'license': 'CC0-1.0'})
+    # Temperature and available oxygen values are drawn from the synthetic
+    # 09:00 and 12:00 snapshots in viz/examples/buoys.json. Set a controlled
+    # gap, use ordinal-aligned stations, and add synthetic IDs and drift.
+    before = [
+        ('B-12', 9007199254740992, 14.0, 8.5, -0.0),
+        ('H-06', 9007199254740994, 15.7, 7.4, 0.0),
+        ('N-04', 9007199254740995, 14.6, None, 0.0),
+        ('C-07', 9007199254740996, 16.1, 7.7, 0.0),
+    ]
+    after = [
+        ('B-12', 9007199254740993, 14.9, 8.6, 0.0),
+        ('H-06', 9007199254740994, 16.0, None, 0.0),
+        ('N-04', 9007199254740995, 17.1, 8.7, 0.0),
+        ('C-07', 9007199254740996, 16.2, 7.5, 0.0),
+        ('S-02', 9007199254740997, 17.9, 6.9, 0.0),
+    ]
+    for version, rows, sizes, time in [
+        ('before', before, (1, 3), '09:00'),
+        ('after', after, (2, 1, 2), '12:00'),
+    ]:
+        assert sum(sizes) == len(rows)
+        with (OUT / f'buoy-{version}.arrows').open('wb') as stream:
+            with ipc.new_stream(stream, schema, options=ipc.IpcWriteOptions(compression=None)) as writer:
+                offset = 0
+                for size in sizes:
+                    records = [dict(zip(schema.names, row)) for row in rows[offset:offset + size]]
+                    batch = pa.RecordBatch.from_pylist(records, schema=schema)
+                    writer.write_batch(batch, custom_metadata={'snapshot_illustrative_utc': time})
+                    offset += size
+
+
+args = argparse.ArgumentParser(description=__doc__)
+args.add_argument('--buoy-only', action='store_true', help='write only the two buoy streams')
+if args.parse_args().buoy_only:
+    write_buoys()
+    raise SystemExit(0)
 
 iris = source('viz/examples/iris.json')
 fields = list(iris[0])
@@ -50,3 +96,5 @@ norm = [{'x':x, 'y':y, 'z':round(60+22*math.sin(x*1.3)*math.cos(y)+38*math.exp(-
         for y in vals for x in vals]
 write_stream('normalized.arrows',ns,[pa.RecordBatch.from_pylist(norm[i:i+512],schema=ns) for i in range(0,len(norm),512)])
 (ROOT / 'viz/examples/normalized.json').write_text(json.dumps([[r['x'],r['y'],r['z']] for r in norm],separators=(',',':'))+'\n')
+
+write_buoys()

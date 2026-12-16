@@ -69,6 +69,22 @@
       </section>
     </div>
     <p class="fraction-guide" id="fraction-help">Tap the plot or use the slider. An empty bin has no dot. Only Inspect bin reads a result from the GPU.</p>
+    <details id="fraction-swap" hidden>
+      <summary>Replace the histogram calculation</summary>
+      <p>Compare the selected share with the fraction excluded by the brush or slice. Stage a checked replacement, then apply it to that rendered revision. The device guard hides invalid marks. To check the guard result, inspect the replacement explicitly.</p>
+      <p>Validation temporarily uses a second canvas and private chart buffers. It reuses the resident counts.</p>
+      <div class="fraction-buttons">
+        <button id="fraction-swap-stage" type="button">Stage unselected share</button>
+        <button id="fraction-swap-apply" type="button" disabled>Apply staged chart</button>
+        <button id="fraction-swap-discard" type="button" disabled>Discard</button>
+      </div>
+      <p id="fraction-swap-status" role="status"></p>
+      <div id="fraction-swap-preview" hidden>
+        <p id="fraction-swap-revision"></p>
+        <pre id="fraction-swap-source"></pre>
+      </div>
+      <p id="fraction-swap-cost"></p>
+    </details>
     <details>
       <summary>Checked chart and transfer costs</summary>
       <p id="fraction-cost"></p>

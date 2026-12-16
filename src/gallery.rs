@@ -9,6 +9,7 @@ use std::{
     path::Path,
 };
 use viz_lang_compiler::*;
+use viz_runtime::arrow_revision;
 
 const INDEX_BYTES: u64 = 16 * 1024 * 1024;
 const ASSET_BYTES: u64 = 128 * 1024 * 1024;
@@ -272,6 +273,9 @@ impl<'a> Options<'a> {
                                     | "density-line"
                                     | "compare-lines"
                                     | "compare-histogram"
+                                    | "swap"
+                                    | "interval"
+                                    | "arrow-review"
                                     | "follow"
                                     | "review"
                                     | "match"
@@ -368,14 +372,14 @@ impl<'a> Options<'a> {
         for (port, requested) in [
             (
                 Companion::Histogram,
-                matches!(self.action, Some("fraction" | "compare-histogram"))
+                matches!(self.action, Some("fraction" | "compare-histogram" | "swap"))
                     || matches!(self.capability, Some(Capability::HistogramChart)),
             ),
             (
                 Companion::DensityLine,
                 matches!(
                     self.action,
-                    Some("density-line" | "compare-lines" | "compare-histogram")
+                    Some("density-line" | "compare-lines" | "compare-histogram" | "swap")
                 ) || matches!(self.capability, Some(Capability::DensityLine)),
             ),
         ] {
@@ -401,10 +405,20 @@ impl<'a> Options<'a> {
                 if self.action == Some("compare-lines") {
                     let comparison = replay.get("comparison")?;
                     brief[key]["comparison"] = comparison.clone();
-                } else if self.action == Some("compare-histogram") {
+                } else if matches!(self.action, Some("compare-histogram" | "swap")) {
                     brief[key]["mixed"] = replay.get("mixed")?.clone();
                 }
             }
+        }
+        if self.action == Some("interval") {
+            brief["tide_interval"] = tide_interval(example)?.clone();
+        }
+        if self.action == Some("arrow-review") {
+            let (review, [before, after]) = arrow_review(example)?;
+            brief["arrow_review"] = review.clone();
+            brief["arrow_review"]["assets"] = json!({
+                "before":example.assets[before], "after":example.assets[after],
+            });
         }
         if matches!(self.capability, Some(Capability::VolumeContours)) {
             let contour = &example.metadata["contour"];
@@ -603,7 +617,10 @@ impl Companion {
                     return None;
                 }
             }
-            let mixed = example.actions.iter().any(|a| a == "compare-histogram");
+            let mixed = example
+                .actions
+                .iter()
+                .any(|a| matches!(a.as_str(), "compare-histogram" | "swap"));
             if mixed || replay.get("mixed").is_some() {
                 let histogram = Self::Histogram.replay(example)?;
                 let [x, y]: [u64; 2] = serde_json::from_value(replay["cell"].clone()).ok()?;
@@ -932,7 +949,123 @@ fn asset_name(href: &str) -> Option<&str> {
         .then_some(file)
 }
 
-fn check_asset(root: &Path, example: &Example, asset: &Asset, index: usize) -> VizResult<()> {
+fn tide_interval(example: &Example) -> Option<&Value> {
+    let interval = example.metadata.get("tide_interval")?;
+    let input = example.input.as_ref()?;
+    let rows = input["rows"].as_u64()?;
+    if input["kind"] != "typed"
+        || interval.as_object()?.len() != 4
+        || interval["format"] != "viz-lang:tide-interval@1"
+        || !sha256(interval["data"].as_str()?)
+    {
+        return None;
+    }
+    let [start, end]: [u64; 2] = serde_json::from_value(interval["interval"].clone()).ok()?;
+    let gaps = interval["gaps"].as_array()?;
+    if start > end || end >= rows || gaps.len() > 64 {
+        return None;
+    }
+    let mut previous = 0;
+    for gap in gaps {
+        let [from, to]: [u64; 2] = serde_json::from_value(gap.clone()).ok()?;
+        if from < previous || from >= to || to > rows {
+            return None;
+        }
+        previous = to;
+    }
+    Some(interval)
+}
+
+fn positions<T: Ord>(
+    value: &Value,
+    limit: u64,
+    position: impl Fn(&Value) -> Option<T>,
+) -> Option<()> {
+    let count = value["count"].as_u64()?;
+    let sample = value["sample"].as_array()?;
+    if value.as_object()?.len() != 2
+        || count > limit
+        || sample.len() as u64 != count.min(arrow_revision::MAX_POSITIONS as u64)
+    {
+        return None;
+    }
+    let mut previous = None;
+    for point in sample {
+        let point = position(point)?;
+        if previous.as_ref().is_some_and(|v| v >= &point) {
+            return None;
+        }
+        previous = Some(point);
+    }
+    Some(())
+}
+
+fn arrow_review(example: &Example) -> Option<(&Value, [usize; 2])> {
+    let review = example.metadata.get("arrow_review")?;
+    let description = review["description"].as_str()?;
+    let columns = review["columns"].as_u64()?;
+    let rows = &review["rows"];
+    let cells = &review["cells"];
+    let before = rows["before"].as_u64()?;
+    let after = rows["after"].as_u64()?;
+    if review.as_object()?.len() != 4
+        || rows.as_object()?.len() != 6
+        || cells.as_object()?.len() != 2
+        || description.trim().is_empty()
+        || description.len() > 1024
+        || description.chars().any(char::is_control)
+        || !(1..=arrow_revision::MAX_COLUMNS as u64).contains(&columns)
+        || before.max(after) > arrow_revision::MAX_ROWS as u64
+    {
+        return None;
+    }
+    let shared = before.min(after);
+    for kind in ["values", "missingness"] {
+        positions(&rows[kind], shared, |value| {
+            value.as_u64().filter(|row| *row < shared)
+        })?;
+        positions(&cells[kind], shared * columns, |value| {
+            let [row, column]: [u64; 2] = serde_json::from_value(value.clone()).ok()?;
+            (row < shared && column < columns).then_some([row, column])
+        })?;
+    }
+    for (kind, total) in [("removed", before), ("added", after)] {
+        positions(&rows[kind], total - shared, |value| {
+            value.as_u64().filter(|row| (shared..total).contains(row))
+        })?;
+        if rows[kind]["count"] != total - shared {
+            return None;
+        }
+    }
+    // These exact labels name the two review roles. The envelope chart's own
+    // Arrow input is a separate asset and never participates in this review.
+    let role = |label: &str| {
+        let mut assets = example
+            .assets
+            .iter()
+            .enumerate()
+            .filter(|(_, a)| a.label == label);
+        let (index, asset) = assets.next()?;
+        (assets.next().is_none()
+            && asset_name(&asset.href)?.ends_with(".arrows")
+            && asset.bytes <= arrow_revision::MAX_IPC_BYTES as u64
+            && sha256(&asset.sha256))
+        .then_some(index)
+    };
+    let pair = [role("Buoy review · before")?, role("Buoy review · after")?];
+    if example.assets[pair[0]].href == example.assets[pair[1]].href {
+        return None;
+    }
+    Some((review, pair))
+}
+
+fn check_asset(
+    root: &Path,
+    example: &Example,
+    asset: &Asset,
+    index: usize,
+    capture: bool,
+) -> VizResult<Option<Vec<u8>>> {
     let error = |message| {
         Diagnostic::new("E_GALLERY_ASSET", message)
             .at(&example.id)
@@ -940,7 +1073,10 @@ fn check_asset(root: &Path, example: &Example, asset: &Asset, index: usize) -> V
     };
     let filename = asset_name(&asset.href)
         .ok_or_else(|| error("expected a flat ./gallery-data/ asset path"))?;
-    if asset.bytes > ASSET_BYTES || !sha256(&asset.sha256) {
+    if asset.bytes > ASSET_BYTES
+        || (capture && asset.bytes > arrow_revision::MAX_IPC_BYTES as u64)
+        || !sha256(&asset.sha256)
+    {
         return Err(error("invalid asset byte count or SHA-256"));
     }
     let root_meta =
@@ -964,15 +1100,26 @@ fn check_asset(root: &Path, example: &Example, asset: &Asset, index: usize) -> V
         return Err(error("published asset length differs from gallery bytes"));
     }
     let mut hash = Sha256::new();
-    let read = io::copy(&mut file.take(asset.bytes + 1), &mut hash)
-        .map_err(|_| error("cannot read published asset"))?;
+    let mut reader = file.take(asset.bytes + 1);
+    let (read, captured) = if capture {
+        let mut bytes = Vec::new();
+        reader
+            .read_to_end(&mut bytes)
+            .map_err(|_| error("cannot read published asset"))?;
+        hash.update(&bytes);
+        (bytes.len() as u64, Some(bytes))
+    } else {
+        let read =
+            io::copy(&mut reader, &mut hash).map_err(|_| error("cannot read published asset"))?;
+        (read, None)
+    };
     if read != asset.bytes {
         return Err(error("published asset length differs from gallery bytes"));
     }
     if format!("{:x}", hash.finalize()) != asset.sha256 {
         return Err(error("published asset SHA-256 differs from gallery digest"));
     }
-    Ok(())
+    Ok(captured)
 }
 
 pub fn query(path: &Path, args: &[&str]) -> VizResult<String> {
@@ -1034,6 +1181,28 @@ pub fn query(path: &Path, args: &[&str]) -> VizResult<String> {
         .at(&example.id)
         .details(json!({"field":"checker","local":&*CHECKER,"claimed":checker})));
     }
+    let has_action = |action| example.actions.iter().any(|item| item == action);
+    let interval = if has_action("interval") || example.metadata.contains_key("tide_interval") {
+        Some(
+            tide_interval(example)
+                .ok_or_else(|| malformed("invalid tide interval").at(&example.id))?,
+        )
+    } else {
+        None
+    };
+    let arrow = if has_action("arrow-review") || example.metadata.contains_key("arrow_review") {
+        Some(
+            arrow_review(example)
+                .ok_or_else(|| malformed("invalid Arrow revision review").at(&example.id))?,
+        )
+    } else {
+        None
+    };
+    if has_action("swap") && !example.metadata.contains_key("density_line") {
+        return Err(
+            malformed("swap requires a mixed histogram and density replay").at(&example.id),
+        );
+    }
     let mut companions = Vec::new();
     for port in [Companion::Histogram, Companion::DensityLine] {
         if example.metadata.contains_key(port.key()) {
@@ -1064,8 +1233,41 @@ pub fn query(path: &Path, args: &[&str]) -> VizResult<String> {
             .parent()
             .unwrap_or_else(|| Path::new("."))
             .join("gallery-data");
+        let mut pair = [None, None];
         for (index, asset) in example.assets.iter().enumerate() {
-            check_asset(&directory, example, asset, index)?;
+            let role = arrow.and_then(|(_, indices)| indices.iter().position(|i| *i == index));
+            let bytes = check_asset(&directory, example, asset, index, role.is_some())?;
+            if let Some(role) = role {
+                pair[role] = bytes;
+            }
+        }
+        if let Some((claimed, [before, after])) = arrow {
+            let error = || {
+                Diagnostic::new(
+                    "E_GALLERY_ASSET",
+                    "Arrow revision review differs from the published streams",
+                )
+                .at(&example.id)
+                .details(json!({"field":"arrow_review"}))
+            };
+            let [Some(left), Some(right)] = pair else {
+                return Err(error());
+            };
+            let checked = json!(
+                arrow_revision::review_arrow(
+                    &left,
+                    &example.assets[before].sha256,
+                    &right,
+                    &example.assets[after].sha256,
+                )
+                .map_err(|_| error())?
+            );
+            if ["columns", "rows", "cells"]
+                .iter()
+                .any(|field| checked[*field] != claimed[*field])
+            {
+                return Err(error());
+            }
         }
     }
     if let Some(name) = options.source {
@@ -1080,7 +1282,7 @@ pub fn query(path: &Path, args: &[&str]) -> VizResult<String> {
         }
         return Ok(format!("{source}\n"));
     }
-    let result = json!({
+    let mut result = json!({
         "format":"viz-lang:gallery-query@1","checker":checker,"example":example,
         "verification":{
             "scope":if example.programs.is_empty() {"metadata_only"} else {"checked_source"},
@@ -1090,5 +1292,15 @@ pub fn query(path: &Path, args: &[&str]) -> VizResult<String> {
             "execution":"none",
         },
     });
+    if interval.is_some() {
+        result["verification"]["tide_interval"] = json!("index_only");
+    }
+    if arrow.is_some() {
+        result["verification"]["arrow_review"] = json!(if options.assets {
+            "counts_and_ordinals"
+        } else {
+            "index_only"
+        });
+    }
     Ok(format!("{result}\n"))
 }

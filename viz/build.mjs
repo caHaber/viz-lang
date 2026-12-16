@@ -5,6 +5,7 @@ import {architectureStudies} from "./architecture.mjs"
 import {writeGallery} from "./gallery-index.mjs"
 import {stationFixtureLesson} from "./fixture-lesson.mjs"
 import {execFileSync} from "node:child_process"
+import {createHash} from "node:crypto"
 import {readFileSync,writeFileSync,mkdirSync,existsSync,copyFileSync,readdirSync} from "node:fs"
 import {fileURLToPath} from "node:url"
 import {resolve} from "node:path"
@@ -51,6 +52,18 @@ for(const script of ["engine","stream","compact","histogram-chart","view","inter
 // Escape embedded data so a title or record containing </script> cannot
 // prematurely close the offline document's module.
 const inline=value=>JSON.stringify(value).replaceAll("<","\\u003c")
+function arrowReviewSample(){
+  const packet=name=>{
+    const bytes=readFileSync("arrow/fixtures/"+name)
+    return {name,bytes:bytes.length,ipc:bytes.toString("base64"),
+      data_id:createHash("sha256").update(bytes).digest("hex")}
+  }
+  return {
+    description:"Synthetic coastal buoy readings · CC0. These streams have different batch boundaries. The second adds one row and changes both readings and gaps.",
+    before:packet("buoy-before.arrows"),after:packet("buoy-after.arrows"),
+  }
+}
+const publicArrowReview=arrowReviewSample()
 function exampleSource(){
   const files = readdirSync("viz/examples").filter(name=>name.endsWith(".viz")&&name!=="buoys.viz").sort()
   const programs = Object.fromEntries(files.map(file=>[
@@ -80,7 +93,7 @@ for(const page of ["plan","studio","atlas","instruments","volume","stream-lab","
   if(page==="studio"||page==="stream-lab")modules.push("projection-density","fraction","studio-ridge")
   if(page==="instruments"||page==="studio"||page==="motion")modules.push("instruments-scene")
   if(page==="studio"||page==="atlas"||page==="instruments"||page==="motion")modules.push("timeline")
-  if(page==="studio")modules.push("studio-orbit","studio-lunar","studio-instruments","samples","dense","studio-iris","requirements","edit","compare-editor","compare")
+  if(page==="studio")modules.push("arrow-review","tide-interval","studio-tide","studio-orbit","studio-lunar","studio-instruments","samples","dense","studio-iris","requirements","edit","compare-editor","compare")
   if(page==="atlas")modules.push("navigation","planets","space","atlas-scene","atlas-placement","atlas-match")
   if(page==="volume"||page==="studio")modules.push("studio-volume")
   if(page==="flow"||page==="studio")modules.push("studio-flow")
@@ -102,6 +115,7 @@ for(const page of ["plan","studio","atlas","instruments","volume","stream-lab","
         .replace("/*SIGNAL_REQUEST*/null",()=>input("request"))
     }
     if(file==="studio")source=source.replace("/*FIXTURE_LESSON*/null",()=>inline(fixtureLesson))
+      .replace("/*ARROW_REVIEW_FIXTURE*/null",()=>inline(publicArrowReview))
     if(file==="atlas"){
       source=source.replace('/*ORBIT_SOURCE*/""',()=>inline(readFileSync("viz/examples/atlas/orbits.viz","utf8")))
       const jpg=file=>"data:image/jpeg;base64,"+readFileSync("viz/examples/atlas/maps/"+file+".jpg").toString("base64")
@@ -137,7 +151,7 @@ for(const page of ["plan","studio","atlas","instruments","volume","stream-lab","
     }
     return source.replace(/^import .*$/gm,"").replace(/^export /gm,"")
   })
-  if(page==="studio")gallery=await writeGallery(runtime,["instruments-scene","samples"].map(name=>sources[modules.indexOf(name)]),out,fixtureLesson,architecture)
+  if(page==="studio")gallery=await writeGallery(runtime,["instruments-scene","samples"].map(name=>sources[modules.indexOf(name)]),out,fixtureLesson,architecture,publicArrowReview)
   const bundle=`function wasmBytes(){return decodeBase64Bytes("${wasm.toString('base64')}")}\n`+sources.join("\n")
   // Flattened modules share a scope. Check the assembled script before an
   // offline file can ship with a duplicate binding or unresolved syntax.

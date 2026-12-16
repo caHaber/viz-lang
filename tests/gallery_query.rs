@@ -812,6 +812,25 @@ fn paired_density_search_rejects_an_inconsistent_comparison() {
     );
     assert_eq!(found["examples"][0]["histogram_chart"]["bins"], 28);
     files.run(&path, &["studio-cloud"], true);
+    let mut swap = mixed.clone();
+    let actions = swap["actions"].as_array_mut().unwrap();
+    actions.retain(|action| action != "compare-histogram");
+    actions.push(json!("swap"));
+    let path = files.index(&index(swap.clone()));
+    let found = files.run(&path, &["--action", "swap"], true);
+    assert_eq!(
+        found["examples"][0]["density_line"]["mixed"],
+        mixed["density_line"]["mixed"]
+    );
+    assert_eq!(found["examples"][0]["histogram_chart"]["bins"], 28);
+    files.run(&path, &["studio-cloud"], true);
+    swap["density_line"]["mixed"]["bin"] = json!(99);
+    let path = files.index(&index(swap));
+    assert_eq!(
+        files.run(&path, &["--action", "swap"], true)["examples"],
+        json!([])
+    );
+    files.run(&path, &["studio-cloud"], false);
     for (field, value) in [
         ("/density_line/mixed/bin", json!(14)),
         ("/density_line/mixed/index", json!(10)),
@@ -842,4 +861,118 @@ fn paired_density_search_rejects_an_inconsistent_comparison() {
         .remove("comparison");
     let path = files.index(&index(study));
     assert_eq!(files.run(&path, &filters, true)["examples"], json!([]));
+}
+
+#[test]
+fn interval_discovery_exposes_pinned_schedule_as_index_metadata() {
+    let files = Fixture::new();
+    let mut study = example();
+    study["actions"] = json!(["interval"]);
+    study["input"] = json!({"kind":"typed","rows":24,"columns":["x","y"]});
+    study["tide_interval"] = json!({
+        "format":"viz-lang:tide-interval@1",
+        "data":"a".repeat(64),
+        "gaps":[[8,10],[16,18]],
+        "interval":[7,11]
+    });
+    let path = files.index(&index(study.clone()));
+    let result = files.run(&path, &["--action", "interval"], true);
+    assert_eq!(result["verification"]["scope"], "index_only");
+    assert_eq!(
+        result["examples"][0]["tide_interval"],
+        study["tide_interval"]
+    );
+    let detail = files.run(&path, &["studio-trace", "--assets"], true);
+    assert_eq!(detail["verification"]["tide_interval"], "index_only");
+    for key in ["gaps", "interval", "data"] {
+        let mut bad = study.clone();
+        bad["tide_interval"][key] = match key {
+            "gaps" => json!([[8, 16], [15, 17]]),
+            "interval" => json!([7, 24]),
+            _ => json!("unverified"),
+        };
+        let path = files.index(&index(bad));
+        assert_eq!(
+            files.run(&path, &["--action", "interval"], true)["examples"],
+            json!([])
+        );
+        assert_eq!(
+            files.run(&path, &["studio-trace"], false)["code"],
+            "E_GALLERY_FORMAT"
+        );
+    }
+}
+
+#[test]
+fn arrow_review_discovery_replays_only_the_pair_under_explicit_assets() {
+    let files = Fixture::new();
+    let mut study = example();
+    let before = include_bytes!("../arrow/fixtures/signed.arrows");
+    let mut after = before.to_vec();
+    let start = after
+        .windows(5)
+        .position(|bytes| bytes == b"alpha")
+        .unwrap();
+    after[start..start + 5].copy_from_slice(b"omega");
+    for (role, bytes) in [("before", before.as_slice()), ("after", after.as_slice())] {
+        let name = format!("test-{role}.arrows");
+        fs::write(files.root.join("gallery-data").join(&name), bytes).unwrap();
+        study["assets"].as_array_mut().unwrap().push(json!({
+            "href":format!("./gallery-data/{name}"),"label":format!("Buoy review · {role}"),
+            "bytes":bytes.len(),"sha256":format!("{:x}",Sha256::digest(bytes)),
+        }));
+    }
+    study["actions"] = json!(["arrow-review"]);
+    let empty = json!({"count":0,"sample":[]});
+    study["arrow_review"] = json!({
+        "description":"One text cell changed",
+        "columns":6,
+        "rows":{"before":6,"after":6,"values":{"count":1,"sample":[0]},
+                "missingness":empty,"added":empty,"removed":empty},
+        "cells":{"values":{"count":1,"sample":[[0,5]]},"missingness":empty},
+    });
+    let path = files.index(&index(study.clone()));
+    let discovery = files.run(&path, &["--action", "arrow-review"], true);
+    assert_eq!(discovery["verification"]["scope"], "index_only");
+    assert_eq!(
+        discovery["examples"][0]["arrow_review"]["rows"],
+        study["arrow_review"]["rows"]
+    );
+    assert_eq!(
+        discovery["examples"][0]["arrow_review"]["assets"]["before"]["href"],
+        "./gallery-data/test-before.arrows"
+    );
+    let detail = files.run(&path, &["studio-trace"], true);
+    assert_eq!(detail["verification"]["arrow_review"], "index_only");
+    let detail = files.run(&path, &["studio-trace", "--assets"], true);
+    assert_eq!(
+        detail["verification"]["arrow_review"],
+        "counts_and_ordinals"
+    );
+    assert_eq!(detail["verification"]["assets_checked"], 3);
+
+    // A plausible ordinal is still an unchecked claim without the assets.
+    let mut stale = study.clone();
+    stale["arrow_review"]["cells"]["values"]["sample"] = json!([[0, 4]]);
+    let path = files.index(&index(stale));
+    assert!(files.run(&path, &["--action", "arrow-review"], true)["examples"][0].is_object());
+    assert_eq!(
+        files.run(&path, &["studio-trace", "--assets"], false)["code"],
+        "E_GALLERY_ASSET"
+    );
+
+    let mut wrong_role = study.clone();
+    wrong_role["assets"][2]["label"] = json!("Buoy review · before");
+    let path = files.index(&index(wrong_role));
+    assert_eq!(
+        files.run(&path, &["--action", "arrow-review"], true)["examples"],
+        json!([])
+    );
+
+    fs::write(files.root.join("gallery-data/test-after.arrows"), before).unwrap();
+    let path = files.index(&index(study));
+    assert_eq!(
+        files.run(&path, &["studio-trace", "--assets"], false)["code"],
+        "E_GALLERY_ASSET"
+    );
 }

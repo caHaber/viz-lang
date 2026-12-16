@@ -12,7 +12,9 @@ function checkedLine(line){
   return {key,index,word:index+(key==="column"?32:0)}
 }
 
-export async function createHistogramOutput({recipe,canvas,origin,compute,line,onDestroy}){
+export async function createHistogramOutput({recipe,canvas,origin,compute,line,attempt,onDestroy}){
+  const signal=attempt?.controller.signal
+  signal?.throwIfAborted()
   const {resident:live,readActivity}=origin
   const {device,domain:source}=live
   const {kernel,transportWgsl,traceWgsl,...plan}=recipe
@@ -60,10 +62,13 @@ export async function createHistogramOutput({recipe,canvas,origin,compute,line,o
   const inputs=new Float32Array(44)
   const words=new Uint32Array(inputs.buffer)
   const buffers=[]
+  let candidateBytes=0
   const {STORAGE,COPY_SRC,COPY_DST,MAP_READ,UNIFORM}=GPUBufferUsage
   function buffer(label,size,usage=STORAGE){
     const handle=device.createBuffer({label:"Histogram chart "+label,size,usage})
     buffers.push(handle)
+    candidateBytes+=size
+    attempt?.resources(candidateBytes,0)
     return handle
   }
   const bindings=(pipeline,buffers)=>device.createBindGroup({
@@ -86,14 +91,18 @@ export async function createHistogramOutput({recipe,canvas,origin,compute,line,o
     if(closed)return
     closed=true
     current=null
+    signal?.removeEventListener("abort",destroy)
+    attempt?.resources(0,0)
     for(const handle of buffers)handle.destroy()
     if(configured)context.unconfigure()
     histogramCanvases.delete(canvas)
     histogramDevices.get(device)?.delete(destroy)
     onDestroy()
   }
+  signal?.addEventListener("abort",destroy,{once:true})
   try{
     await compute.streamOperation(async active=>{
+      signal?.throwIfAborted()
       if(device!==active||!origin.valid())throw Error("Histogram producer device is unavailable")
       await scopedStreamGpu(device,()=>{
         const shader=(label,code)=>device.createShaderModule({label,code})
@@ -121,6 +130,7 @@ export async function createHistogramOutput({recipe,canvas,origin,compute,line,o
         configured=true
       })
     })
+    signal?.throwIfAborted()
     if(!origin.valid())throw Error("Histogram producer was released")
   }catch(error){destroy();throw error}
   if(!histogramDevices.has(device)){
@@ -165,6 +175,7 @@ export async function createHistogramOutput({recipe,canvas,origin,compute,line,o
     let view
     try{view=context.getCurrentTexture().createView()}
     catch{ suspend("viewport");return null }
+    if(attempt&&!attempt.receipt)attempt.resources(candidateBytes,canvas.width*canvas.height*4)
     if(density&&sentSelector!==selection.word){
       selectorWord[0]=selection.word
       device.queue.writeBuffer(selector,0,selectorWord)
@@ -287,6 +298,48 @@ export async function createHistogramOutput({recipe,canvas,origin,compute,line,o
     }catch(error){if(revision()!==key)return null;throw error}
     finally{snapshot.destroy();for(const report of reports)report.inspectionStagingLiveBytes-=bytes}
   }
-  const handle=Object.freeze({state,inspect,destroy,setLine,plan:()=>structuredClone(plan)})
-  return {handle,encode,submitted,destroy,suspendDensity(){if(density)suspend("density-inactive")}}
+  async function drawReplacement(previous,requireCurrent){
+    const {frame,completion}=await compute.streamOperation(async active=>{
+      signal.throwIfAborted()
+      requireCurrent()
+      if(closed||active!==device)throw Error("Histogram producer device is unavailable")
+      let frame,completion
+      try{
+        await scopedStreamGpu(device,()=>{
+          const encoder=device.createCommandEncoder({label:"Replace checked histogram chart"})
+          frame=encode(encoder,{},previous.palette())
+          if(!frame)throw Error("The replacement histogram canvas is unavailable")
+          device.queue.submit([encoder.finish()])
+          attempt.work.submissions++
+          attempt.work.computePasses+=frame.update?3:0
+          attempt.work.draws++
+          completion=device.queue.onSubmittedWorkDone()
+          completion.catch(()=>{})
+        })
+      }finally{
+        attempt.work.settingsUploadBytes=activity.uniformUploadBytes
+      }
+      return {frame,completion}
+    })
+    signal.throwIfAborted()
+    let cancel
+    try{
+      await Promise.race([completion,new Promise((_,reject)=>{
+        cancel=()=>reject(signal.reason)
+        signal.addEventListener("abort",cancel,{once:true})
+      })])
+    }finally{signal.removeEventListener("abort",cancel)}
+    signal.throwIfAborted()
+    requireCurrent()
+    if(closed)throw Error("Histogram replacement was released before presentation")
+    if(frame.width!==canvas.width||frame.height!==canvas.height)
+      throw Error("The replacement canvas resized during validation. Apply again at the new size.")
+    submitted(frame)
+    activity.additionalSubmissions++
+    signal.removeEventListener("abort",destroy)
+  }
+  const handle=Object.freeze({state,inspect,destroy,setLine,plan:()=>structuredClone(plan),
+    replacement:()=>attempt?.receipt??null})
+  return {handle,encode,submitted,destroy,drawReplacement,densityLine:!!density,
+    palette:()=>inputs.slice(8,40),suspendDensity(){if(density)suspend("density-inactive")}}
 }

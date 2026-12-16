@@ -48,7 +48,9 @@ for(const [name,project] of Object.entries(studies)){
 const rangeStudy=gallery.examples.find(example=>example.id==="studio-extrema")
 assert.ok(rangeStudy.context.includes("CC BY"))
 const rangeProgram=rangeStudy.programs.find(p=>p.name==="extrema")
-assert.deepEqual(Object.keys(rangeProgram.dependencies.eligible_device.definitions),["std::stats::maximum_pair","std::stats::minimum_pair"])
+assert.deepEqual(Object.keys(rangeProgram.dependencies.eligible_device.definitions),[
+  "std::compiler::gpu_lowering","std::stats::maximum_pair","std::stats::minimum_pair",
+])
 const ranges=await runtime.prepare(rangeProgram.source,"extrema",iris)
 for(const [index,species] of ranges.categories.entries()){
   const petals=iris.filter(row=>row.species===species).map(row=>row.petal)

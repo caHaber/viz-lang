@@ -72,6 +72,16 @@ export async function createView(root,runtime,options={}) {
   announcement.setAttribute("role","status")
   announcement.style.cssText="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap"
   const pinnedAnnouncement=announcement.cloneNode()
+  pinnedAnnouncement.removeAttribute("role")
+  announcement.setAttribute("aria-label","Inspection")
+  pinnedAnnouncement.setAttribute("aria-label","Pinned selection")
+  function pinStatus(enabled){
+    if(enabled)pinnedAnnouncement.setAttribute("role","status")
+    else{
+      pinnedAnnouncement.removeAttribute("role")
+      pinnedAnnouncement.textContent=""
+    }
+  }
   root.replaceChildren(surface,overlay,tooltip,announcement,pinnedAnnouncement)
   let engine,pending,bounds,inspecting=0,lost
   function deviceLost(reason){
@@ -95,6 +105,7 @@ export async function createView(root,runtime,options={}) {
   const motion=globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")
   const pen=overlay.getContext("2d")
   const markInteraction=createMarkInteraction({runtime,pen,colors,motion,onReduce:finishUpdate,paint:updateTooltip=>annotate(updateTooltip),onSelect,onError,announce(hit,label){
+    if(!markInteraction.enabled)return
     pinnedAnnouncement.textContent=hit?["Pinned observation",label,describeHit(hit)].filter(Boolean).join(" · "):"Pinned selection cleared."
   }})
   function dimensions(){
@@ -924,6 +935,7 @@ export async function createView(root,runtime,options={}) {
     chart=next
     scene=built
     const notifyMark=markInteraction.update(next,built,resize)
+    pinStatus(markInteraction.enabled)
     tableLayout=retained
     if(changed||live||active>=scene.hits.length)active=-1
     inspecting++
@@ -1049,7 +1061,7 @@ export async function createView(root,runtime,options={}) {
       root.style.minHeight=initialMinimum
       tooltip.style.display="none"
       announcement.textContent=""
-      pinnedAnnouncement.textContent=""
+      pinStatus(false)
       notifyMark?.()
     },
     inspectMark(index,series=0){

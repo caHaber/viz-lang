@@ -29,6 +29,7 @@ node viz/serve.mjs
 From [localhost:4173/examples](http://127.0.0.1:4173/examples), try these connected studies.
 
 - Follow a [single specimen](viz/docs/iris.md) across four Iris charts and a reordered comparison.
+- [Measure a gap](https://cahaber.github.io/viz-lang/?action=interval) in a one-second tide record, [compare two Arrow inputs](https://cahaber.github.io/viz-lang/viz-lang-Studio.html?reviewArrow=sample#envelope), or [replace a histogram calculation](https://cahaber.github.io/viz-lang/?action=swap) while another chart follows the same brush.
 - Brush the [streamed ridge](viz/docs/stream-grid.md) and see each retained sample at its input ordinal. Request one point or inspect the upload and readback counters.
 - [Align two voltage traces](https://cahaber.github.io/viz-lang/viz-lang-Signal.html) across a known synthetic delay. Compare the correlation to the observed pairs and inspect the original timestamps.
 - [Compare two density lines](https://cahaber.github.io/viz-lang/viz-lang-Stream.html?density=14,10&line=row&compareLine=column,14) in Stream with WebGPU. Pin one line, move the other and read the selected count for a single cell. The charts share one density grid.

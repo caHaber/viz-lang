@@ -31,6 +31,7 @@ try{
     for(const index of [0,3123,24499,26000,59237,74999,76500,84567,99999])
       assert.ok(sample.source_rows.includes(index),"missing original row index "+index)
     assert.equal(sample.gap_slots,2)
+    assert.deepEqual(sample.projected_gaps,[[24500,26000],[75000,76500]])
     return sample
   }
   const initial=await receipt()

@@ -1,3 +1,4 @@
+import {studioTideLinks} from "./studio-tide.js"
 import {irisSpecimenFromURL,isIrisStudy,setIrisSpecimen,studioIrisLinks} from "./studio-iris.js"
 import {studioFlowLinks} from "./studio-flow.js"
 import {studioRidgeLinks} from "./studio-ridge.js"
@@ -16,6 +17,9 @@ import {studioCatalogue,samples,denseExamples,standardExamples,projectExamples,c
 import {denseInput,generatedArrowOptions} from "./dense.js"
 import {compareStudioRevision,createFieldEditor,readFixtureReview} from "./edit.js"
 
+import {createArrowReview} from "./arrow-review.js"
+
+const arrowReviewFixture=/*ARROW_REVIEW_FIXTURE*/null
 const stationFixtureLesson=/*FIXTURE_LESSON*/null
 const $ = id => document.getElementById(id)
 const editor = $("editor")
@@ -126,6 +130,7 @@ function profileNotice(message){
   notice.textContent=message
 }
 const lunarLinks=lunarStudyLinks(()=>{lastLocation=location.href})
+const tideLinks=studioTideLinks(()=>{lastLocation=location.href},profileNotice)
 function navigate(sample,time,specimen=null,ridge=null){
   if(!sample)return
   $("routeNotice").hidden=true
@@ -138,6 +143,7 @@ function navigate(sample,time,specimen=null,ridge=null){
   url.searchParams.delete("view")
   url.searchParams.delete("track")
   url.searchParams.delete("ridge")
+  url.searchParams.delete("interval")
   if(ridge)url.searchParams.set("ridge",JSON.stringify(ridge))
   if(time==null)url.searchParams.delete("t")
   else url.searchParams.set("t",String(time))
@@ -304,6 +310,7 @@ function prepareBlock(){
   const start=performance.now()
   const {values,columns,recipe,fields}=doc.typed?doc.typed():denseInput(doc.sample.name,doc.dense)
   doc.block=runtime.table(columns,values)
+  tideLinks.prime(doc,{columns,values,fields})
   doc.generated={recipe,fields}
   doc.data=doc.originalData=JSON.stringify({format:"Float32Array",order:"row-major",columns,rows:doc.block.rows,bytes:values.byteLength,recipe,
     sample:Array.from({length:6},(_,i)=>Array.from(values.subarray(i*columns.length,(i+1)*columns.length)))},null,2)
@@ -337,6 +344,7 @@ function cancel(){
 function modified(){
   doc.changed=doc.source!==doc.sample.source || doc.data!==doc.originalData
   if(doc.changed){lunarLinks.hide();orbitLinks.hide();flightLinks.hide()}
+  tideLinks.guardDraft(doc,runtime?.compiler)
   if((doc.changed||doc.arrow||doc.privateIrisInput)&&isIrisStudy(doc.sample.name))irisLinks.hide(true)
   if((doc.volume||doc.flow||doc.ridge)&&(doc.changed||doc.arrow)){
     ridgeLinks.hide()
@@ -477,6 +485,7 @@ function showUnavailable(result,accept=true){
   lunarLinks.hide()
   flightLinks.hide()
   ridgeLinks.hide()
+  tideLinks.hide()
   volumeLinks.hide()
   flowLinks.hide()
   irisLinks.hide()
@@ -550,6 +559,7 @@ function show(result,keepView=false){
   lunarLinks.show(doc,result,view)
   flightLinks.show(doc,result,view)
   ridgeLinks.show(doc,result,view)
+  void tideLinks.show(doc,result,view,runtime.compiler)
   volumeLinks.show(doc,result,view)
   flowLinks.show(doc,result,view)
   irisLinks.show(doc,result,view)
@@ -564,7 +574,9 @@ async function run(proposal=null,opening=false){
   status("Checking "+filename()+"…")
   let tableLayout
   try{
-    if(dense&&!view){
+    // Preparing a typed table requires a device. Keep generated inputs lazy
+    // for inspection and export when there is no live plot.
+    if((dense||doc.typed)&&!view){
       const {definitions}=runtime.compiler.check(source)
       const charts=Object.keys(definitions).filter(name=>definitions[name].kind==="chart")
       if(charts.length!==1)throw Error("Expected exactly one chart in the source.")
@@ -659,6 +671,7 @@ function openSample(sample,keepProfile=false){
   lunarLinks.hide()
   flightLinks.hide()
   ridgeLinks.hide()
+  tideLinks.hide()
   volumeLinks.hide()
   flowLinks.hide()
   irisLinks.hide()
@@ -681,6 +694,7 @@ function openSample(sample,keepProfile=false){
   }
   if(!drafts.has(sample))drafts.set(sample,fresh(sample))
   doc=drafts.get(sample)
+  if(doc.changed||doc.arrow)tideLinks.guardDraft(doc,runtime?.compiler)
   if((doc.changed||doc.arrow||doc.privateIrisInput)&&isIrisStudy(sample.name))irisLinks.hide(true)
   for(const b of document.querySelectorAll("[data-sample]"))pressed(b,b.dataset.sample===sample.name)
   $("mobileMenu").value=sample.name
@@ -819,6 +833,7 @@ function loadBuffer(){
   }
   const generated=doc.tab==="data"&&!!(doc.dense||doc.typed)
   $("saveArrow").hidden=!generated
+  $("reviewArrow").hidden=doc.tab!=="data"||!runtime.compiler.reviewArrow
   // Generate dense input on demand when the live renderer is unavailable.
   if(generated&&!doc.block){
     try{return prepareBlock()}catch(error){diagnostic(error)}
@@ -1271,6 +1286,7 @@ function fromHash(){
   if(!item?.catalogue)url.searchParams.delete("feature")
   if(!item?.volume)url.searchParams.delete("view")
   if(!item?.ridge)url.searchParams.delete("ridge")
+  if(item?.name!=="tide_watch")url.searchParams.delete("interval")
   if(!item?.flow)url.searchParams.delete("track")
   if(!irisSpecimenFromURL(url))setIrisSpecimen(url,null)
   if((!item?.flight&&!["altitude","lunar_range","orbit_path","orbit_depth"].includes(item?.name))||linkedTime()==null)
@@ -1294,6 +1310,7 @@ function setComparisonRoute(study,specimen=null,push=false){
   url.searchParams.delete("view")
   url.searchParams.delete("track")
   url.searchParams.delete("ridge")
+  url.searchParams.delete("interval")
   url.hash=study==="station_shift"?"station_shift":"compare"
   setIrisSpecimen(url,study==="compare"?specimen:null)
   if(url.href!==location.href)history[push?"pushState":"replaceState"](null,"",url)
@@ -1317,6 +1334,7 @@ window.addEventListener("popstate",restoreRoute)
 window.addEventListener("hashchange",restoreRoute)
 try{
   runtime=await createRuntime(wasmBytes())
+  createArrowReview(runtime.compiler,arrowReviewFixture)
   flowLinks=studioFlowLinks(runtime)
   const library=studioCatalogue??runtime.compiler.library()
   samples.push(...denseExamples(library),...standardExamples(library),...projectExamples(runtime))
@@ -1380,7 +1398,24 @@ try{
     if(!$("plot").querySelector("[data-webgpu-error]"))showWebGPUError($("plot"),error.message)
   }
   rendererStarted=true
+  // A gallery shortcut applies once to the public example on first load.
+  // Never open a file or inspect a later private draft from a URL.
+  const reviewURL=new URL(location.href)
+  const openReview=reviewURL.hash==="#envelope"&&reviewURL.searchParams.getAll("reviewArrow").length===1&&
+    reviewURL.searchParams.get("reviewArrow")==="sample"
+  if(reviewURL.searchParams.has("reviewArrow")){
+    reviewURL.searchParams.delete("reviewArrow")
+    history.replaceState(null,"",reviewURL)
+    lastLocation=location.href
+  }
+  const initialDocument=doc
   await run()
+  if(openReview&&initialDocument===doc&&!doc.changed&&doc.sample.name==="envelope"&&
+    !document.querySelector("dialog[open]")&&!$("arrowReviewSample").hidden){
+    changeTab("data")
+    $("reviewArrow").click()
+    $("arrowReviewSample").click()
+  }
   comparison=createComparison({runtime,viewFactory:createView,demo:comparisonDemo(),stations:stationDemo(),colors:()=>colors,download,onRoute:setComparisonRoute,onSpecimen:writeIrisSpecimen,onIrisStudy:openIrisStudy,
     onClose:()=>{
       $("mobileMenu").value=doc.sample.name

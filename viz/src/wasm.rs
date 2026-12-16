@@ -315,6 +315,10 @@ enum Request {
         labels: Vec<String>,
         counts: Vec<usize>,
     },
+    ReviewArrow {
+        before: arrow_revision::ArrowSnapshotInput,
+        after: arrow_revision::ArrowSnapshotInput,
+    },
     ReviewData {
         before: data_revision::SnapshotInput,
         after: data_revision::SnapshotInput,
@@ -1317,6 +1321,9 @@ fn compute(b: &mut Exchange, request: Request, packed: bool) -> VizResult<Value>
             labels,
             counts,
         } => prepare::finish(&source, &name, labels, counts, &b.words),
+        Request::ReviewArrow { before, after } => Ok(json!(
+            arrow_revision::review_arrow_snapshots(&before, &after)?
+        )),
         Request::ReviewData { before, after } => {
             Ok(json!(data_revision::review_data(&before, &after)?))
         }

@@ -591,6 +591,42 @@ impl Runtime {
         self.attach_chart_port(surface, slot, chart, None, size)
     }
 
+    /// Replace a rendered histogram consumer only if the edited slot is
+    /// still at the observed revision. The existing attachment remains
+    /// active if the revision, producer seal or viewport is refused.
+    ///
+    /// Success submits the new consumer once using the existing buffers.
+    /// The device guard can suppress invalid marks in the new attachment.
+    /// Inspect its guard explicitly to distinguish suppression from empty output.
+    /// Queue completion and inspection remain explicit operations.
+    pub fn replace_histogram_chart_at(
+        &self,
+        surface: &mut LinkedSurface,
+        slot: LinkedChartSlot,
+        expected: HistogramChartRevision,
+        chart: &HistogramChart,
+        size: [u32; 2],
+    ) -> VizResult<()> {
+        self.validate_linked_owner(surface)?;
+        let current = surface
+            .histogram_chart_activity_at(slot)
+            .and_then(|activity| activity.revision);
+        if current != Some(expected) {
+            return Err(error(
+                "histogram chart replacement requires the current rendered slot revision",
+            ));
+        }
+        if surface.consumers[slot as usize]
+            .as_ref()
+            .is_none_or(|consumer| consumer.line.is_some())
+        {
+            return Err(error(
+                "histogram chart replacement requires a histogram slot",
+            ));
+        }
+        self.attach_chart_port(surface, slot, chart, None, size)
+    }
+
     pub fn attach_density_line_chart(
         &self,
         surface: &mut LinkedSurface,

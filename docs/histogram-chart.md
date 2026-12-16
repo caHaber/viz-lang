@@ -14,3 +14,11 @@ The port supplies four checked `f64` chart parameters in order `bin, bins, total
 Pack, checked projection, and guard are separate compute dispatches. They add `32 × bins + 32` bytes of logical storage and make zero automatic transfers. Drawing also needs a viewport settings allocation and a color texture. The guard checks the producer domain, raw counter consistency, and projected mark bounds before publishing the fixed display domain. Code 1 indicates a producer domain failure and code 2 indicates inconsistent counters or an invalid projection. Code 0 can represent a legitimately empty population or a passing chart with zero plotted marks.
 
 Use [native stream review](stream-review.md#checked-brush-fraction-companion) to run the bundled companion on a bounded Arrow IPC stream, inspect one bin explicitly, and measure queue-complete device work.
+
+## Replace one consumer
+
+Use `replace_histogram_chart_at(surface, slot, expected, chart, size)` with the last rendered histogram revision from the same surface and slot. The new chart must consume that same producer and port. Replacing a density-line slot through this operation is rejected. A stale expected revision leaves the previous attachment usable. A successful replacement advances the attachment identity and preserves the producer generation, brush, slice and independent peer.
+
+The [native test](../runtime/tests/consumer_replacement.rs) and [browser test](../viz/tests/consumer-replacement.mjs) compare the resulting marks by explicit inspection. The [browser UI](../viz/docs/histogram-chart.md#replace-a-live-histogram) also exercises invalidation during submission. Device data guards can suppress an accepted chart. Only an explicit read establishes the status of an individual result.
+
+Run `node bench/consumer_swap.mjs --samples 31 --out target/bench/consumer-swap.json` after building the browser runtime on a WebGPU host. The benchmark compares replacement with detach, attach and redraw on two equivalent direct 9,216-row graphs. It reports host submission and observed queue completion separately. A completion fence includes queued work. It does not measure shader time in isolation. Temporary logical buffer and canvas bytes exclude driver allocations.

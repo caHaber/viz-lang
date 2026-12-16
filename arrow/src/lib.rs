@@ -8,6 +8,8 @@ mod export;
 pub use export::DenseStream;
 mod stream;
 pub use stream::StreamDecoder;
+mod revision;
+pub use revision::{RevisionLimits, RevisionStream, RevisionStreamError};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {

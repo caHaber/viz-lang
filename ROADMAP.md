@@ -105,7 +105,9 @@ The [checked histogram chart](docs/histogram-chart.md) consumes raw counters on 
 
 [Mixed comparison](docs/linked-density.md#compare-a-histogram-and-a-density-line) carries one selection through histogram and density consumers. Producer buffers survive independent selector movement and partial teardown. The native commands report each pass and resource owner. Browser tests observe the actual transfers.
 
-**Next acceptance test.** Replace a consumer with a different checked expression on the running graph. Preserve the producer, the brush and the other consumer. Verify stage-level work, reject stale plans without detaching the last valid chart and account for queue completion separately.
+[Guarded replacements](docs/histogram-chart.md#replace-one-consumer) use a rendered revision to change a histogram expression in place. The side-by-side Stream example retains the original counters, brush and comparison column. The browser checks again after queue completion and releases abandoned candidates. Explicit inspection reports any suppressed marks.
+
+**Next acceptance test.** Move a checked consumer between compatible ports without dropping its peer. Test independent selectors, a change during queue completion, rejected ABI and unit combinations, and the peak storage while both candidates exist. Preserve exact shared counters and zero automatic inspection.
 
 ### 3. Make Studio a complete agent client
 
@@ -134,7 +136,9 @@ The separate [requirements workflow](docs/requirement-review.md) starts with a n
 
 [Pinned data review](docs/session.md#compare-pinned-inputs) compares input slot changes and distinct category additions or removals. The native agent session and Studio share a bounded implementation. A changed data identity always blocks transfer. The original draft remains private.
 
-**Next acceptance test.** Extend bounded revision review to typed Arrow inputs. Match the logical column schema and distinguish value, missingness and row-count changes across different record batch boundaries. Preserve exact integers, signed zero and privacy.
+[Arrow revision review](docs/session.md#compare-arrow-streams) now compares two pinned IPC streams using the same implementation in Studio, Wasm and a native session. Counts and bounded positions distinguish values, null transitions and trailing rows across different batch cuts. The review leaves chart inputs and proposal guards untouched.
+
+**Next acceptance test.** Add an opt-in keyed comparison of two typed inputs. Distinguish moved rows from changed cells. Reject missing, null, ambiguous or incompatible keys. Preserve exact signed integers and disclose no raw keys in the summary. Recheck the original snapshot guards before applying any edit.
 
 ### 4. Expand the scene library without losing portability
 
@@ -163,7 +167,9 @@ The ridge measurement now carries the original footprint and interval through St
 
 The [volume measurement](viz/docs/volume.md#measure-an-interval) keeps both voxel endpoints when the inspection axis changes. Studio and Volume check the original grid identity, axis, bounds and fixed coordinates before replay. The grid format requires finite samples. Absent endpoints and reversed intervals are rejected.
 
-**Next acceptance test.** Carry an interval through a study with genuine missing values. Establish how gaps affect distance, duration and summaries. Verify both directions of navigation and preserve the original source positions across changes in the display budget.
+The [tide study](docs/sampling.md#measure-a-recording-gap) carries original endpoints, the public input digest and the projected recording gaps. It reports elapsed and observed seconds and computes extrema on original observed slots. A display budget edit can change endpoint visibility without changing the measurement.
+
+**Next acceptance test.** Align two independently sampled measurements with different gaps using one declared time column and units. Test a nonuniform clock, a wholly missing range, incompatible units and two view budgets. Report shared observed duration without inventing data or connecting across gaps.
 
 ### 5. Scale verified collaboration and measure speed honestly
 

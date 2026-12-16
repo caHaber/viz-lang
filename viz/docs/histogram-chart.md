@@ -24,3 +24,22 @@ To plan an authored chart, call `runtime.compiler.histogramChart(source, name, r
 The revision identifies a live producer, its range, histogram generation and current attachment. It is local to the running host. Reading an older expected revision fails. An inspection overtaken by a new generation or destruction resolves to null. A guard failure suppresses marks. No automatic buffer copies or maps are needed. The parent histogram stays raw even when its presentation switches to a cumulative view.
 
 For N bins the extra packed rows, marks and guard use `32 × N + 32` bytes. Settings use 176 bytes. The additional canvas costs four logical bytes per physical pixel. A brush or range update adds three compute passes and one draw to the producer submission. A camera-only update reuses the presented image. A resize or palette change redraws the existing marks. **Inspect bin** maps 32 bytes, comprising two guard words, one four-component mark and two counts. Omitting `counts` maps 24 bytes for a single bin or `8 + 16 × N` for all bins. The downloaded report separates explicit reads from automatic transfers.
+
+## Replace a live histogram
+
+[Compare selected and unselected shares](../../docs/viz-lang-Stream.html?density=14,10&line=histogram&compareLine=column,14) in Stream Lab. Open **Replace the histogram calculation**. Stage the unselected share, read the checked expression, then apply. The original replay selects 99 of 179 observations in bin 10. The replacement shows the other 80. The density column keeps its own revision. Change the brush after staging to see a stale proposal rejected. **Discard** removes the draft.
+
+```js
+const expected = active.state().revision
+const checked = runtime.compiler.histogramChart(producerSource, producerName, capacity, {
+  source, name, counted: true
+})
+const next = await runtime.replaceHistogramChart(producer, {
+  canvas: spareCanvas, source, name, expected, expectedId: checked.id, slot: "primary"
+})
+console.log(next.replacement())
+```
+
+Use the producer's actual capacity and set `counted` for a compacted producer. The fresh canvas must be unused. Keep the old canvas visible until the promise resolves, then install the new one. Pass an optional `AbortSignal` as `signal` to cancel. The browser checks the prior attachment and selection revision before submission and after queue completion. A failed attempt that allocated or submitted work reports it on the error's `replacement` field.
+
+One successful change packs, projects and guards the existing GPU histogram in three dispatches and draws once in one queue submission. It uploads 176 bytes of settings and maps no buffer. The receipt distinguishes temporary candidate buffers and canvas bytes. Inspecting a bin separately transfers 32 bytes. The [host test](../tests/consumer-swap-ui.mjs) covers stale changes, removal during submission, keyboard and touch, and device loss.
