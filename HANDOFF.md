@@ -2,6 +2,43 @@
 
 [Gallery](https://cahaber.github.io/viz-lang/) · [Architecture and goals](https://cahaber.github.io/viz-lang/viz-lang-Architecture.html) · [Vision and priorities](ROADMAP.md) · [Design](docs/design.md) · [Source research](docs/research/links.md) · [Agent instructions](AGENTS.md)
 
+## Paused on 16 December 2026
+
+Development and test jobs stopped at the user's request. The last published code on `main` was `4451255`. The [checkpoint branch](https://github.com/caHaber/viz-lang/tree/checkpoint/2026-12-16) preserves the newer work in six commits. **Start with the first commit.** The Pi gallery serves a separate snapshot of that 94-study preview. Later commits contain experimental sources and tests. Their bundled site, embedded Wasm and bootstrap manifest still belong to the first commit. Keep the preview separate from GitHub Pages until verification finishes.
+
+| Commit in order | What to resume |
+| --- | --- |
+| [`d96d45b`](https://github.com/caHaber/viz-lang/commit/d96d45b75b5f2a0f788677b28b0f1d9e5bb84bb7) | Preview with timeline playback, tide gaps, rule and region guides, finite-result policy, optional cache, native JIT and object CLI. Finish the feature-enabled release tests first. |
+| `b88846f` | Installed library checks and capabilities, session preview and device operations, keyed Arrow comparison, linked consumer changes, time alignment and Gauges. Rerun CLI and browser integration. |
+| `0e2827c` | Numeric facts in checked source and an architecture trace. Verify the additional 54 cases and measure this revision before applying the next one. |
+| `05c2393` | Interpreter argument frame reuse. Run `cargo test --locked -p viz-lang-compiler --lib reused_policy_frame` and compare startup and trap behavior. Keep only if justified. |
+| `ec1760b`, `f426743` | Named x-region brush, native and Wasm snapping, browser sliders, linked Gauges, precision and sibling-region collision guards. Review together. Tests and Studio promotion remain open. |
+
+### First restart
+
+Use a separate worktree with its own Cargo target directory. Sharing build outputs across checkouts previously reused incompatible Arrow and GPU libraries. Keep the original checkout available for the remaining [acceptance tests](ROADMAP.md#checkpoint-acceptance-order).
+
+```sh
+git fetch origin checkpoint/2026-12-16
+git worktree add -b resume-preview ../viz-preview d96d45b75b5f2a0f788677b28b0f1d9e5bb84bb7
+cd ../viz-preview
+unset CARGO_TARGET_DIR
+cargo build --locked --bin viz
+npm --prefix viz ci
+npm --prefix viz run build
+npm --prefix viz run test:library
+npm --prefix viz run test:bootstrap
+```
+
+Use the setup and platform dependencies below. Follow the distribution checks in [the preview's native guide](https://github.com/caHaber/viz-lang/blob/d96d45b75b5f2a0f788677b28b0f1d9e5bb84bb7/docs/native.md). Run `session_native` and `session_disk` with both features enabled, the isolated native session benchmark, and the x86-64 object harness. Also measure the default binary with `bench/session_cache.py`. The CPU lab's seven release tests passed separately. The optional CLI release build stopped on stale dependencies, and its clean rerun had not started. The full browser run on an older checkout was interrupted. Rerun workspace tests including ignored checks, Clippy, the full browser suite and the gallery journey on the actual candidate.
+
+### Evidence at pause
+
+- The preview passed 114 native gallery commands across 94 records, 112 checked programs, 104 asset digests and nine typed streams. Desktop and phone navigation, Pages subpaths, architecture, guide editing and offline timeline playback passed focused checks. WebGPU absence and device loss were checked on 13 surfaces. Adapter, device and surface setup failures each covered four cases. Positive browser checks used Chromium with SwiftShader. Keep the text warning on missing or lost WebGPU.
+- The default CLI passed isolated Linux ARM64 checks. The preview library check covered 73 definitions, 20 chart graphs and 53 Wasm modules. The native and Wasm compiler policy comparison matched 48 routing decisions and 36 finite-result decisions. These checks leave full compiler self-hosting open.
+- The 32-operation unit-factor fixture shrank from 1,045 to 403 Wasm bytes. The dynamic case stayed at 821 bytes. Fresh compilation appeared slower and the Pi reached its thermal cap. Repeat the paired `bench/numeric_guard.mjs` measurements after cooldown before drawing timing conclusions. Playback seeks made no additional WebGPU calls in the measured run. Repeat `bench/playback.mjs` without CPU throttling for latency.
+- In the next commit, focused keyed Arrow, time alignment, mixed consumer and replacement tests passed in isolation. The full CLI run stopped during gallery queries after a numeric JSON expectation was corrected. The later compiler and brush commits still need execution. No raw logs, build caches or local task scripts are required to recover the changes.
+
 ## Start in a fresh conversation
 
 Open a checkout of `caHaber/viz-lang` and send the following prompt.
