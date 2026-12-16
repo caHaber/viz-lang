@@ -322,15 +322,15 @@ fn dependency_groups(
         layout_definitions,
         (),
     );
-    let animation_definitions = nodes
-        .get("interaction/animation")
-        .and_then(|node| {
+    let animation_definitions = ["interaction/animation", "interaction/update"]
+        .into_iter()
+        .filter_map(|id| nodes.get(id))
+        .filter_map(|node| {
             Some((
                 node.metadata["symbol"].as_str()?,
                 node.metadata["definition_id"].as_str()?,
             ))
         })
-        .into_iter()
         .map(|(symbol, id)| (symbol.to_owned(), id.to_owned()))
         .collect();
     let callout_inputs = nodes
@@ -467,6 +467,10 @@ pub fn visual_graph(
     let fact = facts
         .get(name)
         .ok_or_else(|| Diagnostic::new("E_FACT", "missing checked definition fact").at(name))?;
+    if let Body::Chart(plot) = &d.body {
+        plot.check_interaction_with_params(&d.params)
+            .map_err(|error| error.at(name))?;
+    }
     let kernel = gpu_kernel(p, facts, name);
     let mut nodes = BTreeMap::new();
     let mut data_helpers = BTreeMap::new();
@@ -1045,8 +1049,26 @@ pub fn visual_graph(
                 let marks = (0..plot.marks.len())
                     .map(|i| format!("marks/{i}/geometry"))
                     .collect::<Vec<_>>();
-                nodes.insert(
-                    id.into(),
+                let selection = if let Some((column, param)) = interaction.key_column(&d.params)? {
+                    let key = serde_json::json!({
+                        "column": column,
+                        "name": param.name,
+                        "type": param.ty,
+                    });
+                    let mut inputs = marks.clone();
+                    inputs.push("schema".into());
+                    node(
+                        id,
+                        "interaction",
+                        "Select by input key",
+                        (&marks, &key),
+                        inputs.clone(),
+                        inputs,
+                        vec![param.ty.to_string()],
+                        None,
+                        serde_json::json!({"mode":"select","key":key}),
+                    )
+                } else {
                     node(
                         id,
                         "interaction",
@@ -1057,8 +1079,9 @@ pub fn visual_graph(
                         vec![],
                         None,
                         serde_json::json!({"mode":"select"}),
-                    ),
-                );
+                    )
+                };
+                nodes.insert(id.into(), selection);
             }
             for (order, callout) in interaction.callouts.iter().enumerate() {
                 let (id, anchor) = match callout.anchor {
@@ -1075,14 +1098,25 @@ pub fn visual_graph(
                     vec![anchor.clone()], vec![anchor], vec![], None,
                     serde_json::json!({"label":callout.label,"anchor":callout.anchor,"order":order})));
             }
-            if let Some(animation) = interaction.animation {
+            for (id, label, animation) in [
+                (
+                    "interaction/animation",
+                    "Animate selection",
+                    interaction.animation,
+                ),
+                (
+                    "interaction/update",
+                    "Animate data updates",
+                    interaction.update,
+                ),
+            ] {
+                let Some(animation) = animation else { continue };
                 let name = animation.easing.symbol();
                 let easing = stdlib::linked("geometry", name)?;
                 let checked = verify(&easing)?;
                 let definition = &checked.facts[name].id;
-                let id = "interaction/animation";
                 let input = "interaction/selection".to_owned();
-                nodes.insert(id.into(), node(id, "animation", "Animate selection",
+                nodes.insert(id.into(), node(id, "animation", label,
                     (animation, definition), vec![input.clone()], vec![input], vec![], None,
                     serde_json::json!({"duration_ms":animation.duration_ms, "easing":animation.easing,
                         "symbol":format!("std::geometry::{name}"), "definition_id":definition})));

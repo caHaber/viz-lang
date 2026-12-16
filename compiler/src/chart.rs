@@ -165,6 +165,11 @@ pub struct Interaction {
     pub select: bool,
     pub callouts: Vec<Callout>,
     pub animation: Option<SelectionAnimation>,
+    /// Animation of updates aligned by the checked original row key.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub update: Option<SelectionAnimation>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -229,6 +234,38 @@ impl Interaction {
         )
     }
 
+    /// Resolve the exact input column behind a keyed selection. Data-level
+    /// uniqueness and missing keys are checked when binding a table.
+    pub fn key_column<'a>(&self, params: &'a [Param]) -> VizResult<Option<(usize, &'a Param)>> {
+        let Some(key) = self.key.as_deref() else {
+            return Ok(None);
+        };
+        if !self.select {
+            return Err(Diagnostic::new(
+                "E_INTERACTION",
+                "a selection key requires interact select",
+            ));
+        }
+        let error = || {
+            Diagnostic::new(
+                "E_INTERACTION",
+                format!("selection key {key:?} must name one declared i64 or String parameter"),
+            )
+        };
+        if !crate::syntax::valid_name(key) {
+            return Err(error());
+        }
+        let mut columns = params
+            .iter()
+            .enumerate()
+            .filter(|(_, param)| param.name == key);
+        let (column, param) = columns.next().ok_or_else(error)?;
+        if !matches!(param.ty, Type::I64 | Type::String) || columns.next().is_some() {
+            return Err(error());
+        }
+        Ok(Some((column, param)))
+    }
+
     /// Shared by the checker and materialized chart deserialization. Static
     /// anchors must be reachable under the unsampled row-series pair budget.
     pub fn validate(&self, kind: Kind, series_count: usize) -> VizResult<()> {
@@ -239,7 +276,14 @@ impl Interaction {
             ));
         }
         let max_rows = webgpu::MAX_PAIRS / series_count;
-        if !self.select && self.callouts.is_empty() && self.animation.is_none() {
+        if self.key.is_some() && !self.select {
+            return Err(fail("a selection key requires interact select"));
+        }
+        if !self.select
+            && self.callouts.is_empty()
+            && self.animation.is_none()
+            && self.update.is_none()
+        {
             return Err(fail("an interaction must declare selection or a callout"));
         }
         if self.callouts.len() > 8 {
@@ -282,6 +326,23 @@ impl Interaction {
                 ));
             }
         }
+        if let Some(update) = self.update {
+            if !self.select || self.key.is_none() || kind != Kind::Scatter || series_count != 1 {
+                return Err(fail(
+                    "update animation requires one scatter series with interact select by a typed key",
+                ));
+            }
+            if !(1..=10_000).contains(&update.duration_ms) {
+                return Err(fail("update animation duration must be 1 through 10000 ms"));
+            }
+            if self
+                .callouts
+                .iter()
+                .any(|callout| matches!(callout.anchor, CalloutAnchor::Mark { .. }))
+            {
+                return Err(fail("update animation supports selection callouts only"));
+            }
+        }
         Ok(())
     }
 }
@@ -310,6 +371,16 @@ impl Plot {
             ));
         }
         interaction.validate(self.kind, self.marks.len())
+    }
+
+    /// Check the interaction against a typed definition, including definitions
+    /// constructed directly or deserialized without a preceding parse.
+    pub fn check_interaction_with_params(&self, params: &[Param]) -> VizResult<()> {
+        self.check_interaction()?;
+        if let Some(interaction) = &self.interaction {
+            interaction.key_column(params)?;
+        }
+        Ok(())
     }
 
     pub(crate) fn reference_line_layer_allowed(&self, params: &[Param]) -> bool {

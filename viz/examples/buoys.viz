@@ -1,0 +1,12 @@
+// Synthetic morning observations for six fictional coastal stations.
+pub chart buoy_watch(station: String, temperature: f64, oxygen: f64) {
+    title "Surface water observations";
+    axes "Temperature", "Dissolved oxygen";
+    units "°C", "mg/L";
+    missing gap;
+    interact select by station;
+    callout "Pinned station" at selection;
+    animate selection 700 ms smoothstep;
+    animate update 700 ms smoothstep;
+    scatter(temperature, oxygen) as "Coastal stations";
+}

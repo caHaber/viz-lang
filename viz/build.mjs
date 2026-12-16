@@ -47,12 +47,12 @@ const out="target/viz"
 mkdirSync(out,{recursive:true})
 const fixtureLesson=stationFixtureLesson({compiler,bundleOnly,cache:out+"/station-fixture-lesson.json"})
 if(!bundleOnly)writeFileSync(out+"/viz.wasm",wasm)
-for(const script of ["engine","stream","compact","histogram-chart","view","interaction","palettes"])copyFileSync("viz/web/"+script+".js",out+"/"+script+".js")
+for(const script of ["engine","stream","compact","histogram-chart","view","interaction","dot-motion","palettes"])copyFileSync("viz/web/"+script+".js",out+"/"+script+".js")
 // Escape embedded data so a title or record containing </script> cannot
 // prematurely close the offline document's module.
 const inline=value=>JSON.stringify(value).replaceAll("<","\\u003c")
 function exampleSource(){
-  const files = readdirSync("viz/examples").filter(name=>name.endsWith(".viz")).sort()
+  const files = readdirSync("viz/examples").filter(name=>name.endsWith(".viz")&&name!=="buoys.viz").sort()
   const programs = Object.fromEntries(files.map(file=>[
     file.slice(0,-4),readFileSync("viz/examples/"+file,"utf8")
   ]))
@@ -74,9 +74,9 @@ function exampleSource(){
     .replace("/*EXAMPLES*/{}",()=>inline(programs))
 }
 let gallery
-for(const page of ["plan","studio","atlas","instruments","volume","stream-lab","flow","signal","architecture","motion"]){
+for(const page of ["plan","studio","atlas","instruments","volume","stream-lab","flow","signal","architecture","motion","buoys"]){
   if(!existsSync("viz/web/"+page+".html") || !existsSync("viz/web/"+page+".js"))continue
-  const modules=["engine","stream","compact","histogram-chart","palettes","interaction","view"]
+  const modules=["engine","stream","compact","histogram-chart","palettes","dot-motion","interaction","view"]
   if(page==="studio"||page==="stream-lab")modules.push("projection-density","fraction","studio-ridge")
   if(page==="instruments"||page==="studio"||page==="motion")modules.push("instruments-scene")
   if(page==="studio"||page==="atlas"||page==="instruments"||page==="motion")modules.push("timeline")
@@ -92,6 +92,10 @@ for(const page of ["plan","studio","atlas","instruments","volume","stream-lab","
     let source=file==="samples"?exampleSource():get(file+".js")
     if(file==="architecture")source=source.replace("/*ARCHITECTURE*/null",()=>inline(architecture))
     if(file==="motion")source=source.replace('/*MOTION_SOURCE*/""',()=>inline(readFileSync("viz/examples/flight-notes.viz","utf8")))
+    if(file==="buoys"){
+      source=source.replace('/*BUOY_SOURCE*/""',()=>inline(readFileSync("viz/examples/buoys.viz","utf8")))
+        .replace("/*BUOY_DATA*/null",()=>inline(JSON.parse(readFileSync("viz/examples/buoys.json","utf8"))))
+    }
     if(file==="signal"){
       const input=name=>inline(JSON.parse(readFileSync("viz/examples/signal/"+name+".json","utf8")))
       source=source.replace("/*SIGNAL_INPUT*/null",()=>input("delayed"))

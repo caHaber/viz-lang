@@ -16,7 +16,7 @@ const demos=[
   ["Stream","#stream-chart-host","?renderer=canvas&density=14,10&line=histogram&compareLine=column,14"],
   ["Atlas",".canvas-wrap"],["Instruments","#flightHost"],["Flow","#flowStage"],
   ["Volume","#volumeApp","#plume-surface"],["Plan","#graph"],
-  ["Motion","#motionPlots"],["Signal","#signalCurve"],["Architecture","#architecturePlot","#ir"],
+  ["Motion","#motionPlots"],["Buoys","#buoyPlot"],["Signal","#signalCurve"],["Architecture","#architecturePlot","#ir"],
   ["Export","#stage"],
 ]
 const urlFor=name=>pathToFileURL(name==="Export"?output:join(root,"viz-lang-"+name+".html")).href
@@ -24,7 +24,7 @@ const ready={
   Studio:'#plot[data-renderer="WebGPU"]',Stream:'#stream-status[data-ready="true"]',
   Instruments:'.workspace[data-ready="true"]',Flow:'#flowStage[data-ready="true"]',
   Volume:'#volumeStage[data-ready="true"]',Plan:'#graph[data-renderer="WebGPU"]',
-  Motion:'#motionStudy[data-ready="true"]',Signal:'#signalStudy[data-ready="true"]',
+  Motion:'#motionStudy[data-ready="true"]',Buoys:'#buoyStudy[data-ready="true"]',Signal:'#signalStudy[data-ready="true"]',
   Architecture:'#architectureStudy[data-ready="true"]',Export:"#save:enabled",
 }
 const browser=await launchChrome()
@@ -72,6 +72,11 @@ async function warning(page,host,name){
     assert.ok(await page.locator("#motionPlay").isDisabled())
     assert.equal(await page.getAttribute("#motionStudy","data-playing"),"false")
   }
+  if(name==="Buoys"){
+    assert.ok(await page.locator("#buoySnapshot").isDisabled())
+    assert.ok(await page.locator("#buoyGallery").isVisible())
+    assert.match(await page.textContent("#buoyCode"),/interact select by station/)
+  }
   if(name==="Signal"){
     assert.equal(await page.locator("#signalAligned [data-webgpu-error]").count(),1)
     assert.ok(await page.locator("#signalLag").isDisabled())
@@ -98,7 +103,8 @@ try{
   for(const failure of modes){
     const page=await pageWith(failure)
     try{
-      for(const [name,host,suffix=""] of failure==="lost"?demos:[demos[0],demos.at(-2),demos.at(-1)]){
+      const targets=failure==="lost"?demos:[demos[0],demos.find(([name])=>name==="Buoys"),demos.at(-2),demos.at(-1)]
+      for(const [name,host,suffix=""] of targets){
         // A hash change reuses the failed Studio document. Start each loss
         // scenario with a new device and check same-document routing below.
         if(page.url()===urlFor(name)+suffix)await page.reload()

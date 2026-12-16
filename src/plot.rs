@@ -220,6 +220,10 @@ fn describe(
             "data_cached":false,
         }
     });
+    if let Some(keys) = &chart.selection_keys {
+        summary["selection_keys"] =
+            json!({"column":keys.column,"kind":keys.kind,"slots":keys.values.len(),"unique":true});
+    }
     if let Some(interaction) = chart.interaction {
         summary["interaction"] = json!(interaction);
         summary["geometry"]["callouts"] = json!(scene.callouts);

@@ -41,7 +41,7 @@ const chart={kind:"line",interaction:{select:true,animation:{duration_ms:400,eas
   callouts:[{label:note.label,anchor:{kind:"mark",series:0,index:1}},
     {label:"Current sample",anchor:{kind:"selection"}}]}}
 const scene={hits:[a,b],callouts:[note]}
-assert.equal(controller.update(chart,scene),false)
+assert.equal(controller.update(chart,scene),undefined)
 controller.draw(420,240)
 assert.ok(graphic.some(([cmd,x,y])=>cmd==="lineTo"&&x===58&&y===45))
 assert.ok(graphic.some(([cmd,text])=>cmd==="fillText"&&text==="Peak…"))
@@ -72,12 +72,12 @@ assert.deepEqual(graphic.findLast(command=>command[0]==="arc").slice(1,3),[180,1
 controller.selectMark(1)
 assert.equal(callbacks.size,1)
 const moved={...a,pos:[80,100,0]}
-assert.equal(controller.update(chart,{...scene,hits:[moved,b]}),false)
+assert.equal(controller.update(chart,{...scene,hits:[moved,b]}),undefined)
 assert.equal(controller.animating,false,"a new layout snaps to the same selected key")
 assert.equal(callbacks.size,0)
 controller.draw(420,240)
 assert.deepEqual(graphic.findLast(command=>command[0]==="arc").slice(1,3),[80,100])
-assert.equal(controller.update(chart,{...scene,hits:[b]}),true,"a lost hit clears on the new layout")
+assert.equal(typeof controller.update(chart,{...scene,hits:[b]}),"function","a lost hit clears on the new layout")
 assert.equal(controller.selected,null)
 controller.update(chart,scene)
 motion.matches=true
@@ -105,6 +105,65 @@ assert.ok(paints>5)
 assert.deepEqual(errors,[])
 controller.update({...chart,resident:{}},scene)
 assert.equal(controller.selectMark(1),false,"resident charts keep independent interaction")
+const key=(value,kind="i64",column="specimen")=>({value,kind,column})
+const keyed=(values,options={})=>({
+  ...chart,interaction:{...chart.interaction,key:"specimen"},
+  series:[{name:"signal",points:values.map(()=>[1,2,0])}],
+  selection_keys:{column:"specimen",kind:"i64",values},...options,
+})
+const oldKeys=keyed(["9223372036854775807","-9223372036854775808"])
+const oldHit={...a,index:0}
+const reorderedHit={...oldHit,index:1,pos:[240,155,0],value:[1,4,0]}
+controller.update(oldKeys,{hits:[oldHit]})
+controller.draw(420,240)
+assert.equal(controller.selectKey(key(9223372036854775807)),false)
+assert.equal(controller.selectKey(key("9223372036854775807","string")),false)
+assert.equal(controller.selectKey(key("9223372036854775807","i64","other")),false)
+assert.equal(controller.selectKey(key("-9223372036854775808")),false,"a checked key can refer to a gap")
+assert.equal(controller.selectKey(key("9223372036854775807")),true)
+const original=controller.selected
+original.key.value="0"
+assert.deepEqual(controller.selected.key,key("9223372036854775807"))
+const reordered=keyed([...oldKeys.selection_keys.values].reverse())
+const transfer=controller.update(reordered,{hits:[reorderedHit]})
+assert.equal(typeof transfer,"function")
+assert.equal(recorded.at(-1).index,0,"callbacks wait until the owner commits the draw")
+controller.draw(420,240)
+transfer()
+assert.deepEqual(recorded.at(-1),{index:1,series:0,value:[1,4,0],key:key("9223372036854775807")})
+assert.equal(controller.animating,true)
+step(performance.now()+200)
+assert.ok(graphic.some(([op,x,y,r])=>op==="arc"&&x>40&&x<240&&y>60&&y<155&&r===9))
+const same=controller.update(reordered,{hits:[reorderedHit]},true)
+assert.equal(same,undefined)
+assert.equal(controller.animating,false)
+assert.equal(callbacks.size,0)
+assert.deepEqual(controller.selected,recorded.at(-1))
+assert.equal(controller.update(keyed(["0","0"]),{hits:[reorderedHit]})!=null,true)
+assert.equal(controller.enabled,false)
+assert.equal(controller.selected,null)
+assert.equal(controller.selectMark(1),false)
+for(const bad of ["+1","01","-0","1\n","9223372036854775808","-9223372036854775809"]){
+  controller.update(keyed([bad,"1"]),{hits:[oldHit]})
+  assert.equal(controller.enabled,false,bad)
+}
+const strings=keyed(["é","é"])
+strings.selection_keys.kind="string"
+controller.update(strings,{hits:[oldHit,reorderedHit]})
+assert.equal(controller.selectKey(key("é","string")),true)
+assert.equal(controller.selected.index,1)
+assert.equal(controller.selectKey(key("é","string")),true)
+assert.equal(controller.selected.index,0)
+assert.equal(typeof controller.update({...strings,series:[{...strings.series[0],name:"another"}]},{hits:[oldHit]}),"function")
+assert.equal(controller.selected,null)
+const owner={...strings,execution:{name:"sample",id:"first"}}
+controller.update(owner,{hits:[oldHit,reorderedHit]})
+assert.equal(controller.selectKey(key("é","string")),true)
+const notice=controller.update({...owner,execution:{name:"sample",id:"second"}},{hits:[oldHit,reorderedHit]})
+assert.equal(typeof notice,"function")
+notice()
+assert.equal(recorded.at(-1),null,"a matching column and key in a different definition does not transfer")
+assert.equal(controller.selected,null)
 controller.destroy()
 assert.equal(motionListener,null)
 assert.equal(callbacks.size,0)
@@ -198,6 +257,10 @@ assert.equal(view.selectedMark,null)
 view.update({...model,interaction:undefined})
 assert.equal(view.selectMark(1),false)
 assert.ok(!overlay.attrs.has("aria-keyshortcuts"))
+const keyedModel=keyed(["alpha","beta"],{title:"Keyed host",axes:["x","y"]})
+keyedModel.selection_keys.kind="string"
+view.update(keyedModel)
+assert.equal(typeof view.selectKey,"function")
 view.destroy()
 assert.equal(callbacks.size,0)
 console.log("createView pins independently of hover, preserves resize identity and avoids base redraws")

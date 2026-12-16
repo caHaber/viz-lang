@@ -8,7 +8,7 @@ import {readFileSync,writeFileSync,mkdirSync} from "node:fs"
 const read=file=>readFileSync(file,"utf8")
 const plain=s=>s.replace(/<[^>]*>/g,"").replaceAll("&amp;","&").replaceAll("&lt;","<").replaceAll("&gt;",">").trim()
 const digest=bytes=>createHash("sha256").update(bytes).digest("hex")
-const pageNames={motion:"Motion",architecture:"Architecture",proof:"Proved-GPU",flow:"Flow",stream:"Stream",volume:"Volume",instruments:"Instruments",atlas:"Atlas",studio:"Studio",signal:"Signal"}
+const pageNames={buoys:"Buoys",motion:"Motion",architecture:"Architecture",proof:"Proved-GPU",flow:"Flow",stream:"Stream",volume:"Volume",instruments:"Instruments",atlas:"Atlas",studio:"Studio",signal:"Signal"}
 function cards(html){
   const options=html.match(/<select id="gallery-action">([\s\S]*?)<\/select>/)?.[1]
   if(!options)throw Error("Missing gallery interaction filter")
@@ -74,6 +74,8 @@ const sequences=[
   "atlas-local atlas atlas-moon studio-lunar_features studio-apollo_sites atlas-moon",
   "atlas atlas-placement instruments studio-coastal_speed studio-basin_path instruments-basin instruments",
   "instruments motion studio-coastal_height studio-coastal_airspeed motion studio-coastal_speed",
+  "motion buoys signal",
+  "buoys studio-compare",
   "atlas-placement instruments-basin studio-basin_path studio-orbit_path",
   "atlas-moon atlas-orbit studio-lunar_range studio-orbit_depth studio-orbit_path atlas-launch studio-altitude atlas-launch atlas-orbit",
   "studio-latency studio-latency_classes proof studio-iris_summary",
@@ -294,6 +296,34 @@ export async function writeGallery(runtime,studioModules,output,fixtureLesson,ar
     e.input={kind:"rows",rows:rows[0]}
     fixture(e,"Both charts · .viz","viz/examples/flight-notes.viz")
     fixture(e,"Original flight · JSON","viz/examples/aircraft/coastal.json")
+  }
+  {
+    const e=card("buoys")
+    const inputPath="viz/examples/buoys.json",sourcePath="viz/examples/buoys.viz"
+    const source=read(sourcePath)
+    const p=program(e,source,"buoy_watch")
+    const study=JSON.parse(read(inputPath))
+    if(study.format!=="viz-buoy-watch@1"||study.snapshots.length!==4)
+      throw Error("Unexpected Buoy Watch replay format")
+    const stationKeys=new Set(study.stations.map(station=>station.key))
+    fixture(e,"Four UTC snapshots · JSON",inputPath)
+    fixture(e,"Original chart · .viz",sourcePath)
+    const snapshots=study.snapshots.map(({time,rows})=>{
+      if(!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time))throw Error("Invalid buoy snapshot time")
+      const chart=runtime.bind(p.source,p.name,rows)
+      const keys=chart.selection_keys
+      if(chart.interaction?.key!=="station"||keys?.column!=="station"||keys.kind!=="string"||
+         keys.values.length!==rows.length||rows.some(([key],i)=>!stationKeys.has(key)||keys.values[i]!==key))
+        throw Error("The checked buoy input lost a station key at "+time)
+      const file="buoy-watch-"+time.replace(":","")
+      json(e,time+" UTC · Chart rows",file,rows)
+      return {time,rows:rows.length,asset:e.assets.at(-1).href}
+    })
+    e.context=study.provenance+" Surface temperature in °C and dissolved oxygen in mg/L. Station IDs are exact strings."
+    e.input={kind:"rows",rows:snapshots[0].rows,columns:["station","temperature","oxygen"],
+      fields:{temperature:{unit:"°C"},oxygen:{unit:"mg/L"}},snapshots,
+      recipe:"Four synthetic UTC snapshots of the same buoy network. Each chart rows file replays one snapshot."}
+    e.command="viz plot "+p.name+".viz "+p.name+" "+snapshots[0].asset.split("/").at(-1)
   }
   const {packet,fixture_sha256,description,choices}=fixtureLesson
   const station=studioSample(fixtureLesson.name)

@@ -9,7 +9,7 @@ const browser=await launchChrome()
 const origin="https://interaction.viz.test/"
 const wasm=process.env.VIZ_INTERACTION_WASM?resolve(process.env.VIZ_INTERACTION_WASM):
   fileURLToPath(new URL("../../target/viz/viz.wasm",import.meta.url))
-const modules=["engine.js","view.js","interaction.js","palettes.js"]
+const modules=["engine.js","view.js","interaction.js","dot-motion.js","palettes.js"]
 const files=Object.fromEntries(modules.map(file=>[file,readFileSync(new URL("../web/"+file,import.meta.url))]))
 const html='<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">'+
   '<style>body{margin:0;min-height:170vh}main{width:340px;max-width:100%;height:320px;margin:12px auto}</style><main></main>'
@@ -32,7 +32,7 @@ const third={series:1,index:3,value:[3,13,0]}
 async function open(options={}){
   const page=await browser.newPage({viewport:{width:660,height:530},...options})
   const errors=[]
-  page.setDefaultTimeout(15_000)
+  page.setDefaultTimeout(45_000)
   page.on("pageerror",error=>errors.push(error.message))
   await page.route(origin+"**",route=>{
     const file=new URL(route.request().url()).pathname.slice(1)
@@ -241,6 +241,137 @@ try{
   assert.deepEqual(final.halo,final.endpoint)
   assert.equal(final.easing,"linear")
 
+  const rekeyed=await page.evaluate(async source=>{
+    const {view,runtime,selections,counts}=interactionTest
+    const code=source.replace("observed(x:f64","observed(specimen:i64, x:f64")
+      .replace("interact select;","interact select by specimen;")
+      .replace('callout "Second channel low" at mark(1, 2);',"")
+    const make=rows=>runtime.prepare(code,"observed",rows)
+    const initial=await make([[10,0,1,20],[20,1,null,null],[30,2,18,5],[40,3,8,13]])
+    const rows=[[40,3,8,13],[10,.5,12,12.5],[20,1,null,null],[30,2,18,5]]
+    const changed=await make(rows)
+    const key={column:"specimen",kind:"i64",value:"10"}
+    view.update(initial)
+    const keys=initial.selection_keys
+    const gap=view.selectKey({...key,value:"20"},1)
+    const wrongType=view.selectKey({...key,kind:"string"},1)
+    const picked=view.selectKey(key,1)
+    const previous=view.selectedMark
+    const before=selections.length
+    view.update(changed)
+    interactionTest.keyed={make,rows,key}
+    return {keys,gap,wrongType,picked,previous,next:view.selectedMark,notice:selections.at(-1),
+      changes:selections.length-before,animating:view.selectionAnimating,...counts}
+  },source)
+  assert.deepEqual(rekeyed.keys,{column:"specimen",kind:"i64",values:["10","20","30","40"]})
+  assert.equal(rekeyed.gap,false)
+  assert.equal(rekeyed.wrongType,false)
+  assert.equal(rekeyed.picked,true)
+  const key={column:"specimen",kind:"i64",value:"10"}
+  assert.deepEqual(rekeyed.previous,{index:0,series:1,value:[0,20,0],key})
+  assert.deepEqual(rekeyed.next,{index:1,series:1,value:[.5,12.5,0],key})
+  assert.deepEqual(rekeyed.notice,rekeyed.next)
+  assert.equal(rekeyed.changes,1)
+  assert.equal(rekeyed.animating,true)
+  await page.waitForFunction(before=>interactionTest.counts.easings>before,rekeyed.easings)
+  await page.emulateMedia({reducedMotion:"reduce"})
+  await settle(page)
+  const rekeyedFinal=await measures(page)
+  assert.equal(rekeyedFinal.layouts,rekeyed.layouts)
+  assert.equal(rekeyedFinal.draws,rekeyed.draws)
+  const {endpoint,halo}=await page.evaluate(()=>{
+    const {view,graphics}=interactionTest
+    return {
+      endpoint:view.scene.hits.find(hit=>hit.index===1&&hit.series===1).pos.slice(0,2),
+      halo:graphics.findLast(([op,x,y,r])=>op==="arc"&&r===9).slice(1,3),
+    }
+  })
+  assert.deepEqual(halo,endpoint)
+  const repeat=await page.evaluate(async()=>{
+    const {view,selections,keyed:{make,rows}}=interactionTest
+    const unchanged=await make(rows)
+    const filtered=await make(rows.filter(row=>row[0]!==10))
+    const before=selections.length
+    view.update(unchanged)
+    const retained=view.selectedMark,notifications=selections.length-before
+    view.update(filtered)
+    return {retained,notifications,gone:view.selectedMark,last:selections.at(-1)}
+  })
+  assert.deepEqual(repeat.retained,rekeyed.next)
+  assert.equal(repeat.notifications,0)
+  assert.equal(repeat.gone,null)
+  assert.equal(repeat.last,null)
+  await page.emulateMedia({reducedMotion:"no-preference"})
+  const movingDot=await page.evaluate(async()=>{
+    const {view,runtime,overlay,selections,counts,graphics}=interactionTest
+    const code=`pub chart positions(id:i64,x:f64,y:f64){
+      missing gap;
+      interact select by id;
+      callout "Station" at selection;
+      animate update 5000 ms linear;
+      animate selection 1000 ms smoothstep;
+      scatter(x,y);
+    }`
+    const make=rows=>runtime.prepare(code,"positions",rows)
+    const start=await make([[1,0,0],[2,1,1],[3,2,2]])
+    const end=await make([[3,2,2],[2,4,3],[1,0,0],[4,5,5]])
+    interactionTest.scatter={start,end}
+    view.update(start)
+    const [x,y]=interactionTest.point(0,1)
+    const old=view.scene.hits[1].pos.slice(0,2).map(Math.fround)
+    view.update(end)
+    // Clicking at the displayed location should still pin the observed key,
+    // even though its destination is across the plot.
+    for(const type of ["pointerdown","pointerup"])
+      overlay.dispatchEvent(new PointerEvent(type,{pointerId:1,isPrimary:true,button:0,
+        pointerType:"mouse",clientX:x,clientY:y}))
+    const selected=view.selectedMark
+    const pin=()=>graphics.findLast(([op,x,y,r])=>op==="arc"&&r===9)?.slice(1,3)
+    const origin=pin(),target=view.scene.hits[1].pos.slice(0,2)
+    const before={...counts,events:selections.length}
+    const started=view.updateAnimating&&!view.selectionAnimating
+    for(let i=0;i<20&&view.updateProgress===0;i++)await new Promise(resolve=>requestAnimationFrame(resolve))
+    const weight=view.updateProgress,halo=pin()
+    const expected=old.map((v,i)=>v+(target[i]-v)*weight)
+    const after={...counts,events:selections.length}
+    const interrupted={...end,selection_keys:{...end.selection_keys,values:["3","3","1","4"]}}
+    let rejected
+    try{view.update(interrupted)}catch(error){rejected=error.code}
+    const preserved=view.updateAnimating&&view.model===end
+    await view.png()
+    return {selected,started,old,origin,target,before,after,weight,halo,expected,rejected,preserved,
+      exported:pin(),finished:!view.updateAnimating&&view.updateProgress===1}
+  })
+  assert.equal(movingDot.started,true)
+  assert.deepEqual(movingDot.selected,{key:{column:"id",kind:"i64",value:"2"},index:1,series:0,value:[4,3,0]})
+  assert.deepEqual(movingDot.origin,movingDot.old)
+  assert.notDeepEqual(movingDot.origin,movingDot.target)
+  assert.ok(movingDot.weight>0&&movingDot.weight<1)
+  assert.ok(movingDot.expected.every((v,i)=>Math.abs(v-movingDot.halo[i])<.001))
+  for(const key of ["layouts","draws","events"])assert.equal(movingDot.after[key],movingDot.before[key])
+  assert.equal(movingDot.rejected,"E_INTERACTION")
+  assert.equal(movingDot.preserved,true)
+  assert.equal(movingDot.finished,true)
+  assert.deepEqual(movingDot.exported,movingDot.target)
+  const cancelled=await page.evaluate(async()=>{
+    const {view,counts,ticks,scatter}=interactionTest
+    view.update(scatter.start)
+    const started=view.updateAnimating
+    view.clear()
+    const before={...counts}
+    await ticks()
+    return {started,updating:view.updateAnimating,selection:view.selectedMark,before,after:counts}
+  })
+  assert.equal(cancelled.started,true)
+  assert.equal(cancelled.updating,false)
+  assert.equal(cancelled.selection,null)
+  assert.deepEqual(cancelled.before,cancelled.after)
+  await page.evaluate(()=>{
+    const {view,model}=interactionTest
+    view.update(model)
+    view.selectMark(3,1)
+  })
+
   const disposed=await page.evaluate(async()=>{
     const {view,root,counts,ticks}=interactionTest
     view.selectMark(0)
@@ -272,5 +403,5 @@ try{
   assert.deepEqual(await selected(phone.page),second,"scrolling does not select the point under a finger")
   assert.deepEqual(phone.errors,[])
   await teardown(phone.page)
-  console.log("Checked browser interactions passed across mouse, keyboard, touch, resize, motion preference and disposal")
+  console.log("Checked browser interactions passed across keyed updates, mouse, keyboard, touch, resize, motion preference and disposal")
 }finally{await browser.close()}

@@ -414,7 +414,10 @@ export async function createRuntime(input = new URL("./viz.wasm", import.meta.ur
     return reply.ok
   }
   function bind(source,name,rows,categories=[]) {
-    return request(encode({op:"prepare",data:{source,name,rows,categories},receipts:[],dispatch:false})).chart
+    const {chart,execution}=request(encode({op:"prepare",data:{source,name,rows,categories},receipts:[],dispatch:false}))
+    // Typed identity is local to the checked definition, even for the
+    // synchronous binding API. Retain its ID when rows can be carried over.
+    return chart.selection_keys?reportExecution(chart,execution):chart
   }
   // Standard-library operations share the compiler used by chart blocks.
   // Callers supply named columns. The compiler decides the argument order,
@@ -1242,7 +1245,8 @@ const wgsl = /* wgsl */ `
 struct Settings {
     viewport: vec4f,
     rotation: vec4f,
-    palette: array<vec4f,8>
+    palette: array<vec4f,8>,
+    dot_progress: f32
 }
 @group(0) @binding(0) var<uniform> settings: Settings;
 struct Varying {
@@ -1270,8 +1274,7 @@ fn project(p: vec3f) -> vec4f {
     if settings.viewport.w > 0.5 { position.z -= 0.00035; }
     return Varying(position,settings.palette[u32(point.w)],vec2f(0.0));
 }
-@vertex fn dot_vertex(@location(0) point: vec4f, @location(1) radius: f32,
-                      @builtin(vertex_index) i: u32) -> Varying {
+fn plot_dot(point: vec4f, radius: f32, i: u32) -> Varying {
     let corners = array(vec2f(-1,-1), vec2f(1,-1), vec2f(1,1),
                         vec2f(-1,-1), vec2f(1,1), vec2f(-1,1));
     var position = project(point.xyz);
@@ -1279,6 +1282,15 @@ fn project(p: vec3f) -> vec4f {
     position = vec4f(position.xy + d * (2.0 * radius) / settings.viewport.xy,
                      position.z - 0.0005, 1);
     return Varying(position,settings.palette[u32(point.w)],d);
+}
+@vertex fn dot_vertex(@location(0) point: vec4f, @location(1) radius: f32,
+                      @builtin(vertex_index) i: u32) -> Varying {
+    return plot_dot(point,radius,i);
+}
+@vertex fn moving_dot(@location(0) point: vec4f, @location(1) radius: f32,
+                     @location(2) origin: vec2f, @builtin(vertex_index) i: u32) -> Varying {
+    let position = mix(origin,point.xy,settings.dot_progress);
+    return plot_dot(vec4f(position,point.zw),radius,i);
 }
 @fragment fn pigment(in: Varying) -> @location(0) vec4f {
     if dot(in.offset,in.offset) > 1.0 { discard; }
@@ -1309,28 +1321,84 @@ export async function webGPU(canvas, colors, onLost, runtime) {
   const pipelineLayout = device.createPipelineLayout({bindGroupLayouts:[layout]})
   const bindings = device.createBindGroup({layout,entries:[{binding:0,resource:{buffer:settings}}]})
   const count = 4
-  const pipelines = {}
-  for (const key of ["lines","triangles","dots"]) {
-    const dots = key === "dots"
-    const attributes = [{shaderLocation:0,offset:0,format:"float32x4"}]
-    if (dots) attributes.push({shaderLocation:1,offset:16,format:"float32"})
-    pipelines[key] = device.createRenderPipeline({
-      label:key,layout:pipelineLayout,
-      vertex:{module:shader,entryPoint:dots ? "dot_vertex" : key==="lines" ? "wire" : "vertex",
-        buffers:[{arrayStride:dots?20:16,stepMode:dots?"instance":"vertex",attributes}]},
-      fragment:{module:shader,entryPoint:"pigment",targets:[{format}]},
-      primitive:{topology:key==="lines"?"line-list":"triangle-list"},
-      depthStencil:{format:"depth24plus",depthWriteEnabled:true,depthCompare:"less-equal"},
-      multisample:{count}
-    })
+  const makePipeline=(label,entryPoint,buffers,topology="triangle-list")=>device.createRenderPipeline({
+    label,layout:pipelineLayout,
+    vertex:{module:shader,entryPoint,buffers},
+    fragment:{module:shader,entryPoint:"pigment",targets:[{format}]},
+    primitive:{topology},
+    depthStencil:{format:"depth24plus",depthWriteEnabled:true,depthCompare:"less-equal"},
+    multisample:{count}
+  })
+  const position={shaderLocation:0,offset:0,format:"float32x4"}
+  const markLayout={arrayStride:16,stepMode:"vertex",attributes:[position]}
+  const dotLayout={arrayStride:20,stepMode:"instance",attributes:[position,
+    {shaderLocation:1,offset:16,format:"float32"}]}
+  const pipelines={
+    lines:makePipeline("lines","wire",[markLayout],"line-list"),
+    triangles:makePipeline("triangles","vertex",[markLayout]),
+    dots:makePipeline("dots","dot_vertex",[dotLayout]),
   }
   const error = await device.popErrorScope()
   if (error) {closed=true; settings.destroy();gpu.unconfigure();throw new Error(error.message)}
   const buffers = {}
 
   let depth, target, sizeKey, previous, meshGroup, lastMesh
+  let dotPipeline, originBuffer, originArray, dotArray, motionSettingsActive=false, lastProgress
+  const motionSettings=new Float32Array(40)
+  const motionPalette=[]
+  const progressWord=new Float32Array(1)
   const drawingPipelines=new Map()
   let linked,density
+  function releaseOrigins(){
+    originBuffer?.destroy()
+    originBuffer=originArray=undefined
+    motionSettingsActive=false
+    lastProgress=undefined
+  }
+  function validateMotion(scene){
+    const {dotOrigins:origins,dotProgress:progress,dots}=scene
+    if(origins===undefined&&progress===undefined)return false
+    if(scene.spatial||scene.resident||!(origins instanceof Float32Array)||!(dots instanceof Float32Array)||
+      dots.length%5!==0||origins.length!==dots.length/5*2)
+      throw TypeError("Dot motion requires a materialized 2D scene and a Float32 XY origin for each dot")
+    if(!Number.isFinite(progress)||progress<0||progress>1)
+      throw RangeError("Dot motion progress must be finite and between 0 and 1")
+    if(origins!==originArray&&!origins.every(Number.isFinite))
+      throw RangeError("Dot origins must be finite")
+    return origins.length>0
+  }
+  function uploadVertices(label,data){
+    const buffer=device.createBuffer({label,size:data.byteLength,usage:GPUBufferUsage.VERTEX|GPUBufferUsage.COPY_DST})
+    device.queue.writeBuffer(buffer,0,data)
+    return buffer
+  }
+  function writeMotionSettings(cam,progress){
+    let changed=!motionSettingsActive
+    for(let i=0;i<8;i++){
+      const value=Math.fround(cam.uniforms[i])
+      if(value!==motionSettings[i]){motionSettings[i]=value;changed=true}
+    }
+    for(let i=0;i<colors.length;i++){
+      const color=colors[i]
+      if(color!==motionPalette[i]){
+        motionSettings.set(rgb(color),8+i*4)
+        motionPalette[i]=color
+        changed=true
+      }
+    }
+    if(changed){
+      device.queue.writeBuffer(settings,0,motionSettings)
+      motionSettingsActive=true
+    }
+    const value=Math.fround(progress)
+    if(value!==lastProgress){
+      progressWord[0]=value
+      // The mesh uses this tail for resident parameters. Dot motion is
+      // exclusive to the materialized path and uses only its first word.
+      device.queue.writeBuffer(settings,160,progressWord)
+      lastProgress=value
+    }
+  }
   const texture = (format,size) => device.createTexture({size,format,sampleCount:count,usage:GPUTextureUsage.RENDER_ATTACHMENT})
   return {
     name:"WebGPU",
@@ -1339,6 +1407,9 @@ export async function webGPU(canvas, colors, onLost, runtime) {
     nearest:target=>density?.nearest(target),
     inspectProjectionCell:(column,row)=>linked?.inspectDensity(column,row),
     draw(scene, cam) {
+      if(closed)throw Error("WebGPU view closed")
+      const moving=validateMotion(scene)
+      if(!moving&&originArray)releaseOrigins()
       const size = [canvas.width, canvas.height]
       if(scene.resident?.density){
         linked?.release()
@@ -1361,17 +1432,30 @@ export async function webGPU(canvas, colors, onLost, runtime) {
         sizeKey = size.join()
       }
       if(!scene.resident){lastMesh=undefined;meshGroup=undefined}
-      if (scene !== previous) {
-        for (const key of Object.keys(pipelines)) {
+      if(scene!==previous||moving&&scene.dots!==dotArray){
+        for(const key of Object.keys(pipelines)){
+          const data=scene[key]
+          const next=data.length?uploadVertices(key,data):undefined
           buffers[key]?.destroy()
-          const data = scene[key]
-          if (!data.length) continue
-          buffers[key] = device.createBuffer({label:key,size:data.byteLength,usage:GPUBufferUsage.VERTEX|GPUBufferUsage.COPY_DST})
-          device.queue.writeBuffer(buffers[key],0,data)
+          buffers[key]=next
         }
-        previous = scene
+        previous=scene
+        dotArray=scene.dots
       }
-      device.queue.writeBuffer(settings,0,new Float32Array([...cam.uniforms,...colors.flatMap(rgb)]))
+      if(moving){
+        dotPipeline??=makePipeline("moving dots","moving_dot",[dotLayout,{
+          arrayStride:8,stepMode:"instance",attributes:[{shaderLocation:2,offset:0,format:"float32x2"}],
+        }])
+        if(originArray!==scene.dotOrigins){
+          const next=uploadVertices("dot origins",scene.dotOrigins)
+          originBuffer?.destroy()
+          originBuffer=next
+          originArray=scene.dotOrigins
+        }
+        writeMotionSettings(cam,scene.dotProgress)
+      }else{
+        device.queue.writeBuffer(settings,0,new Float32Array([...cam.uniforms,...colors.flatMap(rgb)]))
+      }
       const encoder = device.createCommandEncoder()
       const pass = encoder.beginRenderPass({
         colorAttachments:[{view:target.createView(),resolveTarget:gpu.getCurrentTexture().createView(),
@@ -1381,8 +1465,10 @@ export async function webGPU(canvas, colors, onLost, runtime) {
       pass.setBindGroup(0,bindings)
       for (const key of scene.spatial ? ["triangles","lines","dots"] : ["lines","triangles","dots"]) {
         if (!scene[key].length) continue
-        pass.setPipeline(pipelines[key])
+        const movingDots=moving&&key==="dots"
+        pass.setPipeline(movingDots?dotPipeline:pipelines[key])
         pass.setVertexBuffer(0,buffers[key])
+        if(movingDots)pass.setVertexBuffer(1,originBuffer)
         if (key==="dots") pass.draw(6,scene.dots.length/5)
         else pass.draw(scene[key].length/4)
       }
@@ -1418,9 +1504,11 @@ export async function webGPU(canvas, colors, onLost, runtime) {
       device.queue.submit([encoder.finish()])
     },
     destroy() {
+      if(closed)return
       closed=true
       depth?.destroy(); target?.destroy()
-      for (const b of Object.values(buffers)) b.destroy()
+      releaseOrigins()
+      for (const b of Object.values(buffers)) b?.destroy()
       density?.destroy()
       linked?.destroy()
       settings.destroy()

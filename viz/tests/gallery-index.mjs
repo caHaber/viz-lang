@@ -176,6 +176,27 @@ try{
           arrows++
         }
       }
+      if(e.id==="buoys"){
+        const [program]=e.programs
+        assert.equal(program.name,"buoy_watch")
+        assert.equal(program.mark,"scatter")
+        assert.equal(program.missing,"gap")
+        assert.deepEqual(program.units.slice(0,2),["°C","mg/L"])
+        const original=readFileSync("viz/examples/buoys.json")
+        assert.deepEqual(readFileSync(join(build,"gallery-data/buoys.json")),original)
+        assert.deepEqual(readFileSync(join(build,"gallery-data/buoys.viz")),readFileSync("viz/examples/buoys.viz"))
+        const {snapshots}=JSON.parse(original)
+        assert.deepEqual(e.input.snapshots.map(({time,rows})=>[time,rows]),
+          [["06:00",6],["09:00",6],["12:00",6],["15:00",5]])
+        for(const [{time,rows},{time:checkedTime,asset}] of snapshots.map((snapshot,i)=>[snapshot,e.input.snapshots[i]])){
+          assert.equal(time,checkedTime)
+          assert.ok(e.assets.some(a=>a.href===asset))
+          assert.deepEqual(JSON.parse(readFileSync(join(build,asset))),rows)
+          const model=runtime.bind(program.source,program.name,rows)
+          assert.deepEqual(model.selection_keys,{column:"station",kind:"string",values:rows.map(row=>row[0])})
+        }
+        assert.equal(e.command,"viz plot buoy_watch.viz buoy_watch buoy-watch-0600.json")
+      }
       if(e.input?.kind==="dense"){
         const name=e.input.generator
         const rows=process.env.VIZ_GALLERY_FULL==="1"?1048576:e.input.sizes[0]

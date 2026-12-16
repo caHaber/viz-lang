@@ -32,6 +32,9 @@ pub struct Chart {
     pub uncertainty: Option<Vec<Option<[f64; 2]>>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub interaction: Option<viz_lang_compiler::Interaction>,
+    /// Original typed identity per projected slot, including gaps.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub selection_keys: Option<SelectionKeys>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -128,7 +131,7 @@ impl Scene {
     }
 }
 mod interaction;
-pub use interaction::CalloutPlacement;
+pub use interaction::{CalloutPlacement, SelectionKeyType, SelectionKeys};
 pub mod plane;
 pub use plane::diagram::{GraphFlow, graph_flow, numeric_flow};
 pub use plane::{cartesian_tick_layout_id, reference_layout_helpers};
@@ -199,7 +202,10 @@ pub fn bind_table_with_sampling(
     let Body::Chart(plot) = &def.body else {
         return Err(Diagnostic::new("E_CHART", "expected a chart").at(name));
     };
-    plot.check_interaction().map_err(|error| error.at(name))?;
+    plot.check_interaction_with_params(&def.params)
+        .map_err(|error| error.at(name))?;
+    let selection_keys =
+        interaction::keys(plot, &def.params, table).map_err(|error| error.at(name))?;
     if plot.sampling.is_some() && !categories.is_empty() {
         return Err(Diagnostic::new(
             "E_SAMPLE",
@@ -268,6 +274,7 @@ pub fn bind_table_with_sampling(
         None
     };
     let mut chart = chart_shell(plot, table, categories);
+    chart.selection_keys = selection_keys;
     chart.facets = facets;
     chart.uncertainty = uncertainty;
     for (series, points) in chart.series.iter_mut().zip(columns) {
@@ -436,6 +443,7 @@ fn chart_shell(
         facets: Vec::new(),
         uncertainty: None,
         interaction: plot.interaction.clone(),
+        selection_keys: None,
     }
 }
 

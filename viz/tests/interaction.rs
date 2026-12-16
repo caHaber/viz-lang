@@ -63,6 +63,7 @@ fn crowded_anchors_fit_at_minimum_viewport_and_keep_full_labels() {
     .unwrap();
     let label = "Wide 漢字 label ".repeat(6);
     chart.interaction = Some(Interaction {
+        key: None,
         select: false,
         callouts: (0..8)
             .map(|index| Callout {
@@ -71,6 +72,7 @@ fn crowded_anchors_fit_at_minimum_viewport_and_keep_full_labels() {
             })
             .collect(),
         animation: None,
+        update: None,
     });
     let scene = chart.layout(280., 240.).unwrap();
     assert_eq!(scene.callouts.len(), 8);
@@ -122,4 +124,303 @@ fn raw_charts_and_bound_rows_cannot_bypass_callout_validation() {
         let parsed: Chart = serde_json::from_value(document).unwrap();
         assert_eq!(parsed.layout(280., 240.).unwrap_err().code, "E_INTERACTION");
     }
+}
+
+const KEY_CHART: &str = r#"
+chart c(id:i64,x:f64,y:f64) {
+    missing gap;
+    interact select by id;
+    scatter(x,y) when x >= 0.0;
+    scatter(y,x) when x < 0.0;
+}
+"#;
+
+fn visible_keys(chart: &Chart) -> std::collections::BTreeSet<(usize, String)> {
+    let keys = chart.selection_keys.as_ref().unwrap();
+    chart
+        .layout(480., 360.)
+        .unwrap()
+        .hits
+        .iter()
+        .map(|hit| (hit.series, keys.values[hit.index].clone()))
+        .collect()
+}
+
+#[test]
+fn keyed_projection_preserves_gaps_and_exact_i64_keys_on_reorder() {
+    let js_limit = 9_007_199_254_740_992i64;
+    let ids = [i64::MIN, i64::MAX, js_limit, js_limit + 1];
+    let rows = [
+        json!([ids[0], 0, 1]),
+        json!([ids[1], 1, null]),
+        json!([ids[2], -1, 4]),
+        json!([ids[3], 2, 5]),
+    ];
+    let chart = bind(KEY_CHART, "c", &rows, vec![]).unwrap();
+    let encoded = to_value(&chart).unwrap();
+    assert_eq!(
+        encoded["selection_keys"],
+        json!({"column":"id","kind":"i64","values":ids.map(|id|id.to_string())})
+    );
+    assert_eq!(encoded["interaction"]["key"], "id");
+    assert_eq!(chart.series[0].points.len(), rows.len());
+    assert_eq!(chart.series[1].points.len(), rows.len());
+    assert!(chart.series.iter().all(|series| series.points[1].is_none()));
+    assert!(chart.series[0].points[2].is_none());
+    assert!(chart.series[1].points[2].is_some());
+    let visible: std::collections::BTreeSet<_> = [
+        (0, ids[0].to_string()),
+        (1, ids[2].to_string()),
+        (0, ids[3].to_string()),
+    ]
+    .into_iter()
+    .collect();
+    assert_eq!(visible_keys(&chart), visible);
+
+    let order = [3, 1, 0, 2];
+    let reordered = bind(KEY_CHART, "c", &order.map(|i| rows[i].clone()), vec![]).unwrap();
+    assert_eq!(
+        reordered.selection_keys.as_ref().unwrap().values,
+        order.map(|i| ids[i].to_string())
+    );
+    assert_eq!(visible_keys(&reordered), visible);
+    let restored: Chart = serde_json::from_value(to_value(&reordered).unwrap()).unwrap();
+    assert_eq!(visible_keys(&restored), visible);
+    assert_eq!(
+        to_value(restored.selection_keys).unwrap(),
+        to_value(reordered.selection_keys).unwrap()
+    );
+}
+
+#[test]
+fn string_keys_preserve_spelling_and_their_own_namespace() {
+    let ids = ["", "42", "0042", "é", "e\u{301}"];
+    let rows = ids
+        .iter()
+        .enumerate()
+        .map(|(index, key)| json!({"id":key,"x":index,"y":1}))
+        .collect::<Vec<_>>();
+    let chart = bind(
+        &KEY_CHART.replace("id:i64", "id:String"),
+        "c",
+        &rows,
+        vec![],
+    )
+    .unwrap();
+    assert_eq!(
+        to_value(chart.selection_keys.as_ref().unwrap()).unwrap(),
+        json!({"column":"id","kind":"string","values":ids})
+    );
+    assert_eq!(visible_keys(&chart).len(), ids.len());
+    let numeric = bind(KEY_CHART, "c", &[json!([42, 0, 1])], vec![]).unwrap();
+    assert_ne!(
+        numeric.selection_keys.unwrap().kind,
+        chart.selection_keys.unwrap().kind
+    );
+}
+
+#[test]
+fn null_and_duplicate_keys_cannot_hide_in_gaps_or_filtered_slots() {
+    let minimum = i64::MIN;
+    for rows in [
+        [json!([minimum, 0, 1]), json!([minimum, 1, null])],
+        [json!([minimum, 0, null]), json!([minimum, 1, null])],
+    ] {
+        let err = bind(KEY_CHART, "c", &rows, vec![]).unwrap_err();
+        assert_eq!(err.code, "E_INTERACTION");
+        assert_eq!(
+            err.details.as_deref(),
+            Some(&json!({"row":1,"first_row":0,"column":"id"}))
+        );
+    }
+    let filtered = KEY_CHART.replace("when x < 0.0", "when x < -2.0");
+    let err = bind(
+        &filtered,
+        "c",
+        &[json!([minimum, 0, 1]), json!([minimum, -1, 2])],
+        vec![],
+    )
+    .unwrap_err();
+    assert_eq!(err.code, "E_INTERACTION");
+    assert_eq!(
+        err.details.as_deref(),
+        Some(&json!({"row":1,"first_row":0,"column":"id"}))
+    );
+
+    for missing in [Value::Null, json!([null, 1, 2]), json!([null, 1, null])] {
+        let err = bind(KEY_CHART, "c", &[json!([minimum, 0, 1]), missing], vec![]).unwrap_err();
+        assert_eq!(err.code, "E_INTERACTION");
+        assert_eq!(
+            err.details.as_deref(),
+            Some(&json!({"row":1,"column":"id"}))
+        );
+    }
+    let err = bind(
+        &KEY_CHART.replace("id:i64", "id:String"),
+        "c",
+        &[json!(["", 0, 1]), json!(["", 0, null])],
+        vec![],
+    )
+    .unwrap_err();
+    assert_eq!(err.code, "E_INTERACTION");
+    let missing_object_field = bind(KEY_CHART, "c", &[json!({"x":0,"y":1})], vec![]).unwrap_err();
+    assert_eq!(missing_object_field.code, "E_ROW");
+    assert!(missing_object_field.message.contains("missing column id"));
+}
+
+#[test]
+fn projected_tables_without_original_slot_identity_are_rejected() {
+    let source = viz_lang_compiler::parse(KEY_CHART).unwrap();
+    viz_lang_compiler::verify(&source).unwrap();
+    let mut table =
+        viz_lang_compiler::decode_table(&source["c"], &[json!([11, 0, 1]), json!([27, 1, 2])])
+            .unwrap();
+    table.retained.reverse();
+    let fail = viz_runtime::bind_table(&source, "c", &table, vec![]).unwrap_err();
+    assert_eq!(fail.code, "E_INTERACTION");
+    assert!(fail.message.contains("original input slots"));
+    table.retained.reverse();
+    table.dropped = 1;
+    assert_eq!(
+        viz_runtime::bind_table(&source, "c", &table, vec![])
+            .unwrap_err()
+            .code,
+        "E_INTERACTION"
+    );
+}
+
+#[test]
+fn layout_rejects_forged_key_schemas_and_noncanonical_integer_strings() {
+    let chart = bind(
+        KEY_CHART,
+        "c",
+        &[json!([0, 0, 1]), json!([1, 1, 2])],
+        vec![],
+    )
+    .unwrap();
+    let encoded = to_value(chart).unwrap();
+    let check = |value| {
+        let forged: Chart = serde_json::from_value(value).unwrap();
+        assert_eq!(forged.layout(480., 360.).unwrap_err().code, "E_INTERACTION");
+        assert_eq!(
+            forged
+                .layout_with_domains(480., 360., Some([[0., 2.], [0., 2.]]))
+                .unwrap_err()
+                .code,
+            "E_INTERACTION",
+        );
+    };
+    for keys in [
+        Value::Null,
+        json!({"column":"wrong","kind":"i64","values":["0","1"]}),
+        json!({"column":"id","kind":"i64","values":["0"]}),
+        json!({"column":"id","kind":"i64","values":["0","1","2"]}),
+        json!({"column":"id","kind":"i64","values":["1","1"]}),
+        json!({"column":"id","kind":"string","values":["same","same"]}),
+    ] {
+        let mut changed = encoded.clone();
+        changed["selection_keys"] = keys;
+        check(changed);
+    }
+    for spelling in [
+        "+1",
+        "-0",
+        "01",
+        "1.0",
+        "1e0",
+        " 1",
+        "9223372036854775808",
+        "-9223372036854775809",
+    ] {
+        let mut changed = encoded.clone();
+        changed["selection_keys"]["values"][1] = json!(spelling);
+        check(changed);
+    }
+    let mut no_interaction = encoded.clone();
+    no_interaction["interaction"] = Value::Null;
+    check(no_interaction);
+    let mut no_select = encoded.clone();
+    no_select["interaction"]["select"] = json!(false);
+    check(no_select);
+    let mut misaligned = encoded.clone();
+    misaligned["series"][1]["points"]
+        .as_array_mut()
+        .unwrap()
+        .pop();
+    check(misaligned);
+    let mut invalid_name = encoded;
+    invalid_name["interaction"]["key"] = json!("bad name");
+    invalid_name["selection_keys"]["column"] = json!("bad name");
+    check(invalid_name);
+}
+
+#[test]
+fn animated_scatter_descriptors_keep_original_keys_and_refuse_forged_shapes() {
+    let source = r#"
+        chart c(id:i64,x:f64,y:f64) {
+            missing gap;
+            interact select by id;
+            animate update 560 ms smoothstep;
+            animate selection 75 ms linear;
+            callout "Current" at selection;
+            scatter(x,y) when x >= 0.0;
+        }
+    "#;
+    let id = 9_007_199_254_740_993i64;
+    let rows = [
+        json!([id, 2, 3]),
+        json!([i64::MIN, -1, 5]),
+        json!([i64::MAX, 1, null]),
+    ];
+    let chart = bind(source, "c", &rows, vec![]).unwrap();
+    let descriptor = to_value(&chart).unwrap();
+    assert_eq!(
+        descriptor["interaction"]["update"],
+        json!({"duration_ms":560,"easing":"smoothstep"})
+    );
+    assert_eq!(
+        descriptor["interaction"]["animation"],
+        json!({"duration_ms":75,"easing":"linear"})
+    );
+    assert_eq!(chart.series[0].points.len(), rows.len());
+    assert_eq!(chart.series[0].points[1..], [None, None]);
+    let restored: Chart = serde_json::from_value(descriptor.clone()).unwrap();
+    assert_eq!(
+        visible_keys(&restored),
+        [(0, id.to_string())].into_iter().collect()
+    );
+    assert_eq!(
+        descriptor["selection_keys"]["values"],
+        json!([id.to_string(), i64::MIN.to_string(), i64::MAX.to_string()])
+    );
+
+    let assert_refused = |descriptor| {
+        let forged: Chart = serde_json::from_value(descriptor).unwrap();
+        assert_eq!(forged.layout(480., 360.).unwrap_err().code, "E_INTERACTION");
+    };
+    let mut wrong_kind = descriptor.clone();
+    wrong_kind["kind"] = json!("line");
+    assert_refused(wrong_kind);
+    let mut no_keys = descriptor.clone();
+    no_keys["selection_keys"] = Value::Null;
+    assert_refused(no_keys);
+    let mut invalid_duration = descriptor.clone();
+    invalid_duration["interaction"]["update"]["duration_ms"] = json!(0);
+    assert_refused(invalid_duration);
+    let mut fixed = descriptor.clone();
+    fixed["interaction"]["callouts"] =
+        json!([{"label":"Fixed","anchor":{"kind":"mark","series":0,"index":0}}]);
+    assert_refused(fixed);
+    let mut multiple = descriptor.clone();
+    multiple["series"]
+        .as_array_mut()
+        .unwrap()
+        .push(descriptor["series"][0].clone());
+    assert_refused(multiple);
+
+    let duplicate = [rows[0].clone(), json!([id, 1, null])];
+    assert_eq!(
+        bind(source, "c", &duplicate, vec![]).unwrap_err().code,
+        "E_INTERACTION"
+    );
 }

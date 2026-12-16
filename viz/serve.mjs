@@ -15,6 +15,7 @@ const routes={
   "/volume":"docs/viz-lang-Volume.html","/stream":"docs/viz-lang-Stream.html","/flow":"docs/viz-lang-Flow.html",
   "/architecture":"docs/viz-lang-Architecture.html",
   "/motion":"docs/viz-lang-Motion.html",
+  "/buoys":"docs/viz-lang-Buoys.html",
   "/signal":"docs/viz-lang-Signal.html",
   "/instruments":"docs/viz-lang-Instruments.html","/examples":"viz/web/examples.html",
   "/gallery-inspect.js":"viz/web/gallery-inspect.js","/dense.js":"viz/web/dense.js",
@@ -40,7 +41,7 @@ const server=createServer(async(req,res)=>{
     // prebuilt gallery, compiler and all examples without a Rust installation.
     if(file?.startsWith("docs/viz-lang-")&&existsSync(new URL(file.replace("docs/","target/viz/"),root)))
       file=file.replace("docs/","target/viz/")
-    if(/^\/(engine\.js|stream\.js|compact\.js|view\.js|interaction\.js|palettes\.js|viz\.wasm)$/.test(path))file="target/viz"+path
+    if(/^\/(engine\.js|stream\.js|compact\.js|view\.js|interaction\.js|dot-motion\.js|palettes\.js|viz\.wasm)$/.test(path))file="target/viz"+path
     if((path==="/engine.js"||path==="/stream.js"||path==="/compact.js"||path==="/viz.wasm")&&!existsSync(new URL(file,root)))file="docs"+path
     if(path==="/gallery.json"||/^\/gallery-data\/[a-z0-9_-]+\.(?:json|geojson|arrows|glb|viz)$/.test(path)){
       const generated=existsSync(new URL("target/viz/gallery.json",root))

@@ -21,7 +21,7 @@ try{
   await page.route("https://viz.test/**",route=>{
     const path=new URL(route.request().url()).pathname.slice(1)
     if(!path)return route.fulfill({contentType:"text/html",body:"<!doctype html><body></body>"})
-    if(!["engine.js","view.js","interaction.js","palettes.js","viz.wasm"].includes(path))return route.abort()
+    if(!["engine.js","view.js","interaction.js","dot-motion.js","palettes.js","viz.wasm"].includes(path))return route.abort()
     return route.fulfill({
       contentType:path.endsWith(".wasm")?"application/wasm":"text/javascript",
       body:readFileSync(new URL(path,site)),

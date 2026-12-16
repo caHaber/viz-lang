@@ -39,7 +39,13 @@ pub fn prepare_table(d: &Def, rows: &[Value]) -> VizResult<Table> {
 /// because a standalone kernel declares no omission policy.
 pub fn input_shape(d: &Def) -> VizResult<(Missing, usize)> {
     match &d.body {
-        Body::Chart(plot) => Ok((plot.missing, plot.marks.len())),
+        Body::Chart(plot) => {
+            if plot.interaction.is_some() {
+                plot.check_interaction_with_params(&d.params)
+                    .map_err(|error| error.at(&d.name))?;
+            }
+            Ok((plot.missing, plot.marks.len()))
+        }
         Body::Kernel(_) => Ok((Missing::Reject, 1)),
         _ => Err(Diagnostic::new("E_CHART", "expected a chart or kernel").at(&d.name)),
     }

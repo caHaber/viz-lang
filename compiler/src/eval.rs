@@ -647,6 +647,10 @@ pub fn project_table_with_layers(
     let Body::Chart(plot) = &d.body else {
         return Err(Diagnostic::new("E_CHART", "expected a chart").at(name));
     };
+    if plot.interaction.is_some() {
+        plot.check_interaction_with_params(&d.params)
+            .map_err(|error| error.at(name))?;
+    }
     let params = plot.summary.as_ref().map(|s| s.columns());
     let columns = params.as_deref().unwrap_or(&d.params);
     let mut series = plot

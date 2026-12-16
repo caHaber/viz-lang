@@ -28,6 +28,48 @@ pub chart coastal_height(elapsed: f64, height: f64) {
 
 The feature covers materialized scatter, line, area, bar and interval charts, with explicit `missing reject` or `missing gap`. Summary tables, dropping rows, facets, uncertainty, sampling, linked resident projections, GPU compute and device requirements cannot currently be combined with these declarations. The checker rejects these combinations. Existing resident brushes and inspection methods remain separate.
 
+## Follow a station through a data update
+
+[Buoy Watch](https://cahaber.github.io/viz-lang/viz-lang-Buoys.html) has four synthetic snapshots of six fictional stations. Begin with North Jetty pinned. At 09:00 UTC the station moves from row 2 to row 5 while both readings hold steady. At 12:00 the readings change. Harbor Outer has a gap. At 15:00 North Jetty is absent and the pin clears. Harbor Outer reappears at its reported position.
+
+[![Buoy Watch with North Jetty pinned beside the observation table](preview/buoys.webp)](https://cahaber.github.io/viz-lang/viz-lang-Buoys.html)
+
+```viz
+pub chart buoy_watch(station: String, temperature: f64, oxygen: f64) {
+    title "Surface water observations";
+    axes "Temperature", "Dissolved oxygen";
+    units "°C", "mg/L";
+    missing gap;
+    interact select by station;
+    callout "Pinned station" at selection;
+    animate selection 700 ms smoothstep;
+    animate update 700 ms smoothstep;
+    scatter(temperature, oxygen) as "Coastal stations";
+}
+```
+
+`interact select by station` names an input column of type `String` or `i64`. Every input slot needs a unique, non-null key, including gaps and filtered marks. The binder rejects duplicates and reports both row numbers. Strings retain their spelling. The returned model stores integers as canonical decimal strings to keep adjacent 64-bit keys distinct in JavaScript. Supply exact integers to the compiler. Rounding an input through a JavaScript number first loses that information.
+
+`animate update` accepts 1 through 10,000 ms and a checked `linear` or `smoothstep` easing. It currently requires a single materialized scatter series, a key and selection-based callouts if any. The browser joins old and new visible marks by key. It interpolates screen coordinates between layouts. Values, domains and labels refer to the new snapshot immediately. Keep domains fixed for a direct visual comparison. New and returning marks appear at their new positions. Gaps and absent marks have no drawable dot. Intermediate coordinates never become input rows.
+
+```js
+const models = snapshots.map(({rows}) => runtime.bind(source, "buoy_watch", rows))
+view.update(models[0])
+view.selectKey({column: "station", kind: "string", value: "N-04"})
+view.update(models[1])
+const pinned = view.selectedMark
+```
+
+The [host](../viz/web/buoys.js) adds shared domains and a motion control. A keyed pin stays with the same checked definition, series, column, type and exact key. A changed index or value produces one selection event. An absent key or gap clears it. During an update, the callout and pointer follow the visible dot. Interrupting the animation starts the next motion at its current position. The view settles on resize, reduced motion or PNG export. Read `view.updateAnimating` and `view.updateProgress` for the current state. Call `view.finishUpdate()` to settle explicitly. `await view.ready()` covers the current submissions only.
+
+The [WebGPU pipeline](../viz/web/engine.js) adds one XY origin per visible mark, eight bytes each. Each changed progress value then writes one four-byte word. The view reuses its geometry buffers and cached axis labels. It limits outstanding intermediate submissions using queue completion. There is no automatic buffer mapping. Browser charts require WebGPU. With the device unavailable or lost, the plot shows a warning. The [downloadable source and observations](https://cahaber.github.io/viz-lang/?example=buoys) remain available.
+
+```sh
+viz gallery docs/gallery.json buoys --source buoy_watch
+viz graph viz/examples/buoys.viz buoy_watch
+viz plot viz/examples/buoys.viz buoy_watch docs/gallery-data/buoy-watch-1200.json
+```
+
 ## Inspect and change
 
 Open [height in Studio](https://cahaber.github.io/viz-lang/viz-lang-Studio.html#coastal_height). Choose **Edit** and **Interaction**. Replace `smoothstep` with `linear`, rename a label or remove all the clauses together. A preview leaving a selection callout without `interact select` fails. A private change disconnects links to the public flight until the original input and source are restored.
@@ -65,7 +107,7 @@ view.clearSelection()
 view.destroy()
 ```
 
-`selectMark(index, series = 0)` returns false for unavailable marks. Repeating a selection emits no second event. The selected value is a copy. `onSelect(null)` announces clearing. Selection survives a resize when the mark and values are unchanged. Replacing the model clears the old pin. Hosts should resolve a **verified key** in each chart before carrying a selection across views. Here both charts have strictly ordered elapsed seconds in the same flight. The log matches that field exactly. A link from a continuously scrubbed instrument chooses the nearest observation, with ties going to the earlier time.
+`selectMark(index, series = 0)` returns false for unavailable marks. Repeating a selection emits no second event. The selected value is a copy. `onSelect(null)` announces clearing. Selection survives a resize when the mark and values are unchanged. Replacing an unkeyed model clears the old pin. Hosts should resolve a **verified key** in each chart before carrying a selection across views. Here both charts have strictly ordered elapsed seconds in the same flight. The log matches that field exactly. A link from a continuously scrubbed instrument chooses the nearest observation, with ties going to the earlier time.
 
 New input interrupts a transition at its current displayed position. The monotonic frame clock advances toward the new endpoint. `view.selectionAnimating` reports work in progress. Reduced motion settles immediately, including changes to the OS preference while a pin is moving. Playback starts only on request. It pauses on manual selection or when the page is hidden.
 
@@ -74,8 +116,9 @@ New input interrupts a transition at its current displayed position. The monoton
 ```sh
 cargo test --locked -p viz-lang-compiler --test interaction
 cargo test --locked -p viz-runtime --test interaction
-VIZ_BIN=target/debug/viz node viz/tests/run.mjs interaction-view interaction-browser motion
+VIZ_BIN=target/debug/viz node viz/tests/run.mjs interaction-view interaction-browser dot-motion dot-engine motion buoys
 node bench/interaction.mjs --wasm=target/viz/viz.wasm --samples=13 --layout-samples=5
+node bench/motion.mjs --wasm target/viz/viz.wasm --rows 256 --samples 9 --out target/motion.json
 ```
 
-Build the CLI and browser from the same sources. The [measurements](local-performance.md#moving-a-selection) separate input latency, frame callbacks and retained layout. The browser tests cover mouse, touch, keyboard, resize, preference changes, interrupted motion, disposal, exact native/Wasm geometry, private proposals, playback, cross-page time and offline export.
+Build the CLI and browser from the same sources. The [scatter benchmark](local-performance.md#moving-a-keyed-scatter-plot) accounts for matching, uploads and queue completion. The [selection measurements](local-performance.md#moving-a-selection) separate input latency, frame callbacks and retained layout. The browser tests cover mouse, touch, keyboard, resize, preference changes, interrupted motion, disposal, exact native/Wasm geometry, private proposals, playback, cross-page time and offline export.

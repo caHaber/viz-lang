@@ -1,6 +1,7 @@
 import {camera,webGPU,showWebGPUError} from "./engine.js"
 import {palettes} from "./palettes.js"
 import {createMarkInteraction} from "./interaction.js"
+import {dotOrigins,movingDot} from "./dot-motion.js"
 
 const clamp = (n,lo,hi)=>Math.min(hi,Math.max(lo,n))
 const home = ()=>({yaw:0.72,pitch:0.53,zoom:1,x:.5,y:.5})
@@ -90,9 +91,10 @@ export async function createView(root,runtime,options={}) {
   }
   // This layer only contains text on top of the WebGPU color attachment.
   // Keep label measurement off the selection animation path.
-  let axes
+  let axes,dataAnimation
+  const motion=globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")
   const pen=overlay.getContext("2d")
-  const markInteraction=createMarkInteraction({runtime,pen,colors,paint:updateTooltip=>annotate(updateTooltip),onSelect,onError,announce(hit,label){
+  const markInteraction=createMarkInteraction({runtime,pen,colors,motion,onReduce:finishUpdate,paint:updateTooltip=>annotate(updateTooltip),onSelect,onError,announce(hit,label){
     pinnedAnnouncement.textContent=hit?["Pinned observation",label,describeHit(hit)].filter(Boolean).join(" · "):"Pinned selection cleared."
   }})
   function dimensions(){
@@ -102,6 +104,65 @@ export async function createView(root,runtime,options={}) {
     if(frame!=null)cancelAnimationFrame(frame)
     frame=null
     pacing.waiting=false
+  }
+  function settleUpdate(){
+    if(!dataAnimation)return false
+    if(dataAnimation.frame!=null)cancelAnimationFrame(dataAnimation.frame)
+    dataAnimation=null
+    scene.dotProgress=1
+    return true
+  }
+  function finishUpdate(){
+    if(!settleUpdate())return
+    try{
+      engine.draw(scene,cam)
+      annotate()
+    }catch(error){onError(error)}
+  }
+  function scheduleUpdate(state){
+    if(state!==dataAnimation||state.frame!=null||state.outstanding>=2)return
+    state.frame=requestAnimationFrame(now=>{
+      state.frame=null
+      if(state!==dataAnimation)return
+      const t=clamp((now-state.start)/state.duration_ms,0,1)
+      if(t>=1||motion?.matches){finishUpdate();return}
+      let weight
+      try{
+        weight=runtime.selectionEase(state.easing,t)
+        if(!Number.isFinite(weight)||weight<0||weight>1)throw Error("Invalid checked update easing")
+      }catch(error){
+        finishUpdate()
+        onError(error)
+        return
+      }
+      try{
+        const progress=Math.fround(weight)
+        if(progress!==scene.dotProgress){
+          scene.dotProgress=progress
+          // Keep the same vertex buffers, layout, labels and camera. Only
+          // the eased progress word changes during a data animation.
+          engine.draw(scene,cam)
+          annotate()
+          // Bound outstanding animation draws even on slow adapters. Sample
+          // elapsed time again on the next frame, without reading any pixels.
+          if(engine.ready){
+            state.outstanding++
+            engine.ready().then(()=>{
+              state.outstanding--
+              scheduleUpdate(state)
+            },error=>{
+              if(state!==dataAnimation)return
+              settleUpdate()
+              onError(error)
+            })
+          }
+        }
+        scheduleUpdate(state)
+      }catch(error){
+        settleUpdate()
+        onError(error)
+      }
+    })
   }
   function draw(){
     if(dead||!scene)return
@@ -216,7 +277,7 @@ export async function createView(root,runtime,options={}) {
       pen.beginPath()
       for(const hit of scene.hits){
         if(!emphasized.has(hit.index))continue
-        const [x,y]=cam.project(hit.pos)
+        const [x,y]=cam.project(dataAnimation?movingDot(scene,hit):hit.pos)
         pen.moveTo(x+7,y);pen.arc(x,y,7,0,Math.PI*2)
       }
       pen.lineWidth=4;pen.strokeStyle=colors[6];pen.stroke()
@@ -225,7 +286,7 @@ export async function createView(root,runtime,options={}) {
     markInteraction.draw(w,h)
     const hit=isDense()?inspectingDot:scene.hits[active]
     if(!hit)return
-    const [x,y]=isDense()?screenAt(hit.normalized):cam.project(hit.pos)
+    const [x,y]=isDense()?screenAt(hit.normalized):cam.project(dataAnimation?movingDot(scene,hit):hit.pos)
     pen.strokeStyle=colors[4];pen.lineWidth=1.5
     if(hit.bounds){
       const [l,t,r,b]=hit.bounds
@@ -515,7 +576,7 @@ export async function createView(root,runtime,options={}) {
         if(x>=l&&x<=r&&y>=t&&y<=b){best=i;dist=-1}
         return
       }
-      const [a,b,z]=cam.project(p.pos)
+      const [a,b,z]=cam.project(dataAnimation?movingDot(scene,p):p.pos)
       const d=(a-x)**2+(b-y)**2+z*.1
       if(d<dist){dist=d;best=i}
     })
@@ -810,6 +871,19 @@ export async function createView(root,runtime,options={}) {
     let built
     try{built=layout(next,changed?undefined:bounds,resize&&!changed,retained)}
     catch(e){root.style.minHeight=previousMinimum;throw e}
+    // When interrupted, match against the currently displayed positions
+    // before detaching the outgoing scene. A resize always settles the view.
+    // Retained layouts may be used for undo. Index the copy we draw so
+    // animated hit tests and pin labels share its identity.
+    const moving=changed&&!resize&&next.interaction?.update&&!motion?.matches?{...built}:null
+    const origins=moving&&dotOrigins(chart,scene,next,moving)
+    settleUpdate()
+    if(origins){
+      built=moving
+      built.dotOrigins=origins
+      built.dotProgress=0
+      dataAnimation={...next.interaction.update,frame:null,outstanding:0}
+    }
     if(live||scatterCache||retained){
       heldLayout?.destroy()
       heldLayout=null
@@ -849,7 +923,7 @@ export async function createView(root,runtime,options={}) {
     }
     chart=next
     scene=built
-    const clearedMark=markInteraction.update(next,built)
+    const notifyMark=markInteraction.update(next,built,resize)
     tableLayout=retained
     if(changed||live||active>=scene.hits.length)active=-1
     inspecting++
@@ -873,10 +947,11 @@ export async function createView(root,runtime,options={}) {
     overlay.style.touchAction=scene.spatial||live?.density?"none":"pan-y"
     overlay.style.cursor=scene.spatial?"grab":"crosshair"
     draw()
-    if(clearedMark){
-      pinnedAnnouncement.textContent="Pinned selection cleared."
-      onSelect(null)
+    if(scene===built&&dataAnimation){
+      dataAnimation.start=performance.now()
+      scheduleUpdate(dataAnimation)
     }
+    notifyMark?.()
     // GPU layout and geometry draw have already been submitted. Only axis
     // labels need the reduced domain on the host. Bare views never map it.
     if(live && live.labels!==false && !pending && options.labels!==false){
@@ -932,6 +1007,7 @@ export async function createView(root,runtime,options={}) {
   function destroy(){
     if(dead)return
     dead=true
+    settleUpdate()
     markInteraction.destroy()
     heldLayout?.destroy()
     heldLayout=null
@@ -954,7 +1030,8 @@ export async function createView(root,runtime,options={}) {
     // The caller owns this checked table snapshot and may keep it for undo.
     updateTableLayout:(next,retained,keepView=false)=>update(next,keepView,false,retained),
     clear(){
-      const clearedMark=markInteraction.update()
+      settleUpdate()
+      const notifyMark=markInteraction.update()
       cancelScheduled()
       pacing=freshPacing()
       heldLayout?.destroy()
@@ -973,7 +1050,7 @@ export async function createView(root,runtime,options={}) {
       tooltip.style.display="none"
       announcement.textContent=""
       pinnedAnnouncement.textContent=""
-      if(clearedMark)onSelect(null)
+      notifyMark?.()
     },
     inspectMark(index,series=0){
       if(dead||!scene||scene.resident)throw Error("Mark inspection requires a materialized plot")
@@ -990,9 +1067,13 @@ export async function createView(root,runtime,options={}) {
     brush:rect=>setFilter({brush:rect},true),
     slice:range=>setFilter({slice:range},true),
     selectMark:(index,series=0)=>markInteraction.selectMark(index,series),
+    selectKey:(key,series=0)=>markInteraction.selectKey(key,series),
     clearSelection:()=>markInteraction.enabled?markInteraction.clear():setFilter(noFilter(),true),
     get selectedMark(){return markInteraction.selected},
     get selectionAnimating(){return markInteraction.animating},
+    get updateAnimating(){return !!dataAnimation},
+    get updateProgress(){return scene?.dotProgress??1},
+    finishUpdate,
     get focus(){return structuredClone(focus)},
     get projection(){return projection},
     setProjection(mode){
@@ -1055,6 +1136,7 @@ export async function createView(root,runtime,options={}) {
     async png(){
       if(!chart)throw new Error("No chart")
       await pending
+      settleUpdate()
       markInteraction.settle()
       active=-1;draw()
       const out=document.createElement("canvas")

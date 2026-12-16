@@ -70,7 +70,7 @@ pub(crate) fn check_definition(p: &Program, d: &Def) -> VizResult<()> {
             plot.check_units()?;
             plot.check_sampling(&d.params)?;
             plot.check_line_layers(&d.params)?;
-            plot.check_interaction()?;
+            plot.check_interaction_with_params(&d.params)?;
             if let Some(links) = &plot.links {
                 links.check(d, plot)?;
             }

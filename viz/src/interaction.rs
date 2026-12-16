@@ -1,7 +1,10 @@
 //! Validate materialized interactions and place static callouts in CSS pixels.
 use crate::{Chart, Scene, plane};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+use std::collections::HashMap;
 use viz_lang_compiler::{CalloutAnchor, Diagnostic, VizResult};
+use viz_lang_compiler::{Param, Plot, Table, Type};
 
 #[derive(Debug, Serialize)]
 pub struct CalloutPlacement {
@@ -25,7 +28,111 @@ fn anchor_error(series: usize, index: usize, reason: &str) -> Diagnostic {
         .details(serde_json::json!({"series":series,"index":index}))
 }
 
+/// A decimal string carries an exact signed integer through JSON.parse, even
+/// outside the range of JavaScript's Number. Strings retain their original
+/// spelling. The two namespaces are distinct in every host.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SelectionKeyType {
+    I64,
+    String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SelectionKeys {
+    pub column: String,
+    pub kind: SelectionKeyType,
+    pub values: Vec<String>,
+}
+
+pub(crate) fn keys(
+    plot: &Plot,
+    params: &[Param],
+    table: &Table,
+) -> VizResult<Option<SelectionKeys>> {
+    let Some(spec) = &plot.interaction else {
+        return Ok(None);
+    };
+    let Some((column, key)) = spec.key_column(params)? else {
+        return Ok(None);
+    };
+    let kind = match key.ty {
+        Type::I64 => SelectionKeyType::I64,
+        Type::String => SelectionKeyType::String,
+        _ => return Err(error("invalid selection key type")),
+    };
+    // Interactive plots retain the original slots. Check gaps and filtered
+    // slots too, so a different filter cannot make an ambiguous key valid.
+    if table.dropped != 0
+        || table.retained.len() != table.rows.len()
+        || !table.retained.iter().copied().eq(0..table.rows.len())
+    {
+        return Err(error("selection keys require original input slots"));
+    }
+    let values = table
+        .rows
+        .iter()
+        .enumerate()
+        .map(|(row, fields)| {
+            let value = fields.get(column);
+            match kind {
+                SelectionKeyType::I64 => value.and_then(|v| v.as_i64()).map(|i| i.to_string()),
+                SelectionKeyType::String => value.and_then(|v| v.as_str()).map(str::to_owned),
+            }
+            .ok_or_else(|| {
+                error("every input slot needs a non-null selection key")
+                    .details(json!({"row":row,"column":key.name}))
+            })
+        })
+        .collect::<VizResult<Vec<_>>>()?;
+    Ok(Some(SelectionKeys {
+        kind,
+        column: key.name.clone(),
+        values,
+    }))
+}
+
+fn validate_keys(chart: &Chart) -> VizResult<()> {
+    let declared = chart
+        .interaction
+        .as_ref()
+        .and_then(|spec| spec.key.as_deref());
+    let Some(keys) = &chart.selection_keys else {
+        if declared.is_some() {
+            return Err(error("missing selection keys"));
+        }
+        return Ok(());
+    };
+    if declared != Some(&keys.column)
+        || !viz_lang_compiler::valid_name(&keys.column)
+        || chart
+            .series
+            .iter()
+            .any(|s| s.points.len() != keys.values.len())
+    {
+        return Err(error(
+            "selection keys must match the declared column and each projected slot",
+        ));
+    }
+    let mut seen = HashMap::with_capacity(keys.values.len());
+    for (row, value) in keys.values.iter().enumerate() {
+        if keys.kind == SelectionKeyType::I64
+            && !value.parse::<i64>().is_ok_and(|n| n.to_string() == *value)
+        {
+            return Err(error("expected an exact decimal i64 selection key")
+                .details(json!({"row":row,"column":keys.column})));
+        }
+        if let Some(first) = seen.insert(value, row) {
+            return Err(error("selection keys must be unique")
+                .details(json!({"row":row,"first_row":first,"column":keys.column})));
+        }
+    }
+    Ok(())
+}
+
 pub(crate) fn validate(chart: &Chart) -> VizResult<()> {
+    validate_keys(chart)?;
     let Some(interaction) = &chart.interaction else {
         return Ok(());
     };

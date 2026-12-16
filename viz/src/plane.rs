@@ -469,6 +469,7 @@ fn facets(chart: &Chart, width: f32, height: f32) -> Result<Scene, String> {
                 .as_ref()
                 .map(|bounds| panel.slots.iter().map(|&slot| bounds[slot]).collect()),
             interaction: None,
+            selection_keys: None,
         };
         let mut layer = Scene::default();
         const HEADER: f32 = 24.0;
@@ -1047,6 +1048,7 @@ mod tests {
             facets: Vec::new(),
             uncertainty: None,
             interaction: None,
+            selection_keys: None,
             kind,
             title: "Sample".into(),
             axes: ["Time".into(), "Amount".into(), "Level".into()],

@@ -28,7 +28,7 @@ const options={
   width:640,height:420,
 }
 const path=resolve(arg("wasm")??"target/viz/viz.wasm")
-const files=Object.fromEntries(["engine.js","view.js","interaction.js","palettes.js"]
+const files=Object.fromEntries(["engine.js","view.js","interaction.js","dot-motion.js","palettes.js"]
   .map(name=>[name,readFileSync(new URL("../viz/web/"+name,import.meta.url))]))
 files["viz.wasm"]=readFileSync(path)
 const origin="https://interaction-bench.viz.test/"

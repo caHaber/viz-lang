@@ -11,6 +11,8 @@ Download the selected definition with **Download .viz**. Where the catalogue lis
 
 Open the [coastal flight log](https://cahaber.github.io/viz-lang/viz-lang-Motion.html) and select **Highest point**. Compare the height and speed readings. Then choose **Fastest reading** and watch both pins move forward by 14 seconds. Each panel opens the same observation in Studio. [Selection and animation](../../docs/interactions.md) describes the checked source, linked time and offline export.
 
+In [Buoy Watch](https://cahaber.github.io/viz-lang/viz-lang-Buoys.html), follow North Jetty from 06:00 to 15:00 UTC. Its input row changes, then its reading moves, then the station is absent. Pin Harbor Outer to see a gap. All four synthetic snapshots are available in the [gallery inspector](https://cahaber.github.io/viz-lang/?example=buoys). The [chart declaration](../../docs/interactions.md#follow-a-station-through-a-data-update) gives each station a typed key.
+
 ## Trace an observed range
 
 Open [Petal range](https://cahaber.github.io/viz-lang/viz-lang-Studio.html?specimen=Iris-025#extrema) to see the shortest and longest observed petals in each species. Follow either end back to a flower and carry its [specimen key](iris.md) to the other Iris studies. The [checked reducers](../../docs/extrema.md) are also available from the compiler-backed library.

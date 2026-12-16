@@ -1205,6 +1205,13 @@ fn interaction_clause(
                 return Err(Error::new(kind.span(), "expected interact select"));
             }
             interaction.select = true;
+            if !input.peek(Token![;]) {
+                let by: Ident = input.parse()?;
+                if by != "by" {
+                    return Err(Error::new(by.span(), "expected by before selection key"));
+                }
+                interaction.key = Some(name(&input.parse::<Ident>()?)?);
+            }
         }
         "callout" => {
             let label = input.parse::<LitStr>()?.value();
@@ -1236,12 +1243,22 @@ fn interaction_clause(
             interaction.callouts.push(Callout { label, anchor });
         }
         "animate" => {
-            if interaction.animation.is_some() {
-                return Err(Error::new(keyword.span(), "duplicate selection animation"));
-            }
             let target: Ident = input.parse()?;
-            if target != "selection" {
-                return Err(Error::new(target.span(), "expected animate selection"));
+            let animation = match target.to_string().as_str() {
+                "selection" => &mut interaction.animation,
+                "update" => &mut interaction.update,
+                _ => {
+                    return Err(Error::new(
+                        target.span(),
+                        "expected animate selection or update",
+                    ));
+                }
+            };
+            if animation.is_some() {
+                return Err(Error::new(
+                    target.span(),
+                    format!("duplicate {target} animation"),
+                ));
             }
             let duration_ms = interaction_integer(input)?;
             let unit: Ident = input.parse()?;
@@ -1259,7 +1276,7 @@ fn interaction_clause(
                     ));
                 }
             };
-            interaction.animation = Some(SelectionAnimation {
+            *animation = Some(SelectionAnimation {
                 duration_ms,
                 easing,
             });
@@ -1297,7 +1314,12 @@ pub(crate) fn render_interaction(interaction: &crate::Interaction) -> String {
     use crate::CalloutAnchor;
     let mut source = String::new();
     if interaction.select {
-        source.push_str("interact select;\n");
+        source.push_str("interact select");
+        if let Some(key) = &interaction.key {
+            source.push_str(" by ");
+            source.push_str(key);
+        }
+        source.push_str(";\n");
     }
     for callout in &interaction.callouts {
         let anchor = match callout.anchor {
@@ -1306,12 +1328,17 @@ pub(crate) fn render_interaction(interaction: &crate::Interaction) -> String {
         };
         source.push_str(&format!("callout {:?} at {anchor};\n", callout.label));
     }
-    if let Some(animation) = interaction.animation {
-        source.push_str(&format!(
-            "animate selection {} ms {};\n",
-            animation.duration_ms,
-            animation.easing.name(),
-        ));
+    for (target, animation) in [
+        ("selection", interaction.animation),
+        ("update", interaction.update),
+    ] {
+        if let Some(animation) = animation {
+            source.push_str(&format!(
+                "animate {target} {} ms {};\n",
+                animation.duration_ms,
+                animation.easing.name(),
+            ));
+        }
     }
     source
 }

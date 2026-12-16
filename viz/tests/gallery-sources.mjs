@@ -98,6 +98,8 @@ try {
       reason: "Non-chart proof and Rust parity example with a Gallery library probe."}],
     ["examples/migration/pricing.viz", {tool: "migration", definition: "discount",
       reason: "Non-chart Rust migration example with a Gallery library probe."}],
+    ["viz/examples/buoys.viz", {route:"/buoys",page:"Buoys",charts:["buoy_watch"],
+      reason:"Four public buoy snapshots exercise exact station keys across independent materialized charts."}],
     ["viz/examples/flow.viz", {route: "/flow", page: "Flow", charts: [],
       reason: "Vector velocity kernels drive the two standalone Flow studies."}],
     ["viz/examples/signal/study.viz", {route: "/signal", charts:["signal_lag_curve","signal_aligned_trace"],
@@ -107,7 +109,7 @@ try {
     ["viz/examples/paired.viz", {route: "/studio#compare", charts: ["sepals", "petals"],
       reason: "Both charts are open together in the linked Iris comparison."}],
     ["viz/examples/stream-lab.viz", {route: "/stream", page: "Stream", charts: ["streamed_ridge", "ridge_reference"],
-      reason: "Resident stream chart and its Canvas reference are two execution paths of one scene."}],
+      reason: "Stream uses its resident GPU chart, with a separate checked reference for numerical verification."}],
   ])
   const demoDefinitions = projects.map(sample => ({
     sample, definitions: chartDefs(sample.source),
@@ -229,6 +231,12 @@ try {
   const basin = JSON.parse(read("viz/examples/aircraft/basin.json"))
   assert.ok(bundle("Motion").includes(inline(read("viz/examples/flight-notes.viz"))))
   assert.ok(bundle("Motion").includes(inline(read("viz/examples/aircraft/coastal.json"))))
+  const buoys=JSON.parse(read("viz/examples/buoys.json"))
+  assert.ok(bundle("Buoys").includes(inline(buoys)),"Buoy Watch must embed the exact public replay")
+  const models=buoys.snapshots.map(({rows})=>runtime.bind(read("viz/examples/buoys.viz"),"buoy_watch",rows))
+  assert.deepEqual(models.map(chart=>chart.selection_keys.values.indexOf("N-04")),[1,4,4,-1])
+  assert.deepEqual(models.map(chart=>chart.selection_keys.values.length),[6,6,6,5])
+  assert.equal(models[2].series[0].points[models[2].selection_keys.values.indexOf("H-06")],null)
   assert.deepEqual(projects.find(sample => sample.name === "coastal_height").rows,
     coastal.rows.map(row => [row.t, row.position[2]]))
   assert.deepEqual(projects.find(sample => sample.name === "coastal_airspeed").rows,
@@ -254,7 +262,7 @@ try {
 
   const standalone = new Map([
     ["architecture","/architecture"], ["atlas", "/atlas"], ["flow", "/flow"], ["instruments", "/instruments"], ["plan", "/plan"],
-    ["motion", "/motion"], ["stream-lab", "/stream"], ["studio", "/studio"], ["volume", "/volume"], ["signal","/signal"],
+    ["motion", "/motion"], ["buoys", "/buoys"], ["stream-lab", "/stream"], ["studio", "/studio"], ["volume", "/volume"], ["signal","/signal"],
   ])
   for (const page of files("viz/web").filter(path => path.endsWith(".html") && read(path).includes("/*BUNDLE*/"))) {
     const name = page.split("/").at(-1).slice(0, -5)

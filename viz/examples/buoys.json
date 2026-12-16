@@ -1,0 +1,45 @@
+{
+  "format": "viz-buoy-watch@1",
+  "provenance": "Synthetic surface-water observations for six fictional coastal stations. Times are illustrative UTC readings.",
+  "stations": [
+    {"key": "N-04", "name": "North Jetty"},
+    {"key": "B-12", "name": "Bay Mouth"},
+    {"key": "C-07", "name": "Channel Bend"},
+    {"key": "P-03", "name": "Point Reef"},
+    {"key": "S-02", "name": "South Spit"},
+    {"key": "H-06", "name": "Harbor Outer"}
+  ],
+  "snapshots": [
+    {"time": "06:00", "rows": [
+      ["B-12", 13.8, 8.4],
+      ["N-04", 14.6, 8.1],
+      ["P-03", 14.1, 8.9],
+      ["H-06", 15.5, 7.2],
+      ["C-07", 16.0, 7.8],
+      ["S-02", 17.3, 7.4]
+    ]},
+    {"time": "09:00", "rows": [
+      ["S-02", 17.5, 7.1],
+      ["H-06", 15.7, 7.4],
+      ["P-03", 14.4, 8.7],
+      ["B-12", 14.0, 8.5],
+      ["N-04", 14.6, 8.1],
+      ["C-07", 16.1, 7.7]
+    ]},
+    {"time": "12:00", "rows": [
+      ["C-07", 16.2, 7.5],
+      ["H-06", 16.0, null],
+      ["B-12", 14.9, 8.6],
+      ["S-02", 17.9, 6.9],
+      ["N-04", 17.1, 8.7],
+      ["P-03", 14.8, 9.1]
+    ]},
+    {"time": "15:00", "rows": [
+      ["P-03", 15.2, 8.8],
+      ["C-07", 16.5, 7.9],
+      ["H-06", 16.4, 7.7],
+      ["S-02", 17.6, 7.2],
+      ["B-12", 15.0, 8.3]
+    ]}
+  ]
+}

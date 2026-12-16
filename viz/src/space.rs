@@ -542,6 +542,7 @@ mod tests {
             facets: Vec::new(),
             uncertainty: None,
             interaction: None,
+            selection_keys: None,
             kind,
             title: "Test".into(),
             axes: ["x".into(), "y".into(), "z".into()],

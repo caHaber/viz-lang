@@ -102,13 +102,18 @@ pub fn fields(p: &Program, facts: &BTreeMap<String, Fact>, name: &str) -> VizRes
             );
         }
     };
+    plot.check_interaction_with_params(&d.params)
+        .map_err(|error| error.at(name))?;
     let kind_choices = Kind::ALL
         .into_iter()
         .filter(|k| {
             plot.marks
                 .iter()
                 .all(|m| m.coordinates.len() == k.dimensions())
-                && (plot.interaction.is_none() || Interaction::supports_kind(*k))
+                && plot.interaction.as_ref().is_none_or(|interaction| {
+                    Interaction::supports_kind(*k)
+                        && (interaction.update.is_none() || *k == Kind::Scatter)
+                })
                 && (!k.single() || plot.marks.len() == 1)
                 && (!k.diagram()
                     || (!plot.gpu && plot.performance.is_none() && plot.summary.is_none()))
@@ -174,7 +179,11 @@ pub fn fields(p: &Program, facts: &BTreeMap<String, Fact>, name: &str) -> VizRes
             "expression",
             s(declaration.trim_end()),
             vec![],
-            "Edit the interact, callout and animate clauses together. Clear this field to remove them.",
+            if plot.kind == Kind::Scatter && plot.marks.len() == 1 && plot.interaction.as_ref().is_some_and(|interaction| interaction.key.is_some()) {
+                "Edit interaction clauses together. Use animate update with interact select by a declared i64 or String column. Clear this field to remove the clauses."
+            } else {
+                "Edit interaction clauses together. Use interact select by with a declared i64 or String column. Clear this field to remove the clauses."
+            },
         ));
     }
     if let Some(l) = &plot.links {
@@ -661,7 +670,8 @@ pub fn edit(
     plot.check_units()?;
     plot.check_sampling(&d.params)?;
     plot.check_line_layers(&d.params)?;
-    plot.check_interaction()?;
+    plot.check_interaction_with_params(&d.params)
+        .map_err(|error| error.at(name))?;
     // Check the edited projection too. AST updates must satisfy syntax-only
     // constraints (unique labels and bin ranges) and be exportable as text.
     if parse(&render(&candidate))? != candidate {

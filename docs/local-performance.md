@@ -159,6 +159,30 @@ The [extrema workload](extrema.md) uses two synthetic shapes and matches the sou
 
 An initial implementation called the JSON interpreter for every pair. It took 20.689 ms at the median on 64 × 256 in an 11-sample trial. Decoding the exact checked pair operation once removed most of that cost. The larger decoded CPU table still shows a small median increase and a higher interpreter tail. This single set of paired runs cannot establish a general speedup. The GPU workgroup count scales with groups. Reducing more rows across fewer groups can therefore take less time on this device. See the [separate transfer accounting](extrema.md#what-the-checked-program-controls) before comparing against an interactive chart.
 
+## Moving a keyed scatter plot
+
+[Buoy Watch](interactions.md#follow-a-station-through-a-data-update) uses keyed observations with changing row order. The [paired benchmark](../bench/motion.mjs) used 256 synthetic stations in reversed order at 640 × 420 CSS pixels, a pixel ratio of one and a fixed domain. Each trial created a fresh retained destination layout from the same bound model. One lane submitted the destination once. The other lane drew nine fixed progress values from zero through one using a checked 700 ms linear transition. Every submission ended with an explicit queue completion wait. The harness checked the destination geometry, source keys and device traffic.
+
+The Pi 5 used Chromium 160 under Xvfb and SwiftShader WebGPU. Nine paired trials followed two warmups in each lane. Entries are median and p95 in milliseconds. The timing excludes input parsing, user gestures, callout painting, display composition and real-time playback. The measured work does not predict frame rate on a physical GPU.
+
+| Work | One final draw | Nine progress steps |
+| --- | ---: | ---: |
+| Layout and matching, per trial | 1.550 / 5.540 | 1.410 / 3.565 |
+| Key matching alone, per trial | — | 0.150 / 2.100 |
+| Enqueue, per draw | 0.365 / 1.115 | 0.240 / 0.475 |
+| Queue wait, per draw | 11.930 / 14.165 | 12.160 / 14.525 |
+| Draw through queue completion | 13.045 / 14.415 | 12.445 / 14.720 |
+| Entire trial, including all waits | 14.625 / 16.080 | 112.975 / 122.835 |
+
+Both lanes wrote 5,504 bytes of geometry and 160 bytes of settings per trial. Motion added 2,048 bytes of XY origins once and nine four-byte progress values. All 90 submissions together made zero buffer maps or buffer copies. The browser view allows two intermediate draws in flight and samples the monotonic clock again when the queue frees up. A separate WebGPU test checked pixels at both endpoints and the midpoint.
+
+The queue was sensitive to CPU scheduling. With a combined quota of 73% of one core, median wait per animated draw was 86.960 ms. The table uses the run without that limit, with no active throttle flag at either endpoint. The following [selection test](../bench/interaction.mjs) reached the Pi thermal limit. Its 161 uninterrupted frame callbacks took 0.210 / 0.480 ms and all 13 interruptions completed. Treat those timings as observations under load. The older Canvas measurements below have a different rendering path.
+
+```sh
+node bench/motion.mjs --wasm target/viz/viz.wasm --rows 256 --samples 9 --out target/motion.json
+node bench/interaction.mjs --wasm=target/viz/viz.wasm --samples=13 --layout-samples=5
+```
+
 ## Moving a selection
 
 The following measurements describe the earlier Canvas renderer. Live plots now require WebGPU. The current harness uses the WebGPU plot and a separate annotation layer. Repeat measurements on the same renderer before drawing performance conclusions.

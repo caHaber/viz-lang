@@ -103,6 +103,15 @@ async function verifyDestination(page,href){
       await gpuCanvas(page,"#heightPlot")
       await gpuCanvas(page,"#airspeedPlot")
       return "Motion WebGPU"
+    case "/buoys":
+      await mounted(page,'#buoyStudy[data-ready="true"]')
+      await gpuCanvas(page,"#buoyPlot")
+      assert.equal(await page.getAttribute("#buoyStudy","data-station"),"N-04")
+      await page.locator("#buoyNext").press("Enter")
+      await mounted(page,'#buoyStudy[data-ready="true"]')
+      assert.equal(await page.textContent("#buoyTime"),"09:00")
+      assert.match(await page.textContent("#buoyTransition"),/row 2 to 5/)
+      return "Buoy Watch WebGPU"
     case "/signal":
       await mounted(page,'#signalStudy[data-ready="true"]')
       await mounted(page,"#signalCurve canvas[role=img]")
@@ -141,7 +150,7 @@ async function verifyDestination(page,href){
 
 function returnSelector(pathname){
   return {"/studio":"#galleryBack","/atlas":"#gallery","/stream":"#stream-gallery","/flow":"#flowGallery",
-    "/volume":"#volumeGallery","/instruments":"#gallery","/motion":"#motionGallery","/signal":"#signalGallery","/architecture":"#architectureGallery","/proof":"header a[href]"}[pathname]
+    "/volume":"#volumeGallery","/instruments":"#gallery","/motion":"#motionGallery","/buoys":"#buoyGallery","/signal":"#signalGallery","/architecture":"#architectureGallery","/proof":"header a[href]"}[pathname]
 }
 async function verifiedReturn(page,href){
   const name=returnSelector(parse(href).pathname)
@@ -161,7 +170,7 @@ async function traceCycle(page,origin,mobile){
   const catalogue=await page.request.get(origin+"/gallery.json")
   assert.ok(catalogue.ok())
   assert.equal(entries.length,(await catalogue.json()).examples.length)
-  assert.ok(entries.length>=92)
+  assert.ok(entries.length>=93)
   assert.equal(new Set(entries.map(item=>item.href)).size,entries.length)
   await verifyWidth(page,"Gallery")
   const targets={}
@@ -372,7 +381,7 @@ async function noGPU(origin){
       ["/studio#summary","#plot"],["/studio#braid","#plot"],["/studio#compare","#compareLeftPlot, #compareRightPlot"],
       ["/atlas",".canvas-wrap"],["/flow","#flowStage"],["/volume","#volumeApp"],
       ["/instruments","#flightHost"],["/stream","#stream-chart-host"],["/architecture","#architecturePlot"],
-      ["/motion","#motionPlots"],["/signal","#signalCurve, #signalAligned"],["/proof","#stage"],
+      ["/motion","#motionPlots"],["/buoys","#buoyPlot"],["/signal","#signalCurve, #signalAligned"],["/proof","#stage"],
     ]){
       await page.goto(origin+path,{waitUntil:"domcontentloaded"})
       for(const target of visual.split(", ")){

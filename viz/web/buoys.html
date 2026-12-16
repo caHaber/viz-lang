@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%23202d85' d='M1 13 20 2l19 11-19 11z'/%3E%3Cpath fill='%23de4500' d='M1 18v7l19 11-19 11z'/%3E%3C/svg%3E">
+<title>Buoy Watch · viz-lang</title>
+<style>/*BASE*/</style><style>/*CSS*/</style>
+</head>
+<body>
+<header class="buoy-header spread">
+  <div class="wordmark"><div class="brand"><!--MARK-->viz-lang</div><span>Coastal studies</span></div>
+  <nav aria-label="Explore"><button type="button" data-related-studies aria-haspopup="dialog">Related studies</button><a id="buoyGallery" href="/examples">Gallery</a></nav>
+</header>
+<main id="buoyStudy" data-ready="false">
+  <section class="buoy-lead">
+    <div><p class="buoy-kicker">Surface water · Synthetic observations</p><h1>Buoy Watch</h1></div>
+    <p>Follow coastal readings through four snapshots. Dots with the same station key move between measured positions. Pin one buoy to track its reading and see when it stops reporting.</p>
+  </section>
+  <p id="buoyStatus" role="status">Checking the station observations…</p>
+  <section id="buoyWorkspace" aria-label="Buoy readings">
+    <div class="buoy-timeline" aria-label="Snapshot controls" role="group">
+      <div class="buoy-clock"><strong id="buoyTime">06:00</strong><span>UTC</span></div>
+      <button id="buoyBack" type="button" aria-label="Previous snapshot" disabled>←</button>
+      <input id="buoySnapshot" type="range" min="0" max="3" step="1" value="0" aria-label="Observation snapshot" disabled>
+      <button id="buoyNext" type="button" aria-label="Next snapshot" disabled>→</button>
+      <div class="buoy-stops" aria-hidden="true"><span>06:00</span><span>09:00</span><span>12:00</span><span>15:00</span></div>
+    </div>
+    <div class="buoy-pair">
+      <section class="buoy-chart" aria-labelledby="buoyChartTitle">
+        <header><h2 id="buoyChartTitle">Surface water</h2><button id="buoyMotion" type="button" aria-pressed="true" disabled>Motion on</button></header>
+        <div id="buoyPlot"></div>
+        <p id="buoyChanges" role="status"></p>
+        <p id="buoyKeys">Tap a point, or use the plot’s arrow keys and Enter to pin it. Escape clears.</p>
+      </section>
+      <section class="buoy-samples" aria-labelledby="buoyStationsTitle">
+        <div class="buoy-reading" aria-live="polite" aria-atomic="true">
+          <p class="buoy-kicker">Pinned station</p>
+          <h2 id="buoyPinned">—</h2>
+          <p id="buoyReading"></p>
+        </div>
+        <p id="buoyTransition" role="status"></p>
+        <h3 id="buoyStationsTitle">Observations in input order</h3>
+        <table id="buoyTable">
+          <thead><tr><th scope="col">Station</th><th scope="col">°C</th><th scope="col">mg/L O₂</th></tr></thead>
+          <tbody id="buoyRows"></tbody>
+        </table>
+        <p id="buoyHint">Start with North Jetty. At 09:00 its row moves. At 12:00 its reading moves and Harbor Outer has a gap. At 15:00 North Jetty is absent and Harbor Outer reports again.</p>
+      </section>
+    </div>
+  </section>
+  <div class="buoy-notes">
+    <p id="buoyProvenance"></p>
+    <p>Each dot shows one snapshot. Motion connects two reported values for the same station. New readings appear at their measured positions, and gaps have no plotted dot.</p>
+    <details><summary>Checked chart source</summary><pre><code id="buoyCode"></code></pre></details>
+  </div>
+</main>
+<script type="module">/*BUNDLE*/</script>
+</body>
+</html>

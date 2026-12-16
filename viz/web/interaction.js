@@ -1,5 +1,7 @@
-// Checked reference-chart interaction. Projection and all geometry stay in
-// view.js. A transition schedules annotation paints only.
+import {movingDot} from "./dot-motion.js"
+
+// Selection motion schedules annotation paints only. During data motion
+// the pin shares the GPU's eased progress and the view schedules the paint.
 const referenceMarks=new Set(["scatter","line","area","interval","bar"])
 const sameMark=(a,b)=>a&&b&&a.series===b.series&&a.index===b.index
 const sameValues=(a,b)=>a.length===b.length&&a.every((value,i)=>Object.is(value,b[i]))
@@ -12,12 +14,46 @@ function referenceInteraction(chart,scene){
   return chart.interaction
 }
 
-export function createMarkInteraction({runtime,pen,colors,paint,onSelect,announce,onError,
+function canonicalKey(kind,value){
+  if(typeof value!=="string")return false
+  if(kind==="string")return true
+  if(kind!=="i64"||value.length>20||value.trim()!==value||!/^(?:0|-?[1-9][0-9]*)$/.test(value))return false
+  const negative=value[0]==="-",digits=negative?value.slice(1):value
+  return digits.length<19||digits.length===19&&digits<=(negative?"9223372036854775808":"9223372036854775807")
+}
+
+function selectionKeyIndex(chart,key){
+  const table=chart.selection_keys
+  if(typeof key!=="string"||!key||table?.column!==key||
+    !["i64","string"].includes(table?.kind)||!Array.isArray(table.values)||
+    !chart.series?.length||chart.series.some(series=>series.points?.length!==table.values.length))return null
+  const indices=new Map(),values=[]
+  for(const value of table.values){
+    if(!canonicalKey(table.kind,value)||indices.has(value))return null
+    indices.set(value,values.length)
+    values.push(value)
+  }
+  return {column:key,kind:table.kind,indices,values}
+}
+
+export function createMarkInteraction({runtime,pen,colors,paint,onSelect,announce,onError,onReduce,
   motion=globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")}){
   let chart,scene,checked,pinned,position,transition,frame,gesture,closed=false
-  let width=0,height=0,points,displayLabel
+  let width=0,height=0,points,displayLabel,keys,pinnedKey,pinnedSeries,pinnedKind,revision=0
   const label=()=>checked?.callouts?.find(c=>c.anchor?.kind==="selection")?.label
-  const snapshot=()=>pinned?{series:pinned.series,index:pinned.index,value:pinned.value.slice()}:null
+  const keyAt=index=>keys&&index>=0&&index<keys.values.length?
+    {column:keys.column,kind:keys.kind,value:keys.values[index]}:null
+  const snapshot=()=>pinned?{series:pinned.series,index:pinned.index,value:pinned.value.slice(),
+    ...(pinnedKey?{key:{...pinnedKey}}:{})}:null
+  const keySlot=key=>keys&&key?.column===keys.column&&key.kind===keys.kind&&
+    typeof key.value==="string"?keys.indices.get(key.value):undefined
+  const validHit=hit=>hit?.value?.length&&hit.value.every(Number.isFinite)&&
+    Number.isFinite(hit.pos?.[0])&&Number.isFinite(hit.pos?.[1])
+  const enabled=()=>checked?.select===true&&(checked.key===undefined||!!keys)
+  function notify(){
+    announce(pinned??null,pinned?label():undefined)
+    onSelect(snapshot())
+  }
   const mark=(index,series)=>scene?.hits.find(hit=>hit?.index===index&&hit?.series===series)
   // A bounded screen-space index is built lazily on the first selection of
   // each layout. Never scan a dense scene on a transition frame.
@@ -76,9 +112,9 @@ export function createMarkInteraction({runtime,pen,colors,paint,onSelect,announc
     position=destination()
   }
   function reduce(event){
-    if(closed||!event.matches||!transition)return
-    stop()
-    paint()
+    if(closed||!event.matches)return
+    onReduce?.()
+    if(transition){stop();paint()}
   }
   motion?.addEventListener?.("change",reduce)
   function tick(now){
@@ -100,49 +136,75 @@ export function createMarkInteraction({runtime,pen,colors,paint,onSelect,announc
     paint(false)
     if(!closed&&transition)frame=requestAnimationFrame(tick)
   }
+  function animateFrom(from){
+    const {duration_ms:duration,easing}=checked.animation??{}
+    if(!from||!position||from.length!==position.length||motion?.matches||scene.dotProgress<1||
+      !Number.isInteger(duration)||duration<1||duration>10000||
+      (easing!=="linear"&&easing!=="smoothstep")||typeof runtime.selectionEase!=="function")return
+    transition={start:performance.now(),duration,easing,from,to:position}
+    position=from
+    frame=requestAnimationFrame(tick)
+  }
   function selectMark(index,series=0){
-    if(closed||checked?.select!==true||!Number.isSafeInteger(index)||!Number.isSafeInteger(series))return false
-    const next=mark(index,series)
-    if(!next?.value?.length||!next.value.every(Number.isFinite)||
-      !Number.isFinite(next.pos?.[0])||!Number.isFinite(next.pos?.[1]))return false
+    if(closed||!enabled()||!Number.isSafeInteger(index)||!Number.isSafeInteger(series))return false
+    const next=mark(index,series),key=keyAt(index)
+    if(!validHit(next)||(keys&&!key))return false
     if(sameMark(pinned,next))return true
     const from=position
+    revision++
     pinned=next
+    pinnedKey=key
+    pinnedSeries=chart.series?.[series]?.name
+    pinnedKind=chart.kind
     stop()
-    const {duration_ms:duration,easing}=checked.animation??{}
-    if(from&&!motion?.matches&&Number.isInteger(duration)&&duration>=1&&duration<=10000&&
-      (easing==="linear"||easing==="smoothstep")&&typeof runtime.selectionEase==="function"){
-      transition={start:performance.now(),duration,easing,from,to:position}
-      position=from
-      frame=requestAnimationFrame(tick)
-    }
+    animateFrom(from)
     paint()
-    announce(pinned,label())
-    onSelect(snapshot())
+    notify()
     return true
+  }
+  function selectKey(key,series=0){
+    const index=keySlot(key)
+    return index===undefined?false:selectMark(index,series)
   }
   function clear(){
     gesture=null
     if(!pinned)return false
-    pinned=null
+    revision++
+    pinned=pinnedKey=null
     stop()
     paint()
-    announce(null)
-    onSelect(null)
+    notify()
     return true
   }
-  function update(next,built){
+  function update(next,built,resize=false){
     gesture=null
-    const previous=pinned
+    const token=++revision
+    const previous=pinned,previousKey=pinnedKey,from=position
     const keep=chart===next
+    const sameDefinition=chart?.execution?.name===next?.execution?.name&&
+      chart?.execution?.id===next?.execution?.id
     chart=next
     scene=built
     points=null
     checked=referenceInteraction(chart,scene)
-    pinned=keep&&previous&&checked?.select===true?mark(previous.index,previous.series):null
-    if(pinned&&!sameValues(previous.value,pinned.value))pinned=null
+    if(!resize||!keep)keys=checked?.key===undefined?null:selectionKeyIndex(chart,checked.key)
+    pinned=pinnedKey=null
+    if(previous&&enabled()){
+      if(previousKey&&sameDefinition&&pinnedKind===chart.kind&&pinnedSeries===chart.series[previous.series]?.name){
+        const index=keySlot(previousKey)
+        const hit=index===undefined?null:mark(index,previous.series)
+        if(validHit(hit)){pinned=hit;pinnedKey=keyAt(index)}
+      }else if(!previousKey&&!keys&&keep){
+        const hit=mark(previous.index,previous.series)
+        if(hit&&sameValues(previous.value,hit.value))pinned=hit
+      }
+    }
     stop()
-    return !!previous&&!pinned
+    if(pinnedKey&&!resize&&from&&position&&!sameValues(from,position))animateFrom(from)
+    // The renderer flushes a changed selection only after its new scene and
+    // base draw are ready. Reapplying the same key/value does not notify again.
+    if(previous&&(!pinned||pinnedKey&&(!sameMark(previous,pinned)||!sameValues(previous.value,pinned.value))))
+      return ()=>{if(token===revision&&!closed)notify()}
   }
   function textBox(text,point,leader,bounds,strong=false){
     const [l,t,r,b]=bounds
@@ -157,12 +219,24 @@ export function createMarkInteraction({runtime,pen,colors,paint,onSelect,announc
     pen.textAlign="center"
     pen.fillText(text,(l+r)/2,(t+b)/2,Math.max(1,r-l-14))
   }
+  function drawPosition(){
+    if(!position||!(scene.dotProgress<1))return position
+    const [x,y]=movingDot(scene,pinned)
+    const [tx,ty,left,top,size]=position
+    if(!size)return [x,y]
+    const l=clampCallout(left+x-tx,3,width-3-size)
+    let t=clampCallout(top+y-ty,3,height-25)
+    // A label translated against a viewport edge can cover its own pin.
+    if(x>=l-10&&x<=l+size+10&&y>=t-10&&y<=t+32)
+      t=y<37?y+12:y-34
+    return [x,y,l,t,size]
+  }
   function draw(w,h){
     if(!checked)return
     if(w!==width||h!==height){points=null;width=w;height=h;stop()}
     pen.save()
     if(position){
-      const [x,y,left,top,size]=position
+      const [x,y,left,top,size]=drawPosition()
       pen.beginPath();pen.arc(x,y,9,0,Math.PI*2)
       pen.strokeStyle=colors[6];pen.lineWidth=5;pen.stroke()
       pen.strokeStyle=colors[3];pen.lineWidth=2.5;pen.stroke()
@@ -180,14 +254,14 @@ export function createMarkInteraction({runtime,pen,colors,paint,onSelect,announc
       Math.hypot(event.clientX-gesture.x,event.clientY-gesture.y)>8)gesture=null
   }
   return {
-    get enabled(){return checked?.select===true},
+    get enabled(){return enabled()},
     get selected(){return snapshot()},
     get animating(){return !!transition},
     get calloutBounds(){
-      const [, ,left,top,size]=transition?.to??position??[]
+      const [, ,left,top,size]=transition?.to??drawPosition()??[]
       return size?[left,top,left+size,top+22]:null
     },
-    update,draw,selectMark,clear,
+    update,draw,selectMark,selectKey,clear,
     settle(){
       if(!transition)return
       cancelAnimationFrame(frame)
@@ -195,7 +269,7 @@ export function createMarkInteraction({runtime,pen,colors,paint,onSelect,announc
       frame=null;transition=null
     },
     start(event,hit){
-      if(checked?.select!==true||!event.isPrimary||event.button!==0||!hit)return
+      if(!enabled()||!event.isPrimary||event.button!==0||!hit)return
       gesture={id:event.pointerId,x:event.clientX,y:event.clientY,hit}
     },
     move,
@@ -209,7 +283,7 @@ export function createMarkInteraction({runtime,pen,colors,paint,onSelect,announc
     },
     leave(event){if(gesture?.id===event.pointerId)gesture=null},
     destroy(){
-      closed=true;pinned=null;gesture=null;points=null;stop()
+      closed=true;pinned=pinnedKey=keys=null;gesture=null;points=null;stop()
       scene=chart=checked=null
       motion?.removeEventListener?.("change",reduce)
     },
