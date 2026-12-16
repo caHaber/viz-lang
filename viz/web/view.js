@@ -1,6 +1,6 @@
 import {camera,webGPU,showWebGPUError} from "./engine.js"
 import {palettes} from "./palettes.js"
-import {createMarkInteraction,drawGuideLabels,guideTooltipPlacement} from "./interaction.js"
+import {createGuideBrush,createMarkInteraction,drawGuideLabels,guideTooltipPlacement} from "./interaction.js"
 import {dotOrigins,movingDot} from "./dot-motion.js"
 
 const clamp = (n,lo,hi)=>Math.min(hi,Math.max(lo,n))
@@ -107,6 +107,18 @@ export async function createView(root,runtime,options={}) {
   const markInteraction=createMarkInteraction({runtime,pen,colors,motion,onReduce:finishUpdate,paint:updateTooltip=>annotate(updateTooltip),onSelect,onError,announce(hit,label){
     if(!markInteraction.enabled)return
     pinnedAnnouncement.textContent=hit?["Pinned observation",label,describeHit(hit)].filter(Boolean).join(" · "):"Pinned selection cleared."
+  }})
+  let presentation
+  const brushControls=createGuideBrush({root,runtime,colors,onError,commit(change){
+    if(dead||!scene?.brush)return
+    if(options.onGuideBrush){options.onGuideBrush(change);return}
+    // Keep data and source identity for pinning and timeline playback. The
+    // renderer alone receives the edited copy, including on later resizes.
+    const {guide_index:index}=scene.brush
+    const [start,end]=change.range
+    const guides=chart.interaction.guides.map((guide,i)=>i===index?{...guide,start,end}:guide)
+    const shown={...chart,interaction:{...chart.interaction,guides}}
+    update(chart,true,false,null,shown)
   }})
   function dimensions(){
     return [Math.max(280,root.clientWidth),Math.max(240,root.clientHeight)]
@@ -631,6 +643,8 @@ export async function createView(root,runtime,options={}) {
     if(overlay.hasPointerCapture(pointer))overlay.releasePointerCapture(pointer)
   }
   function reset(){
+    brushControls.cancel()
+    if(presentation)update(chart,true)
     view=home()
     active=-1
     inspectingDot=null
@@ -880,7 +894,7 @@ export async function createView(root,runtime,options={}) {
     built.labels.sort((a,b)=>Number(b.strong)-Number(a.strong))
     return built
   }
-  function update(next,keepView=false,resize=false,retained=null) {
+  function update(next,keepView=false,resize=false,retained=null,shown=resize?presentation:null) {
     if(dead)throw new Error("View closed")
     const live=next.resident
     const changed=chart!==next
@@ -891,7 +905,7 @@ export async function createView(root,runtime,options={}) {
     const minHeight=n?240*Math.ceil(n/(root.clientWidth>=560?2:1))+"px":initialMinimum
     if(minHeight!==previousMinimum)root.style.minHeight=minHeight
     let built
-    try{built=layout(next,changed?undefined:bounds,resize&&!changed,retained)}
+    try{built=layout(shown??next,changed?undefined:bounds,resize&&!changed,retained)}
     catch(e){root.style.minHeight=previousMinimum;throw e}
     // When interrupted, match against the currently displayed positions
     // before detaching the outgoing scene. A resize always settles the view.
@@ -945,6 +959,8 @@ export async function createView(root,runtime,options={}) {
     }
     chart=next
     scene=built
+    presentation=shown
+    brushControls.update(built.brush,next.axes?.[0],built.brush?dimensions():null)
     const notifyMark=markInteraction.update(next,built,resize)
     pinStatus(markInteraction.enabled)
     tableLayout=retained
@@ -1041,6 +1057,8 @@ export async function createView(root,runtime,options={}) {
     if(dead)return
     dead=true
     settleUpdate()
+    brushControls.clear()
+    presentation=null
     markInteraction.destroy()
     heldLayout?.destroy()
     heldLayout=null
@@ -1064,6 +1082,8 @@ export async function createView(root,runtime,options={}) {
     updateTableLayout:(next,retained,keepView=false)=>update(next,keepView,false,retained),
     clear(){
       settleUpdate()
+      brushControls.clear()
+      presentation=null
       const notifyMark=markInteraction.update()
       cancelScheduled()
       pacing=freshPacing()
@@ -1105,6 +1125,7 @@ export async function createView(root,runtime,options={}) {
     selectMark:(index,series=0)=>markInteraction.selectMark(index,series),
     selectKey:(key,series=0)=>markInteraction.selectKey(key,series),
     clearSelection:()=>markInteraction.enabled?markInteraction.clear():setFilter(noFilter(),true),
+    get guideBrush(){return scene?.brush?structuredClone(scene.brush):null},
     get selectedMark(){return markInteraction.selected},
     get selectionAnimating(){return markInteraction.animating},
     get updateAnimating(){return !!dataAnimation},

@@ -75,6 +75,7 @@ fn crowded_anchors_fit_at_minimum_viewport_and_keep_full_labels() {
         update: None,
         timeline: None,
         guides: Vec::new(),
+        brush: None,
     });
     let scene = chart.layout(280., 240.).unwrap();
     assert_eq!(scene.callouts.len(), 8);

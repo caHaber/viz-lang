@@ -323,6 +323,11 @@ enum Request {
         #[serde(default, deserialize_with = "arrow_revision::deserialize_review_key")]
         key: Option<String>,
     },
+    BrushEndpoint {
+        brush: BrushPlacement,
+        endpoint: BrushEndpoint,
+        value: f64,
+    },
     AlignTime {
         source: String,
         request: time_alignment::TimeAlignmentRequest,
@@ -401,6 +406,9 @@ impl Exchange {
             }
             if let Some(key) = &interaction.key {
                 bytes += key.len();
+            }
+            if let Some(brush) = &interaction.brush {
+                bytes += brush.label.len();
             }
             bytes += size_of_val(interaction.guides.as_slice())
                 + interaction
@@ -1352,6 +1360,11 @@ fn compute(b: &mut Exchange, request: Request, packed: bool) -> VizResult<Value>
         Request::ReviewArrow { before, after, key } => Ok(json!(
             arrow_revision::review_arrow_snapshots_with_key(&before, &after, key.as_deref())?
         )),
+        Request::BrushEndpoint {
+            brush,
+            endpoint,
+            value,
+        } => Ok(json!(brush_endpoint(&brush, endpoint, value)?)),
         Request::AlignTime { source, request } => {
             if b.input.len() > time_alignment::MAX_REQUEST_BYTES {
                 return Err(
@@ -1474,6 +1487,16 @@ fn compute(b: &mut Exchange, request: Request, packed: bool) -> VizResult<Value>
                     "choose resident axes or fixed comparison domains",
                 ));
             } else if let Some(r) = ranges {
+                if chart
+                    .interaction
+                    .as_ref()
+                    .is_some_and(|spec| spec.brush.is_some())
+                {
+                    return Err(Diagnostic::new(
+                        "E_INTERACTION",
+                        "brush requires a materialized line or scatter layout",
+                    ));
+                }
                 if chart
                     .interaction
                     .as_ref()

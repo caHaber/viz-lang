@@ -372,3 +372,153 @@ export function guideTooltipPlacement(candidates,width,height,boxes){
   }
   return best
 }
+
+// Two independent focus targets share a receipt from the checked layout. A
+// drag only moves a handle. One completed gesture changes WebGPU geometry.
+export function createGuideBrush({root,runtime,colors,commit,onError}){
+  const ends=["start","end"]
+  const exact=n=>Object.is(n,-0)?"-0":String(n)
+  let receipt,sliders=[],drag,frame,axis,width,height
+  function position(x){
+    const {domain:[lo,hi],bounds:[left,,right]}=receipt
+    // A very wide finite range can overflow at subtraction.
+    const t=Number.isFinite(hi-lo)?(x-lo)/(hi-lo):(x/2-lo/2)/(hi/2-lo/2)
+    return (left+(right-left)*clampCallout(t,0,1))/width
+  }
+  function place(i,value){
+    const {slider,badge,grip}=sliders[i]
+    const {limits,range,domain:[lo,hi],bounds:[,top,,bottom]}=receipt
+    const [min,max]=limits[i]??[range[i],range[i]]
+    const outside=value<lo||value>hi
+    const text=exact(value)
+    const amount=text+(outside?" · outside plot":"")
+    slider.setAttribute("aria-valuemin",exact(Math.min(min,range[i])))
+    slider.setAttribute("aria-valuemax",exact(Math.max(max,range[i])))
+    slider.setAttribute("aria-valuenow",text)
+    slider.setAttribute("aria-valuetext",amount+" · "+axis)
+    const x=position(value)
+    slider.style.left=x*100+"%"
+    // Keep targets apart even when both endpoints coincide at pixel scale.
+    slider.style.top=(top+(bottom-top)*(i?.73:.27))/height*100+"%"
+    badge.textContent=amount
+    badge.style.left=x<.5?"36px":"auto"
+    badge.style.right=x<.5?"auto":"36px"
+    grip.style.opacity=limits[i]?"1":".6"
+    const name=receipt.label+" "+ends[i]
+    slider.title=name+" · "+amount+" · "+axis+(limits[i]?
+      ". Drag or use arrow keys to adjust.":". No reachable step in this plot.")
+    slider.setAttribute("aria-label",name+" · "+axis)
+    slider.setAttribute("aria-disabled",String(!limits[i]))
+  }
+  function cancel(){
+    if(!drag)return
+    const {slider,id,i}=drag
+    drag=null
+    if(frame!=null)cancelAnimationFrame(frame)
+    frame=null
+    if(slider.hasPointerCapture(id))slider.releasePointerCapture(id)
+    place(i,receipt.range[i])
+  }
+  function submit(i,value){
+    try{
+      const {range,changed}=runtime.brushEndpoint(receipt,ends[i],value)
+      if(changed)commit({range,endpoint:ends[i],label:receipt.label})
+    }catch(error){onError(error)}
+  }
+  function candidate(x){
+    const {bounds:[left,,right],domain:[lo,hi]}=receipt
+    const t=clampCallout((drag.origin+(x-drag.x)*drag.scale-left)/(right-left),0,1)
+    if(t===0)return lo
+    if(t===1)return hi
+    return clampCallout((1-t)*lo+t*hi,lo,hi)
+  }
+  function make(endpoint,i){
+    const slider=document.createElement("div")
+    slider.dataset.guideBrush=endpoint
+    slider.setAttribute("role","slider")
+    slider.tabIndex=0
+    slider.style.cssText="position:absolute;display:grid;place-items:center;transform:translate(-50%,-50%);width:44px;height:44px;z-index:2;touch-action:none;cursor:ew-resize;user-select:none;border-radius:10px"
+    const grip=document.createElement("span"),badge=document.createElement("span")
+    grip.setAttribute("aria-hidden","true")
+    grip.style.cssText="box-sizing:border-box;display:grid;place-items:center;width:18px;height:28px;border-radius:6px;border:2px solid "+colors[6]+";background:"+colors[0]+";box-shadow:0 0 0 1px "+colors[0]
+    const marks=document.createElement("span")
+    marks.style.cssText="width:5px;height:12px;box-sizing:border-box;border-inline:1px solid "+colors[6]
+    grip.append(marks)
+    badge.setAttribute("aria-hidden","true")
+    badge.style.cssText="display:none;position:absolute;pointer-events:none;box-sizing:border-box;font:600 12px/1.4 system-ui;font-variant-numeric:tabular-nums;padding:4px 7px;border:1px solid "+colors[5]+";background:"+colors[6]+";color:"+colors[4]+";border-radius:5px;width:max-content;max-width:95px;overflow-wrap:anywhere"
+    slider.append(grip,badge)
+    slider.onfocus=()=>{badge.style.display="block";slider.style.zIndex="3"}
+    slider.onblur=()=>{cancel();badge.style.display="none";slider.style.zIndex="2"}
+    slider.onkeydown=e=>{
+      if(e.key==="Escape"){cancel();return}
+      if(e.metaKey||e.ctrlKey||e.altKey)return
+      const keys={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1,PageDown:-10,PageUp:10}
+      const jump=e.key==="Home"||e.key==="End"
+      if(!jump&&!Object.hasOwn(keys,e.key))return
+      e.preventDefault()
+      cancel()
+      if(!receipt.limits[i])return
+      const [min,max]=receipt.limits[i]
+      const value=jump?(e.key==="Home"?min:max):
+        receipt.range[i]+receipt.step*keys[e.key]*(e.shiftKey&&e.key.startsWith("Arrow")?10:1)
+      submit(i,clampCallout(value,min,max))
+    }
+    slider.onpointerdown=e=>{
+      if(drag||e.button!==0||!e.isPrimary||!receipt.limits[i])return
+      const pixels=root.getBoundingClientRect().width
+      if(!pixels)return
+      e.preventDefault()
+      slider.focus({preventScroll:true})
+      slider.setPointerCapture(e.pointerId)
+      drag={slider,i,id:e.pointerId,x:e.clientX,at:e.clientX,scale:width/pixels,
+        origin:position(receipt.range[i])*width}
+    }
+    slider.onpointermove=e=>{
+      if(drag?.id!==e.pointerId)return
+      drag.at=e.clientX
+      if(frame!=null)return
+      frame=requestAnimationFrame(()=>{
+        frame=null
+        if(!drag)return
+        try{
+          const value=candidate(drag.at)
+          const {range}=runtime.brushEndpoint(receipt,endpoint,value)
+          place(i,range[i])
+        }catch(error){cancel();onError(error)}
+      })
+    }
+    slider.onpointerup=e=>{
+      if(drag?.id!==e.pointerId)return
+      const moved=e.clientX!==drag.x
+      const value=candidate(e.clientX)
+      cancel()
+      if(moved)submit(i,value)
+    }
+    slider.onpointercancel=slider.onlostpointercapture=e=>{
+      if(drag?.id===e.pointerId)cancel()
+    }
+    root.append(slider)
+    return {slider,badge,grip}
+  }
+  function update(next,axisName,dimensions){
+    cancel()
+    if(!next){
+      if(sliders.length){
+        window.removeEventListener("blur",cancel)
+        for(const {slider} of sliders)slider.remove()
+        sliders=[]
+      }
+      receipt=null
+      return
+    }
+    receipt=next
+    axis=axisName||"X axis"
+    ;[width,height]=dimensions
+    if(!sliders.length){
+      sliders=ends.map(make)
+      window.addEventListener("blur",cancel)
+    }
+    receipt.range.forEach((x,i)=>place(i,x))
+  }
+  return {update,clear:()=>update(null),cancel}
+}

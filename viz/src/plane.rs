@@ -746,6 +746,12 @@ fn curves(
     };
     x_labels(scene, &plot, w, labels, scatter);
     draw_guides(scene, chart, &plot, &x, &y);
+    scene.brush = crate::brush::place(
+        chart,
+        x.range,
+        [plot.left, plot.top, plot.right, plot.bottom],
+    )
+    .map_err(|error| error.message)?;
     if area {
         fill_areas(scene, chart, project, plot.y(fraction(0., y.range)));
     }

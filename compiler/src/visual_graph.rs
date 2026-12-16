@@ -1164,6 +1164,31 @@ pub fn visual_graph(
                     ),
                 );
             }
+            if let Some(brush) = &interaction.brush {
+                let region = interaction.brush_region().expect("checked brush region");
+                let index = interaction
+                    .guides
+                    .iter()
+                    .position(|guide| guide.label == brush.label)
+                    .expect("checked brush region index");
+                let id = "interaction/brush";
+                let input = format!("interaction/guide/{index}");
+                nodes.insert(
+                    id.into(),
+                    node(
+                        id,
+                        "brush",
+                        &brush.label,
+                        (brush, region),
+                        vec![input.clone()],
+                        vec![input.clone()],
+                        vec!["f64".into()],
+                        None,
+                        serde_json::json!({"label":brush.label,"step":brush.step,
+                            "guide":input,"start":region.start,"end":region.end}),
+                    ),
+                );
+            }
         }
         let id = "presentation/title".to_string();
         nodes.insert(

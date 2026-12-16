@@ -31,6 +31,7 @@
   padding:7px 12px;line-height:1.2;border:1px solid #fff7;font-size:14px}
 .gauge-presets button:hover,.gauge-presets button[aria-pressed=true]{background:var(--light);color:var(--ink)}
 .gauge-toolbar :focus-visible{outline:2px solid white;outline-offset:1px}
+.gauge-brush-help{margin:10px 0 0;color:var(--muted);font-size:14px}
 #gaugesError{color:var(--ink);border-left:3px solid var(--accent);margin:15px 0;padding-left:9px}
 #gaugesPlots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 34px;padding:23px 0 19px}
 .gauge-heading{justify-content:space-between;align-items:flex-start;gap:10px}

@@ -392,7 +392,7 @@ export async function createRuntime(input = new URL("./viz.wasm", import.meta.ur
   const nativeModules=new Map((options.modules||[]).map(m=>[m.id,m.bytes]))
   function encode(payload) {
     const exactZero=payload.op==="preview"||payload.op==="preview_requirements"||
-      payload.op==="ir"||payload.op==="align_time"||!!payload.chart?.interaction?.guides?.length
+      payload.op==="ir"||payload.op==="brush_endpoint"||payload.op==="align_time"||!!payload.chart?.interaction?.guides?.length
     const bytes = encoder.encode(JSON.stringify(payload, (_, v) => {
       if (typeof v === "number" && !Number.isFinite(v))
         throw new ChartError({code: "E_ROW", message: "Expected a finite value or an explicit null gap"})
@@ -1265,6 +1265,7 @@ export async function createRuntime(input = new URL("./viz.wasm", import.meta.ur
   }
   return {
     flightPlan,flightScene,selectionEase,timelineFrame,
+    brushEndpoint:(brush,endpoint,value)=>request(encode({op:"brush_endpoint",brush,endpoint,value})),
     volumeGrid,admitVolumeTexture,contours,
     thermalVolume:()=>volumeRecipe({}),
     volumeProfile(scene,axis=2,voxel=null,expectedGrid=null,expectedIdentity=null){

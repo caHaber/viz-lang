@@ -173,7 +173,17 @@ pub struct Interaction {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub guides: Vec<Guide>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub brush: Option<GuideBrush>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub key: Option<String>,
+}
+
+/// An editable named x-region and its positive step in chart-axis units.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct GuideBrush {
+    pub label: String,
+    pub step: GuideNumber,
 }
 
 /// A rule or region in the declared units of one chart axis.
@@ -303,6 +313,18 @@ pub const MAX_FACETS: usize = 4;
 pub const MAX_SAMPLING_INPUT: usize = 1_048_576;
 
 impl Interaction {
+    /// Resolve the region referenced by a checked brush.
+    pub fn brush_region(&self) -> Option<&Guide> {
+        let brush = self.brush.as_ref()?;
+        let mut matches = self
+            .guides
+            .iter()
+            .filter(|guide| guide.label == brush.label);
+        let guide = matches.next()?;
+        (matches.next().is_none() && guide.axis == GuideAxis::X && guide.end.is_some())
+            .then_some(guide)
+    }
+
     pub fn supports_kind(kind: Kind) -> bool {
         matches!(
             kind,
@@ -389,6 +411,7 @@ impl Interaction {
             && self.update.is_none()
             && self.timeline.is_none()
             && self.guides.is_empty()
+            && self.brush.is_none()
         {
             return Err(fail(
                 "an interaction must declare selection, a callout or a guide",
@@ -496,6 +519,24 @@ impl Interaction {
                 }) {
                     return Err(fail("guide labels and positions must be unique"));
                 }
+            }
+        }
+        if let Some(brush) = &self.brush {
+            let Some(guide) = self.brush_region() else {
+                return Err(fail("brush must name exactly one x-axis region"));
+            };
+            let start = guide.start.get();
+            let end = guide.end.expect("checked x-axis region").get();
+            let step = brush.step.get();
+            if step <= 0.0 || step > end - start {
+                return Err(fail(
+                    "brush step must be positive and no larger than the region",
+                ));
+            }
+            if start + step <= start || end - step >= end {
+                return Err(fail(
+                    "brush step must advance at both region endpoints in f64",
+                ));
             }
         }
         Ok(())

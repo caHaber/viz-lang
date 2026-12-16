@@ -1229,26 +1229,47 @@ fn interaction_clause(
     keyword: &Ident,
     interaction: &mut crate::Interaction,
 ) -> Result<()> {
-    use crate::{Callout, CalloutAnchor, Easing, SelectionAnimation, Timeline};
+    use crate::{Callout, CalloutAnchor, Easing, GuideBrush, SelectionAnimation, Timeline};
     match keyword.to_string().as_str() {
         "interact" => {
-            if interaction.select {
-                return Err(Error::new(
-                    keyword.span(),
-                    "duplicate interaction declaration",
-                ));
-            }
             let kind: Ident = input.parse()?;
-            if kind != "select" {
-                return Err(Error::new(kind.span(), "expected interact select"));
-            }
-            interaction.select = true;
-            if !input.peek(Token![;]) {
-                let by: Ident = input.parse()?;
-                if by != "by" {
-                    return Err(Error::new(by.span(), "expected by before selection key"));
+            match kind.to_string().as_str() {
+                "select" => {
+                    if interaction.select {
+                        return Err(Error::new(kind.span(), "duplicate interaction declaration"));
+                    }
+                    interaction.select = true;
+                    if !input.peek(Token![;]) {
+                        let by: Ident = input.parse()?;
+                        if by != "by" {
+                            return Err(Error::new(by.span(), "expected by before selection key"));
+                        }
+                        interaction.key = Some(name(&input.parse::<Ident>()?)?);
+                    }
                 }
-                interaction.key = Some(name(&input.parse::<Ident>()?)?);
+                "brush" => {
+                    if interaction.brush.is_some() {
+                        return Err(Error::new(kind.span(), "duplicate brush interaction"));
+                    }
+                    let label = input.parse::<LitStr>()?.value();
+                    let step: Ident = input.parse()?;
+                    if step != "step" {
+                        return Err(Error::new(
+                            step.span(),
+                            "expected step before the brush increment",
+                        ));
+                    }
+                    interaction.brush = Some(GuideBrush {
+                        label,
+                        step: guide_number(input)?,
+                    });
+                }
+                _ => {
+                    return Err(Error::new(
+                        kind.span(),
+                        "expected interact select or interact brush",
+                    ));
+                }
             }
         }
         "callout" => {
@@ -1414,6 +1435,10 @@ pub(crate) fn render_interaction(interaction: &crate::Interaction) -> String {
             source.push_str(key);
         }
         source.push_str(";\n");
+    }
+    if let Some(brush) = &interaction.brush {
+        let step = render_expr(&Expr::Float(brush.step.get().to_bits()));
+        source.push_str(&format!("interact brush {:?} step {step};\n", brush.label));
     }
     for callout in &interaction.callouts {
         let anchor = match callout.anchor {

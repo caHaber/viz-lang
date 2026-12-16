@@ -183,7 +183,9 @@ pub fn fields(p: &Program, facts: &BTreeMap<String, Fact>, name: &str) -> VizRes
             "expression",
             s(declaration.trim_end()),
             vec![],
-            if plot.interaction.as_ref().is_some_and(|interaction| interaction.timeline.is_some()) {
+            if plot.interaction.as_ref().is_some_and(|interaction| interaction.brush.is_some()) {
+                "Edit interaction clauses together. A brush names an x-axis region and declares a positive step."
+            } else if plot.interaction.as_ref().is_some_and(|interaction| interaction.timeline.is_some()) {
                 "Edit interaction clauses together. Use animate timeline by the direct f64 x column every 16 through 60000 ms."
             } else if plot.kind == Kind::Scatter && plot.marks.len() == 1 && plot.interaction.as_ref().is_some_and(|interaction| interaction.key.is_some()) {
                 "Edit interaction clauses together. Use animate update with interact select by a declared i64 or String column. Clear this field to remove the clauses."
@@ -193,6 +195,38 @@ pub fn fields(p: &Program, facts: &BTreeMap<String, Fact>, name: &str) -> VizRes
         ));
     }
     if let Some(interaction) = &plot.interaction {
+        if let Some(brush) = &interaction.brush {
+            let region = interaction.brush_region().expect("checked brush region");
+            let regions: Vec<_> = interaction
+                .guides
+                .iter()
+                .filter(|guide| guide.axis == GuideAxis::X && guide.end.is_some())
+                .collect();
+            let mut target = field(
+                "interaction/brush/label",
+                "Guides",
+                "Brush region",
+                "select",
+                s(&brush.label),
+                regions.iter().map(|guide| guide.label.clone()).collect(),
+                "Move the brush to another checked x-axis region.",
+            );
+            target.hash = crate::graph::hash(&(&target.id, brush, &regions));
+            out.push(target);
+            let width = region.end.expect("checked brush region").get() - region.start.get();
+            let mut step = field(
+                "interaction/brush/step",
+                "Guides",
+                "Brush step",
+                "number",
+                serde_json::json!(brush.step),
+                vec![],
+                "Set the positive step in chart-axis units.",
+            )
+            .with_numeric(f64::from_bits(1), width.min(f64::MAX), None);
+            step.hash = crate::graph::hash(&(&step.id, brush, region));
+            out.push(step);
+        }
         for (index, guide) in interaction.guides.iter().enumerate() {
             let mut guide_field = |property: &str, title: &str, control, value, choices, hint| {
                 let id = format!("interaction/guide/{index}/{property}");
@@ -508,12 +542,12 @@ pub fn edit(
     if edits
         .iter()
         .any(|edit| edit.id == "interaction/declaration")
-        && edits
-            .iter()
-            .any(|edit| edit.id.starts_with("interaction/guide/"))
+        && edits.iter().any(|edit| {
+            edit.id.starts_with("interaction/guide/") || edit.id.starts_with("interaction/brush/")
+        })
     {
         return Err(bad(
-            "edit the interaction declaration separately from guide fields",
+            "edit the interaction declaration separately from guide and brush fields",
         ));
     }
     let available = fields(p, facts, name)?;
@@ -595,6 +629,25 @@ pub fn edit(
                     }
                 }
                 _ => return Err(bad("invalid guide field")),
+            }
+            continue;
+        }
+        if let Some(property) = e.id.strip_prefix("interaction/brush/") {
+            let brush = plot
+                .interaction
+                .as_mut()
+                .and_then(|interaction| interaction.brush.as_mut())
+                .ok_or_else(|| bad("brush is unavailable"))?;
+            match property {
+                "label" => brush.label = val.into(),
+                "step" => {
+                    brush.step = GuideNumber::new(
+                        e.value
+                            .as_f64()
+                            .ok_or_else(|| bad("expected a finite brush step"))?,
+                    )?;
+                }
+                _ => return Err(bad("invalid brush field")),
             }
             continue;
         }
