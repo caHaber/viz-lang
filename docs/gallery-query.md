@@ -52,6 +52,17 @@ viz gallery target/viz/gallery.json studio-tide_watch
 viz gallery target/viz/gallery.json studio-envelope --assets
 ```
 
+### Compare schedules
+
+Use `viz gallery docs/gallery.json --action interval` to find [Two gauges, one clock](time-alignment.md) and the single-gauge study. The compact entry for `gauges` identifies both chart roles and display budgets. The index describes the published interval. This query does not read local data or compute a duration.
+
+```sh
+viz gallery docs/gallery.json gauges --assets
+viz align-time docs/gallery-data/gauges.viz docs/gallery-data/gauges.json
+```
+
+The first command verifies the declared assets against their digests, rechecks the source, matches both schedules and evaluates the CPU request. Look for `verification.time_alignment = checked_request_and_alignment`. The second prints the entire coverage report. A stale request cannot be replayed by changing only the interval in the index. Live plots still need WebGPU.
+
 ## Inspect a diagram
 
 Use `--mark flow` to find [directed flowcharts](diagrams.md), `--mark sankey` for weighted flows and `--mark matrix` for directed cells. The **Flow** field viewer uses a separate vector-field simulation. For example, `viz gallery target/viz/gallery.json architecture-population --assets` verifies the row population input before replay.

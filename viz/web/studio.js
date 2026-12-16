@@ -527,7 +527,9 @@ function show(result,keepView=false){
   $("distributionMode").value=view.distribution
   densityControls.attach(view)
   densityControls.invalidate()
-  fractionControls.attach(runtime,view,linked?model:null)
+  const producer=linked?{source:result.source,name,rows:model.resident.grid.points,
+    counted:!!model.resident.compacted}:null
+  fractionControls.attach(runtime,view,linked?model:null,false,producer)
   if(linked&&!doc.changed&&!keepView){
     densityControls.openFromURL()
     void fractionControls.openFromURL()

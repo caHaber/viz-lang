@@ -316,8 +316,16 @@ enum Request {
         counts: Vec<usize>,
     },
     ReviewArrow {
+        #[serde(deserialize_with = "arrow_revision::deserialize_arrow_snapshot")]
         before: arrow_revision::ArrowSnapshotInput,
+        #[serde(deserialize_with = "arrow_revision::deserialize_arrow_snapshot")]
         after: arrow_revision::ArrowSnapshotInput,
+        #[serde(default, deserialize_with = "arrow_revision::deserialize_review_key")]
+        key: Option<String>,
+    },
+    AlignTime {
+        source: String,
+        request: time_alignment::TimeAlignmentRequest,
     },
     ReviewData {
         before: data_revision::SnapshotInput,
@@ -1341,9 +1349,19 @@ fn compute(b: &mut Exchange, request: Request, packed: bool) -> VizResult<Value>
             labels,
             counts,
         } => prepare::finish(&source, &name, labels, counts, &b.words),
-        Request::ReviewArrow { before, after } => Ok(json!(
-            arrow_revision::review_arrow_snapshots(&before, &after)?
+        Request::ReviewArrow { before, after, key } => Ok(json!(
+            arrow_revision::review_arrow_snapshots_with_key(&before, &after, key.as_deref())?
         )),
+        Request::AlignTime { source, request } => {
+            if b.input.len() > time_alignment::MAX_REQUEST_BYTES {
+                return Err(
+                    Diagnostic::new("E_TIME_ALIGNMENT", "input exceeds the byte budget")
+                        .details(json!({"limit":time_alignment::MAX_REQUEST_BYTES})),
+                );
+            }
+            let (entry, _) = session::checked(&source)?;
+            Ok(json!(time_alignment::align_checked(&entry, &request)?))
+        }
         Request::ReviewData { before, after } => {
             Ok(json!(data_revision::review_data(&before, &after)?))
         }

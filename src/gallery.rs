@@ -9,7 +9,7 @@ use std::{
     path::Path,
 };
 use viz_lang_compiler::*;
-use viz_runtime::arrow_revision;
+use viz_runtime::{MAX_POINTS, arrow_revision, time_alignment};
 
 const INDEX_BYTES: u64 = 16 * 1024 * 1024;
 const ASSET_BYTES: u64 = 128 * 1024 * 1024;
@@ -410,7 +410,15 @@ impl<'a> Options<'a> {
                 }
             }
         }
-        if self.action == Some("interval") {
+        if is_time_alignment(example) {
+            let alignment = gallery_alignment(example);
+            if matches!(self.action, Some("interval" | "follow")) && alignment.is_none() {
+                return None;
+            }
+            if let Some(alignment) = alignment {
+                brief["time_alignment"] = alignment.brief();
+            }
+        } else if self.action == Some("interval") {
             brief["tide_interval"] = tide_interval(example)?.clone();
         }
         if self.action == Some("arrow-review") {
@@ -976,6 +984,172 @@ fn tide_interval(example: &Example) -> Option<&Value> {
     Some(interval)
 }
 
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct AlignmentRole {
+    chart: String,
+    rows: usize,
+    clock: String,
+    budget: usize,
+}
+
+struct GalleryAlignment {
+    interval: [f64; 2],
+    left: AlignmentRole,
+    right: AlignmentRole,
+    request_asset: usize,
+    source_asset: Option<usize>,
+}
+
+impl GalleryAlignment {
+    fn brief(&self) -> Value {
+        json!({"interval":self.interval,"left":self.left,"right":self.right})
+    }
+
+    fn verify_assets(
+        &self,
+        example: &Example,
+        programs: &Program,
+        request: &[u8],
+        source: Option<&[u8]>,
+    ) -> VizResult<()> {
+        let error = |description| {
+            Diagnostic::new("E_GALLERY_ASSET", description)
+                .at(&example.id)
+                .details(json!({"field":"time_alignment"}))
+        };
+        let request: time_alignment::TimeAlignmentRequest = serde_json::from_slice(request)
+            .map_err(|_| error("invalid published time alignment request"))?;
+        let matches_role = |input: &time_alignment::TimeAlignmentSide, claim: &AlignmentRole| {
+            input.chart == claim.chart
+                && input.rows.len() == claim.rows
+                && input.clock == claim.clock
+                && input.budget == claim.budget
+        };
+        if request.interval.map(|v| v.map(f64::to_bits)) != Some(self.interval.map(f64::to_bits))
+            || !matches_role(&request.left, &self.left)
+            || !matches_role(&request.right, &self.right)
+        {
+            return Err(error(
+                "time alignment request differs from gallery input metadata",
+            ));
+        }
+        if let Some(source) = source {
+            let source = std::str::from_utf8(source)
+                .ok()
+                .and_then(|source| parse(source).ok())
+                .ok_or_else(|| error("invalid published time alignment source"))?;
+            for side in [&self.left, &self.right] {
+                if stdlib::closure(&source, &side.chart).ok()
+                    != stdlib::closure(programs, &side.chart).ok()
+                {
+                    return Err(error(
+                        "published time alignment source differs from checked charts",
+                    ));
+                }
+            }
+        }
+        // Use the same checked CPU path as align-time. No plot or export is
+        // produced, and diagnostics never include the underlying asset rows.
+        let checked = time_alignment::align(programs, &request)
+            .map_err(|_| error("published request does not align the checked timelines"))?;
+        if checked.column != "minute"
+            || checked.unit != "min"
+            || checked.left.value_unit != "m"
+            || checked.right.value_unit != "m"
+        {
+            return Err(error(
+                "checked time alignment columns or units differ from Gauges",
+            ));
+        }
+        Ok(())
+    }
+}
+
+fn is_time_alignment(example: &Example) -> bool {
+    example.id == "gauges"
+        || example
+            .input
+            .as_ref()
+            .is_some_and(|input| input["kind"] == "time-alignment")
+}
+
+fn gallery_alignment(example: &Example) -> Option<GalleryAlignment> {
+    let input = example.input.as_ref()?;
+    if example.id != "gauges"
+        || example.route != "/gauges"
+        || input["kind"] != "time-alignment"
+        || example.metadata.contains_key("tide_interval")
+        || example.programs.len() != 2
+        || !["interval", "follow"]
+            .iter()
+            .all(|&action| example.actions.iter().any(|item| item == action))
+    {
+        return None;
+    }
+    let role = |side: &str, name: &str| {
+        let role: AlignmentRole = serde_json::from_value(input[side].clone()).ok()?;
+        (role.chart == name
+            && example.programs.iter().any(|p| {
+                p.name == name
+                    && p.kind == "chart"
+                    && p.parameters.len() == 2
+                    && p.parameters
+                        .iter()
+                        .zip(["minute", "level"])
+                        .all(|(param, expected)| param.name == expected && param.ty == "f64")
+            })
+            && (1..=MAX_POINTS).contains(&role.rows)
+            && (1..=MAX_POINTS).contains(&role.budget)
+            && !role.clock.is_empty()
+            && role.clock.len() <= 128
+            && role.clock.trim() == role.clock
+            && !role.clock.chars().any(char::is_control))
+        .then_some(role)
+    };
+    let left = role("left", "jetty")?;
+    let right = role("right", "lagoon")?;
+    let interval: [f64; 2] = serde_json::from_value(input["interval"].clone()).ok()?;
+    if !interval.iter().all(|n| n.is_finite())
+        || interval[0] > interval[1]
+        || left.clock != right.clock
+        || input["rows"] != json!([left.rows, right.rows])
+        || input["columns"] != json!(["minute", "level"])
+    {
+        return None;
+    }
+    let asset = |href: &str| {
+        let mut hits = example
+            .assets
+            .iter()
+            .enumerate()
+            .filter(|(_, asset)| asset.href == href);
+        let (index, asset) = hits.next()?;
+        (hits.next().is_none()
+            && asset.bytes > 0
+            && asset.bytes <= time_alignment::MAX_REQUEST_BYTES as u64
+            && sha256(&asset.sha256))
+        .then_some(index)
+    };
+    let request_asset = asset("./gallery-data/gauges.json")?;
+    let source_asset = if example
+        .assets
+        .iter()
+        .any(|a| a.href == "./gallery-data/gauges.viz")
+    {
+        Some(asset("./gallery-data/gauges.viz")?)
+    } else {
+        None
+    };
+    Some(GalleryAlignment {
+        interval,
+        left,
+        right,
+        request_asset,
+        source_asset,
+    })
+}
+
 fn positions<T: Ord>(
     value: &Value,
     limit: u64,
@@ -1064,7 +1238,7 @@ fn check_asset(
     example: &Example,
     asset: &Asset,
     index: usize,
-    capture: bool,
+    capture_limit: Option<u64>,
 ) -> VizResult<Option<Vec<u8>>> {
     let error = |message| {
         Diagnostic::new("E_GALLERY_ASSET", message)
@@ -1074,7 +1248,7 @@ fn check_asset(
     let filename = asset_name(&asset.href)
         .ok_or_else(|| error("expected a flat ./gallery-data/ asset path"))?;
     if asset.bytes > ASSET_BYTES
-        || (capture && asset.bytes > arrow_revision::MAX_IPC_BYTES as u64)
+        || capture_limit.is_some_and(|limit| asset.bytes > limit)
         || !sha256(&asset.sha256)
     {
         return Err(error("invalid asset byte count or SHA-256"));
@@ -1101,7 +1275,7 @@ fn check_asset(
     }
     let mut hash = Sha256::new();
     let mut reader = file.take(asset.bytes + 1);
-    let (read, captured) = if capture {
+    let (read, captured) = if capture_limit.is_some() {
         let mut bytes = Vec::new();
         reader
             .read_to_end(&mut bytes)
@@ -1182,7 +1356,17 @@ pub fn query(path: &Path, args: &[&str]) -> VizResult<String> {
         .details(json!({"field":"checker","local":&*CHECKER,"claimed":checker})));
     }
     let has_action = |action| example.actions.iter().any(|item| item == action);
-    let interval = if has_action("interval") || example.metadata.contains_key("tide_interval") {
+    let alignment = if is_time_alignment(example) {
+        Some(
+            gallery_alignment(example)
+                .ok_or_else(|| malformed("invalid time alignment metadata").at(&example.id))?,
+        )
+    } else {
+        None
+    };
+    let interval = if alignment.is_none()
+        && (has_action("interval") || example.metadata.contains_key("tide_interval"))
+    {
         Some(
             tide_interval(example)
                 .ok_or_else(|| malformed("invalid tide interval").at(&example.id))?,
@@ -1214,6 +1398,7 @@ pub fn query(path: &Path, args: &[&str]) -> VizResult<String> {
     }
     let mut programs = BTreeSet::new();
     let mut selected = None;
+    let mut alignment_programs = Program::new();
     for program in &example.programs {
         if !programs.insert(&program.name) {
             return Err(malformed("repeated program in gallery example").at(&example.id));
@@ -1222,6 +1407,19 @@ pub fn query(path: &Path, args: &[&str]) -> VizResult<String> {
         for &(port, replay) in &companions {
             if replay["producer_chart"] == program.name {
                 port.check(example, program, &checked, replay)?;
+            }
+        }
+        if alignment.is_some() && options.assets {
+            for (name, definition) in &checked {
+                match alignment_programs.get(name) {
+                    Some(previous) if previous != definition => {
+                        return Err(malformed("time alignment closures conflict").at(&example.id));
+                    }
+                    None => {
+                        alignment_programs.insert(name.clone(), definition.clone());
+                    }
+                    _ => {}
+                }
             }
         }
         if options.source == Some(program.name.as_str()) {
@@ -1234,12 +1432,37 @@ pub fn query(path: &Path, args: &[&str]) -> VizResult<String> {
             .unwrap_or_else(|| Path::new("."))
             .join("gallery-data");
         let mut pair = [None, None];
+        let (mut alignment_request, mut alignment_source) = (None, None);
         for (index, asset) in example.assets.iter().enumerate() {
             let role = arrow.and_then(|(_, indices)| indices.iter().position(|i| *i == index));
-            let bytes = check_asset(&directory, example, asset, index, role.is_some())?;
+            let is_request = alignment.as_ref().is_some_and(|a| index == a.request_asset);
+            let is_source = alignment
+                .as_ref()
+                .is_some_and(|a| Some(index) == a.source_asset);
+            let capture_limit = if is_request || is_source {
+                Some(time_alignment::MAX_REQUEST_BYTES as u64)
+            } else {
+                role.map(|_| arrow_revision::MAX_IPC_BYTES as u64)
+            };
+            let bytes = check_asset(&directory, example, asset, index, capture_limit)?;
             if let Some(role) = role {
                 pair[role] = bytes;
+            } else if is_request {
+                alignment_request = bytes;
+            } else if is_source {
+                alignment_source = bytes;
             }
+        }
+        if let Some(alignment) = &alignment {
+            let request = alignment_request
+                .as_deref()
+                .ok_or_else(|| malformed("missing time alignment request asset").at(&example.id))?;
+            alignment.verify_assets(
+                example,
+                &alignment_programs,
+                request,
+                alignment_source.as_deref(),
+            )?;
         }
         if let Some((claimed, [before, after])) = arrow {
             let error = || {
@@ -1294,6 +1517,16 @@ pub fn query(path: &Path, args: &[&str]) -> VizResult<String> {
     });
     if interval.is_some() {
         result["verification"]["tide_interval"] = json!("index_only");
+    }
+    if alignment.is_some() {
+        result["verification"]["time_alignment"] = json!(if options.assets {
+            "checked_request_and_alignment"
+        } else {
+            "index_only"
+        });
+        if options.assets {
+            result["verification"]["execution"] = json!("cpu_time_alignment");
+        }
     }
     if arrow.is_some() {
         result["verification"]["arrow_review"] = json!(if options.assets {

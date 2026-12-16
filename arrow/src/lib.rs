@@ -9,7 +9,10 @@ pub use export::DenseStream;
 mod stream;
 pub use stream::StreamDecoder;
 mod revision;
-pub use revision::{RevisionLimits, RevisionStream, RevisionStreamError};
+pub use revision::{
+    KeyedCellChanges, KeyedRevision, KeyedRevisionError, KeyedRowChanges, RevisionLimits,
+    RevisionPositions, RevisionSide, RevisionStream, RevisionStreamError, review_keyed,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -31,7 +34,7 @@ pub struct Column<'a> {
     pub metadata: std::collections::BTreeMap<String, String>,
 }
 
-impl Column<'_> {
+impl<'a> Column<'a> {
     pub fn is_valid(&self, index: usize) -> bool {
         if self.validity.is_empty() {
             return true;
@@ -42,7 +45,7 @@ impl Column<'_> {
         };
         byte & (1 << (index % 8)) != 0
     }
-    pub fn text(&self, index: usize) -> Option<&str> {
+    pub fn text(&self, index: usize) -> Option<&'a str> {
         if self.kind != Kind::Utf8 || !self.is_valid(index) {
             return None;
         }

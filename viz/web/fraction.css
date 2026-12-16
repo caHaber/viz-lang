@@ -51,3 +51,11 @@
 #fraction-swap-revision,#fraction-swap-cost{font:12px/1.5 var(--mono)}
 #fraction-swap-status{font-weight:650}
 #fraction-panel .fraction-swap-candidate{visibility:hidden;pointer-events:none}
+
+#fraction-swap-port{border-top:1px solid var(--grid);margin-top:7px;padding-top:7px}
+#fraction-swap-port-coordinates{display:flex;flex-wrap:wrap;gap:4px 14px}
+#fraction-swap-port-coordinates label{display:inline-flex;align-items:center;gap:7px}
+#fraction-swap-port-coordinates :is(select,input){
+  min-height:44px;padding:6px 8px;background:var(--paper);color:var(--ink);border:1px solid var(--grid);font:inherit
+}
+#fraction-swap-index{width:5rem}

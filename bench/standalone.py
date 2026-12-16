@@ -66,6 +66,24 @@ def verify(command, work, env, cases):
         return out.stdout if args[0] == "wgsl" else json.loads(out.stdout)
 
     replies = {k: invoke(args) for k, args in cases.items()}
+    extra = {}
+    if "test_std" in replies:
+        support, library = replies["capabilities"], replies["test_std"]
+        require(support["format"] == "viz-lang:capabilities@1", "Unknown capabilities format")
+        require(support["checker"] == library["checker"], "Library checker mismatch")
+        require(support["session"]["installed_library_test"], "Installed check unavailable")
+        require(support["rendering"]["browser"] == "webgpu" and
+                not support["rendering"]["browser_fallback"], "Unexpected rendering policy")
+        require(library["format"] == "viz-lang:std-test@1", "Unknown library format")
+        require(library["rejected"] == "E_TYPE" and library["bin_cases"] == 3, "Boundary tests missing")
+        require(library["definitions"] == library["charts"] + library["scalar_wasm"] and
+                min(library["charts"], library["scalar_wasm"], library["webgpu_launch"]) > 0,
+                "Incomplete library coverage")
+        require(library["execution"] == {
+            "interpreter": True, "solver": False, "wasm": False, "webgpu": False
+        }, "Incorrect scope for installed check")
+        extra = {"library": library, "capabilities_sha256": hashlib.sha256(
+            json.dumps(support, sort_keys=True, separators=(",", ":")).encode()).hexdigest()}
     require(set(replies["check"]["checked"]) == {"scale", "profile", "guarded"}, "Wrong definitions")
     require(not replies["check"]["rust_imports"], "Unexpected Rust imports")
     require(replies["interpret"] == 3.0, "Wrong interpreter result")
@@ -91,6 +109,7 @@ def verify(command, work, env, cases):
     require(not (work / "rejected.wasm").exists(), "Rejection left a partial module")
     require(not (work / ".viz-lang").exists(), "File operation created a store")
     return {
+        **extra,
         "function": replies["wasm"]["id"], "chart": replies["layout"]["id"],
         "runtime": replies.get("web", {}).get("runtime_id"),
         "wgsl_sha256": hashlib.sha256(replies["wgsl"]).hexdigest(),
@@ -131,6 +150,8 @@ def main():
     parser.add_argument("--samples", type=int, default=21, help="0 verifies without timing")
     parser.add_argument("--isolate", action="store_true", help="require Linux filesystem isolation")
     parser.add_argument("--core-only", action="store_true", help="exclude HTML for the legacy pre-packaging baseline")
+    parser.add_argument("--library", action="store_true",
+                        help="also exercise installed capabilities and the full standard library")
     parser.add_argument("--out", type=Path)
     parser.add_argument("--scratch", type=Path, default=ROOT / "target",
                         help="parent for temporary inputs and outputs, e.g. /dev/shm on Linux")
@@ -141,6 +162,8 @@ def main():
         parser.error("sample counts must be between 0 and 1000")
     binary = args.binary.resolve(strict=True)
     cases = {k: v for k, v in CASES.items() if k != "web" or not args.core_only}
+    if args.library:
+        cases.update(capabilities=["capabilities"], test_std=["test", "--std"])
     target = args.scratch.resolve()
     timer = memory_command() if args.samples and args.rss_samples else []
     target.mkdir(exist_ok=True)

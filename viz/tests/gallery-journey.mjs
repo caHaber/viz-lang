@@ -112,6 +112,11 @@ async function verifyDestination(page,href){
       assert.equal(await page.textContent("#buoyTime"),"09:00")
       assert.match(await page.textContent("#buoyTransition"),/row 2 to 5/)
       return "Buoy Watch WebGPU"
+    case "/gauges":
+      await mounted(page,'#gaugesStudy[data-ready="true"]')
+      await gpuCanvas(page,"#jettyPlot")
+      await gpuCanvas(page,"#lagoonPlot")
+      return "Gauges WebGPU"
     case "/signal":
       await mounted(page,'#signalStudy[data-ready="true"]')
       await mounted(page,"#signalCurve canvas[role=img]")
@@ -150,7 +155,7 @@ async function verifyDestination(page,href){
 
 function returnSelector(pathname){
   return {"/studio":"#galleryBack","/atlas":"#gallery","/stream":"#stream-gallery","/flow":"#flowGallery",
-    "/volume":"#volumeGallery","/instruments":"#gallery","/motion":"#motionGallery","/buoys":"#buoyGallery","/signal":"#signalGallery","/architecture":"#architectureGallery","/proof":"header a[href]"}[pathname]
+    "/volume":"#volumeGallery","/instruments":"#gallery","/motion":"#motionGallery","/buoys":"#buoyGallery","/gauges":"#gaugesGallery","/signal":"#signalGallery","/architecture":"#architectureGallery","/proof":"header a[href]"}[pathname]
 }
 async function verifiedReturn(page,href){
   const name=returnSelector(parse(href).pathname)
@@ -381,7 +386,7 @@ async function noGPU(origin){
       ["/studio#summary","#plot"],["/studio#braid","#plot"],["/studio#compare","#compareLeftPlot, #compareRightPlot"],
       ["/atlas",".canvas-wrap"],["/flow","#flowStage"],["/volume","#volumeApp"],
       ["/instruments","#flightHost"],["/stream","#stream-chart-host"],["/architecture","#architecturePlot"],
-      ["/motion","#motionPlots"],["/buoys","#buoyPlot"],["/signal","#signalCurve, #signalAligned"],["/proof","#stage"],
+      ["/motion","#motionPlots"],["/buoys","#buoyPlot"],["/gauges","#jettyPlot, #lagoonPlot"],["/signal","#signalCurve, #signalAligned"],["/proof","#stage"],
     ]){
       await page.goto(origin+path,{waitUntil:"domcontentloaded"})
       for(const target of visual.split(", ")){

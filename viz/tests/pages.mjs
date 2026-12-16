@@ -50,6 +50,7 @@ try {
   assert.ok(paths.includes("./viz-lang-Architecture.html"))
   assert.ok(paths.includes("./viz-lang-Signal.html"))
   assert.ok(paths.includes("./viz-lang-Buoys.html"))
+  assert.ok(paths.includes("./viz-lang-Gauges.html"))
   assert.ok(paths.includes("./viz-lang-Proved-GPU.html"))
   assert.ok(paths.includes("https://github.com/caHaber/viz-lang/blob/main/docs/design.md"))
   assert.ok(paths.every(path => !path.startsWith("/")), "gallery links must work below a repository subpath")
@@ -59,7 +60,7 @@ try {
   assert.equal(await page.inputValue("#definition"),"migration::discount")
   await page.goto(new URL("#compiler",address).href)
   await page.waitForFunction(()=>!document.getElementById("save").disabled)
-  const routes = ["viz-lang-Studio.html#scatter", "viz-lang-Stream.html", "preview/stream.webp", "preview/basin.webp", "viz-lang-Flow.html", "preview/gyre.webp", "preview/cell.webp", "viz-lang-Atlas.html", "viz-lang-Instruments.html", "viz-lang-Plan.html", "viz-lang-Proved-GPU.html", "preview/linked.webp", "preview/pacific.webp", "preview/paired.webp", "preview/placement.webp", "viz-lang-Buoys.html", "preview/buoys.webp", "gallery-data/buoys.json", "gallery-data/buoy-watch-0600.json",
+  const routes = ["viz-lang-Studio.html#scatter", "viz-lang-Stream.html", "preview/stream.webp", "preview/basin.webp", "viz-lang-Flow.html", "preview/gyre.webp", "preview/cell.webp", "viz-lang-Atlas.html", "viz-lang-Instruments.html", "viz-lang-Plan.html", "viz-lang-Proved-GPU.html", "preview/linked.webp", "preview/pacific.webp", "preview/paired.webp", "preview/placement.webp", "viz-lang-Buoys.html", "preview/buoys.webp", "gallery-data/buoys.json", "gallery-data/buoy-watch-0600.json", "viz-lang-Gauges.html", "preview/gauges.webp", "gallery-data/gauges.viz", "gallery-data/gauges.json",
     "data/pricing.viz", "data/volume.viz", "data/latency.viz", "data/orbits.viz", "engine.js", "stream.js", "compact.js", "catalogue.js", "viz.wasm", "data/normalize.viz", "data/normalized.arrows"]
   for (const path of routes) assert.equal((await page.request.get(new URL(path, address).href)).status(), 200, path)
   const [download] = await Promise.all([page.waitForEvent("download"), page.click("#save")])
@@ -70,6 +71,7 @@ try {
     ["viz-lang-Studio.html#summary",()=>document.querySelector("#statusText")?.textContent.startsWith("Checked summary")],
     ["viz-lang-Architecture.html#dependencies",()=>document.querySelector("#architectureStudy")?.dataset.study==="architecture-dependencies"],
     ["viz-lang-Motion.html",()=>document.querySelector("#motionStudy")?.dataset.ready==="true"],
+    ["viz-lang-Gauges.html",()=>document.querySelector("#gaugesStudy")?.dataset.ready==="true"],
     ["viz-lang-Buoys.html",()=>document.querySelector("#buoyStudy")?.dataset.ready==="true"],
     ["viz-lang-Signal.html",()=>document.querySelector("#signalStudy")?.dataset.ready==="true"],
     ["viz-lang-Atlas.html#orbit",()=>window.vizAtlas?.state.body==="orbit"],
@@ -90,6 +92,13 @@ try {
     await page.waitForFunction(ready,null,{timeout:process.env.VIZ_ALLOW_SOFTWARE_GPU==="1"?90_000:30_000})
     if(route==="viz-lang-Proved-GPU.html")assert.equal(await page.getByRole("link",{name:"Gallery",exact:true}).getAttribute("href"),"./index.html")
     assert.ok((await page.locator('link[rel="icon"]').getAttribute("href")).startsWith("data:image/"))
+    if(route==="viz-lang-Gauges.html"){
+      assert.equal(await page.locator("#gaugesGallery").getAttribute("href"),"./index.html")
+      for(const sample of ["tide_window","tide_watch"]){
+        const expected=new URL("viz-lang-Studio.html#"+sample,address).href
+        await page.waitForFunction(expected=>[...document.links].some(link=>link.href===expected),expected)
+      }
+    }
     if(route==="viz-lang-Buoys.html")assert.equal(await page.locator("#buoyGallery").getAttribute("href"),"./index.html")
     if(route.startsWith("viz-lang-Atlas"))assert.equal(await page.locator("#gallery").getAttribute("href"),"./index.html")
     if(route.startsWith("viz-lang-Studio"))assert.equal(await page.getByRole("link",{name:"Examples"}).getAttribute("href"),"./index.html")

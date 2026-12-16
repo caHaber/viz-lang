@@ -19,7 +19,7 @@ mod density;
 use consumer::{Consumer, Producer};
 pub use consumer::{
     HistogramChartActivity, HistogramChartInspection, HistogramChartPlan, HistogramChartRevision,
-    LinkedChartResources, LinkedChartSlot,
+    LinkedChartReplacement, LinkedChartResources, LinkedChartSlot,
 };
 use density::Density;
 pub use density::{LinkedDensityActivity, LinkedDensityCell};
