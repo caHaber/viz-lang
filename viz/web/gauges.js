@@ -32,7 +32,7 @@ async function gaugeStudy(){
     el("gaugesDay").href="./viz-lang-Studio.html#tide_watch"
   }else if(location.pathname.endsWith(".html"))el("gaugesGallery").href="./index.html"
   let runtime,latest,closed=false,updating=false,revision=0
-  let at=Number(clock.value)
+  let at=Number(clock.value),completion=Promise.resolve()
 
   function dispose(){
     if(closed)return
@@ -167,24 +167,32 @@ async function gaugeStudy(){
     set("gaugesCode",latest.source)
   }
 
-  async function redraw(){
-    if(closed)return
-    const interval=[minutes(start),minutes(end)]
-    if(!start.validity.valid||!end.validity.valid||!interval.every(Number.isInteger)||
-      interval[0]<0||interval[1]>90||interval[0]>=interval[1]){
+  function redraw(){
+    return applyInterval([minutes(start),minutes(end)],start.validity.valid&&end.validity.valid)
+  }
+  function onGuideBrush({range,endpoint,label}){
+    if(!latest||label!=="Interval"||(endpoint!=="start"&&endpoint!=="end")||
+       !Array.isArray(range)||range.length!==2)return false
+    const other=endpoint==="start"?1:0
+    if(range[other]!==latest.request.interval[other])return false
+    return applyInterval(range)
+  }
+  function applyInterval(interval,valid=true){
+    if(closed)return false
+    if(!valid||!interval.every(Number.isInteger)||interval[0]<0||interval[1]>90||interval[0]>=interval[1]){
       message("Choose two increasing times from 06:30 to 08:00. The previous comparison is still displayed.")
-      return
+      return false
     }
-    const serial=++revision
-    const request={interval}
+    const request={interval:[...interval]}
     for(const item of curves)request[item.side]={...original[item.side],budget:Number(item.budget.value)}
+    let program,answer,overview,models
     try{
-      const program=guidedSource(interval)
-      const answer=runtime.alignTime(program,request)
+      program=guidedSource(request.interval)
+      answer=runtime.alignTime(program,request)
       // Keep the two axes fixed for comparison. Only the overview is sampled
       // for display. The window measurement always uses original slots.
-      const overview=runtime.alignTime(program,{left:request.left,right:request.right})
-      const models=curves.map(({side,chart,rows})=>{
+      overview=runtime.alignTime(program,{left:request.left,right:request.right})
+      models=curves.map(({side,chart,rows})=>{
         const display=overview[side].display
         const selected=display.map(({ordinal,time,value})=>{
           const row=rows[ordinal]
@@ -193,28 +201,45 @@ async function gaugeStudy(){
         })
         return {...runtime.bind(program,chart,selected),domains:[[0,90],[1.7,2.6]]}
       })
-      message("")
-      main.dataset.ready="false"
-      main.setAttribute("aria-busy","true")
-      updating=true
+    }catch(error){
+      if(!latest||error.code==="E_WEBGPU")failure(error)
+      else message(error.message+" The previous comparison is still displayed.")
+      return false
+    }
+    const serial=++revision
+    const active=document.activeElement
+    const focus=active?.dataset.guideBrush
+    const focusedPlot=focus&&curves.find(({plot})=>plot.contains(active))?.plot
+    message("")
+    main.dataset.ready="false"
+    main.setAttribute("aria-busy","true")
+    updating=true
+    try{
+      // Commit both checked models and their source in the callback's stack.
       for(const [i,item] of curves.entries()){
         item.visible=new Map(overview[item.side].display.map((p,j)=>[p.time,j]))
         item.view.update(models[i])
       }
       latest={source:program,request,result:answer}
+      setRange(...request.interval)
       report(answer,overview)
-      updating=false
-      select(at)
-      await Promise.all(curves.map(({view})=>view.ready()))
+    }catch(error){
+      failure(error)
+      return false
+    }finally{updating=false}
+    select(at)
+    completion=Promise.all(curves.map(({view})=>view.ready())).then(()=>{
       if(closed||revision!==serial)return
       el("gaugesStatus").hidden=true
       main.dataset.ready="true"
       main.setAttribute("aria-busy","false")
       controls.disabled=false
-    }catch(error){
-      updating=false
+      if(focusedPlot&&document.activeElement===document.body)
+        focusedPlot.querySelector(`[data-guide-brush="${focus}"]`)?.focus({preventScroll:true})
+    }).catch(error=>{
       if(serial===revision)failure(error)
-    }
+    })
+    return !closed
   }
   function setRange(a,b){
     start.value=time(a)
@@ -252,7 +277,7 @@ async function gaugeStudy(){
     for(const [i,item] of curves.entries()){
       const tone=colors.slice()
       if(i===1)tone[0]="#00695e"
-      const view=await createView(item.plot,runtime,{colors:tone,onSelect:pick,onError:failure})
+      const view=await createView(item.plot,runtime,{colors:tone,onSelect:pick,onGuideBrush,onError:failure})
       if(closed){view.destroy();return}
       item.view=view
       item.budget.onchange=redraw
@@ -269,7 +294,7 @@ async function gaugeStudy(){
     el("gaugesData").onclick=()=>save("gauges.json",JSON.stringify(latest.request,null,2)+"\n","application/json")
     el("gaugesReport").onclick=()=>save("coverage.json",JSON.stringify(latest.result,null,2)+"\n","application/json")
     const restored=restore()
-    await redraw()
+    if(redraw())await completion
     if(!closed&&!restored)message("This link contains an invalid comparison. The original interval is shown.")
   }catch(error){failure(error)}
 }

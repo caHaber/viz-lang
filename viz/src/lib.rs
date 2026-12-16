@@ -89,6 +89,8 @@ pub struct Scene {
     pub callouts: Vec<CalloutPlacement>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub guides: Vec<GuidePlacement>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub brush: Option<BrushPlacement>,
 }
 impl Scene {
     pub fn triangle(&mut self, a: [f32; 3], b: [f32; 3], c: [f32; 3], color: u8) {
@@ -135,6 +137,8 @@ impl Scene {
         });
     }
 }
+mod brush;
+pub use brush::{BrushEndpoint, BrushPlacement, BrushProposal, brush_endpoint};
 mod interaction;
 pub use interaction::{
     CalloutPlacement, GuidePlacement, GuideVisibility, SelectionKeyType, SelectionKeys,

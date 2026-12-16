@@ -76,6 +76,45 @@ async function exercise(width){
   const ready=()=>page.locator('#gaugesStudy[data-ready="true"]').waitFor()
   const read=async suffix=>(await control(suffix).textContent()).trim()
   const noScroll=()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)
+  const slider=(chart,endpoint)=>page.locator("#"+chart+'Plot [data-guide-brush="'+endpoint+'"]')
+  const bothMasks=Object.values({left:request.left,right:request.right}).map(({rows})=>mask(rows))
+  const checkBrush=async(from,to)=>{
+    await ready()
+    for(const chart of ["jetty","lagoon"]){
+      for(const [endpoint,value] of [["start",from],["end",to]]){
+        const control=slider(chart,endpoint)
+        assert.equal(await control.getAttribute("role"),"slider")
+        assert.equal(await control.getAttribute("aria-valuenow"),String(value))
+      }
+    }
+    const href=new URL(await control("Replay").evaluate(link=>link.href))
+    assert.deepEqual([href.searchParams.get("from"),href.searchParams.get("to")],[String(from),String(to)])
+    const observed=[...bothMasks[0]].filter(minute=>minute>=from&&minute<to&&bothMasks[1].has(minute)).length
+    assert.equal(await read("Shared"),String(observed))
+    assert.match(await read("Elapsed"),new RegExp((to-from)+" min"))
+  }
+  async function dragEnd(minutes){
+    const a=slider("jetty","start"),b=slider("jetty","end")
+    await b.scrollIntoViewIfNeeded()
+    const left=await a.boundingBox(),right=await b.boundingBox()
+    assert.ok(left&&right&&right.x>left.x)
+    const x=right.x+right.width/2,y=right.y+right.height/2
+    const dx=(x-left.x-left.width/2)*minutes/
+      (Number(await b.getAttribute("aria-valuenow"))-Number(await a.getAttribute("aria-valuenow")))
+    if(phone){
+      const touch=await page.context().newCDPSession(page)
+      try{
+        await touch.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x,y}]})
+        await touch.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:x+dx,y}]})
+        await touch.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]})
+      }finally{await touch.detach()}
+    }else{
+      await page.mouse.move(x,y)
+      await page.mouse.down()
+      await page.mouse.move(x+dx,y,{steps:4})
+      await page.mouse.up()
+    }
+  }
   page.on("pageerror",error=>issues.push(error.message))
   page.on("request",r=>{if(/^https?:/.test(r.url()))issues.push(r.url())})
   page.setDefaultTimeout(60_000)
@@ -105,6 +144,23 @@ async function exercise(width){
       await plot.locator("canvas[role=img]").waitFor()
     }
     if(process.env.VIZ_GAUGE_CAPTURE)await page.screenshot({path:"target/gauges-"+width+".png",fullPage:true})
+    await checkBrush(20,60)
+    const initialReadings=await page.locator("#gaugesReadings").textContent()
+    const startHandle=slider("lagoon","start")
+    await startHandle.press("ArrowRight")
+    await checkBrush(21,60)
+    assert.equal(await startHandle.evaluate(el=>el===document.activeElement),true)
+    await dragEnd(5)
+    await checkBrush(21,65)
+    assert.equal(await slider("jetty","end").evaluate(el=>el===document.activeElement),true)
+    assert.equal(await page.locator("#gaugesReadings").textContent(),initialReadings)
+    await slider("lagoon","start").press("Home")
+    await checkBrush(0,65)
+    await slider("jetty","end").press("End")
+    await checkBrush(0,90)
+    assert.equal(await page.inputValue("#gaugesStart"),"06:30")
+    assert.equal(await page.inputValue("#gaugesEnd"),"08:00")
+    assert.ok(await noScroll())
     const jumps=page.locator("#gaugesIntervals button")
     assert.equal(await jumps.count(),2)
     await press(jumps.first())
@@ -158,6 +214,11 @@ async function exercise(width){
     await control("End").fill("07:20")
     await control("End").dispatchEvent("change")
     await control("Error").waitFor()
+    await checkBrush(0,90)
+    await slider("jetty","start").press("ArrowRight")
+    await checkBrush(1,90)
+    assert.ok(await control("Error").isHidden())
+    assert.equal(await page.inputValue("#gaugesStart"),"06:31")
     assert.ok(await noScroll())
     await press(page.locator('[data-window="40,44"]'))
     await ready()
@@ -184,6 +245,20 @@ async function exercise(width){
         for(const [i,property] of ["start","end"].entries())
           assert.equal(spec.find(f=>f.id==="interaction/guide/0/"+property).value,input.interval[i])
       }
+      assert.equal([...code.matchAll(/interact brush "Interval" step 1(?:\.0)?;/g)].length,2)
+      await slider("lagoon","end").press("ArrowRight")
+      await checkBrush(40,45)
+      const brushedSource=await download("Source","gauges.viz")
+      const brushedInput=JSON.parse(await download("Data","gauges.json"))
+      assert.deepEqual(brushedInput.interval,[40,45])
+      for(const item of [brushedInput.left,brushedInput.right]){
+        const fields=runtime.compiler.fields(brushedSource,item.chart)
+        assert.equal(fields.find(field=>field.id==="interaction/guide/0/end").value,45)
+      }
+      assert.deepEqual(equivalent(brushedSource,brushedInput).interval,[40,45])
+      const brushedLink=await control("Replay").evaluate(link=>link.href)
+      await page.goto(brushedLink)
+      await checkBrush(40,45)
       await page.goto(url+"?from=20&from=40&to=90&minute=99")
       await ready()
       await control("Error").waitFor()
@@ -221,7 +296,7 @@ try{
   browser=await launchChrome()
   for(const width of [1320,320])await exercise(width)
   assert.deepEqual(issues,[])
-  console.log("Gauges passed independent interval oracle, gap and budget checks, source replay, keyboard, touch and device loss")
+  console.log("Gauges passed independent interval oracle, gap and budget checks, source replay, keyboard, mouse and touch brush, and device loss")
 }finally{
   await browser?.close()
   runtime.destroy()
