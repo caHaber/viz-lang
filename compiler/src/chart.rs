@@ -312,6 +312,34 @@ pub const MAX_FACETS: usize = 4;
 
 pub const MAX_SAMPLING_INPUT: usize = 1_048_576;
 
+/// Smallest brush displacement that spans an adjacent binary64 value in
+/// the inward direction. Requiring the full gap avoids ties-to-even stalls
+/// and gives a contiguous precision-safe window on either side of zero.
+pub fn brush_inward_gap(value: f64, start: bool) -> f64 {
+    if start {
+        value.next_up() - value
+    } else {
+        value - value.next_down()
+    }
+}
+
+/// Shared by source checking and the runtime brush receipt. A step specifies
+/// motion in data units. The current interval may be narrower than one step.
+pub fn validate_brush_range([start, end]: [f64; 2], step: f64) -> VizResult<()> {
+    let fail = |message| Diagnostic::new("E_INTERACTION", message);
+    if !start.is_finite() || !end.is_finite() || start >= end || !step.is_finite() || step <= 0.0 {
+        return Err(fail(
+            "brush requires a finite ascending range and a finite positive step",
+        ));
+    }
+    if step < brush_inward_gap(start, true) || step < brush_inward_gap(end, false) {
+        return Err(fail(
+            "brush step must span the inward f64 gap at both endpoints",
+        ));
+    }
+    Ok(())
+}
+
 impl Interaction {
     /// Resolve the region referenced by a checked brush.
     pub fn brush_region(&self) -> Option<&Guide> {
@@ -528,16 +556,7 @@ impl Interaction {
             let start = guide.start.get();
             let end = guide.end.expect("checked x-axis region").get();
             let step = brush.step.get();
-            if step <= 0.0 || step > end - start {
-                return Err(fail(
-                    "brush step must be positive and no larger than the region",
-                ));
-            }
-            if start + step <= start || end - step >= end {
-                return Err(fail(
-                    "brush step must advance at both region endpoints in f64",
-                ));
-            }
+            validate_brush_range([start, end], step)?;
         }
         Ok(())
     }

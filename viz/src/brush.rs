@@ -1,7 +1,7 @@
 //! A checked x-region brush and portable proposals in original data coordinates.
 use crate::Chart;
 use serde::{Deserialize, Serialize};
-use viz_lang_compiler::{Diagnostic, GuideAxis, VizResult};
+use viz_lang_compiler::{Diagnostic, GuideAxis, VizResult, brush_inward_gap, validate_brush_range};
 
 /// Geometry for an authored region. Bounds describe the full Cartesian plot
 /// in CSS pixels. Range preserves original data endpoints, even when clipped.
@@ -14,6 +14,10 @@ pub struct BrushPlacement {
     pub range: [f64; 2],
     pub bounds: [f32; 4],
     pub guide_index: usize,
+    /// Existing sibling x regions. The checked chart requires distinct
+    /// guide positions, so a proposal cannot duplicate one of these pairs.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub other_ranges: Vec<[f64; 2]>,
     /// Reachable extrema for start and end, respectively. A clipped endpoint
     /// may have no legal tick while the opposite endpoint stays in place.
     pub limits: [Option<[f64; 2]>; 2],
@@ -64,6 +68,15 @@ pub(crate) fn place(
         range: [guide.start.get(), end.get()],
         bounds,
         guide_index,
+        other_ranges: interaction
+            .guides
+            .iter()
+            .enumerate()
+            .filter_map(|(index, guide)| {
+                (index != guide_index && guide.axis == GuideAxis::X)
+                    .then_some([guide.start.get(), guide.end?.get()])
+            })
+            .collect(),
         limits: [None; 2],
     };
     placement.limits = placement.ticks()?.map(|ticks| ticks.map(Ticks::limits));
@@ -81,10 +94,17 @@ struct Ticks {
     step: f64,
     first: i64,
     last: i64,
+    excluded: [Option<f64>; 3],
 }
 
 impl Ticks {
-    fn new(anchor: f64, step: f64, low: f64, high: f64) -> Option<Self> {
+    fn new(
+        anchor: f64,
+        step: f64,
+        [low, high]: [f64; 2],
+        endpoint: BrushEndpoint,
+        excluded: [Option<f64>; 3],
+    ) -> Option<Self> {
         if low > high {
             return None;
         }
@@ -93,14 +113,22 @@ impl Ticks {
             step,
             first: -MAX_OFFSET,
             last: MAX_OFFSET,
+            excluded,
         };
-        let first = ticks.partition(|value| value < low);
-        let last = ticks.partition(|value| value <= high) - 1;
+        let too_fine =
+            |value| brush_inward_gap(value, matches!(endpoint, BrushEndpoint::Start)) > step;
+        // Inward spacings increase monotonically away from zero on each
+        // side separately. Find the domain/precision window before skipping
+        // the at most three individual positions occupied by sibling guides.
+        let first = ticks.partition(|value| value < low || value < 0.0 && too_fine(value));
+        let last = ticks.partition(|value| value <= high && !(value >= 0.0 && too_fine(value))) - 1;
         if first > last {
             return None;
         }
         ticks.first = first;
         ticks.last = last;
+        ticks.first = ticks.allowed(first, true)?;
+        ticks.last = ticks.allowed(last, false)?;
         Some(ticks)
     }
 
@@ -130,19 +158,32 @@ impl Ticks {
         [self.at(self.first), self.at(self.last)]
     }
 
+    fn allowed(self, mut index: i64, ascending: bool) -> Option<i64> {
+        while (self.first..=self.last).contains(&index) {
+            let value = self.at(index);
+            if !self.excluded.contains(&Some(value)) {
+                return Some(index);
+            }
+            // Two indices can round to the same f64. Skip the whole
+            // plateau, so each iteration eliminates a different exclusion.
+            index = if ascending {
+                self.partition(|tick| tick <= value)
+            } else {
+                self.partition(|tick| tick < value) - 1
+            };
+        }
+        None
+    }
+
     fn nearest(self, value: f64) -> f64 {
         let above = self.partition(|tick| tick < value);
-        if above == self.first {
-            return self.at(self.first);
-        }
-        if above > self.last {
-            return self.at(self.last);
-        }
-        let (left, right) = (self.at(above - 1), self.at(above));
-        if value - left <= right - value {
-            left
-        } else {
-            right
+        let left = self.allowed(above - 1, false).map(|i| self.at(i));
+        let right = self.allowed(above, true).map(|i| self.at(i));
+        match (left, right) {
+            (Some(l), Some(r)) if value - l <= r - value => l,
+            (_, Some(r)) => r,
+            (Some(l), None) => l,
+            (None, None) => unreachable!("admitted brush lattice has a reachable endpoint"),
         }
     }
 }
@@ -152,15 +193,19 @@ impl BrushPlacement {
         let [lo, hi] = self.domain;
         let [start, end] = self.range;
         let [left, top, right, bottom] = self.bounds;
-        if ![lo, hi, start, end, self.step]
-            .into_iter()
-            .all(f64::is_finite)
+        validate_brush_range(self.range, self.step)?;
+        if !lo.is_finite()
+            || !hi.is_finite()
             || lo >= hi
-            || start >= end
-            || self.step <= 0.
-            || self.step > end - start
-            || start + self.step <= start
-            || end - self.step >= end
+            || self.other_ranges.len() > 3
+            || self.other_ranges.iter().enumerate().any(|(i, bounds)| {
+                let [a, b] = *bounds;
+                !a.is_finite()
+                    || !b.is_finite()
+                    || a >= b
+                    || *bounds == self.range
+                    || self.other_ranges[..i].contains(bounds)
+            })
             || ![left, top, right, bottom]
                 .into_iter()
                 .all(|edge| (0. ..=16384.).contains(&edge))
@@ -175,15 +220,39 @@ impl BrushPlacement {
                 "invalid brush region, step, domain or CSS plot bounds",
             ));
         }
+        let exclusions = |moving_start| {
+            std::array::from_fn(|i| {
+                let [a, b] = *self.other_ranges.get(i)?;
+                if moving_start && b == end {
+                    Some(a)
+                } else if !moving_start && a == start {
+                    Some(b)
+                } else {
+                    None
+                }
+            })
+        };
         Ok([
-            Ticks::new(start, self.step, lo, hi.min(end.next_down())),
-            Ticks::new(end, self.step, lo.max(start.next_up()), hi),
+            Ticks::new(
+                start,
+                self.step,
+                [lo, hi.min(end.next_down())],
+                BrushEndpoint::Start,
+                exclusions(true),
+            ),
+            Ticks::new(
+                end,
+                self.step,
+                [lo.max(start.next_up()), hi],
+                BrushEndpoint::End,
+                exclusions(false),
+            ),
         ])
     }
 }
 
 /// Snap a finite in-domain candidate to the nearest admissible data-space
-/// tick. Exact ties choose the lower coordinate and an unchanged authored
+/// tick. Equal binary64 distances choose the lower coordinate. An unchanged authored
 /// zero keeps its original sign. Callers establish provenance by retaining
 /// the receipt from their checked scene. This function validates its structure.
 pub fn brush_endpoint(
@@ -211,6 +280,7 @@ pub fn brush_endpoint(
     let tick = ticks[index].ok_or_else(|| invalid("no in-domain brush tick for this endpoint"))?;
     let mut range = brush.range;
     range[index] = tick.nearest(value);
+    validate_brush_range(range, brush.step)?;
     Ok(BrushProposal {
         changed: range[index].to_bits() != brush.range[index].to_bits(),
         range,

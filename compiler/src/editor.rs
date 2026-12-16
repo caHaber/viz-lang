@@ -213,7 +213,10 @@ pub fn fields(p: &Program, facts: &BTreeMap<String, Fact>, name: &str) -> VizRes
             );
             target.hash = crate::graph::hash(&(&target.id, brush, &regions));
             out.push(target);
-            let width = region.end.expect("checked brush region").get() - region.start.get();
+            let min_step = brush_inward_gap(region.start.get(), true).max(brush_inward_gap(
+                region.end.expect("checked brush region").get(),
+                false,
+            ));
             let mut step = field(
                 "interaction/brush/step",
                 "Guides",
@@ -221,9 +224,9 @@ pub fn fields(p: &Program, facts: &BTreeMap<String, Fact>, name: &str) -> VizRes
                 "number",
                 serde_json::json!(brush.step),
                 vec![],
-                "Set the positive step in chart-axis units.",
+                "Set the step in chart-axis units. It must span one inward f64 gap at each endpoint.",
             )
-            .with_numeric(f64::from_bits(1), width.min(f64::MAX), None);
+            .with_numeric(min_step, f64::MAX, None);
             step.hash = crate::graph::hash(&(&step.id, brush, region));
             out.push(step);
         }
