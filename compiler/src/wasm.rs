@@ -176,13 +176,17 @@ impl Gen<'_> {
         let (Body::Fn(body) | Body::Kernel(body) | Body::Spec(body)) = &d.body else {
             unreachable!()
         };
-        self.clauses(&d.requires)?;
-        let typ = self.expr(body)?;
-        if !d.ensures.is_empty() {
-            let id = self.local(typ);
-            self.emit([LocalTee(id)]);
-            self.env.insert("result".into(), (id, typ));
-            self.clauses(&d.ensures)?;
+        if let Some(code) = numeric_ir::NumericCode::lower(d) {
+            self.numeric(&code);
+        } else {
+            self.clauses(&d.requires)?;
+            let typ = self.expr(body)?;
+            if !d.ensures.is_empty() {
+                let id = self.local(typ);
+                self.emit([LocalTee(id)]);
+                self.env.insert("result".into(), (id, typ));
+                self.clauses(&d.ensures)?;
+            }
         }
         self.emit([End]);
         let mut f = Function::new_with_locals_types(self.locals);
@@ -191,6 +195,71 @@ impl Gen<'_> {
         }
         Ok(f)
     }
+    fn arithmetic(&mut self, kind: Arithmetic) {
+        self.emit([match kind {
+            Arithmetic::Add => F64Add,
+            Arithmetic::Subtract => F64Sub,
+            Arithmetic::Multiply => F64Mul,
+            Arithmetic::Divide => F64Div,
+        }]);
+        self.finite_top();
+    }
+
+    fn pair(&mut self, pair: OrderedPair) {
+        let (x, y) = (self.local(ValType::F64), self.local(ValType::F64));
+        // Preserve the first operand on signed-zero ties.
+        self.emit([
+            LocalSet(y),
+            LocalSet(x),
+            LocalGet(x),
+            LocalGet(y),
+            LocalGet(x),
+            LocalGet(y),
+            match pair {
+                OrderedPair::Minimum => F64Le,
+                OrderedPair::Maximum => F64Ge,
+            },
+            Select,
+        ]);
+    }
+
+    // The common IR has tree postorder. Wasm can consume the values from
+    // its operand stack. Only a postcondition needs an extra result local.
+    fn numeric(&mut self, code: &numeric_ir::NumericCode) {
+        let mut result = None;
+        for (slot, step) in code.steps.iter().enumerate() {
+            if slot == code.result + 1 {
+                let id = self.local(ValType::F64);
+                self.emit([LocalTee(id)]);
+                result = Some(id);
+            }
+            match step.op {
+                NumericOp::Argument { index } => self.emit([LocalGet(index as u32)]),
+                NumericOp::Literal { value } => self.emit([F64Const(value.into())]),
+                NumericOp::Result { .. } => {
+                    self.emit([LocalGet(result.expect("result precedes ensures"))])
+                }
+                NumericOp::Negate { .. } => self.emit([F64Neg]),
+                NumericOp::Binary { kind, .. } => self.arithmetic(kind),
+                NumericOp::Select { kind, .. } => self.pair(kind),
+                NumericOp::Guard { test, .. } => {
+                    self.emit([
+                        match test {
+                            Comparison::Equal => F64Eq,
+                            Comparison::NotEqual => F64Ne,
+                            Comparison::Less => F64Lt,
+                            Comparison::LessEqual => F64Le,
+                            Comparison::Greater => F64Gt,
+                            Comparison::GreaterEqual => F64Ge,
+                        },
+                        I32Eqz,
+                    ]);
+                    self.trap_if();
+                }
+            }
+        }
+    }
+
     fn expr(&mut self, e: &Expr) -> VizResult<ValType> {
         use ValType::{F64, I32, I64};
         Ok(match e {
@@ -268,14 +337,8 @@ impl Gen<'_> {
                         self.emit([I64DivS]);
                         I64
                     } // traps on zero and MIN/-1
-                    (F64, "+" | "-" | "*" | "/") => {
-                        self.emit([match op.as_str() {
-                            "+" => F64Add,
-                            "-" => F64Sub,
-                            "*" => F64Mul,
-                            _ => F64Div,
-                        }]);
-                        self.finite_top();
+                    (F64, op) if let Some(kind) = Arithmetic::parse(op) => {
+                        self.arithmetic(kind);
                         F64
                     }
                     (F64, "%") => {
@@ -320,23 +383,7 @@ impl Gen<'_> {
                         "ceil" => self.emit([F64Ceil]),
                         "fabs" => self.emit([F64Abs]),
                         "to_float" => self.emit([F64ConvertI64S]),
-                        name if let Some(pair) = OrderedPair::builtin(name) => {
-                            let (x, y) = (self.local(F64), self.local(F64));
-                            // viz-lang preserves the left operand on signed-zero ties.
-                            self.emit([
-                                LocalSet(y),
-                                LocalSet(x),
-                                LocalGet(x),
-                                LocalGet(y),
-                                LocalGet(x),
-                                LocalGet(y),
-                                match pair {
-                                    OrderedPair::Minimum => F64Le,
-                                    OrderedPair::Maximum => F64Ge,
-                                },
-                                Select,
-                            ]);
-                        }
+                        name if let Some(pair) = OrderedPair::builtin(name) => self.pair(pair),
                         _ => return Err(error(format!("unsupported call {n}"))),
                     }
                     F64

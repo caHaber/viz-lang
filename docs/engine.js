@@ -366,8 +366,10 @@ export async function createRuntime(input = new URL("./viz.wasm", import.meta.ur
     const bytes = encoder.encode(JSON.stringify(payload, (_, v) => {
       if (typeof v === "number" && !Number.isFinite(v))
         throw new ChartError({code: "E_ROW", message: "Expected a finite value or an explicit null gap"})
-      if(payload.op==="preview_requirements"&&Object.is(v,-0)){
-        if(!JSON.rawJSON)throw new ChartError({code:"E_ASSERTION_EDIT",message:"This host cannot preserve a signed zero edit"})
+      if((payload.op==="preview_requirements"||payload.op==="ir")&&Object.is(v,-0)){
+        if(!JSON.rawJSON)throw new ChartError(payload.op==="ir"?
+          {code:"E_ARG",message:"This host cannot preserve signed zero for this input"}:
+          {code:"E_ASSERTION_EDIT",message:"This host cannot preserve a signed zero edit"})
         return JSON.rawJSON("-0.0")
       }
       return v
@@ -676,6 +678,9 @@ export async function createRuntime(input = new URL("./viz.wasm", import.meta.ur
       return result
     }finally{if(!keep)release()}
   }
+  const ir=(source,name,args)=>request(encode({op:"ir",source,name,args}))
+  const irTrace=(source,name,args)=>request(encode({op:"ir",source,name,args,trace:true}))
+  const irFlow=(source,name)=>request(encode({op:"ir",source,name,flow:true}))
   const graph=(source,name)=>request(encode({op:"graph",source,name}))
   const graphFlow=(source,name,focus)=>request(encode({op:"graph_flow",source,name,focus}))
   const fractionSource="use std::charts::brush_fraction;"
@@ -709,6 +714,9 @@ export async function createRuntime(input = new URL("./viz.wasm", import.meta.ur
     },
     preview:(source,name,fields)=>request(encode({op:"preview",source,name,fields})),
     check:source=>request(encode({op:"analyze",source})),
+    ir,
+    irFlow,
+    irTrace,
     graph,
     graphFlow,
     compile(source,name,target="auto"){
@@ -1107,6 +1115,9 @@ export async function createRuntime(input = new URL("./viz.wasm", import.meta.ur
     },
     inspectArrow:(input,{sha256=false}={})=>ipcInput(input,ipc=>request(encode({op:"inspect",ipc,sha256}))),
     prepareArrow:(source,name,input,categories=[],opts={})=>ipcInput(input,ipc=>project(source,name,[],categories,ipc,opts)),
+    ir,
+    irFlow,
+    irTrace,
     graph,
     graphFlow,
     decodeGltf:bytes=>ipcInput(bytes,ipc=>request(encode({op:"decode_gltf",ipc}))),

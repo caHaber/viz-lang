@@ -73,3 +73,8 @@ npm --prefix viz run build
 VIZ_BIN=target/debug/viz node viz/tests/diagram-parity.mjs
 node viz/tests/architecture.mjs
 ```
+
+
+## Trace numeric operations
+
+[Inside a numeric kernel](https://cahaber.github.io/viz-lang/viz-lang-Architecture.html#ir) uses `viz ir FILE NAME --flow` and `flow_map`. The [instruction guide](numeric-ir.md) explains source locations, input changes, executed values and first-failure reporting. For trees that converge on a single return, the layout places each input one layer before its sole consumer. A late input therefore connects directly without crossing an unrelated intermediate node.

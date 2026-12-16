@@ -317,3 +317,44 @@ fn only_current_solver_evidence_is_reused_across_edits() {
     );
     s.finish();
 }
+
+#[test]
+fn checked_numeric_instructions_keep_their_definition_and_first_guard() {
+    let mut s = Session::spawn();
+    let source = include_str!("../bench/fixtures/numeric.viz");
+    let accepted = s.ok(json!({"op":"check","source":source}));
+    let id = &accepted["program"];
+    let q = json!({"op":"ir","program":id,"name":"guarded"});
+    let plan = s.ok(q.clone());
+    assert_eq!(
+        plan["definition_id"],
+        accepted["definitions"]["guarded"]["id"]
+    );
+    assert_eq!(
+        s.ok(json!({"op":"ir","program":id,"name":"guarded","args":[2.,2.,1.]})),
+        json!(2.)
+    );
+    let trace =
+        s.ok(json!({"op":"ir","program":id,"name":"guarded","trace":true,"args":[2.,0.,1.]}));
+    assert_eq!(trace["failure"]["code"], "E_REQUIRES");
+    assert_eq!(trace["values"], json!([0., 0., false]));
+    assert_eq!(
+        s.err(json!({"op":"ir","program":id,"name":"guarded","args":[-1.,1.,0.]})),
+        "E_ENSURES"
+    );
+    let graph = s.ok(json!({"op":"ir","program":id,"name":"guarded","flow":true}));
+    assert_eq!(
+        graph["categories"].as_array().unwrap().last().unwrap(),
+        "return f64"
+    );
+    assert_eq!(
+        s.err(json!({"op":"ir","program":id,"name":"guarded","flow":true,"args":[]})),
+        "E_REQUEST"
+    );
+    assert_eq!(
+        s.err(json!({"op":"check","source":"fn failed(x:f64)->f64{false}"})),
+        "E_TYPE"
+    );
+    assert_eq!(s.ok(q), plan);
+    s.finish();
+}

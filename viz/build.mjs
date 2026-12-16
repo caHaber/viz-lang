@@ -31,7 +31,7 @@ const ridgeSource=readFileSync("viz/examples/stream-lab.viz","utf8")
 const fractionFixture=await ridgeFractionFixture(runtime,ridgeSource,
   readFileSync("arrow/fixtures/normalized.arrows"))
 const library=compiler.library()
-const architecture=architectureStudies(library,fractionFixture,compiler,ridgeSource)
+const architecture=architectureStudies(library,fractionFixture,compiler,ridgeSource,readFileSync("bench/fixtures/numeric.viz","utf8"))
 const studioCatalogue={definitions:library.definitions.filter(d=>d.module==="charts")
   .map(({module,name,mark,linked_source,id})=>({module,name,mark,linked_source,id}))}
 
@@ -87,6 +87,7 @@ for(const page of ["plan","studio","atlas","instruments","volume","stream-lab","
   if(page==="flow"||page==="studio")modules.push("studio-flow")
   if(page==="flow")modules.push("flow-data","flow-render")
   if(page==="volume")modules.push("volume-data","volume-column","volume-render")
+  if(page==="architecture")modules.push("architecture-ir")
   modules.push(page)
   const sources=modules.map(file=>{
     let source=file==="samples"?exampleSource():get(file+".js")

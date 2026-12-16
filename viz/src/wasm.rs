@@ -265,6 +265,15 @@ enum Request {
     ArrowStreamClose {
         id: u32,
     },
+    Ir {
+        source: String,
+        name: String,
+        #[serde(default)]
+        flow: bool,
+        #[serde(default)]
+        trace: bool,
+        args: Option<Vec<f64>>,
+    },
     Graph {
         source: String,
         name: String,
@@ -1158,6 +1167,26 @@ fn compute(b: &mut Exchange, request: Request, packed: bool) -> VizResult<Value>
                 viz_lang_compiler::visual_graph(&entry.program, &entry.report.facts, &name)?;
             Ok(json!(graph_flow(&graph, focus.as_deref())?))
         }
+        Request::Ir {
+            source,
+            name,
+            flow,
+            trace,
+            args,
+        } => {
+            let (entry, _) = session::checked(&source)?;
+            let plan = entry.numeric_plan(&name)?;
+            match (flow, trace, args) {
+                (false, false, None) => Ok(json!(plan)),
+                (true, false, None) => Ok(json!(crate::numeric_flow(&plan)?)),
+                (false, false, Some(values)) => Ok(json!(plan.evaluate(&values)?)),
+                (false, true, Some(values)) => Ok(json!(plan.trace(&values)?)),
+                _ => Err(Diagnostic::new(
+                    "E_REQUEST",
+                    "choose flow, or pass args for execution or a trace",
+                )),
+            }
+        }
         Request::Graph { source, name } => {
             let (entry, _) = session::checked(&source)?;
             Ok(json!(viz_lang_compiler::visual_graph(
@@ -1420,7 +1449,8 @@ fn execute_request(packed: bool) -> usize {
             .map_err(|e| Diagnostic::new("E_REQUEST", e.to_string()));
         let query = matches!(
             &request,
-            Ok(Request::Graph { .. }
+            Ok(Request::Ir { .. }
+                | Request::Graph { .. }
                 | Request::GraphFlow { .. }
                 | Request::ProjectionDensity { .. }
                 | Request::HistogramChart { .. }

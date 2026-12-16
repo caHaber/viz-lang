@@ -134,3 +134,20 @@ footer.architecture-wrap{border-top:1px solid var(--grid);padding:28px 0;font-si
  .arch-trace-bar select{flex-basis:100%}
  #architectureTraceToggle{width:100%}
 }
+#architectureNumeric{padding:16px clamp(14px,2vw,28px);border:1px solid var(--grid);border-top:0;background:#eef2ec}
+.arch-input-bar,#architectureArguments{display:flex;align-items:end;gap:12px;flex-wrap:wrap}
+#architectureArguments{max-width:100%;gap:8px}
+#architectureArguments label{display:grid;gap:6px;flex:1;min-width:70px;max-width:142px;overflow-wrap:anywhere;font:13px var(--mono)}
+#architectureNumeric input{font:16px var(--mono);padding:9px 8px;min-height:44px;border:1px solid #abc0c1;background:#fffefa;color:var(--ink);width:100%;min-width:0}
+#architectureNumericStatus{display:flex;min-height:44px;align-items:center;flex:1 1 144px;min-width:0;color:var(--primary);font:600 16px var(--mono);overflow-wrap:anywhere}
+#architectureNumericStatus[data-failed=true],#architectureNumericError{color:#932f08}
+.arch-input-bar button{min-height:44px;font-size:14px;color:var(--primary);border:1px solid currentColor;padding:10px 14px}
+.arch-input-bar button:hover{color:white;background:var(--primary)}
+#architectureNumeric p{font-size:14px;line-height:1.5;margin-top:12px;overflow-wrap:anywhere}
+#architectureNumeric summary{cursor:pointer;font-size:14px;color:var(--primary);padding:16px 0 2px}
+#architectureNumericForm{margin-top:14px}
+#architectureNote{overflow-wrap:anywhere}
+#architectureStudy[data-study="architecture-ir"] #architecturePlot{overflow:auto;max-height:640px;overscroll-behavior:contain}
+#architectureStudy[data-study="architecture-ir"] #architecturePlot svg{flex-shrink:0}
+@media(min-width:761px) and (max-width:1260px){.arch-nav nav a span{display:none}.arch-nav nav{gap:12px;flex-wrap:wrap}}
+@media(max-width:560px){.arch-input-bar button{flex:1 1 125px}.arch-input-bar output,#architectureArguments{flex-basis:100%}}

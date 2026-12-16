@@ -1,4 +1,5 @@
 import {createRuntime} from "./engine.js"
+import {numericInspector,numericDetails} from "./architecture-ir.js"
 import {applyPalette} from "./palettes.js"
 
 const architectureStudies=/*ARCHITECTURE*/null
@@ -40,7 +41,7 @@ const architectureStudies=/*ARCHITECTURE*/null
     by("Error").textContent=e?[e.code,e.message||String(e)].filter(Boolean).join(" · "):""
   }
   const draftMap=new Map()
-  let runtime,example,state,choice,diagram,requestId=0,lastWidth=0
+  let runtime,example,state,choice,diagram,numeric,requestId=0,lastWidth=0
   const traceFocus=by("TraceFocus"),traceSource=by("TraceSource"),traceName=by("TraceName")
   const kinds={flow:"Flowchart",sankey:"Sankey",matrix:"Dependency matrix"}
   const label=id=>{
@@ -62,7 +63,12 @@ const architectureStudies=/*ARCHITECTURE*/null
     by("Number").textContent=(current?"Node ":"Edge ")+(current?choice+1:choice-n+1)+" / "+(current?n:edges.length)
     by("Label").textContent=selectionName(choice)
     const node=current&&state.trace?.graph.nodes[current.label]
-    by("NodeId").hidden=!node
+    const step=current&&state.ir&&numericDetails(state.ir,choice)
+    by("NodeId").hidden=!node&&!step
+    if(step){
+      by("NodeId").textContent=step.location
+      by("NodeId").title=state.ir.plan.definition_id
+    }
     by("TraceMove").hidden=!node||node.id===state.trace.focus
     if(node){
       by("NodeId").textContent=node.id+" · "+node.hash.slice(0,12)
@@ -78,11 +84,16 @@ const architectureStudies=/*ARCHITECTURE*/null
     if(current){
       const from=edges.filter(e=>e.target===choice)
       const to=edges.filter(e=>e.source===choice)
-      by("Note").textContent=node?[node.kind.replaceAll("_"," "),node.expression,
+      by("Note").textContent=step?step.description:node?[node.kind.replaceAll("_"," "),node.expression,
         node.metadata?.symbol,node.metadata?.bins&&node.metadata.bins+" bins",
         node.metadata?.precision].filter(Boolean).join(" · "):state.stock?example.notes[choice]:
         "Node "+current.id+" in the current dataset. Choose a connection to inspect its source row."
-      if(node){
+      if(step){
+        native("dt",counts,"Value")
+        native("dd",counts,step.value)
+        stat("Inputs",from.length)
+        stat("Consumers",to.length)
+      }else if(node){
         stat("Dependencies shown",from.length)
         stat("Consumers shown",to.length)
       }else if(diagram.kind!=="flow"){
@@ -97,12 +108,12 @@ const architectureStudies=/*ARCHITECTURE*/null
       }
       if(!from.length&&!to.length)native("p",names,"No visible connections.")
     }else{
-      by("Note").textContent=state.trace?nodes[item.target].label+" depends on "+nodes[item.source].label+".":
+      by("Note").textContent=state.trace||state.ir?nodes[item.target].label+" depends on "+nodes[item.source].label+".":
         item.feedback?"This link returns to a previous stage. A cycle is valid in a flowchart.":
         diagram.kind==="matrix"?"Each caller appears on a row. Its dependency appears in the column.":
         diagram.kind==="sankey"?"Ribbon width is proportional to this edge’s share of the flow.":
         "This arrow connects the two named stages. Select an endpoint to inspect it."
-      if(!state.trace)stat(state.chart.axes[2]||"Weight",item.weight)
+      if(!state.trace&&!state.ir)stat(state.chart.axes[2]||"Weight",item.weight)
       stat("Edge slot",item.slot)
       const details=state.stock&&example.details?.[item.slot]
       if(details){
@@ -122,6 +133,14 @@ const architectureStudies=/*ARCHITECTURE*/null
       g.setAttribute("aria-pressed",String(active))
       g.setAttribute("tabindex",active?"0":"-1")
       if(box){
+        if(state.ir){
+          const detail=numericDetails(state.ir,i)
+          const value=g.querySelector(".arch-slot-value")
+          value.textContent=detail.short
+          g.setAttribute("aria-label",selectionName(i)+" · "+detail.value)
+          box.setAttribute("fill",detail.failed?"#ffdeca":box.dataset.base)
+          g.setAttribute("opacity",detail.skipped?".56":"1")
+        }
         box.setAttribute("stroke",active?orange:related?blue:box.dataset.stroke)
         box.setAttribute("stroke-width",active?3:related?2:1.25)
       }
@@ -142,9 +161,15 @@ const architectureStudies=/*ARCHITECTURE*/null
     choice=(i+count)%count
     display()
     if(focus)host.querySelector('[data-index="'+choice+'"]')?.focus({preventScroll:true})
-    if(state.trace&&host.scrollWidth>host.clientWidth){
+    if((state.trace||state.ir)&&host.scrollWidth>host.clientWidth){
       const selected=host.querySelector('[data-index="'+choice+'"]').getBoundingClientRect()
       host.scrollLeft+=(selected.x+selected.width/2)-(host.getBoundingClientRect().x+host.clientWidth/2)
+    }
+    if(state.ir&&host.scrollHeight>host.clientHeight){
+      const chosen=host.querySelector('[data-index="'+choice+'"]').getBoundingClientRect()
+      const viewport=host.getBoundingClientRect()
+      if(chosen.top<viewport.top||chosen.bottom>viewport.bottom)
+        host.scrollTop+=(chosen.top+chosen.height/2)-(viewport.top+viewport.height/2)
     }
   }
   function interactive(parent,i){
@@ -197,16 +222,23 @@ const architectureStudies=/*ARCHITECTURE*/null
         tag.setAttribute("stroke-linejoin","round")
       })
     }else{
-      const dark=layer===0
+      const dark=state.ir?node.incoming===0:layer===0
       const color=dark?"#fff":ink
-      box(g,node.bounds,dark?blue:node.outgoing===0?"#c3eee5":"#fffefa",blue,7)
+      const fill=dark?blue:node.outgoing===0?"#c3eee5":"#fffefa"
+      const rect=box(g,node.bounds,fill,blue,7)
       const w=r-l-8,font=w>124?15:w<65?11:13
       const short={"Brushable projection":"Project","linked selected":"Select","linked bin":"Bin",
         "Samples z":"Z input","Linked distribution":"Counts","Eligible GPU kernel":"GPU",
         "Optional Rust":"Rust opt.","Portable CPU":"Wasm CPU","CPU layout":"Layout","Evaluate":"Eval"}
       const visible=state.stock&&w<73&&Object.hasOwn(short,label)?short[label]:label
       const split=visible.indexOf(" ")
-      if(split>0&&visible.length*font*.57>w){
+      if(state.ir){
+        rect.dataset.base=fill
+        const operation=visible.replace(/^\d+ · /,"")
+        fit(g,x,y-8,w<110?operation:visible,w,Math.min(font,13),color)
+        const value=text(g,x,y+9,"",w<77?10:12,dark?mint:blue,"middle",true,true)
+        value.setAttribute("class","arch-slot-value")
+      }else if(split>0&&visible.length*font*.57>w){
         fit(g,x,y-8,visible.slice(0,split),w,font,color)
         fit(g,x,y+8,visible.slice(split+1),w,font,color)
       }else fit(g,x,y,visible,w,font,color)
@@ -275,11 +307,28 @@ const architectureStudies=/*ARCHITECTURE*/null
       if(width<620)width=Math.max(width,Math.min(620,12+count*64))
       height=width>=620?Math.max(342,count*68+24):Math.max(374,width+1)
     }
+    if(current.ir){
+      const {categories,rows}=current.ir.data
+      const depth=categories.map(()=>0)
+      for(const [from,to] of rows)depth[to]=Math.max(depth[to],depth[from]+1)
+      const ranks=1+Math.max(...depth)
+      if(new Set(rows.map(r=>r[0])).size===rows.length&&rows.length+1===depth.length){
+        for(const [from,to] of [...rows].reverse())depth[from]=depth[to]-1
+      }
+      const across=Math.max(...depth.map(rank=>depth.filter(r=>r===rank).length))
+      if(width<620&&across<=6){
+        width=Math.max(width,20+across*68)
+        height=Math.max(430,ranks*93,width+1)
+      }else{
+        width=Math.max(620,width,ranks*155)
+        height=Math.max(345,across*75)
+      }
+    }
     const scene=runtime.layout(current.chart,width,height)
     if(!scene.diagram)throw Error("Choose flow, sankey or matrix for this page.")
     state=current;diagram=scene.diagram;lastWidth=available
     host.replaceChildren()
-    const title=trace?"Inside "+trace.name:state.stock?example.title:state.chart.title||state.name
+    const title=state.ir?"Inside "+state.ir.name:trace?"Inside "+trace.name:state.stock?example.title:state.chart.title||state.name
     const svg=vector("svg",host,{xmlns:ns,role:"group","aria-label":title+
       ". Use arrow keys to select a node or connection.",viewBox:"0 0 "+width+" "+height,width,height})
     if(width>available)svg.style.width=width+"px"
@@ -299,14 +348,14 @@ const architectureStudies=/*ARCHITECTURE*/null
     }
     select(current.choice??example.start)
     const def=state.definition
-    by("Kind").textContent=(state.stock&&example.planned?"Planned · ":"")+kinds[diagram.kind]+" · "+diagram.edges.length+" edges"
+    by("Kind").textContent=state.ir?"f64 · "+state.ir.plan.steps.length+" instructions":(state.stock&&example.planned?"Planned · ":"")+kinds[diagram.kind]+" · "+diagram.edges.length+" edges"
     by("Title").textContent=title
     by("Context").textContent=(trace||state.stock?example.context:"Private diagram · The displayed geometry comes from your last successful check.")+
       (width>available?" Scroll across the diagram or use the arrow keys to reach all nodes.":"")
     by("Status").textContent="Diagram checked in Wasm · "+state.name
     by("Id").textContent=def.slice(0,10)
     by("Id").title=def
-    by("Command").textContent=(trace?"viz graph "+trace.name+".viz "+trace.name+" --flow "+trace.focus+" > "+state.name+".json\n":"")+
+    by("Command").textContent=(state.ir?"viz ir "+state.ir.name+".viz "+state.ir.name+" --flow > "+state.name+".json\n":trace?"viz graph "+trace.name+".viz "+trace.name+" --flow "+trace.focus+" > "+state.name+".json\n":"")+
       "viz plot "+state.name+".viz "+state.name+" "+state.name+".json"
     by("File").textContent=state.name+".viz"
     by("SaveSvg").disabled=false
@@ -315,7 +364,7 @@ const architectureStudies=/*ARCHITECTURE*/null
     study.dataset.study=example.id
     host.setAttribute("aria-busy","false")
   }
-  async function check(source,dataText,stock=false,trace=null){
+  async function check(source,dataText,stock=false,trace=null,ir=null){
     const id=++requestId
     by("Run").disabled=true
     error()
@@ -332,12 +381,13 @@ const architectureStudies=/*ARCHITECTURE*/null
       const chart=await runtime.prepare(source,name,data.rows,data.categories)
       if(id!==requestId)return
       if(!Object.hasOwn(kinds,chart.kind))throw Error("Choose flow, sankey or matrix for this page.")
-      paint({chart,name,definition:definition.id,stock,source,dataText,trace,
-        choice:trace?data.categories.indexOf(trace.focus):stock?example.start:0})
+      paint({chart,name,definition:definition.id,stock,source,dataText,trace,ir,
+        choice:ir?ir.run.failure?.details.slot??ir.plan.result:trace?data.categories.indexOf(trace.focus):stock?example.start:0})
+      if(example.numeric&&!ir)numeric.detach()
       return true
     }catch(e){
       if(id!==requestId)return
-      if(trace)throw e
+      if(trace||ir)throw e
       error(e)
     }finally{if(id===requestId)by("Run").disabled=false}
   }
@@ -399,6 +449,7 @@ const architectureStudies=/*ARCHITECTURE*/null
     return traceChart(example.trace)
   }
   function reset(){
+    if(example.numeric)return numeric.restore()
     if(example.trace)return restoreChart()
     by("Source").value=example.source
     by("Data").value=dataString(example.data)
@@ -410,6 +461,7 @@ const architectureStudies=/*ARCHITECTURE*/null
     if(example)draftMap.set(example.id,{source:by("Source").value,data:by("Data").value,
       trace:state?.trace,traceSource:traceSource.value,traceName:traceName.value})
     example=desired
+    numeric.enter(example)
     by("Trace").hidden=!example.trace
     traceError()
     traceFocus.disabled=true
@@ -420,6 +472,7 @@ const architectureStudies=/*ARCHITECTURE*/null
       else tab.removeAttribute("aria-current")
     }
     const saved=draftMap.get(desired.id)
+    if(example.numeric)return numeric.reopen()
     if(saved?.trace)await traceChart(saved.trace)
     else await reset()
     if(saved&&example===desired){
@@ -435,6 +488,13 @@ const architectureStudies=/*ARCHITECTURE*/null
   }
   try{
     runtime=await createRuntime(wasmBytes(),{compute:"wasm"})
+    numeric=numericInspector({by,compiler:runtime.compiler,save,select,render:async ir=>{
+      const target=example,dataText=dataString(ir.data)
+      if(!await check(target.source,dataText,true,null,ir)||target!==example)return false
+      by("Source").value=target.source
+      by("Data").value=dataText
+      return true
+    }})
     const definitions=runtime.compiler.library().definitions
     by("Library").textContent=definitions.length+" definitions · "+definitions.filter(d=>d.kind==="chart").length+" charts"
     await open()

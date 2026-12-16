@@ -68,6 +68,7 @@ const sequences=[
   "architecture-dependencies architecture studio-normalize",
   "architecture-trace architecture stream studio-std_flow_map",
   "architecture-targets architecture architecture-trace architecture-dependencies",
+  "architecture-trace architecture-ir architecture-targets",
   "studio-std_flow_map studio-std_row_flow studio-std_dependency_matrix",
   "atlas-local atlas-match atlas",
   "atlas-local atlas atlas-moon studio-lunar_features studio-apollo_sites atlas-moon",
@@ -299,6 +300,13 @@ export async function writeGallery(runtime,studioModules,output,fixtureLesson,ar
     json(e,"Directed edges and node labels · JSON",study.id,study.data)
     e.input={kind:"rows",rows:plan.edges.length}
     e.command="viz plot "+p.name+".viz "+p.name+" "+study.id+".json"
+    if(study.numeric){
+      const {name,source,root,args}=study.numeric
+      const producer=program(e,source,name)
+      if(producer.id!==root||JSON.stringify(compiler.irFlow(source,name))!==JSON.stringify(study.data))
+        throw Error("Numeric instructions differ from "+name)
+      e.numeric_flow={name,root,args}
+    }
     if(study.trace){
       const {name,source,focus,root}=study.trace
       const target=program(e,source,name)

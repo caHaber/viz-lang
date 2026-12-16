@@ -34,6 +34,15 @@ enum Request {
         program: String,
         name: String,
     },
+    Ir {
+        program: String,
+        name: String,
+        #[serde(default)]
+        flow: bool,
+        #[serde(default)]
+        trace: bool,
+        args: Option<Vec<f64>>,
+    },
     Graph {
         program: String,
         name: String,
@@ -252,6 +261,26 @@ impl Session {
                     &entry.report.facts,
                     &name
                 )?))
+            }
+            Request::Ir {
+                program,
+                name,
+                flow,
+                trace,
+                args,
+            } => {
+                let entry = &self.lookup(&program)?.entry;
+                let plan = entry.numeric_plan(&name)?;
+                match (flow, trace, args) {
+                    (false, false, None) => Ok(json!(plan)),
+                    (true, false, None) => Ok(json!(viz_runtime::numeric_flow(&plan)?)),
+                    (false, false, Some(values)) => Ok(json!(plan.evaluate(&values)?)),
+                    (false, true, Some(values)) => Ok(json!(plan.trace(&values)?)),
+                    _ => Err(Diagnostic::new(
+                        "E_REQUEST",
+                        "choose flow, or pass args for execution or a trace",
+                    )),
+                }
             }
             Request::Graph { program, name } => {
                 let entry = &self.lookup(&program)?.entry;

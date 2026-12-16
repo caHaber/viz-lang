@@ -1,6 +1,6 @@
 // Workflow diagrams describe the implementation and the native plan. The other datasets
 // come directly from this compiler build and its checked ridge fixture.
-export function architectureStudies(library,bins,query,ridgeSource){
+export function architectureStudies(library,bins,query,ridgeSource,numericSource){
   const {definitions}=library
   const stock=(name)=>{
     const d=definitions.find(d=>d.module==="charts"&&d.name===name)
@@ -30,7 +30,7 @@ export function architectureStudies(library,bins,query,ridgeSource){
     "Roadmap · The CPU backends shown here are candidates. The project will compare them on the same checked input before choosing a default.",
     ["Typed IR","Cranelift","LLVM","CPU code","ARM64","x86-64"],
     [
-      "The planned shared intermediate representation carries types, contracts, precision and placement to CPU, Wasm and GPU targets. The current chart graph is a starting point.",
+      "The numeric IR carries operand order, types and guards into direct Wasm and eligible WGSL. The full chart and its buffer placement still have separate plans.",
       "Measure the cost to lower one verified function, compile it and make it callable. Record first and repeated execution, object size and peak memory.",
       "Use the same operation order, numeric rules, target features and inputs. Measure interactive JIT and ahead-of-time emission separately.",
       "JIT compilation prepares code for immediate use in the current process. AOT compilation creates an artifact for later use. Both paths need explicit target and ABI identities.",
@@ -97,5 +97,13 @@ export function architectureStudies(library,bins,query,ridgeSource){
     context:"Each arrow points from a direct dependency to the operation that uses it. Select a node to see its ID and trace a different part of the chart.",
     start:data.categories.indexOf(focus),data,trace:{source,name,focus,root:id}
   }
-  return [compiler,review,population,dependencies,trace,targets]
+  const contrast=query.closure(numericSource,"contrast")
+  const plan=query.ir(contrast.source,"contrast")
+  const instructions={
+    ...stock("flow_map"),id:"architecture-ir",title:"Inside a numeric kernel",
+    context:"Each node is one ordered instruction. Arrows carry f64 values. Change an input or make the denominator zero to see which operations run and which are skipped.",
+    start:plan.result,data:query.irFlow(contrast.source,"contrast"),
+    numeric:{source:contrast.source,name:"contrast",root:contrast.id,args:[3,1,2]}
+  }
+  return [compiler,review,population,dependencies,trace,targets,instructions]
 }

@@ -124,7 +124,7 @@ impl Scene {
     }
 }
 pub mod plane;
-pub use plane::diagram::{GraphFlow, graph_flow};
+pub use plane::diagram::{GraphFlow, graph_flow, numeric_flow};
 pub use plane::{cartesian_tick_layout_id, reference_layout_helpers};
 mod reference_summary;
 pub use reference_summary::{prepare_table, summarize_table};

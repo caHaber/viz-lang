@@ -28,6 +28,10 @@ Usage: viz [--db PATH] COMMAND [ARGS...]
   bench [FLAGS]          Run compiler, GPU, rendering and memory verification
   session                Reuse checked programs and compiled artifacts over JSON lines
   fields FILE NAME       Describe hash-guarded editing controls
+  ir FILE NAME           Inspect a checked scalar instruction sequence
+  ir FILE NAME --flow    Emit its data dependencies as a flow_map table
+  ir FILE NAME --trace JSON   Report executed values and the first failure
+  ir FILE NAME --run JSON   Evaluate a numeric plan on one argument array
   graph FILE NAME        Query named visual nodes, expressions and dependencies
   graph FILE NAME --flow [NODE]   Emit a flow_map edge table, optionally focused on one node
   gallery INDEX [--mark MARK] [--unit UNIT] [--param NAME:TYPE]
@@ -256,6 +260,26 @@ fn cli() -> VizResult<String> {
                 &unit.report.facts,
                 name
             )?)));
+        }
+        ["ir", file, name, flags @ ..] => {
+            let cp = Checkpoint::check(parse(&source(file)?)?, &(), None)?;
+            let unit = cp.resolution();
+            prove::chart_gate(&unit.program, &unit.report.facts, &())?;
+            let plan = cp.numeric_plan(name)?;
+            let value = match flags {
+                [] => json!(plan),
+                ["--flow"] => json!(viz_runtime::numeric_flow(&plan)?),
+                ["--trace", raw] => {
+                    let args: Vec<f64> = serde_json::from_str(raw).map_err(json_error)?;
+                    json!(plan.trace(&args)?)
+                }
+                ["--run", raw] => {
+                    let args: Vec<f64> = serde_json::from_str(raw).map_err(json_error)?;
+                    json!(plan.evaluate(&args)?)
+                }
+                _ => return Err(usage()),
+            };
+            return Ok(result(value));
         }
         ["graph", file, name, flags @ ..] if matches!(flags, [] | ["--flow"] | ["--flow", _]) => {
             let unit = targets::Unit::load(file)?;

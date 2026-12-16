@@ -55,6 +55,21 @@ pub(super) fn layers(
     }
 
     let max_rank = rank.iter().copied().max().unwrap_or(0);
+    // In a tree converging on one output, an early leaf can otherwise
+    // send a long edge straight through an unrelated operation. Place
+    // each input immediately before its sole consumer. Keep Sankey
+    // columns, multi-output graphs and cycles on the general policy.
+    if allow_feedback
+        && edges.len() + 1 == size
+        && dag == adj
+        && dag.iter().all(|next| next.len() <= 1)
+    {
+        for &u in &order {
+            if let [v] = dag[u].as_slice() {
+                rank[u] = rank[*v] - 1;
+            }
+        }
+    }
     let mut layers = vec![Vec::new(); max_rank + 1];
     let mut pos = vec![0usize; size];
     for (u, &r) in rank.iter().enumerate() {
@@ -103,6 +118,28 @@ pub(super) fn layers(
 #[cfg(test)]
 mod tests {
     use super::layers;
+
+    #[test]
+    fn a_late_input_never_routes_through_an_unrelated_operation() {
+        let edges = [
+            (0, 2),
+            (1, 2),
+            (3, 5),
+            (4, 5),
+            (2, 6),
+            (5, 6),
+            (6, 8),
+            (7, 8),
+            (8, 9),
+        ];
+        let flow = layers(10, &edges, true).unwrap();
+        let rank = |id| flow.iter().position(|layer| layer.contains(&id)).unwrap();
+        for &(from, to) in &edges {
+            assert_eq!(rank(from) + 1, rank(to));
+        }
+        assert_eq!(rank(7), rank(6));
+        assert!(layers(10, &edges, false).unwrap()[0].contains(&7));
+    }
 
     #[test]
     fn disconnected_input() {

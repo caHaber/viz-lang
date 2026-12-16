@@ -28,6 +28,9 @@ with subprocess.Popen(["viz", "session"], stdin=subprocess.PIPE,
     first = ask(op="check", source=source, canonical=True)
     program = first["program"]
     assert ask(op="run", program=program, name="scale", args=[2])["value"] == 3
+    ir = ask(op="ir", program=program, name="scale")
+    trace = ask(op="ir", program=program, name="scale", trace=True, args=[2])
+    assert trace["values"][ir["result"]] == 3
     wasm = ask(op="compile", program=program, name="scale", target="wasm")
     Path("scale.wasm").write_bytes(base64.b64decode(wasm["binary"]))
     graph = ask(op="flow", program=program, name="profile")
@@ -62,3 +65,7 @@ Use a lossless JSON client for full-range signed integers. A GPU result describe
 - A rejection has an `error` object containing a diagnostic code and message. Malformed objects and unknown fields return `E_REQUEST`. The session consumes a whole oversized line before returning `E_LIMIT`. Write one request and read the reply before sending a batch that could fill both pipes.
 
 See the [measured loop](local-performance.md#persistent-compiler-session), [native rejection tests](../tests/session.rs), [standalone byte comparisons](../viz/tests/standalone.mjs) and [benchmark client](../bench/session.py).
+
+## Inspect a scalar execution
+
+The [numeric IR](numeric-ir.md) request uses the immutable program held by the session. Send `{"op":"ir","program":"HANDLE","name":"scale"}` for the plan. Add `"flow":true` for a chart-ready edge table. Supply a numeric `args` array to evaluate the plan, or add `"trace":true` with that array for a report of executed slots. Trace reports include a failed guard as data. Evaluation reports the failure as an error. An invalid request leaves the accepted program intact.

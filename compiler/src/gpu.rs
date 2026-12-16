@@ -1,5 +1,6 @@
 //! Checked chart projection. One generator maintains evaluation order for
 //! approximate f32 and range-guarded i32. A -1 status always means CPU retry.
+use crate::{Arithmetic, NumericOp, numeric_ir::NumericCode};
 use crate::{Body, Def, Diagnostic, Expr, Mark, OrderedPair, Program, Type, VizResult};
 use std::{collections::BTreeMap, fmt::Write as _};
 
@@ -338,6 +339,66 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {{
         Value { id, ty }
     }
 
+    fn literal(&mut self, original: f64) -> Value {
+        let narrow = original as f32;
+        if !narrow.is_finite() || (narrow.abs() < f32::MIN_POSITIVE && original != 0.0) {
+            self.bind(Number, "reject_value()")
+        } else {
+            self.bind(
+                Number,
+                format_args!("bounded(bitcast<f32>(0x{:08x}u))", narrow.to_bits()),
+            )
+        }
+    }
+
+    fn arithmetic(&mut self, kind: Arithmetic, x: &str, y: &str) -> Value {
+        if kind == Arithmetic::Divide {
+            self.bind(Number, format_args!("divide({x}, {y})"))
+        } else {
+            self.bind(Number, format_args!("bounded({x} {} {y})", kind.symbol()))
+        }
+    }
+
+    fn pair(&mut self, pair: OrderedPair, x: &str, y: &str) -> Value {
+        let op = pair.comparison();
+        self.bind(Number, format_args!("select({y}, {x}, {x} {op} {y})"))
+    }
+
+    // Preserve the existing f32 profile, shader budgets and sticky fallback
+    // when lowering the same instructions as the f64 interpreter and Wasm.
+    fn numeric(&mut self, code: &NumericCode, args: &[Value], depth: usize) -> VizResult<Value> {
+        let mut values = Vec::<Value>::with_capacity(code.steps.len());
+        for step in &code.steps {
+            if self.remaining == 0
+                || depth + step.depth >= MAX_DEPTH
+                || self.source.len() > MAX_BYTES
+            {
+                return Err(limit());
+            }
+            self.remaining -= 1;
+            let v = match step.op {
+                NumericOp::Argument { index } => args[index].clone(),
+                NumericOp::Literal { value } => self.literal(value),
+                NumericOp::Negate { input } => {
+                    self.bind(Number, format_args!("-{}", values[input].id))
+                }
+                NumericOp::Binary { kind, left, right } => {
+                    self.arithmetic(kind, &values[left].id, &values[right].id)
+                }
+                NumericOp::Select { kind, left, right } => {
+                    self.pair(kind, &values[left].id, &values[right].id)
+                }
+                NumericOp::Guard { .. } | NumericOp::Result { .. } => {
+                    return Err(unsupported(
+                        "f32 helpers with contracts require reference execution",
+                    ));
+                }
+            };
+            values.push(v);
+        }
+        Ok(values.swap_remove(code.result))
+    }
+
     // Emit straight-line statements in evaluation order. Use real control
     // flow for guards, if, && and || since even pure operations may trap.
     fn expr(&mut self, e: &Expr, env: &mut Scope, depth: usize) -> VizResult<Value> {
@@ -355,18 +416,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {{
             Expr::Float(_) if self.integer => {
                 return Err(unsupported("mixed integer and floating-point operations"));
             }
-            Expr::Float(bits) => {
-                let original = f64::from_bits(*bits);
-                let narrow = original as f32;
-                if !narrow.is_finite() || (narrow.abs() < f32::MIN_POSITIVE && original != 0.0) {
-                    self.bind(Number, "reject_value()")
-                } else {
-                    self.bind(
-                        Number,
-                        format_args!("bounded(bitcast<f32>(0x{:08x}u))", narrow.to_bits()),
-                    )
-                }
-            }
+            Expr::Float(bits) => self.literal(f64::from_bits(*bits)),
             Expr::Bool(b) => self.bind(Boolean, b),
             Expr::Var(n) => match env.get(n) {
                 Some(Binding::Local(v)) => v.clone(),
@@ -438,8 +488,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {{
                         };
                         self.bind(Number, format!("{func}({x}, {y})"))
                     }
-                    "+" | "-" | "*" => self.bind(Number, format_args!("bounded({x} {op} {y})")),
-                    "/" => self.bind(Number, format_args!("divide({x}, {y})")),
+                    op if let Some(kind) = Arithmetic::parse(op) => self.arithmetic(kind, &x, &y),
                     "%" => self.bind(Number, format_args!("remainder({x}, {y})")),
                     "==" | "!=" | "<" | "<=" | ">" | ">=" => {
                         self.bind(Boolean, format_args!("{x} {op} {y}"))
@@ -482,9 +531,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {{
                 if !self.integer
                     && let Some(pair) = OrderedPair::builtin(name) =>
             {
-                let (x, y) = (&a.id, &b.id);
-                let op = pair.comparison();
-                self.bind(Number, format_args!("select({y}, {x}, {x} {op} {y})"))
+                self.pair(pair, &a.id, &b.id)
             }
             _ => {
                 let d = self
@@ -516,6 +563,11 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {{
                     return Err(unsupported(format!(
                         "helper {n} uses a type outside the selected GPU subset"
                     )));
+                }
+                if !self.integer
+                    && let Some(code) = NumericCode::lower(d)
+                {
+                    return self.numeric(&code, args, depth);
                 }
                 let mut env = d
                     .params

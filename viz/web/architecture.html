@@ -29,7 +29,8 @@
       <a href="#population" data-arch="architecture-population"><span>03</span> Row flow</a>
       <a href="#dependencies" data-arch="architecture-dependencies"><span>04</span> Dependencies</a>
       <a href="#trace" data-arch="architecture-trace"><span>05</span> Trace a chart</a>
-      <a href="#targets" data-arch="architecture-targets"><span>06</span> CPU roadmap</a>
+      <a href="#ir" data-arch="architecture-ir"><span>06</span> Trace a kernel</a>
+      <a href="#targets" data-arch="architecture-targets"><span>07</span> CPU roadmap</a>
     </nav>
     <button type="button" data-related-studies aria-haspopup="dialog">Related studies</button>
   </div>
@@ -59,6 +60,35 @@
       </div>
     </form>
     <p id="architectureTraceError" role="alert" hidden></p>
+  </section>
+  <section id="architectureNumeric" aria-label="Trace a numeric function" hidden>
+    <div class="arch-input-bar">
+      <div id="architectureArguments"></div>
+      <output id="architectureNumericStatus" aria-live="polite"></output>
+      <button id="architectureNumericTrip" type="button">Try division by zero</button>
+      <button id="architectureNumericRestore" type="button">Restore inputs &amp; source</button>
+    </div>
+    <details>
+      <summary>Change kernel or download instructions</summary>
+      <form id="architectureNumericForm">
+        <div class="arch-edit-grid">
+          <div>
+            <label for="architectureNumericSource">Function to inspect</label>
+            <textarea id="architectureNumericSource" spellcheck="false" autocapitalize="off" rows="7"></textarea>
+          </div>
+          <div>
+            <label for="architectureNumericName">Function name</label>
+            <input id="architectureNumericName" required type="text" autocapitalize="off" autocomplete="off" spellcheck="false">
+            <p>Use a pure f64 function or kernel with arithmetic, fmin, fmax or simple comparison guards. Your source and inputs stay in this tab. The JSON download contains the last checked plan and its source.</p>
+            <div class="arch-editor-actions"><div>
+              <button type="submit" id="architectureNumericRun" class="action">Check &amp; trace</button>
+              <button type="button" id="architectureNumericDownload" disabled>Download IR</button>
+            </div></div>
+          </div>
+        </div>
+      </form>
+    </details>
+    <p id="architectureNumericError" role="alert" hidden></p>
   </section>
   <figure class="arch-figure" aria-labelledby="architectureTitle">
     <div class="arch-stage">
@@ -122,6 +152,7 @@
       <li><h3>Keep requirements enforceable</h3><p>Changing a formula cannot silently relax a contract. A change to a visual fixture, resource budget or rule needs its own reviewed proposal.</p></li>
       <li><h3>Let agents work together</h3><p>Independent changes can share a starting revision. A conflicting assumption stops publication. A successful edit becomes one complete revision.</p></li>
       <li><h3>Compile directly</h3><p>Check, compile and run a supported program with the distributed viz executable. Keep Rust and Cargo optional. Move compiler passes into checked viz-lang as it gains the ability to rebuild itself. <a href="#targets" data-arch-link>Explore the CPU roadmap ↗</a></p></li>
+      <li><h3>Describe interaction in source</h3><p>Make selections, annotation anchors and animation timing inspectable. Follow the same observation across views and honor reduced motion during transitions.</p></li>
       <li><h3>Measure the edit cycle</h3><p>Aim for warm checks under a millisecond on small programs and incremental builds in milliseconds. Report setup, memory, execution and transfers separately. <a href="https://github.com/caHaber/viz-lang/blob/main/docs/local-performance.md">Review measured results ↗</a></p></li>
     </ol>
   </section>

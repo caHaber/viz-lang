@@ -4,7 +4,7 @@ mod graph;
 mod layers;
 use super::{pos, rect, shorten, stroke};
 use crate::{Chart, Kind, Scene};
-pub use graph::{GraphFlow, graph_flow};
+pub use graph::{GraphFlow, graph_flow, numeric_flow};
 use serde::Serialize;
 use std::collections::BTreeSet;
 

@@ -61,6 +61,15 @@ try{
     diagram.nodes.forEach((n,i)=>{
       assert.deepEqual([n.id,n.label,n.incoming,n.outgoing],[i,categories[i],inc[i],out[i]])
     })
+    if(e.id==="architecture-ir"){
+      const {name,root,args}=e.numeric_flow
+      const fn=e.programs[1]
+      assert.equal(fn.id,root)
+      assert.equal(compiler.ir(fn.source,name).definition_id,root)
+      assert.equal(compiler.ir(fn.source,name,args),1)
+      assert.deepEqual(compiler.irFlow(fn.source,name),{categories,rows})
+      if(nativeBin)assert.deepEqual(JSON.parse(execFileSync(nativeBin,["ir","-",name,"--flow"],{input:fn.source,encoding:"utf8"})),{categories,rows})
+    }
     if(e.id==="architecture-trace"){
       const {name,root,focus}=e.graph_focus
       const producer=e.programs[1]
@@ -109,7 +118,7 @@ try{
       }finally{rmSync(tmp,{recursive:true,force:true})}
     }
   }
-  for(const id of ["architecture","architecture-review","architecture-population","architecture-dependencies","architecture-trace","architecture-targets",
+  for(const id of ["architecture","architecture-review","architecture-population","architecture-dependencies","architecture-trace","architecture-ir","architecture-targets",
     "studio-std_flow_map","studio-std_row_flow","studio-std_dependency_matrix"])assert.ok(seen.has(id),id)
   console.log(seen.size+" directed diagrams checked in Wasm"+(nativeBin?" and native Rust":"")+". Module calls and ridge counts agree.")
 }finally{runtime.destroy()}

@@ -73,3 +73,75 @@ pub fn graph_flow(graph: &VisualGraph, focus: Option<&str>) -> VizResult<GraphFl
         rows,
     })
 }
+
+/// One category per instruction, then a return gated by all contract checks.
+/// Edges are data dependencies. Slot numbers preserve evaluation order.
+pub fn numeric_flow(plan: &viz_lang_compiler::NumericPlan) -> VizResult<GraphFlow> {
+    use viz_lang_compiler::{NumericOp, NumericPhase, OrderedPair};
+    let end = plan.steps().len();
+    if end + 1 > MAX_NODES {
+        return Err(Diagnostic::new(
+            "E_GRAPH_FLOW",
+            "The numeric diagram needs one node per instruction and a return",
+        )
+        .at(plan.name())
+        .details(json!({"nodes":end+1, "max_nodes":MAX_NODES})));
+    }
+    let mut categories = Vec::with_capacity(end + 1);
+    let mut rows = Vec::new();
+    for (i, step) in plan.steps().iter().enumerate() {
+        let mut connect = |from, to| rows.push([from, to, 1]);
+        let label = match step.op {
+            NumericOp::Argument { index } => plan.parameters()[index].name.clone(),
+            NumericOp::Literal { value } => format!("{value:?}"),
+            NumericOp::Result { slot } => {
+                connect(slot, i);
+                "result".to_owned()
+            }
+            NumericOp::Negate { input } => {
+                connect(input, i);
+                "negate".to_owned()
+            }
+            NumericOp::Binary { kind, left, right } => {
+                connect(left, i);
+                connect(right, i);
+                kind.symbol().to_owned()
+            }
+            NumericOp::Select { kind, left, right } => {
+                connect(left, i);
+                connect(right, i);
+                match kind {
+                    OrderedPair::Minimum => "minimum",
+                    OrderedPair::Maximum => "maximum",
+                }
+                .to_owned()
+            }
+            NumericOp::Guard { test, left, right } => {
+                connect(left, i);
+                connect(right, i);
+                connect(i, end);
+                let name = match step.phase {
+                    NumericPhase::Requires(_) => "requires",
+                    NumericPhase::Ensures(_) => "ensures",
+                    NumericPhase::Body => unreachable!("a guard belongs to a clause"),
+                };
+                format!("{name} {}", test.symbol())
+            }
+        };
+        let text = format!("{i} · {label}");
+        if !valid_label(&text) {
+            return Err(Diagnostic::new(
+                "E_GRAPH_FLOW",
+                "The instruction label exceeds the diagram limit",
+            )
+            .at(plan.name())
+            .details(json!({"slot":i})));
+        }
+        categories.push(text);
+    }
+    rows.push([plan.result_slot(), end, 1]);
+    categories.push("return f64".into());
+    // Fewer than 64 steps, each with at most two operands and a guard.
+    debug_assert!(rows.len() <= MAX_EDGES);
+    Ok(GraphFlow { categories, rows })
+}

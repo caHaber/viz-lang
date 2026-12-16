@@ -91,6 +91,10 @@ struct Canonical {
 }
 
 impl ProgramEntry {
+    pub fn numeric_plan(&self, name: &str) -> VizResult<NumericPlan> {
+        self.checkpoint.numeric_plan(name)
+    }
+
     pub fn canonical(&self) -> &str {
         &self
             .canonical
