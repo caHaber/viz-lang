@@ -260,9 +260,9 @@ impl Session {
                 );
                 helpers
             }
-            Target::Wasm => compiler::numeric_guard_dependency(&closure)?
+            Target::Wasm => compiler::numeric_policy_dependencies(&closure)?
                 .into_iter()
-                .map(|id| ("std::compiler::numeric_guard".into(), id.to_owned()))
+                .map(|(name, id)| (name.to_owned(), id.to_owned()))
                 .collect(),
         };
         let key = hash(&(

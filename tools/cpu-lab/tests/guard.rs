@@ -128,6 +128,49 @@ fn nearby_literals_cannot_drop_a_guard() {
     }
 }
 
+#[test]
+fn derived_zero_and_unit_guards_keep_ordered_failures_and_signed_bits() {
+    let code = parse(
+        r#"
+        pub fn facts(a: f64, b: f64) -> f64 {
+            (a * (0.0 / b)) + ((a * 2.0) * fmin(-1.0, 1.0))
+        }
+    "#,
+    )
+    .unwrap();
+    let plan = Rc::new(numeric_plan(&code, "facts").unwrap());
+    let tests = plan
+        .steps()
+        .iter()
+        .enumerate()
+        .filter(|(_, step)| matches!(step.op, NumericOp::Binary { .. }))
+        .map(|(slot, _)| plan.needs_finite_guard(slot))
+        .collect::<Vec<_>>();
+    assert_eq!(tests, [true, false, true, false, false]);
+    for engine in engines() {
+        let (jit, _) = engine.jit(Rc::clone(&plan)).unwrap();
+        for args in [
+            [-0., 1.],
+            [0., -1.],
+            [-1., f64::from_bits(1)],
+            [-f64::from_bits(1), -1.],
+        ] {
+            let result = jit.evaluate(&args).unwrap();
+            assert_eq!(result.to_bits(), plan.evaluate(&args).unwrap().to_bits());
+        }
+        for (args, text) in [
+            ([f64::MAX, -0.], "division by zero"),
+            ([f64::MAX, 1.], "non-finite"),
+        ] {
+            let expected = plan.evaluate(&args).unwrap_err();
+            let actual = jit.evaluate(&args).unwrap_err();
+            assert_eq!(actual.message, expected.message);
+            assert!(actual.message.contains(text));
+            assert_eq!(actual.code, expected.code);
+        }
+    }
+}
+
 fn engines() -> impl IntoIterator<Item = Engine> {
     [
         #[cfg(feature = "cranelift")]

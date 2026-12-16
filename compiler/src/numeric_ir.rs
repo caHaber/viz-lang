@@ -2,6 +2,7 @@
 //! instruction stream, caller-supplied fact or hand-built graph is executable.
 use crate::*;
 
+mod class;
 mod guard;
 mod inspect;
 use guard::FiniteGuards;
@@ -12,8 +13,13 @@ pub fn numeric_guard_policy_id() -> VizResult<&'static str> {
     Ok(&guard::policy()?.id)
 }
 
-/// Scalar artifacts can only depend on the policy through the bounded
-/// arithmetic profile. The caller supplies the named transitive closure.
+/// Semantic identity of the sealed forward transfer policy.
+pub fn numeric_class_policy_id() -> VizResult<&'static str> {
+    Ok(&class::policy()?.id)
+}
+
+/// Compatibility query for the guard policy alone. Artifact keys should
+/// use numeric_policy_dependencies to also bind the operand transfer policy.
 pub fn numeric_guard_dependency(closure: &Program) -> VizResult<Option<&'static str>> {
     numeric_guard_dependency_of(closure.values())
 }
@@ -21,17 +27,36 @@ pub fn numeric_guard_dependency(closure: &Program) -> VizResult<Option<&'static 
 pub(crate) fn numeric_guard_dependency_of<'a>(
     definitions: impl IntoIterator<Item = &'a Def>,
 ) -> VizResult<Option<&'static str>> {
-    definitions
-        .into_iter()
-        .any(|def| {
-            NumericCode::lower(def).is_some_and(|code| {
-                code.steps
-                    .iter()
-                    .any(|step| matches!(step.op, NumericOp::Binary { .. }))
-            })
-        })
+    uses_numeric_policies(definitions)
         .then(numeric_guard_policy_id)
         .transpose()
+}
+
+/// Both sealed policies used when any member of the named transitive closure
+/// has a bounded numeric lowering with arithmetic. Identity-only and other
+/// scalar profiles keep their existing artifact dependency set.
+pub fn numeric_policy_dependencies(
+    closure: &Program,
+) -> VizResult<BTreeMap<&'static str, &'static str>> {
+    numeric_policy_dependencies_of(closure.values())
+}
+
+pub(crate) fn numeric_policy_dependencies_of<'a>(
+    definitions: impl IntoIterator<Item = &'a Def>,
+) -> VizResult<BTreeMap<&'static str, &'static str>> {
+    if !uses_numeric_policies(definitions) {
+        return Ok(BTreeMap::new());
+    }
+    Ok(BTreeMap::from([
+        (class::QUALIFIED, numeric_class_policy_id()?),
+        (guard::QUALIFIED, numeric_guard_policy_id()?),
+    ]))
+}
+
+fn uses_numeric_policies<'a>(definitions: impl IntoIterator<Item = &'a Def>) -> bool {
+    definitions
+        .into_iter()
+        .any(|def| NumericCode::lower(def).is_some_and(|code| code.uses_numeric_policies()))
 }
 
 pub use inspect::{NumericPlan, NumericTrace, NumericValue, numeric_plan};

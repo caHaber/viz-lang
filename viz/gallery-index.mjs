@@ -406,6 +406,7 @@ export async function writeGallery(runtime,studioModules,output,fixtureLesson,ar
         throw Error("Numeric instructions differ from "+name)
       e.numeric_flow={name,root,args}
       program(e,"use std::compiler::numeric_guard;","numeric_guard")
+      program(e,"use std::compiler::numeric_class;","numeric_class")
     }
     if(study.trace){
       const {name,source,focus,root}=study.trace

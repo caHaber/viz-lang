@@ -67,6 +67,15 @@ function finiteGuard(op,left,right){
   ]
   return !elision[op]()
 }
+// Independent, symmetric description of the three value classes. Only
+// successful operations supply a fact to the next step.
+function resultClass(op,left,right){
+  if(op===0||op===1)return left===1?right:right===1?left:0
+  if(op===2&&[left,right].includes(1))return 1
+  if(op===3&&left===1&&right!==1)return 1
+  if(op>=4&&left===1&&right===1)return 1
+  return left===2&&right===2?2:0
+}
 const policies=[
   {name:"gpu_lowering",parameters:["body",...flagNames],
     order:{body:["other","kernel","chart"],flags_lsb:flagNames},
@@ -81,6 +90,12 @@ const policies=[
     descriptors:[0,1,2,3].flatMap(op=>[0,1,2].flatMap(left=>[0,1,2].map(right=>[op,left,right]))),
     rejected:[[-1,0,0],[4,0,0],[0,-1,0],[0,3,0],[0,0,-1],[0,0,3]],
     oracle:finiteGuard,edit:"false",editArgs:[0,0,0],editError:"E_ENSURES"},
+  {name:"numeric_class",parameters:["op","left","right"],
+    order:{op:["add","subtract","multiply","divide","minimum","maximum"],left:operands,right:operands},
+    candidates:operands,
+    descriptors:[0,1,2,3,4,5].flatMap(op=>[0,1,2].flatMap(l=>[0,1,2].map(r=>[op,l,r]))),
+    rejected:[[-1,0,0],[6,0,0],[0,-1,0],[0,3,0],[0,0,-1],[0,0,3]],
+    oracle:resultClass,edit:"2",editArgs:[5,1,2],editError:"E_ENSURES"},
 ]
 const consumer=`
   chart projection(x:f64,y:f64){compute gpu; missing reject; scatter(x,y);}
@@ -169,7 +184,7 @@ try{
     id(draftId)
     assert.notEqual(draftId,policyId)
     assert.throws(()=>compiler.preview(draft,name,edit(p.edit)),expectedCode("E_EDIT"))
-    assert.throws(()=>compiler.preview(source,name,edit(name==="gpu_lowering"?"false":"0")),expectedCode("E_TYPE"))
+    assert.throws(()=>compiler.preview(source,name,edit(name==="numeric_guard"?"0":"false")),expectedCode("E_TYPE"))
     const draftArgs=JSON.stringify(p.editArgs)
     if(p.editError)assert.throws(()=>compiler.evaluate(draft,name,draftArgs),expectedCode(p.editError))
     else assert.equal(compiler.evaluate(draft,name,draftArgs).result,p.edit)
@@ -183,6 +198,7 @@ try{
     assert.deepEqual(compiler.compile(edited,"guarded","wasm").bytes,
       compiler.compile(consumer,"guarded","wasm").bytes)
     assert.equal(ir(edited).finite_guards.definition_id,wasmSource.definitions.numeric_guard.id)
+    assert.equal(ir(edited).operand_classes.definition_id,wasmSource.definitions.numeric_class.id)
     const [nativeDraft]=checked(session([analyze(edited)]))
     assert.equal(nativeDraft.definitions[name].id,draftId)
     const draftReplies=session([analyze(edited),
@@ -204,5 +220,5 @@ try{
   const encoded=JSON.stringify(report,null,2)+"\n"
   if(mode==="--check")assert.equal(readFileSync(manifest,"utf8"),encoded,"Bootstrap manifest differs from checked output")
   if(mode==="--write")writeFileSync(manifest,encoded,{flag:"wx"})
-  console.log("Compiler bootstrap matched 48 routing and 36 numeric decisions across native, Wasm and independent rules.")
+  console.log("Compiler bootstrap matched 48 routing, 36 numeric guard and 54 operand class decisions across native, Wasm and independent rules.")
 }finally{compiler.destroy()}

@@ -43,6 +43,7 @@ pub fn report() -> VizResult<Value> {
         "policies":{
             "std::compiler::gpu_lowering":compiler::gpu_lowering_policy_id()?,
             "std::compiler::numeric_guard":compiler::numeric_guard_policy_id()?,
+            "std::compiler::numeric_class":compiler::numeric_class_policy_id()?,
         },
         "rendering":{"browser":"webgpu","native_device":"wgpu","browser_fallback":false},
         "session":{

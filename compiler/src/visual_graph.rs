@@ -1230,6 +1230,21 @@ pub fn visual_graph(
         if let Some(code) = numeric_ir::NumericCode::lower(d)
             && let Some(guards) = code.finite_guards()?
         {
+            let classes = "backend/numeric-classes";
+            nodes.insert(
+                classes.into(),
+                node(
+                    classes,
+                    "numeric_classes",
+                    "Known zero and unit operands",
+                    &guards.operand_classes,
+                    vec![id.clone()],
+                    vec![id],
+                    vec![],
+                    None,
+                    serde_json::json!(guards.operand_classes),
+                ),
+            );
             let name = "backend/numeric-guards";
             let metadata = serde_json::json!(guards);
             nodes.insert(
@@ -1238,9 +1253,9 @@ pub fn visual_graph(
                     name,
                     "numeric_guards",
                     "Scalar finite-result checks",
-                    &guards,
-                    vec![id.clone()],
-                    vec![id],
+                    (&guards, &guards.operand_classes),
+                    vec![classes.into()],
+                    vec![classes.into()],
                     vec![],
                     None,
                     metadata,

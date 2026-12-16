@@ -200,7 +200,7 @@ fn finite_parameter_and_first_fault_semantics_survive_omission() {
 
 #[test]
 fn wasm_portability_binds_only_arithmetic_reachable_from_exports() {
-    use viz_lang_compiler::{CHECKER, hash, numeric_guard_policy_id};
+    use viz_lang_compiler::{CHECKER, hash, numeric_policy_dependencies};
 
     let plain = parse("kernel exported(x:f64)->f64{x}").unwrap();
     let unrelated =
@@ -223,7 +223,7 @@ fn wasm_portability_binds_only_arithmetic_reachable_from_exports() {
         "wasm-exports",
         &*CHECKER,
         [(name, &checked.facts[name].id)],
-        numeric_guard_policy_id().unwrap(),
+        numeric_policy_dependencies(&reachable).unwrap(),
     ));
     assert_eq!(checked.portability["wasm:exports"], explicit_guard_key);
     assert_ne!(checked.portability["wasm:exports"], old_key);

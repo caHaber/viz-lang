@@ -1,5 +1,16 @@
 // Only the checked plan supplies steps, dependencies and intermediate values.
 // Submitted drafts and actual inputs remain private to this page.
+const inferredFacts={
+  name:"inferred_facts",args:[6,3],
+  source:"fn inferred_facts(x: f64, y: f64) -> f64 { (x * (y * 0.0)) + (x * fmin(-1.0, 1.0)) }",
+}
+const intermediateOverflow={
+  name:"intermediate_overflow",args:[Number.MAX_VALUE],
+  source:"fn intermediate_overflow(x: f64) -> f64 { (x * 2.0) * 0.0 }",
+}
+const className=code=>code===null?"Predicate · bool":
+  ["Finite f64","Signed zero · ±0","Unit magnitude · ±1"][code]
+
 export function numericInspector({by,compiler,render,select,save}){
   const section=by("Numeric"), form=by("NumericForm"), fields=by("Arguments")
   const name=by("NumericName"), source=by("NumericSource"), status=by("NumericStatus")
@@ -15,6 +26,9 @@ export function numericInspector({by,compiler,render,select,save}){
     const {result,failure}=ir.run
     status.textContent=failure?failure.code+" · "+failure.message:"Result  "+format(result)
     status.dataset.failed=String(!!failure)
+    if(ir.source===intermediateOverflow.source)by("NumericFactHint").textContent=failure?
+      "The first multiplication exceeds finite f64. Execution stops at that slot. Select the last multiplication to see its inferred class and skipped value.":
+      "The first multiplication checks its finite result. This input passes. The final multiplication uses that value and an exact zero."
   }
   function read(){
     const args=[]
@@ -42,6 +56,13 @@ export function numericInspector({by,compiler,render,select,save}){
       fields.append(label)
     })
     by("NumericTrip").hidden=ir.plan.definition_id!==active.numeric.root
+    const facts=ir.plan.operand_classes
+    const safe=ir.name===inferredFacts.name&&ir.source===inferredFacts.source
+    const overflow=ir.name===intermediateOverflow.name&&ir.source===intermediateOverflow.source
+    by("NumericFactExample").hidden=!facts||!(safe||overflow)
+    by("NumericOverflow").hidden=!safe
+    if(safe)by("NumericFactHint").textContent=
+      "Find the slots for y × 0 and fmin. Their inferred zero and unit magnitudes let the next multiplications omit finite-result tests."
     outcome(ir)
   }
   async function inspect({source:code,name:key,root,args}){
@@ -78,6 +99,13 @@ export function numericInspector({by,compiler,render,select,save}){
     name.value="scale"
     await inspect({source:source.value,name:name.value,args:[3]})
   }
+  function preset(example){
+    source.value=example.source
+    name.value=example.name
+    return inspect(example)
+  }
+  by("NumericFacts").onclick=()=>preset(inferredFacts)
+  by("NumericOverflow").onclick=()=>preset(intermediateOverflow)
   by("NumericRestore").onclick=restore
   download.onclick=()=>{
     if(current)save(JSON.stringify(current.plan,null,2)+"\n",current.name+".ir.json","application/json")
@@ -93,6 +121,7 @@ export function numericInspector({by,compiler,render,select,save}){
     if(active)drafts.set(active.id,{current,code:source.value,key:name.value})
     active=example.numeric?example:null
     section.hidden=!active
+    by("NumericFactExample").hidden=true
     download.disabled=true
     current=null
   }
@@ -105,6 +134,7 @@ export function numericInspector({by,compiler,render,select,save}){
   return {enter,restore,reopen,detach(){
     current=null;fields.replaceChildren();status.textContent="Private diagram"
     download.disabled=true;by("NumericTrip").hidden=true
+    by("NumericFactExample").hidden=true
   }}
 }
 
@@ -120,7 +150,10 @@ export function numericDetails(ir,index){
   const operation=step?.kind??step?.op??"return"
   const policy=plan.finite_guards
   const guard=policy?.operations.find(op=>op.slot===index)
-  return {value,short,failed,skipped:!failed&&v==null,expr,guard,policy,
+  const classPolicy=plan.operand_classes
+  const fact=className(classPolicy?.slots?.[index])
+  const operands=fact&&guard?[className(guard.left),className(guard.right)]:null
+  return {value,short,failed,skipped:!failed&&v==null,expr,guard,policy,fact,classPolicy,operands,
     location:loc?"Slot "+index+" · Line "+loc.line+", column "+loc.column:"Result · f64",
     description:failed?run.failure.message:!step?run.failure?"Execution stopped before returning a value.":"All checks passed.":
       [operation,expr,step.op==="guard"?"bool":"f64"].join(" · ")}

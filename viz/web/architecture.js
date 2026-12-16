@@ -116,6 +116,21 @@ const architectureStudies=/*ARCHITECTURE*/null
       if(step){
         native("dt",counts,"Value")
         native("dd",counts,step.value)
+        if(step.fact){
+          native("dt",counts,"Inferred result class")
+          native("dd",counts,step.fact)
+          if(step.operands?.every(Boolean)){
+            native("dt",counts,"Operand classes")
+            native("dd",counts,step.operands.join(" / "))
+          }
+          native("dt",counts,"Operand class policy").className="arch-fact-policy"
+          const policy=native("dd",counts)
+          policy.className="arch-fact-policy"
+          native("span",policy,step.classPolicy.symbol)
+          native("code",policy,step.classPolicy.definition_id)
+          if(step.skipped||step.failed)
+            by("Note").textContent+=" The inferred class describes successful evaluation."
+        }
         if(step.guard){
           native("dt",counts,"Finite result test")
           const check=native("dd",counts,step.guard.required?"Retained":"Omitted")
