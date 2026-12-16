@@ -8,7 +8,7 @@ Open a checkout of `caHaber/viz-lang` and send the following prompt.
 
 > Continue development of viz-lang from this repository. Read AGENTS.md, HANDOFF.md and ROADMAP.md. Check the working tree and latest commits before editing. Preserve the four agent-first guarantees, the Rust migration path, the typed Wasm/WebGPU backend, GPU residency, evidence-backed review and progressive self-hosting. Start from the first unfinished acceptance test in the roadmap. Run its baseline, implement an end-to-end slice, verify it and document measured results and remaining limits.
 
-The default branch is `main`. The commit you check out identifies the source and bundled demos. A running terminal, local servers, unsaved Studio drafts, SQLite projects, device caches and personal settings stay on the original machine. To transfer a particular checked program, use `viz export` and keep its requirements and fixtures alongside it. The exported source alone does not carry SQLite history or the visual rule table. Back up a live store with SQLite's backup facility if its history matters.
+The default branch is `main`. The commit you check out identifies the source and bundled demos. A running terminal, local servers, unsaved Studio drafts, SQLite projects, device caches and personal settings stay on the original machine. To transfer a particular checked program, use `viz export` and keep its requirements and fixtures alongside it. The exported source alone does not carry SQLite history, visual rules or architecture policy. Save `viz rules` alongside it. Use `viz evidence` and `viz replay` to reproduce claims after recreating the corresponding checked revision. Back up a live store with SQLite's backup facility if its history matters.
 
 ## Get a live demo
 
@@ -25,23 +25,77 @@ Open [localhost:4173/examples](http://127.0.0.1:4173/examples) on that computer.
 | Local route | What to exercise |
 | --- | --- |
 | [Studio](http://127.0.0.1:4173/studio#summary) | Select a statistical chart, open Edit, preview a field, apply, undo and export the guarded patch. |
+| [Gallery](http://127.0.0.1:4173/examples) | Search for a field or library operation, inspect its inputs and checked closure in Details, and follow Related studies without fetching the compiler. |
+| [Station fixture](http://127.0.0.1:4173/studio#fixture_station) | Review a checked baseline, make a private edit that changes the selected rows and inspect the failed requirement before exporting a passing change. |
+| [Date line](http://127.0.0.1:4173/atlas#match) | Adjust the [spherical match](viz/docs/atlas-match.md) radius and inspect a tie, an unmatched record and a pair crossing 180°. |
+| [Density maps](http://127.0.0.1:4173/examples?action=density) | Open the [spiral core](http://127.0.0.1:4173/studio?density=16,16#spiral), choose **Brush cell** and then **Inspect cell**. Compare with the [streamed ridge](http://127.0.0.1:4173/stream?density=14,10) after filtering. |
+| [Selected fractions](http://127.0.0.1:4173/examples?action=fraction) | Start at [ridge bin 8](http://127.0.0.1:4173/stream?fraction=8). Inspect the point, slice the selected bin and move the projection brush. The [Canvas reference](http://127.0.0.1:4173/studio#std_brush_fraction) uses the same initial selection. |
+| [Ridge transects](http://127.0.0.1:4173/studio#ridge_east) | Move along one profile, cross to the other at the same source cell and open the selected input ordinal in Stream Lab. |
+| [Row 101](http://127.0.0.1:4173/stream?study=source-row) | Follow the ring through the three linked panels. Raise the minimum to exclude it, restore it and request the slot separately. The Canvas reference shows CPU membership and the original position. |
+| [Signal delay](http://127.0.0.1:4173/signal) | Move the delay between two synthetic traces. Follow each observed pair to its original samples and compare with the peak at +0.8 s. |
+| [Density line](http://127.0.0.1:4173/stream?density=14,10&line=row) | Move a row across the population map, switch to a column, and request one cell’s selected share. |
+| [Tide gauge](http://127.0.0.1:4173/studio#tide_watch) | Lower the sample budget, verify the three independent extrema and two recording gaps, then save the original 86,400 Arrow rows in Data. |
+| [Through the plume](http://127.0.0.1:4173/studio#plume_profile) and [shelf temperature](http://127.0.0.1:4173/studio#shelf_profile) | Select a sample in the column, locate its voxel, switch the axis and reopen the checked profile. |
+| [Particle speed](http://127.0.0.1:4173/studio#flow_speed) | Step the elapsed-time slider and replay the same seed at the selected time in Flow. |
 | [Braided field](http://127.0.0.1:4173/studio#braid) | Rotate, brush the projection, brush the histogram, inspect exact counts and clear the selection. |
+| [Iris specimens](http://127.0.0.1:4173/studio?specimen=Iris-051#petals) | Follow the same [specimen](viz/docs/iris.md) into Iris scores or the reversed comparison table. Use Enter to commit a keyboard pick. |
+| [Paired plots](http://127.0.0.1:4173/studio#compare) | Inspect one flower in two tables, hide a species, toggle shared axes and export the selected keys. |
+| [Spiral](http://127.0.0.1:4173/studio#spiral) | Turn the synthetic disk, press P and move the projection brush with the arrows. Press S for the histogram slice. |
+| [Guarded station edits](http://127.0.0.1:4173/studio#station_shift) | Compare 24 synthetic stations, edit both plots, preview and save the checked source. Use a project packet for guarded publication. |
+| [Station bands](http://127.0.0.1:4173/studio#faceted_bands), [percentiles](http://127.0.0.1:4173/studio#percentiles) and [sensor trace](http://127.0.0.1:4173/studio#envelope) | Inspect a gap, edit a quantile or vary the extrema-preserving sampling budget on 100,000 synthetic values. |
+| [Stream Lab](http://127.0.0.1:4173/stream) | Switch to an ellipse, brush, and follow one accepted ordinal in the [source grid](viz/docs/stream-grid.md). Inspect the 4 B inverse word and any retained 16 B point separately from the distribution markers. |
+| [Plume isosurface](http://127.0.0.1:4173/volume#plume-surface) and [shelf isotherm](http://127.0.0.1:4173/volume#strata-surface) | Adjust the level, follow the exact contour through Studio, return to a different voxel and replay the checked native request. Count the mesh quads separately. |
+| [Thermal plume](http://127.0.0.1:4173/volume) and [shelf grid](http://127.0.0.1:4173/volume#strata) | Orbit, clip, enable contours and switch axes at the same voxel. Follow the sample into Studio and save the frame request for native reproduction. |
+| [Double gyre](http://127.0.0.1:4173/flow) and [circulation cell](http://127.0.0.1:4173/flow#cell) | Release particles, step the field, and compare the selected seed’s checked replay with the retained trails. |
+| [Aristarchus](http://127.0.0.1:4173/studio?feature=usgs-380#lunar_features) and [Apollo 11](http://127.0.0.1:4173/studio?feature=apollo-11#apollo_sites) | Follow a stable feature ID from a checked chart to Atlas and back. The two catalogues retain distinct source frames. |
+| [Standard library](http://127.0.0.1:4173/examples?def=links%3A%3Alinked_bin#library) | Inspect linked binning, test a boundary and open a caller. |
+| [Local data](http://127.0.0.1:4173/atlas#local) and [placed aircraft](http://127.0.0.1:4173/atlas#placement) | Open a GeoJSON scene, change the mesh display scale and try the portable scene downloads. |
 | [Attractor](http://127.0.0.1:4173/studio#scatter) | Zoom around a feature and click to inspect a point. |
 | [Ridge](http://127.0.0.1:4173/studio#surface) | Increase the grid, orbit and inspect the device plan. |
 | [Atlas](http://127.0.0.1:4173/atlas#moon) | Find Aristarchus or a landing, switch projection, drag across the date line, zoom and reset. |
-| [Orbit](http://127.0.0.1:4173/atlas#orbit) and [launch](http://127.0.0.1:4173/atlas#launch) | Follow a target, play or scrub the profile, switch scale and rotate the perspective view. |
-| [Instruments](http://127.0.0.1:4173/instruments) | Scrub the linked synthetic flight and inspect the aircraft mesh. |
+| [Orbit](http://127.0.0.1:4173/atlas#orbit) and [launch](http://127.0.0.1:4173/atlas?t=0.35#launch) | Follow a target, play or scrub the profile, switch scale and rotate the perspective view. |
+| [Coastal instruments](http://127.0.0.1:4173/instruments) and [Basin survey](http://127.0.0.1:4173/instruments#basin) | Scrub the linked synthetic flight and inspect the aircraft mesh. |
 | [Proved transform](http://127.0.0.1:4173/proof) | Review the capped latency example with a native proof receipt. |
+
+## What is in this checkout
+
+The [gallery index](viz/docs/gallery.md) covers 78 studies, with 91 checked program entries and 81 distinct asset paths. Together they reach all 63 standard definitions. The [query guide](docs/gallery-query.md) shows how to combine actions, library dependencies and typed signatures. Studio opens 58 individual examples and two linked comparisons. Another 18 entries cover specialist scenes and the proof demo. Together they exercise all 17 standard charts and 40 project chart definitions plus a native visual fixture. The 202 related-study links are reciprocal. Source coverage checks compare actual checked closures, mark kinds and dependencies. Generated files live in `docs` and the local build under `target/viz`. The public Pages deployment can lag a local checkout.
+
+Open a gallery closure as a new private project after building native and Wasm from the same sources. The first query only filters metadata. The second checks the example, its dependencies and local asset bytes before writing source to stdout.
+
+```sh
+target/debug/viz gallery target/viz/gallery.json --mark line --unit m/s
+target/debug/viz gallery target/viz/gallery.json --capability projection-density --action density
+target/debug/viz gallery target/viz/gallery.json --capability density-line
+target/debug/viz signal-lag viz/examples/signal/delayed.json viz/examples/signal/request.json
+target/debug/viz gallery target/viz/gallery.json --action follow
+target/debug/viz gallery target/viz/gallery.json --capability histogram-chart --action fraction
+printf 'use std::charts::brush_fraction;\n' | target/debug/viz histogram-plan viz/examples/stream-lab.viz streamed_ridge 2401 - brush_fraction --counted
+target/debug/viz stream-review viz/examples/stream-lab.viz streamed_ridge arrow/fixtures/normalized.arrows 2401 --brush 0 0 0.5 1 --brush-fraction --fraction-bin 8
+target/debug/viz stream-review viz/examples/stream-lab.viz streamed_ridge arrow/fixtures/normalized.arrows 2401 --brush-cell 14 10 --density-cell 14 10
+target/debug/viz gallery target/viz/gallery.json --action slice --depends geometry::isoline_fraction
+target/debug/viz gallery target/viz/gallery.json --capability volume-surface
+target/debug/viz volume-plan plume target/viz/gallery-data/plume-surface.json
+target/debug/viz gallery target/viz/gallery.json --capability volume-contours
+target/debug/viz volume-contours plume target/viz/gallery-data/plume-contours.json
+db=target/gallery-example-$$.sqlite
+target/debug/viz gallery target/viz/gallery.json studio-flow_speed --source flow_speed --assets | target/debug/viz --db "$db" init -
+target/debug/viz --db "$db" show flow_speed
+```
+
+The [Studio guide](viz/docs/studio-edits.md) and [comparison guide](docs/multiview.md) cover private edits, loading a newer packet and exporting the guarded proposal. The [study profiles](docs/study-profiles.md) explain which inspected values come from CPU replay or original input and which require an explicit GPU transfer.
 
 ## Rebuild and verify
 
-Use stable Rust with edition 2024 support, Python 3, Node with npm and a current Chrome installation. Use a WebGPU device for the hardware suites. The original integration host was Apple Silicon with Metal. Other adapters and drivers require their own checks.
+Use stable Rust with edition 2024 support, Python 3, Node with npm and a current Chrome installation. Use a WebGPU device for the hardware suites. Local development has used Apple Silicon with Metal and an ARM64 Raspberry Pi 5 with V3D Vulkan. Check each adapter and driver separately. On Linux, a system Z3 4.13.3 executable also worked. The pinned Python solver wheel below may be unavailable on ARM64.
 
 ```sh
 rustup target add wasm32-unknown-unknown
 cargo fetch --locked
 cargo fetch --manifest-path tools/gpu-conformance/Cargo.toml --locked
 npm --prefix viz ci
+npm --prefix bench/browser ci --ignore-scripts
+# If Z3 is not installed and the pinned wheel supports your platform
 python3 -m venv target/solver
 target/solver/bin/python -m pip install z3-solver==5.5.0.0
 export VIZ_Z3="$PWD/target/solver/bin/z3"
@@ -61,12 +115,40 @@ cargo test --workspace --locked -- --include-ignored
 cargo test --workspace --locked --release -- --include-ignored
 CARGO_TARGET_DIR="$PWD/target/conformance" cargo test --locked --manifest-path tools/gpu-conformance/Cargo.toml -- --nocapture
 npm --prefix viz test
-python3 -m unittest discover -s bench -p 'test_*.py'
+VIZ_BENCH_TEST_BINARY=target/debug/viz python3 -m unittest discover -s bench -p 'test_*.py'
 ```
+
+On an 8 GB ARM host, `CARGO_BUILD_JOBS=2 CARGO_PROFILE_TEST_DEBUG=0` keeps the debug test build smaller. Set `CARGO_PROFILE_DEV_DEBUG=0` for matching development tools. Build the native executable and Wasm from the same working tree before exchanging receipts. Changes to compiler source or embedded shaders can change the checker identity even when public syntax is unchanged.
 
 The opt-in Rust tests exercise Z3 and real hardware. The separate conformance crate checks generated shaders on a device. It includes all 60,001 admissible input values for the integer latency example. These checks do not prove arbitrary floating-point programs.
 
+### Browser and device checks on Linux
+
+`VIZ_CHROME_PATH` selects a local executable. The test launcher accepts a JSON array of flags in `VIZ_CHROME_ARGS`. On ARM64 Linux the system Chromium build lacked WebGPU. A Playwright Chromium build with SwiftShader could run the WebGPU integration tests under Xvfb. That exercises the browser API on software. Use native wgpu for hardware results on this host.
+
+```sh
+export VIZ_CHROME_PATH=/path/to/chrome
+export VIZ_CHROME_ARGS='["--enable-unsafe-webgpu","--use-gl=angle","--use-angle=gl","--use-webgpu-adapter=swiftshader","--enable-unsafe-swiftshader","--ignore-gpu-blocklist"]'
+export VIZ_CHROME_HEADFUL=1 VIZ_ALLOW_SOFTWARE_GPU=1
+xvfb-run -a npm --prefix viz test -- --no-fail-fast
+xvfb-run -a npm --prefix viz test -- gallery-index linked linked-density density-ui compact stream-lab stream-reference
+xvfb-run -a npm --prefix viz test -- histogram-chart fraction-reference fraction-ui ridge-profile ridge-links
+xvfb-run -a npm --prefix viz test -- station-fixture requirements-ui camera-fixture-review snapshot-precision
+xvfb-run -a npm --prefix viz run site
+VIZ_BIN=target/debug/viz xvfb-run -a node viz/tests/surface-study.mjs
+xvfb-run -a node viz/tests/surface-render.mjs
+xvfb-run -a node viz/tests/volume-parity.mjs
+xvfb-run -a node viz/tests/frame-pacing.mjs
+xvfb-run -a node bench/pacing.mjs --rows=65536 --frames=12 --samples=7
+VIZ_CONTOUR_GPU=1 xvfb-run -a node viz/tests/contour-links.mjs
+xvfb-run -a node viz/tests/gallery-journey.mjs
+```
+
+On Linux ARM64, the native runtime keeps one Vulkan instance per process and requests fresh adapters and devices. The [adapter selector](docs/native-adapters.md) tries hardware Vulkan and then hardware GL before software candidates. EGL contexts remain local to each call. This worked around crashes during concurrent device setup and object naming with Vulkan loader 1.4.309 on the Pi. Validation remains enabled in debug builds. A debugger stress run completed 16 batches of four concurrent linked brush tests. That observation applies to this host and loader.
+
 ## Fast feedback and measured comparisons
+
+See the [Pi measurements](docs/local-performance.md) for the matched release and intermediate workloads, including queue-complete resident updates, Wasm memory and wire costs. Public pages are generated from the same sources with `npm --prefix viz run site`. Select an unused loopback port with `PORT=4174 npm --prefix viz start` if the default port already serves another project. A visitor on a different machine needs an HTTPS origin for WebGPU.
 
 ```sh
 target/debug/viz check viz/examples/normalize.viz
@@ -79,7 +161,52 @@ target/debug/viz bench --quick --baseline target/bench/before.json --save target
 
 A full run also works with `--samples 15` or `--cold-build`. `--cpu-only` skips GPU and browser work. For a standalone headless run, first build `cargo build --release --locked --bin viz` and `node viz/build.mjs`, then run `node bench/headless.mjs 31`. See [measurement scope](docs/performance.md) and [the latest reference run](docs/measurements.md). Establish a fresh comparison on each machine. Do not compare cross-device numbers as a regression gate.
 
+### Other focused checks
+
+```sh
+cargo test --locked --test linked_proposal --test architecture --test replay --test visual_fixture --test requirement_review -- --include-ignored
+cargo test --locked -p viz-lang-compiler --test checkpoint --test links --test histogram_consumer --test histogram_bin --test histogram_proof -- --include-ignored
+cargo test --locked -p viz-gpu --test linked --test compact --test linked_brush --test equal_tail --test histogram_chart --test linked_density -- --include-ignored
+cargo test --locked --test arrow_stream_gpu -- --include-ignored --nocapture
+cargo test --locked --test multiview --test volume_cli --test flow_cli --test flight_cli --test stream_review --test stream_density --test histogram_cli --test gallery_query -- --include-ignored
+cargo test --locked -p viz-lang-compiler --test graph_dependencies --test axis_library
+node viz/tests/graph-dependencies.mjs target/debug/viz
+VIZ_GALLERY_FULL=1 VIZ_GALLERY_GPU=1 node viz/tests/gallery-index.mjs target/debug/viz
+node viz/tests/gallery-values.mjs target/debug/viz
+node viz/tests/arrow-export.mjs
+node viz/tests/flight-plan.mjs target/debug/viz
+node viz/tests/volume-profile.mjs target/debug/viz
+node viz/tests/contour.mjs target/debug/viz
+node viz/tests/deviation.mjs target/debug/viz
+VIZ_BIN=target/debug/viz node viz/tests/fixture-review.mjs
+VIZ_BIN=target/debug/viz node viz/tests/camera-fixture-review.mjs
+VIZ_BIN=target/debug/viz node viz/tests/snapshot-precision.mjs
+VIZ_BIN=target/debug/viz node viz/tests/station-fixture.mjs
+VIZ_BIN=target/debug/viz node viz/tests/requirements-ui.mjs
+VIZ_BIN=target/debug/viz VIZ_GALLERY_GPU=1 node viz/tests/fraction-reference.mjs
+VIZ_BIN=target/debug/viz node viz/tests/atlas-match.mjs
+VIZ_BIN=target/debug/viz node viz/tests/studio-revision.mjs
+VIZ_FLOW_PROFILE_CLI=target/debug/viz node viz/tests/flow-profile.mjs
+node viz/tests/typed-layout.mjs
+node viz/tests/layout-reuse.mjs
+target/debug/viz compare viz/examples/paired.viz viz/examples/paired.json
+target/debug/viz flow-plan viz/examples/flow.viz gyre_u gyre_v viz/examples/flow/native.json
+target/debug/viz volume-plan plume examples/volume/view.json
+target/debug/viz stream-review viz/examples/stream-lab.viz streamed_ridge arrow/fixtures/normalized.arrows 2401 --box -3 -3 0.35 3 3 0.80 --ellipse --cumulative --equal-tail --source-grid 49 --source-row 200 --inspect
+node bench/linked.mjs target/viz/viz.wasm
+cargo run --locked --release --example bench_linked -- 1048576 15
+cargo run --locked --release --example bench_volume -- both 31 512 384
+node bench/browser/compare.mjs --transport=rows --out=target/bench/browser-rows.json
+node bench/browser/compare.mjs --transport=typed --out=target/bench/browser-typed.json
+```
+
+The browser reports compare identical plotted rows using two different Viz transports. Keep each transport in its own reproduction group. See the [browser protocol](docs/benchmark-protocol.md), [cross-host check](docs/reproduce-performance.md), [layout protocol](docs/layout-benchmark.md) and [collaboration guide](docs/collaboration.md). For the Wasm comparison, pass the baseline and candidate Wasm paths in that order. Use separate Cargo target directories for separate source trees, especially when their package versions match.
+
 ## Public demos
+
+The browser suite builds once per invocation. Named suites and `--no-fail-fast` are optional. Use `VIZ_BIN` to select a matching prebuilt CLI in tests that consume it. `VIZ_PYARROW` may point to a Python interpreter with PyArrow for an independent Arrow export check. Standalone application navigation is embedded, including the links between public studies. The gallery inspector and example-data URLs still need a loopback or Pages server.
+
+A full browser build uses the native CLI to make a fresh private project for the [station lesson](viz/fixture-lesson.mjs), install its requirements and export a checked packet. Set `VIZ_BIN` to reuse a matching binary. For host-only edits, `node viz/build.mjs --bundle-only` reuses an existing `target/viz/viz.wasm` and validated lesson cache under `target/viz`. A stale or absent cache needs a full build or a matching `VIZ_BIN`. Use a full build after compiler, Rust or shader edits. `node viz/site.mjs --stage` produces the local apps, proof and gallery assets with a source coverage check. It skips thumbnails and the Pages browser check. The [gallery journey](docs/gallery-journeys.md) separately visits every card on desktop and phone, including Canvas and explicit GPU-unavailable states.
 
 `npm --prefix viz run site` rebuilds the Wasm compiler and standalone apps, checks the proof example, updates gallery previews and verifies Pages under the repository subpath. Run it from a machine with Chrome, WebGPU and Z3. Review the generated changes before publication. GitHub Pages serves `docs/` on `main`. To check the deployed gallery, run the following from the repository root.
 
@@ -90,4 +217,22 @@ VIZ_ATLAS_URL=https://cahaber.github.io/viz-lang/viz-lang-Atlas.html node viz/te
 
 ## Where work continues
 
-The first active objective is [progressive self-hosting](ROADMAP.md#1-close-the-self-hosting-loop). See [the standard library](compiler/std), [editor descriptors](compiler/src/editor.rs), [linked compute shader](compiler/src/linked.wgsl), [native linked rendering](runtime/src/linked.rs) and [browser linked rendering](viz/web/engine.js). Performance and schema edits belong in the same review as the chart. Keep the next milestone small enough to demonstrate in Studio, through a semantic proposal and through a headless test.
+[Signal delay](viz/docs/signal.md) uses observed pairs at integer sample offsets and a checked Pearson finalizer. [Linked normalization](viz/docs/linked-normalization.md) and the [bounded Flow step](viz/docs/flow.md) expose their helper identities. In Stream Lab and Studio, compare [rows and columns](docs/linked-density.md) directly on the resident density map. Ridge profiles preserve a measured interval and the original footprint. Volume can draw a live column through the selected voxel from the same 3D texture. Run `node viz/tests/volume-column.mjs` with browser WebGPU enabled to check both renderers.
+
+Use [graph dependency groups](docs/graph-dependencies.md) to scope edits and keep exact definition, checker and input guards for publication. [Checked comparisons](docs/multiview.md) export a `compare-db` packet with rows, chart fields and fixture evidence. Studio checks the original serialized fixture, previews both edits and exports a patch for `viz preview` and `viz apply`. Use the newer-packet review to keep private work, inspect changed assumptions and decide which conflicting edits to keep. The native guard can opt in to a checked rebase of the untouched peer. For an individual JSON snapshot, Studio rechecks the [portable visual assertions](docs/visual-fixtures.md) on both the original and proposed chart. This includes fixed scatter domains, declared axis ranges, provenance and explicit matrix bounds on CPU hit centres. Live camera state, device behavior and pixel comparisons need separate evidence. Exact packet projection preserves large signed i64 values and negative zero. Use `viz --db DB review-fixtures PATCH CHART` to check the full native requirements. Review transfers only after checking that the newer snapshot belongs to the same project. Keep private packets outside Git.
+
+[Native review](docs/review.md) identifies reused and fresh builds. Request `--cold-artifacts` for a fresh build of each lane. The [interaction benchmark](docs/frame-pacing.md) records final input to queue completion for a resident chart, separately from explicit selection inspection.
+
+The [layout operations](docs/cartesian-ticks.md), [type-7 interpolation](docs/quantiles.md) and [sample SD and SE](docs/deviation.md) finalizers are generated from checked source. Ordered quantiles, [facets and uncertainty](docs/line-layers.md) and [sampling](docs/sampling.md) execute on the reference path. [Dense tables](viz/docs/dense.md) expose an explicit reference layout path and a separate GPU planner. [Flow](viz/docs/flow.md) and [volume](viz/docs/volume.md) each have native plan and render commands plus standalone browser studies. The [surface plan](docs/volume-surface.md) generates its crossing rule and lighting from checked helpers. The [native benchmark](docs/volume-benchmark.md) times reuse and re-extraction separately. The [contour API](docs/contours.md) extracts isolines in physical sample-centre coordinates. The [lunar charts](viz/docs/lunar.md) keep each feature in its named catalogue.
+
+A [guarded requirements patch](docs/requirement-review.md) can change existing numeric assertions in a pinned JSON fixture. Use `viz requirement-fields CHART FIXTURE` or Studio’s **Edit requirement** to obtain the exact field identities, review the change in isolation and run `viz preview` on the whole project. Reinspect after any publication.
+
+The [checked histogram consumer](docs/histogram-chart.md) binds a named scatter chart to an existing raw GPU histogram. The [browser controls](viz/docs/histogram-chart.md) work in both Studio and Stream Lab. The [ridge profiles](docs/ridge-profile.md) use an independent, immutable Arrow source, and open only with the matching definition, asset, grid and ordinal.
+
+[Linked density](docs/linked-density.md) counts all and brushed points on a 32 × 32 grid without leaving the GPU. [Studio and Stream Lab](viz/docs/linked-density.md) let you focus a cell, brush it or inspect the counts. The [native command](docs/stream-review.md) accepts a cell brush, an independent slice and optional 12-byte readback. The Wasm compiler's `projectionDensity(source, name, counted)` describes this opt-in recipe. Point rendering remains the default.
+
+The linked helpers now live in [std::links](compiler/std/links.viz) and lower through the [linked shader](compiler/src/linked.wgsl). `viz std`, `show`, `fields`, the gallery and Studio expose them. See [language semantics](docs/visualization.md), [Editor and guarded snapshots](viz/docs/studio-edits.md), [paired plots](viz/docs/comparison.md), [streaming](docs/streaming.md), [compaction](docs/compaction.md), [source ordinals](docs/source-index.md), [architecture requirements](docs/architecture.md), [visual assertions](docs/visual-fixtures.md) and [evidence replay](docs/replay.md).
+
+The standard link shorthand expands to ordinary checked dependencies. An older project that predates explicit linked helpers may need a source export with its original compiler followed by initialization of a fresh checked store. Keep the original store and its requirements for historical queries. Never transplant target caches across checkers.
+
+Continue from the open acceptance tests in [ROADMAP.md](ROADMAP.md). Keep native hardware measurements separate from software WebGPU results. A second machine is still needed to reproduce environment-dependent measurements independently.

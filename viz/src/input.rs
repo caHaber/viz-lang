@@ -3,11 +3,9 @@
 //! needs an owned row table; no Arrow row travels through JSON text.
 use serde_json::{Value, json};
 use std::{borrow::Cow, collections::HashMap};
+pub use viz_lang_arrow::StreamDecoder;
 use viz_lang_arrow::{Batch, Column, Kind};
-use viz_lang_compiler::{
-    webgpu::{MAX_GPU_PAIRS, MAX_PAIRS},
-    *,
-};
+use viz_lang_compiler::{webgpu::MAX_GPU_PAIRS, *};
 
 #[derive(Clone, Copy)]
 enum Cell<'a> {
@@ -112,7 +110,7 @@ pub struct Packed {
 fn arrow_err(message: impl Into<String>) -> Diagnostic {
     Diagnostic::new("E_ARROW", message)
 }
-fn describe(batches: &[Batch<'_>], size: usize) -> Value {
+fn describe(batches: &[Batch<'_>], size: Option<usize>) -> Value {
     let columns: Vec<_> = batches
         .first()
         .into_iter()
@@ -124,7 +122,7 @@ fn describe(batches: &[Batch<'_>], size: usize) -> Value {
 }
 pub fn inspect_arrow(bytes: &[u8]) -> VizResult<Value> {
     let batches = viz_lang_arrow::decode(bytes).map_err(arrow_err)?;
-    Ok(describe(&batches, bytes.len()))
+    Ok(describe(&batches, Some(bytes.len())))
 }
 impl<'a> Frame<'a> {
     pub fn json(d: &Def, rows: &[Value]) -> VizResult<Self> {
@@ -137,8 +135,22 @@ impl<'a> Frame<'a> {
         })
     }
     pub fn arrow(d: &Def, bytes: &'a [u8]) -> VizResult<Self> {
-        let (missing, marks) = input_shape(d)?;
+        let shape = input_shape(d)?;
         let batches = viz_lang_arrow::decode(bytes).map_err(arrow_err)?;
+        Self::arrow_batches(d, shape, batches, Some(bytes.len()))
+    }
+
+    /// Apply the chart's input and missing-value policy to one decoded batch.
+    pub fn arrow_batch(d: &Def, batch: Batch<'a>) -> VizResult<Self> {
+        Self::arrow_batches(d, input_shape(d)?, vec![batch], None)
+    }
+
+    fn arrow_batches(
+        d: &Def,
+        (missing, marks): (Missing, usize),
+        batches: Vec<Batch<'a>>,
+        stream_bytes: Option<usize>,
+    ) -> VizResult<Self> {
         let schema = batches
             .first()
             .ok_or_else(|| arrow_err("expected a record batch"))?;
@@ -209,7 +221,7 @@ impl<'a> Frame<'a> {
                 index += 1;
             }
         }
-        let metadata = describe(&batches, bytes.len());
+        let metadata = describe(&batches, stream_bytes);
         Ok(Self {
             count,
             table,
@@ -241,7 +253,8 @@ impl<'a> Frame<'a> {
 
     pub fn reference(mut self, d: &Def) -> VizResult<Table> {
         if self.arrow.is_some()
-            && self.table.retained.len().saturating_mul(input_shape(d)?.1) > MAX_PAIRS
+            && self.table.retained.len().saturating_mul(input_shape(d)?.1)
+                > viz_lang_compiler::reference_pair_limit(d)
         {
             return Err(Diagnostic::new(
                 "E_LIMIT",
@@ -258,7 +271,7 @@ impl<'a> Frame<'a> {
                 })
                 .collect();
         }
-        self.table.summarize_if_needed(d)?;
+        crate::summarize_table(d, &mut self.table)?;
         Ok(self.table)
     }
 

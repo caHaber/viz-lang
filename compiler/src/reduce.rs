@@ -47,10 +47,10 @@ impl Summary {
                 Max => format!("{v}.high"),
                 Sd => format!("spread({v})"),
                 Se => format!("spread({v}) / sqrt(f32({v}.n))"),
-                Q1 | Q3 | Median => {
+                Q1 | Q3 | Median | Quantile(_) => {
                     return Err(Diagnostic::new(
                         "E_GPU_SUBSET",
-                        "ordered quantiles use Wasm sorting",
+                        "ordered quantiles use CPU sorting",
                     ));
                 }
             };

@@ -1,0 +1,18 @@
+pub chart signal_lag_curve(delay_s: f64, pearson_r: f64) {
+    title "Correlation by delay";
+    axes "Delay", "Pearson r";
+    units "s", "1";
+    missing gap;
+    line(delay_s, pearson_r) as "Correlation";
+}
+
+pub chart signal_aligned_trace(time_s: f64, reference: f64, recorded: f64, paired_reference: f64, paired_recorded: f64) {
+    title "Aligned observations";
+    axes "Aligned time", "Signal";
+    units "s", "mV";
+    missing gap;
+    line(time_s, reference) as "Reference context";
+    line(time_s, recorded) as "Recorded context";
+    line(time_s, paired_reference) as "Paired reference";
+    line(time_s, paired_recorded) as "Paired recording";
+}

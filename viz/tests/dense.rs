@@ -21,6 +21,7 @@ fn kernel() -> GpuKernel {
         workgroup: 64,
         obligations: BTreeSet::new(),
         wgsl: String::new(),
+        linked_program: None,
     }
 }
 fn columns() -> Vec<String> {

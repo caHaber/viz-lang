@@ -1,12 +1,19 @@
+import {linkedTime} from "./timeline.js"
 import {orbitMath, surfaceCamera, spaceCamera, navigateCanvas} from "./navigation.js"
-import {createPlanetRenderer} from "./planets.js"
+import {createPlanetRenderer,planetLayers} from "./planets.js"
 import {orbitalSeries, paintPath, paintVehicle, inShadowOfBody} from "./space.js"
+import {createAtlasMatch} from "./atlas-match.js"
+import {checkAtlasScene, atlasSceneBytes, atlasSceneFrame} from "./atlas-scene.js"
+import {checkAtlasPlacement,atlasEmbeddedGlb,atlasPortablePlacement,decodeAtlasGlb,atlasPlacementWorld,atlasPlacementFaces,atlasSphereMetres,atlasGlbBytes,atlasPlacementBytes,atlasDisplayScales} from "./atlas-placement.js"
 
 ;(async()=>{
 applyPalette("coast")
 const data=/*ATLAS_DATA*/{}
 const maps=/*PLANET_MAPS*/{}
 const source=/*ORBIT_SOURCE*/""
+const placementExample=/*PLACEMENT*/{}
+const matchExample=/*MATCH_EXAMPLE*/{}
+const aircraftExample=/*AIRCRAFT*/""
 const $=id=>document.getElementById(id)
 const $$=selector=>[...document.querySelectorAll(selector)]
 const press=(button,value)=>button.setAttribute("aria-pressed",String(value))
@@ -22,6 +29,9 @@ if(isHttp&&!location.pathname.endsWith(".html"))$("gallery").href="/examples"
 if(isHttp&&location.pathname.endsWith(".html"))$("gallery").href="./index.html"
 if(!isHttp)$("gallery").href="viz-lang-Studio.html"
 if(!isHttp)$("gallery").textContent="Studio ↗"
+if(!isHttp||location.pathname.endsWith(".html"))$("flight-instruments").href="./viz-lang-Instruments.html"
+const studioPage=!isHttp||location.pathname.endsWith(".html")?"./viz-lang-Studio.html":"/studio"
+const studioStudies=$$("#studio-study-links a")
 const earthPlaces=[
  {name:'Auckland',type:'CITY',lat: -36.85,lon:174.76,note:'Tāmaki Makaurau · South Pacific'},
  {name:'Cairo',type:'CITY',lat:30.04,lon:31.24,note:'Nile Delta · North Africa'},
@@ -32,39 +42,81 @@ const earthPlaces=[
  {name:'Uluru',type:'LANDMARK',lat:-25.34,lon:131.04,note:'Anangu Country · Australia'},
  {name:'Challenger Deep',type:'OCEAN',lat:11.35,lon:142.2,note:'Mariana Trench · western Pacific'}
 ].map((x,i)=>({...x,id:'earth-'+i,body:'Earth',frame:'WGS84',approval:'Reference place',diameter:null,source_url:null}));
-const moonFeatures=(data.moon?.features||[]).map((x,i)=>({id:'moon-'+i,name:x.name,type:(x.type||'FEATURE').split(',')[0].toUpperCase(),lat:x.latitude_deg,lon:x.longitude_deg_east,note:x.origin||x.quadrangle||'',diameter:x.diameter_km,approval:x.approval,approval_date:x.approval_date,source_url:x.source_url,frame:x.frame,body:'Moon'}));
-const sites=(data.sites?.sites||[]).map((x,i)=>({id:'site-'+i,name:x.mission,type:'LANDING SITE',lat:x.latitude_deg,lon:x.longitude_deg_east,note:x.site,body:'Moon',frame:data.sites.coordinate_frame,source_url:data.sites.source}));
-
 const runtime=await createRuntime(wasmBytes())
-const points=[...earthPlaces,...moonFeatures,...sites].map(p=>[p.lon,p.lat])
+const lunarStarted=performance.now()
+const lunarCatalogues=runtime.lunarCatalogues(data.moon,data.sites)
+const lunarIngestionMs=performance.now()-lunarStarted
+const lunarSources={
+  gazetteer:{label:"USGS / IAU",...lunarCatalogues.gazetteer},
+  apollo:{label:"NASA NSSDC",...lunarCatalogues.apollo},
+}
+const lunarPlaces=Object.values(lunarSources).flatMap(collection=>collection.features.map(x=>({
+  id:x.id,name:x.name,type:x.feature_type.split(",")[0].toUpperCase(),lat:x.latitude_deg,lon:x.longitude_deg_east,
+  note:x.note||x.quadrangle||"",diameter:x.diameter_km,approval:x.approval,approval_date:x.approval_date,
+  quadrangle:x.quadrangle,source_url:x.source_url,frame:x.frame,body:"Moon",collection:collection.collection,
+})))
+const lunarIdentities=new Map(lunarPlaces.map(p=>[p.id,p]))
+const points=[...earthPlaces,...lunarPlaces].map(p=>[p.lon,p.lat])
 const vectors=runtime.sphere(points)
-;[...earthPlaces,...moonFeatures,...sites].forEach((p,i)=>{
+;[...earthPlaces,...lunarPlaces].forEach((p,i)=>{
   const [x,y,z]=vectors[i]
   p.vector=[-y,x,z]
 })
+const initialRoute=location.hash.slice(1)
+const initialLayers=planetLayers({mode:["launch","orbit"].includes(initialRoute)?2:0,
+  lunar:initialRoute==="moon",outline:initialRoute==="match"})
+let atlasOperational=false
 const [renderer,series]=await Promise.all([
-  createPlanetRenderer(base,runtime,maps,data.earth,{software:new URLSearchParams(location.search).has("software")}),
+  createPlanetRenderer(base,runtime,maps,data.earth,{
+    software:new URLSearchParams(location.search).has("software"),initial:initialLayers,
+    onDetail:()=>{if(planetLayers(materialView()).includes("outline"))schedule()},
+    onMaterial:key=>{if(atlasOperational&&planetLayers(materialView()).includes(key))schedule()}
+  }),
   orbitalSeries(runtime,source)
 ])
 $("backend").textContent="Wasm · "+renderer.backend
 if(renderer.reason)$("backend").title=renderer.reason
 $("orbit-source").textContent=source
-const places={earth:earthPlaces,moon:[...moonFeatures,...sites]}
+const places={earth:earthPlaces,moon:lunarPlaces,local:[]}
 const map=surfaceCamera(),view=spaceCamera()
 const naturalLight=unit([.48,-.8,.75])
 const state={body:"earth",t:0,trueScale:false,target:"wide",grid:false,outline:false,path:true,playing:false}
 let space=false,launch=false,active=null,filter="all",visiblePlaces=[],hovered=null,markers=[]
+let lunarLayer="gazetteer",lunarSelectionMs=null
+let localScene,sceneRequest=0,placedModel,placementRequest=0,placementFaceCount=0
+let localHash="local",privateLayers,matchStudy,matchProjection,matchOutline
 let width=1,height=1,ratio=1,frame=0,sample,prevTime=0,baseDirty=true,profileDirty=true
 const hidden=(id,yes)=>$(id).hidden=yes
 function schedule(redraw=true) {
   baseDirty||=redraw
   if(!frame)frame=requestAnimationFrame(paint)
 }
+function materialView(){
+  return {mode:space?2:map.flat?1:0,lunar:state.body==="moon",
+    outline:state.outline&&["earth","local","match"].includes(state.body)}
+}
+function materialStatus(status){
+  const loading=$("loading")
+  if(loading.dataset.state!==status.state){
+    loading.dataset.state=status.state
+    canvas.setAttribute("aria-busy",String(status.state==="loading"))
+  }
+  if(status.state==="ready"){loading.hidden=true;return}
+  const labels={earth:"Earth imagery",moon:"lunar imagery",outline:"the land mask"}
+  const names=status.keys.map(key=>labels[key]).join(" and ")
+  const text=status.state==="unavailable"?"Unable to prepare "+names+". "+status.error:"Preparing "+names+"…"
+  if(loading.textContent!==text)loading.textContent=text
+  loading.hidden=false
+}
 function resize(){
   const rect=canvas.getBoundingClientRect()
   width=Math.max(rect.width,1);height=Math.max(rect.height,1);ratio=Math.min(devicePixelRatio||1,2)
+  // Assigning either dimension clears every pixel, even if the size is
+  // unchanged. A late matching ResizeObserver callback should keep the map.
+  const w=Math.round(width*ratio),h=Math.round(height*ratio)
   for(const layer of [canvas,base]){
-    layer.width=Math.round(width*ratio);layer.height=Math.round(height*ratio)
+    if(layer.width!==w)layer.width=w
+    if(layer.height!==h)layer.height=h
   }
   ctx.setTransform(canvas.width/width,0,0,canvas.height/height,0,0)
   map.resize(width,height);view.resize(width,height)
@@ -74,24 +126,30 @@ function resize(){
   profileDirty=true;schedule()
 }
 function indexed(){
+  if(state.body==="local"&&placedModel)return [...places.local,placedModel.marker]
   return places[state.body]||[]
 }
 function renderList(){
   const query=$("search").value.trim().toLocaleLowerCase()
   visiblePlaces=indexed().filter(p=>(filter==="all"||p.type.toLowerCase().includes(filter))&&
-    (!query||[p.name,p.type,p.note].join(" ").toLocaleLowerCase().includes(query)))
+    (!query||[p.name,p.type,p.note,p.sourceId].join(" ").toLocaleLowerCase().includes(query)))
   $("feature-count").textContent=String(visiblePlaces.length).padStart(2,"0")
   list.replaceChildren()
   for(const place of visiblePlaces){
     const row=node("button","","feature"+(place.type==="LANDING SITE"?" landing":""))
-    row.append(node("span",place.name),node("small",place.type))
+    const label=place.collection?place.type+" · "+lunarSources[place.collection].label:place.type
+    row.append(node("span",place.name),node("small",label))
     row.dataset.id=place.id;press(row,active?.id===place.id)
     row.onclick=()=>select(place)
     row.onpointerenter=()=>{hovered=place;schedule(false)}
     row.onpointerleave=()=>{hovered=null;schedule(false)}
     list.append(row)
   }
-  if(!visiblePlaces.length)list.append(node("p","No matching places. Try a name or a feature type."))
+  if(!visiblePlaces.length){
+    const message=state.body==="local"&&!localScene&&!placedModel?"Open GeoJSON points or a placed model."
+      :"No matching places. Try a name or a feature type."
+    list.append(node("p",message))
+  }
   $$("[data-filter]").forEach(b=>press(b,b.dataset.filter===filter))
   schedule(false)
 }
@@ -99,55 +157,127 @@ function describe(place){
   const detail=$("detail")
   detail.replaceChildren()
   if(!place){
+    if(state.body==="local"&&!localScene&&!placedModel)return
     detail.append(node("small","Explore the surface"),node("h2","Pick a location"),
       node("p","Choose a marker or a name to centre the view and inspect its coordinates and reference frame."))
     return
   }
-  const link=runtime.match({left:[{id:place.id}],right:indexed().map(p=>({key:p.id,name:p.name,frame:p.frame})),
-    on:{left:"id",right:"key"}})
-  const meta=link.rows[0]?.right
+  const meta=place.collection?place:runtime.match({
+    left:[{id:place.id}],right:indexed().map(p=>({key:p.id,name:p.name,frame:p.frame})),
+    on:{left:"id",right:"key"},
+  }).rows[0]?.right
   const title=node("div","","spread"),focus=node("button","Centre ↗","locate")
   focus.onclick=()=>select(place)
   title.append(node("h2",meta?.name||place.name),focus)
-  detail.append(node("small",coords(place.lon,place.lat)),title,node("p",place.note||place.type))
+  const centre=place.collection
+    ? place.lat.toLocaleString("en-US",{maximumFractionDigits:5})+"° latitude · "+
+      place.lon.toLocaleString("en-US",{maximumFractionDigits:5})+"° east longitude"
+    : coords(place.lon,place.lat)
+  detail.append(node("small",centre),title,node("p",place.note||place.type))
+  if(place.height!==undefined)detail.append(node("p",place.height.toLocaleString("en-US")+" m "+
+    (place.heightPolicy||"ellipsoid height · marker on surface"),"diameter"))
+  if(place.sourceId!==undefined)detail.append(node("p","Feature ID · "+place.sourceId))
   if(place.diameter)detail.append(node("p","Diameter ≈ "+Number(place.diameter).toLocaleString("en-US")+" km","diameter"))
-  if(meta){
-    const field=node(place.source_url?"a":"span",meta.frame.split(/[,;]/)[0]+" · catalog record linked","joined")
+  if(place.collection){
+    if(place.approval)detail.append(node("p",place.approval+" · "+place.approval_date.split(" ")[0]))
+    if(place.quadrangle)detail.append(node("p","Quadrangle · "+place.quadrangle))
+    detail.append(node("p",place.frame,"lunar-frame"))
+    const source=node("a",lunarSources[place.collection].label+" catalogue record ↗","joined")
+    source.href=place.source_url
+    source.target="_blank"
+    source.rel="noopener noreferrer"
+    detail.append(source)
+  }else if(meta){
+    const field=node("span",meta.frame.split(/[,;]/)[0]+" · catalog record linked","joined")
     field.title=meta.frame
-    if(place.source_url){field.href=place.source_url;field.target="_blank";field.rel="noreferrer"}
     detail.append(field)
   }
 }
+function setLunarFeature(place){
+  const url=new URL(location.href)
+  if(place)url.searchParams.set("feature",place.id)
+  else url.searchParams.delete("feature")
+  if(url.href!==location.href)history.replaceState(null,"",url)
+}
+function updateLunarTools(){
+  const moon=state.body==="moon"
+  hidden("lunar-layer-tools",!moon)
+  hidden("lunar-study",!moon)
+  if(!moon)return
+  $("lunar-layer").value=lunarLayer
+  const collection=lunarSources[lunarLayer]
+  $("reference").textContent=collection.label
+  $("reference").title=collection.coordinate_frame
+  const link=new URL(studioPage,location.href)
+  link.hash=collection.table.chart
+  if(active?.collection===lunarLayer)link.searchParams.set("feature",active.id)
+  $("lunar-study").href=link.href
+  $("lunar-study").textContent=active?.collection===lunarLayer?"Open "+active.name+" in Studio ↗":"Open lunar chart ↗"
+}
 function select(place){
-  if(typeof place==="string")place=indexed().find(p=>p.name===place||p.id===place)
+  const entries=indexed()
+  place=typeof place==="string"?entries.find(p=>p.name===place||p.id===place):entries.includes(place)?place:null
   if(!place||space)return
+  const start=performance.now()
   active=place;hovered=null
-  map.center(place.lon,place.lat,Math.max(map.zoom,place.body==="Moon"?3.2:2.2))
+  if(place.collection){
+    lunarLayer=place.collection
+    setLunarFeature(place)
+    updateLunarTools()
+  }
+  map.center(place.lon,place.lat,Math.max(map.zoom,place===placedModel?.marker?20:place.body==="Moon"?3.2:2.2))
   for(const button of list.children){
     const chosen=button.dataset.id===place.id
     press(button,chosen)
     if(chosen)button.scrollIntoView({block:"nearest"})
   }
   describe(place);schedule()
+  if(place.collection)lunarSelectionMs=performance.now()-start
+}
+function setLunarLayer(layer){
+  if(!lunarSources[layer]||state.body!=="moon")return
+  lunarLayer=layer
+  if(active?.collection!==layer){
+    active=null;hovered=null
+    setLunarFeature(null)
+    describe(null)
+    for(const row of list.children)press(row,false)
+  }
+  updateLunarTools()
+  schedule(false)
 }
 function gridStep(){
   if(!state.grid)return 0
   const span=map.flat?360:130,angle=span/map.zoom
   return [45,30,15,10,5,2,1,.5,.25,.1].find(x=>angle/x>=5)||.1
 }
-function marker(x,y,label,kind,chosen,blocked=[]) {
+function marker(x,y,label,kind,chosen,blocked=[],footprint) {
   const site=kind==="LANDING SITE",color=site?"#a6e6db":"#ff975b"
   ctx.save()
-  ctx.beginPath();ctx.fillStyle=color;ctx.strokeStyle="#142036";ctx.lineWidth=1.6
-  const r=chosen?5.8:4.3
-  if(site)ctx.rect(x-r,y-r,2*r,2*r);else ctx.arc(x,y,r,0,Math.PI*2)
-  ctx.fill();ctx.stroke()
-  if(chosen){
-    ctx.beginPath();ctx.arc(x,y,r+4,0,Math.PI*2);ctx.strokeStyle="white";ctx.lineWidth=1.3;ctx.stroke()
+  if(footprint){
+    if(chosen){
+      const [left,top,right,bottom]=footprint
+      ctx.beginPath()
+      for(const [x,y,dx,dy] of [[left-4,top-4,1,1],[right+4,top-4,-1,1],
+        [left-4,bottom+4,1,-1],[right+4,bottom+4,-1,-1]]){
+        ctx.moveTo(x,y+dy*5);ctx.lineTo(x,y);ctx.lineTo(x+dx*5,y)
+      }
+      ctx.strokeStyle="white";ctx.lineWidth=1.3;ctx.stroke()
+    }
+  }else{
+    ctx.beginPath();ctx.fillStyle=color;ctx.strokeStyle="#142036";ctx.lineWidth=1.6
+    const r=chosen?5.8:4.3
+    if(site)ctx.rect(x-r,y-r,2*r,2*r);else ctx.arc(x,y,r,0,Math.PI*2)
+    ctx.fill();ctx.stroke()
+    if(chosen){
+      ctx.beginPath();ctx.arc(x,y,r+4,0,Math.PI*2);ctx.strokeStyle="white";ctx.lineWidth=1.3;ctx.stroke()
+    }
   }
   ctx.font=(chosen?"600 ":"")+"12px system-ui"
   const w=Math.ceil(ctx.measureText(label).width)+14,h=24
-  const opts=[[x+13,y-h/2],[x-w-13,y-h/2],[x-w/2,y-39],[x-w/2,y+15]]
+  const opts=footprint?
+    [[footprint[2]+9,y-h/2],[footprint[0]-w-9,y-h/2],[x-w/2,footprint[1]-h-9],[x-w/2,footprint[3]+9]]:
+    [[x+13,y-h/2],[x-w-13,y-h/2],[x-w/2,y-39],[x-w/2,y+15]]
   const free=opts.find(([a,b])=>a>2&&a+w<width-2&&b>2&&b+h<height-2&&
     !blocked.some(([l,t,r,d])=>a+w+4>l&&a-4<r&&b+h+4>t&&b-4<d))
   if(free||chosen){
@@ -177,24 +307,67 @@ function rim(place){
   }
   ctx.stroke();ctx.restore()
 }
+function paintPlacement(){
+  placementFaceCount=0
+  if(state.body!=="local"||!placedModel)return
+  const readout=$("placement-visibility")
+  const status=text=>{if(readout.textContent!==text)readout.textContent=text}
+  if(!$("placement-visible").checked)status("Geometry hidden · anchor available")
+  else if(map.flat)status("Flat map shows the placement anchor. Use the globe for the model.")
+  else{
+    const {mesh,world,reach}=placedModel
+    if(reach*2*map.size<1){
+      status("Model is smaller than a pixel at this scale.")
+      return
+    }
+    const faces=atlasPlacementFaces(mesh,world.points,map.frame,map.size,width,height)
+    placementFaceCount=faces.length
+    let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity
+    const palette=["#a6e6db","#ff975b","#f0c472","#396d71","#e5cbb0","#d58168","#598a9d","#d9a94f"]
+    ctx.save()
+    for(const {triangle:[a,b,c],color} of faces){
+      left=Math.min(left,a.x,b.x,c.x)
+      top=Math.min(top,a.y,b.y,c.y)
+      right=Math.max(right,a.x,b.x,c.x)
+      bottom=Math.max(bottom,a.y,b.y,c.y)
+      ctx.beginPath()
+      ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(c.x,c.y)
+      ctx.closePath()
+      ctx.fillStyle=palette[color%palette.length]
+      ctx.fill()
+    }
+    ctx.restore()
+    status(faces.length?integer(faces.length)+" triangles drawn on Canvas overlay"
+      :"Model is behind the sphere or outside the view.")
+    if(faces.length)return [left,top,right,bottom]
+  }
+}
 function mapOverlay(){
-  if(active&&visiblePlaces.includes(active))rim(active)
-  markers=[]
-  const blocked=[[0,0,138,70],[width-69,0,width,244],[0,height-66,185,height]]
-  const sorted=visiblePlaces.slice().sort((a,b)=>Number(b===active||b===hovered)-Number(a===active||a===hovered))
-  for(const p of sorted){
-    const pos=map.project(p.lon,p.lat,p.vector)
-    if(pos.depth<0||pos.y<0||pos.y>height)continue
-    const copies=map.flat?[pos.x,pos.x-map.size,pos.x+map.size]:[pos.x]
-    for(const x of copies){
-      if(x<0||x>width)continue
-      marker(x,pos.y,p.name,p.type,p===active||p===hovered,blocked)
-      markers.push({x,y:pos.y,place:p})
+  if(state.body==="match"){
+    placementFaceCount=0
+    markers=matchStudy.draw(ctx)
+  }else{
+    const footprint=paintPlacement()
+    if(active&&visiblePlaces.includes(active))rim(active)
+    markers=[]
+    const blocked=[[0,0,138,70],[width-69,0,width,244],[0,height-66,185,height]]
+    if(footprint)blocked.push(footprint)
+    const sorted=visiblePlaces.filter(p=>state.body!=="moon"||p.collection===lunarLayer).sort((a,b)=>Number(b===active||b===hovered)-Number(a===active||a===hovered))
+    for(const p of sorted){
+      const pos=map.project(p.lon,p.lat,p.vector)
+      if(pos.depth<0||pos.y<0||pos.y>height)continue
+      const copies=map.flat?[pos.x,pos.x-map.size,pos.x+map.size]:[pos.x]
+      for(const x of copies){
+        if(x<0||x>width)continue
+        const label=state.body==="local"&&p===hovered?p.name+" · "+coords(p.lon,p.lat):p.name
+        marker(x,pos.y,label,p.type,p===active||p===hovered,blocked,p===placedModel?.marker?footprint:undefined)
+        markers.push({x,y:pos.y,place:p})
+      }
     }
   }
   $("mode-name").textContent=map.flat?"PLATE CARRÉE":"GLOBE"
   $("coords").textContent=coords(...map.position())
-  const radius=state.body==="earth"?series.earth:series.moon
+  const radius=state.body==="moon"?series.moon:series.earth
   const per=radius*(map.flat?Math.cos(map.position()[1]*rad)*Math.PI*2:1)/map.size
   $("scale").textContent=map.zoom.toFixed(1)+"× · "+Number(per.toPrecision(3))+" km/px at centre"
 }
@@ -204,8 +377,18 @@ function bodyPoint(){
   if(state.target==="craft")return sample.craft.position
   return sample.earth
 }
+function setAtlasView(hash){
+  const url=new URL(location.href)
+  url.hash=hash
+  if(url.searchParams.has("t"))url.searchParams.delete("t")
+  if(hash!=="moon")url.searchParams.delete("feature")
+  if(url.href!==location.href)history.replaceState(null,"",url)
+}
 function updateTime(t){
   state.t=bound(t,0,1)
+  for(const link of studioStudies){
+    if(!link.hidden)link.href=studioPage+"?t="+state.t+"#"+link.dataset.chart
+  }
   sample=series.state(launch,state.t,state.trueScale)
   view.follow(bodyPoint())
   view.outside([sample.earth,sample.moon])
@@ -220,11 +403,25 @@ function setTarget(target){
   else view.fit(bodyPoint(),bodyPoint()[3]*3.35,...(target==="moon"?lonlat(mul(sample.moon,-1)):[-22,26]))
   schedule()
 }
-function fit(){
+function fit(keepFeature=false){
   if(space)setTarget("wide")
+  else if(state.body==="match")matchStudy.fit()
   else{
     active=null;hovered=null
-    map.center(state.body==="earth"?13:0,map.flat?0:state.body==="earth"?23:3,1)
+    if(state.body==="moon"){
+      if(keepFeature!==true)setLunarFeature(null)
+      updateLunarTools()
+    }
+    if(state.body==="local"&&localScene){
+      const {span,south,north,center}=localScene.bounds
+      const extent=Math.max(span,north-south,1)
+      map.center(...center,bound((map.flat?180:72)/extent,1,8))
+    }else if(state.body==="local"&&placedModel){
+      map.center(placedModel.marker.lon,placedModel.marker.lat,20)
+    }else{
+      const moon=state.body==="moon"
+      map.center(moon?0:13,map.flat?0:moon?3:23,1)
+    }
     describe(null)
     for(const row of list.children)press(row,false)
     schedule()
@@ -309,6 +506,14 @@ function spaceOverlay(){
 }
 function paint(now){
   frame=0
+  const material=materialView()
+  const status=renderer.ensure(planetLayers(material))
+  materialStatus(status)
+  if(status.state!=="ready"){
+    prevTime=0
+    markers=[]
+    return
+  }
   if(space&&state.playing){
     if(prevTime){
       const dt=Math.min(now-prevTime,100)/1000
@@ -321,29 +526,46 @@ function paint(now){
   }
   const b=space?view.frame:map.frame
   if(baseDirty){
-    renderer.frame({width,height,frame:b,mode:space?2:map.flat?1:0,
+    renderer.frame({width,height,frame:b,...material,placementPhoto:state.body==="local"&&!!placedModel,
       spin:space?sample.spin:[0,0],focal:view.focal,pivot:view.pivot,distance:view.distance,
       earth:space?sample.earth:[0,0,0,1],moon:space?sample.moon:[0,0,0,1],
-      center:map.position(),size:map.size,lunar:state.body==="moon",sun:naturalLight,
-      grid:space?0:gridStep(),outline:state.outline&&state.body==="earth"})
+      center:map.position(),size:map.size,sun:naturalLight,grid:space?0:gridStep()})
     baseDirty=false
   }
   ctx.clearRect(0,0,width,height)
   $("needle").setAttribute("transform","rotate("+(space||!map.flat?Math.atan2(b[0][2],b[1][2])/rad:0)+" 16 16)")
-  if(space)spaceOverlay()
+  if(space){placementFaceCount=0;spaceOverlay()}
   else mapOverlay()
-  $("loading").hidden=true
 }
-function navigate(name,initial=false){
-  if(!["earth","moon","orbit","launch"].includes(name))name="earth"
+function navigate(name,initial=false,time){
+  if(!["earth","moon","orbit","launch","match","local"].includes(name))name="earth"
+  const matching=name==="match"
+  if(matching&&state.body!=="match"){
+    matchProjection=map.flat
+    matchOutline=state.outline
+    state.outline=true
+    setMapProjection(false)
+  }else if(!matching&&state.body==="match"){
+    matchStudy.close()
+    state.outline=matchOutline
+    setMapProjection(matchProjection)
+  }
   play(false)
   state.body=name
   space=name==="orbit"||name==="launch";launch=name==="launch"
-  if(!initial&&location.hash!=="#"+name)history.replaceState(null,"","#"+name)
+  const hash=name==="local"?localHash:name
+  if(!initial)setAtlasView(hash)
+  else if(name!=="moon")setLunarFeature(null)
+  if(name!=="moon"){
+    $("reference").removeAttribute("title")
+    updateLunarTools()
+  }
   $$("[data-body]").forEach(button=>press(button,button.dataset.body===name))
-  hidden("motion",!space);hidden("places",space)
+  hidden("motion",!space);hidden("places",space||matching);hidden("local-scene",name!=="local")
+  hidden("match-panel",!matching)
   hidden("space-tools",!space);hidden("map-tools",space)
   $("north").disabled=!space&&map.flat
+  press($("style"),state.outline)
   $("hint").textContent=space?"Drag to orbit · Shift-drag to pan · Scroll to zoom":"Drag to move · Scroll or pinch to zoom"
   if(space){
     $("flight-title").textContent=launch?"To low orbit":"Lunar orbit"
@@ -361,21 +583,37 @@ function navigate(name,initial=false){
     hidden("size",launch)
     $$("[data-target]").forEach(b=>b.hidden=launch?b.dataset.target==="moon":b.dataset.target==="craft")
     state.target="wide"
-    updateTime(launch?.054:.143)
+    for(const link of studioStudies)link.hidden=(link.dataset.chart==="altitude")!==launch
+    updateTime(time??(launch ? .054 : .143))
     setTarget(launch?"craft":"wide")
+  }else if(matching){
+    hidden("style",false)
+    $("map-caption").textContent="SYNTHETIC DATELINE STUDY"
+    $("hint").textContent="Drag to turn · Tap an observation · Zoom to inspect"
+    $("note").textContent="CRS84 positions · Spherical nearest-neighbour matching"
+    matchStudy??=createAtlasMatch(runtime,matchExample,map,schedule)
+    matchStudy.open()
   }else{
-    const earth=name==="earth"
-    $("index-title").textContent=earth?"Earth":"Moon"
+    const local=name==="local",moon=name==="moon"
+    $("index-title").textContent=local?"Local data":moon?"Moon":"Earth"
     $("map-caption").textContent=name.toUpperCase()
-    $("reference").textContent=earth?"WGS 84":"LOLA / DE421"
-    $("search").placeholder=earth?"Find a place":"Find a feature or landing"
-    $("note").textContent=earth?"WGS 84 coordinates · Spherical display":"Planetocentric coordinates · Longitudes positive east"
-    hidden("style",!earth);hidden("filter-row",earth)
+    $("reference").textContent=local?atlasSceneFrame:moon?"USGS / IAU":"WGS 84"
+    $("search").placeholder=local?"Find a loaded point":moon?"Find a feature or landing":"Find a place"
+    $("note").textContent=moon?"Planetocentric coordinates · One catalogue marker layer at a time"
+      :local?"Local data · Spherical display · Frames shown per record":"WGS 84 coordinates · Spherical display"
+    hidden("style",moon);hidden("filter-row",!moon)
     $("search").value="";filter="all"
-    renderList();fit()
+    const featureKeys=moon?new URL(location.href).searchParams.getAll("feature"):[]
+    const requested=featureKeys.length===1?lunarIdentities.get(featureKeys[0]):null
+    if(moon)lunarLayer=requested?.collection||"gazetteer"
+    renderList();fit(true)
+    if(requested)select(requested)
+    else if(moon)setLunarFeature(null)
   }
   document.title=$("index-title").textContent+" · Planetary atlas · viz-lang"
   if(space)document.title=$("flight-title").textContent+" · Planetary atlas · viz-lang"
+  if(matching)document.title=$("match-title").textContent+" · Planetary atlas · viz-lang"
+  materialStatus(renderer.ensure(planetLayers(materialView())))
   resize()
 }
 function zoom(factor,anchor){
@@ -422,28 +660,269 @@ navigateCanvas(canvas,{
       if(mark)setTarget(mark.target)
       else if(view.hit(p,sample.earth))setTarget("earth")
       else if(!launch&&view.hit(p,sample.moon))setTarget("moon")
+    }else if(state.body==="match"){
+      if(mark)matchStudy.select(mark.matchOrdinal)
     }else if(mark)select(mark.place)
   },
   hover(p){
     const mark=pick(p)
     canvas.style.cursor=mark?"pointer":"grab"
     if(space)return
-    if(mark?.place!==hovered){hovered=mark?.place;schedule(false)}
+    if(state.body==="match")matchStudy.hover(mark?.matchOrdinal)
+    else if(mark?.place!==hovered){hovered=mark?.place;schedule(false)}
     const coordinate=p&&map.unproject(p)
     $("coords").textContent=coords(...(coordinate||map.position()))
   },
   reset:fit,zoom,pan,north
 })
+function sceneStatus(message,error=false){
+  $("scene-status").textContent=message
+  $("scene-status").dataset.error=String(error)
+}
+function sceneDetails(){
+  const detail=$("scene-info")
+  detail.hidden=!localScene
+  $("scene-save").disabled=$("scene-clear").disabled=!localScene
+  if(!localScene){detail.textContent="";return}
+  const {west,east,south,north,span}=localScene.bounds
+  const {title,dataKind,provenance}=localScene.collection.vizAtlas
+  detail.textContent=[
+    title,
+    (dataKind==="unspecified"?"Data kind unspecified":dataKind==="synthetic"?"Synthetic data":"Reported observations")+" · "+localScene.origin,
+    provenance||"Provenance unspecified",
+    angle(west,"EW")+" → "+angle(east,"EW")+" · "+span.toFixed(2)+"° span",
+    angle(south,"NS")+" → "+angle(north,"NS"),
+  ].join("\n")
+}
+function localTransfer(){
+  const transfer=$("local-transfer")
+  transfer.hidden=localHash!=="local-file"
+  transfer.textContent=localScene||placedModel?
+    "Opened files stay in this tab. Share the GeoJSON or saved placement file to reopen it elsewhere.":
+    "This link does not contain local files. Open the original GeoJSON or placement file to restore the scene."
+}
+function updateLocalRoute(){
+  if(localScene?.origin==="Local file"||placedModel?.source==="Local file"){
+    localHash="local-file"
+    privateLayers={scene:localScene,placement:placedModel}
+  }else{
+    localHash=placedModel?"placement":localScene?"local":"local-file"
+    if(privateLayers?.scene?.origin!=="Local file"&&privateLayers?.placement?.source!=="Local file")privateLayers=undefined
+  }
+  if(state.body==="local"&&location.hash!=="#"+localHash)history.replaceState(null,"","#"+localHash)
+  localTransfer()
+}
+function setLocalLayers(scene,placement){
+  localScene=scene
+  places.local=scene?.records||[]
+  placedModel=placement
+  sceneDetails()
+  placementDetails()
+}
+function applyScene(value,fileName,origin){
+  const checked=checkAtlasScene(value,fileName)
+  const vectors=runtime.sphere(checked.records.map(point=>[point.lon,point.lat]))
+  checked.records.forEach((point,i)=>{
+    const [x,y,z]=vectors[i]
+    point.vector=[-y,x,z]
+  })
+  localScene={...checked,origin}
+  places.local=checked.records
+  sceneDetails()
+  sceneStatus(integer(checked.records.length)+" "+(checked.records.length===1?"point loaded":"points loaded"))
+  updateLocalRoute()
+  if(state.body==="local")navigate("local")
+}
+$("scene-file").onchange=async event=>{
+  const [file]=event.target.files
+  event.target.value=""
+  if(!file)return
+  const request=++sceneRequest
+  try{
+    if(file.size>atlasSceneBytes)throw Error("Choose a GeoJSON file up to 1 MiB.")
+    const text=await file.text()
+    if(request!==sceneRequest)return
+    let value
+    try{value=JSON.parse(text)}catch{throw Error("The selected file is not valid JSON.")}
+    applyScene(value,file.name,"Local file")
+  }catch(error){if(request===sceneRequest)sceneStatus(error.message,true)}
+}
+$("scene-sample").disabled=!data.training
+$("scene-sample").onclick=()=>{
+  sceneRequest++
+  try{applyScene(data.training,"pacific-training.geojson","Bundled training scene")}
+  catch(error){sceneStatus(error.message,true)}
+}
+$("scene-save").onclick=()=>{
+  if(!localScene)return
+  const blob=new Blob([JSON.stringify(localScene.collection)],{type:"application/geo+json"})
+  const url=URL.createObjectURL(blob),link=document.createElement("a")
+  link.href=url;link.download="atlas-scene.geojson";link.click()
+  setTimeout(()=>URL.revokeObjectURL(url),1000)
+}
+$("scene-clear").onclick=()=>{
+  sceneRequest++
+  if(privateLayers&&privateLayers.scene===localScene)privateLayers.scene=undefined
+  localScene=null;places.local=[]
+  sceneDetails();sceneStatus("Local scene cleared")
+  updateLocalRoute()
+  navigate("local")
+  $("scene-file").focus()
+}
+function placementStatus(message,error=false){
+  $("placement-status").textContent=message
+  $("placement-status").dataset.error=String(error)
+}
+function placementDetails(){
+  $("placement-settings").hidden=!placedModel
+  $("placement-locate").disabled=$("placement-save").disabled=$("placement-clear").disabled=!placedModel
+  if(!placedModel)return
+  const {metadata,mesh,source}=placedModel
+  const origin=metadata.origin
+  $("placement-scale").value=String(metadata.display_exaggeration)
+  $("placement-info").textContent=[
+    metadata.title,
+    (metadata.data_kind==="synthetic"?"Synthetic data":metadata.data_kind==="observed"?"Reported observations":"Data kind unspecified")+" · "+source,
+    metadata.provenance,
+    "Earth display sphere · "+integer(origin.height_m)+" m above sphere · "+origin.heading_deg+"° true heading",
+    metadata.model_axes+" · "+metadata.metres_per_model_unit+" m per unit",
+    integer(mesh.triangles.length)+" indexed triangles · "+integer(metadata.display_exaggeration)+"× object display scale · Anchor height unchanged",
+  ].join("\n")
+}
+function placementGeometry(metadata,mesh){
+  const world=atlasPlacementWorld(metadata,mesh.positions)
+  const reach=Math.max(...world.points.map(point=>Math.hypot(...sub(point,world.anchor))))
+  return {world,reach}
+}
+function locatePlacement(){
+  if(!placedModel)return
+  if(map.flat){
+    map.setFlat(false)
+    $("projection").textContent="ORTHOGRAPHIC"
+    $("north").disabled=false
+  }
+  select(placedModel.marker)
+}
+async function loadPlacement(value,bytes,sourceLabel,request){
+  const metadata=checkAtlasPlacement(value)
+  if(bytes&&value.glb_base64!==undefined)throw Error("Choose either an embedded GLB or a separate GLB file.")
+  const asset=bytes||atlasEmbeddedGlb(value.glb_base64)
+  if(series.earth*1000!==atlasSphereMetres)throw Error("Placement reference radius does not match the Earth display sphere.")
+  const mesh=await decodeAtlasGlb(runtime,asset)
+  const geometry=placementGeometry(metadata,mesh)
+  if(request!==placementRequest)return
+  const {lon_deg:lon,lat_deg:lat,height_m:height}=metadata.origin
+  placedModel={metadata,mesh,asset,source:sourceLabel,...geometry,marker:{
+    id:"placed-model-anchor",name:metadata.title,type:"GLTF ANCHOR",lon,lat,height,body:"Earth",
+    frame:metadata.frame,vector:globe(lon,lat),note:metadata.provenance,
+    heightPolicy:"above display sphere · marker at surface location",
+  }}
+  $("placement-visible").checked=true
+  placementDetails()
+  placementStatus("Checked placed model loaded.")
+  if(state.body==="local"){
+    updateLocalRoute()
+    $("search").value=""
+    renderList()
+    locatePlacement()
+  }
+}
+for(const scale of atlasDisplayScales){
+  const option=node("option",integer(scale)+"×")
+  option.value=String(scale)
+  $("placement-scale").append(option)
+}
+$("placement-file").onchange=async event=>{
+  const files=[...event.target.files]
+  event.target.value=""
+  if(!files.length)return
+  const request=++placementRequest
+  placementStatus("Checking local placement…")
+  try{
+    const manifest=files.find(file=>/\.json$/i.test(file.name))
+    const glb=files.find(file=>/\.glb$/i.test(file.name))
+    if(!manifest||files.length!==(glb?2:1))throw Error("Choose a placement JSON, with one GLB if its bytes are separate.")
+    if(manifest.size>atlasPlacementBytes||glb?.size>atlasGlbBytes)
+      throw Error("Placement accepts up to 4 MiB of GLB geometry.")
+    const text=await manifest.text()
+    let value
+    try{value=JSON.parse(text)}catch{throw Error("The placement file is not valid JSON.")}
+    const bytes=glb?new Uint8Array(await glb.arrayBuffer()):undefined
+    if(request===placementRequest)await loadPlacement(value,bytes,"Local file",request)
+  }catch(error){if(request===placementRequest)placementStatus(error.message,true)}
+}
+$("placement-sample").disabled=!aircraftExample
+$("placement-sample").onclick=async()=>{
+  const request=++placementRequest
+  try{await loadPlacement(placementExample,atlasEmbeddedGlb(aircraftExample),"Bundled example",request)}
+  catch(error){if(request===placementRequest)placementStatus(error.message,true)}
+}
+$("placement-locate").onclick=locatePlacement
+$("placement-visible").onchange=()=>schedule(false)
+$("placement-scale").onchange=()=>{
+  if(!placedModel)return
+  const metadata={...placedModel.metadata,display_exaggeration:Number($("placement-scale").value)}
+  try{
+    Object.assign(placedModel,placementGeometry(metadata,placedModel.mesh),{metadata})
+    placementDetails()
+    placementStatus("Display scale updated. Anchor height unchanged.")
+    schedule(false)
+  }catch(error){
+    $("placement-scale").value=String(placedModel.metadata.display_exaggeration)
+    placementStatus(error.message,true)
+  }
+}
+$("placement-save").onclick=()=>{
+  if(!placedModel)return
+  const portable=atlasPortablePlacement(placedModel.metadata,placedModel.asset)
+  const blob=new Blob([JSON.stringify(portable)],{type:"application/json"})
+  const url=URL.createObjectURL(blob),link=document.createElement("a")
+  link.href=url;link.download="atlas-placement.json";link.click()
+  setTimeout(()=>URL.revokeObjectURL(url),1000)
+}
+$("placement-clear").onclick=()=>{
+  placementRequest++
+  if(privateLayers&&privateLayers.placement===placedModel)privateLayers.placement=undefined
+  placedModel=null
+  placementDetails()
+  placementStatus("Placement cleared.")
+  updateLocalRoute()
+  navigate("local")
+  $("placement-file").focus()
+}
 $("search").oninput=()=>{hovered=null;renderList()}
 $("search").onkeydown=e=>{if(e.key==="Enter"&&visiblePlaces[0])select(visiblePlaces[0])}
-$$("[data-body]").forEach(b=>b.onclick=()=>navigate(b.dataset.body))
-$$("[data-filter]").forEach(b=>b.onclick=()=>{filter=b.dataset.filter;$("search").value="";renderList()})
+$$("[data-body]").forEach(button=>button.onclick=()=>{
+  if(button.dataset.body==="local"&&localHash==="local"&&!localScene){
+    setAtlasView("local")
+    navigateHash()
+  }else navigate(button.dataset.body)
+})
+$$("[data-filter]").forEach(b=>b.onclick=()=>{
+  filter=b.dataset.filter
+  $("search").value=""
+  if(filter==="landing")setLunarLayer("apollo")
+  if(filter==="crater")setLunarLayer("gazetteer")
+  renderList()
+})
+$("lunar-layer").onchange=event=>{
+  const layer=event.target.value
+  if((filter==="landing"&&layer!=="apollo")||(filter==="crater"&&layer!=="gazetteer")){
+    filter="all"
+    renderList()
+  }
+  setLunarLayer(layer)
+}
 $$("[data-target]").forEach(b=>b.onclick=()=>setTarget(b.dataset.target))
-$("projection").onclick=()=>{
-  map.setFlat(!map.flat)
+function setMapProjection(flat){
+  map.setFlat(flat)
   $("projection").textContent=map.flat?"EQUIRECTANGULAR":"ORTHOGRAPHIC"
   $("north").disabled=map.flat
   schedule()
+}
+$("projection").onclick=()=>{
+  setMapProjection(!map.flat)
+  if(state.body==="match")matchStudy.fit()
 }
 $("style").onclick=()=>{state.outline=!state.outline;press($("style"),state.outline);schedule()}
 $("grid").onclick=()=>{state.grid=!state.grid;press($("grid"),state.grid);schedule()}
@@ -466,31 +945,104 @@ function scrub(e){
   const r=graph.getBoundingClientRect()
   updateTime((e.clientX-r.left-6)/(r.width-12))
 }
-graph.onpointerdown=e=>{play(false);graph.setPointerCapture(e.pointerId);scrub(e)}
-graph.onpointermove=e=>{if(graph.hasPointerCapture(e.pointerId))scrub(e)}
+let timelinePointer
+graph.onpointerdown=e=>{
+  if(!space||timelinePointer!==undefined||e.button!==0)return
+  graph.setPointerCapture(e.pointerId)
+  timelinePointer=e.pointerId
+  play(false)
+  scrub(e)
+}
+graph.onpointermove=e=>{
+  if(space&&e.pointerId===timelinePointer)scrub(e)
+}
+graph.onpointerup=graph.onpointercancel=graph.onlostpointercapture=e=>{
+  if(e.pointerId!==timelinePointer)return
+  if(space&&e.type==="pointerup")scrub(e)
+  timelinePointer=undefined
+}
+const expandedBackground=$$("body > header, main > aside, body > footer")
+let expandReturnFocus
 $("expand").onclick=()=>{
   const full=document.body.classList.toggle("full")
+  const button=$("expand")
+  if(full){
+    expandReturnFocus=document.activeElement
+    button.focus({preventScroll:true})
+  }
+  for(const region of expandedBackground)region.inert=full
   press($("expand"),full);$("expand").title=full?"Exit expanded view (Esc)":"Expand chart (F)"
   $("expand").setAttribute("aria-label",full?"Exit expanded view":"Expand chart")
+  if(!full){
+    expandReturnFocus?.focus({preventScroll:true})
+    expandReturnFocus=undefined
+  }
   resize()
 }
 window.addEventListener("keydown",e=>{
+  if(e.defaultPrevented||e.isComposing||e.altKey||e.ctrlKey||e.metaKey||document.querySelector("dialog[open]"))return
   if(e.key==="Escape") {
     if(document.body.classList.contains("full"))$("expand").click()
     else if(state.playing)play(false)
     else $("search").blur()
   }
-  if(e.target.tagName==="INPUT"||e.target.tagName==="SELECT"||e.ctrlKey||e.metaKey||e.altKey)return
-  if(e.key==="/"&&!space){e.preventDefault();$("search").focus()}
+  if(e.target.tagName==="INPUT"||e.target.tagName==="SELECT")return
+  if(e.key==="/"&&!space&&state.body!=="match"){e.preventDefault();$("search").focus()}
   if(e.key.toLowerCase()==="f")$("expand").click()
   if(e.key===" "&&space&&e.target===canvas){e.preventDefault();play(!state.playing)}
 })
-window.addEventListener("hashchange",()=>navigate(location.hash.slice(1),true))
+function navigateHash(){
+  const name=location.hash.slice(1)
+  if(!["local","local-file","placement"].includes(name)){
+    navigate(name,true,name==="orbit"||name==="launch"?linkedTime():undefined)
+    return
+  }
+  sceneRequest++
+  placementRequest++
+  localHash=name
+  if(name==="local-file"){
+    setLocalLayers(privateLayers?.scene,privateLayers?.placement)
+    $("placement-controls").open=true
+    sceneStatus(localScene?integer(localScene.records.length)+" "+(localScene.records.length===1?"point loaded":"points loaded"):"")
+    placementStatus(placedModel?"Checked placed model loaded.":"")
+    localTransfer()
+    navigate("local",true)
+    if(placedModel)locatePlacement()
+  }else if(name==="local"){
+    setLocalLayers(undefined,undefined)
+    placementStatus("")
+    navigate("local",true)
+    $("scene-sample").click()
+  }else{
+    const example=placedModel?.source==="Bundled example"?placedModel:undefined
+    setLocalLayers(undefined,example)
+    sceneStatus("")
+    localTransfer()
+    navigate("local",true)
+    $("placement-controls").open=true
+    if(example)locatePlacement()
+    else $("placement-sample").click()
+  }
+}
+window.addEventListener("hashchange",navigateHash)
 window.addEventListener("resize",resize)
+window.addEventListener("pagehide",event=>{
+  if(event.persisted)return
+  if(frame)cancelAnimationFrame(frame)
+  renderer.destroy()
+  runtime.destroy()
+})
 new ResizeObserver(resize).observe($("globe").parentElement)
-navigate(location.hash.slice(1),true)
+atlasOperational=true
+navigateHash()
 await new Promise(resolve=>requestAnimationFrame(resolve))
-window.vizAtlas={runtime,renderer,focus:select,map,view,state,series,get sample(){return sample},get markers(){return markers}}
+window.vizAtlas={runtime,renderer,focus:select,map,view,state,series,get sample(){return sample},get markers(){return markers},
+  get match(){return matchStudy?.snapshot()??null},
+  get lunar(){return {layer:lunarLayer,feature:active?.collection?active.id:null,
+    ingestionMs:lunarIngestionMs,selectionMs:lunarSelectionMs}},
+  get scene(){return localScene?structuredClone({bounds:localScene.bounds,collection:localScene.collection}):null},
+  get placement(){return placedModel?structuredClone({metadata:placedModel.metadata,vertices:placedModel.mesh.positions.length,
+    triangles:placedModel.mesh.triangles.length,drawn:placementFaceCount,anchor:placedModel.world.anchor}):null}}
 })().catch(error=>{
   document.getElementById("loading").textContent="Unable to open the atlas. "+error.message
   console.error(error)

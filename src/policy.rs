@@ -1,9 +1,13 @@
 //! Project policy deliberately lives outside the language type checker.
 use crate::Snapshot;
 use crate::VisualRule;
+use crate::architecture::{ArchitectureChange, ArchitecturePolicy};
+use crate::multiview::{ComparisonFixture, ComparisonGuard};
+use crate::store::{dependency_group_keys, graph_at, graph_status};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use viz_lang_compiler::*;
+use viz_runtime::expectation::fields::AssertionEdit;
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -18,6 +22,10 @@ pub enum Mode {
 #[serde(deny_unknown_fields)]
 pub struct Patch {
     pub base: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub studio: Option<StudioGuard>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub architecture: Option<ArchitectureChange>,
     #[serde(default)]
     pub read: BTreeSet<String>,
     #[serde(default)]
@@ -34,12 +42,31 @@ pub struct Patch {
     pub reason: String,
     #[serde(default)]
     pub visual_rules: BTreeMap<String, Option<VisualRule>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub assertion_edits: Option<AssertionEdits>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub comparison_fixtures: BTreeMap<String, Option<ComparisonFixture>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub comparison: Option<ComparisonGuard>,
     #[serde(default)]
     pub channels: Vec<ChannelEdit>,
     #[serde(default)]
     pub compute: BTreeMap<String, ComputeChoice>,
     #[serde(default)]
     pub fields: BTreeMap<String, Vec<editor::FieldEdit>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AssertionEdits {
+    pub chart: String,
+    pub before: String,
+    pub checker: String,
+    pub rules: String,
+    pub data_id: String,
+    pub fixture: String,
+    pub rule_id: String,
+    pub edits: Vec<AssertionEdit>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -58,10 +85,77 @@ pub struct ChannelEdit {
     pub expression: String,
 }
 
+/// The browser can describe its inspected transition but never attest to
+/// proof or data evidence. Both identities are checked inside the store.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StudioGuard {
+    pub name: String,
+    pub before: String,
+    pub after: String,
+    pub checker: String,
+    pub rules: String,
+    /// Binds a later data-bearing review to the same fixture. An ordinary
+    /// preview/apply only checks the program and stored visual rules.
+    pub data_id: String,
+}
+
+impl Snapshot {
+    pub fn chart_rules_id(&self, name: &str) -> String {
+        let rules = hash(
+            &self
+                .rules
+                .iter()
+                .filter(|(_, r)| r.chart == name)
+                .collect::<BTreeMap<_, _>>(),
+        );
+        let rules = self.architecture.as_ref().map_or_else(
+            || rules.clone(),
+            |policy| hash(&("studio-rules", &rules, policy.id())),
+        );
+        let comparisons: BTreeMap<_, _> = self
+            .comparison_fixtures
+            .iter()
+            .filter(|(_, fixture)| fixture.charts().contains(&name))
+            .map(|(label, fixture)| (label, fixture.identity()))
+            .collect();
+        if comparisons.is_empty() {
+            rules
+        } else {
+            hash(&("studio-pair-rules-1", rules, comparisons))
+        }
+    }
+}
+
 impl Patch {
+    pub(crate) fn proposed_architecture(&self, current: &Snapshot) -> Option<ArchitecturePolicy> {
+        match &self.architecture {
+            Some(ArchitectureChange::Set(policy)) => Some(policy.clone()),
+            Some(ArchitectureChange::Remove) => None,
+            None => current.architecture.clone(),
+        }
+    }
+
+    pub(crate) fn check_preview(&self, report: &Report) -> VizResult<()> {
+        if let Some(guard) = &self.studio
+            && report.facts.get(&guard.name).map(|f| &f.id) != Some(&guard.after)
+        {
+            return Err(Diagnostic::new(
+                "E_PREVIEW",
+                "checked candidate differs from the inspected Studio preview",
+            )
+            .at(&guard.name)
+            .details(serde_json::json!({"expected":guard.after,
+                    "observed":report.facts.get(&guard.name).map(|f| &f.id)})));
+        }
+        Ok(())
+    }
+
     pub fn put(base: i64, source: impl Into<String>) -> Self {
         Self {
             base,
+            studio: None,
+            architecture: None,
             read: BTreeSet::new(),
             put: source.into(),
             bodies: BTreeMap::new(),
@@ -70,6 +164,9 @@ impl Patch {
             mode: Mode::Implementation,
             reason: String::new(),
             visual_rules: BTreeMap::new(),
+            assertion_edits: None,
+            comparison_fixtures: BTreeMap::new(),
+            comparison: None,
             channels: Vec::new(),
             compute: BTreeMap::new(),
             fields: BTreeMap::new(),
@@ -82,6 +179,99 @@ impl Patch {
         current: &Snapshot,
         replace: bool,
     ) -> VizResult<Program> {
+        if self.assertion_edits.is_some() && self.mode != Mode::Requirements {
+            return Err(Diagnostic::new(
+                "E_POLICY",
+                "assertion edits need requirements mode",
+            ));
+        }
+        if let Some(guard) = &self.comparison {
+            guard.validate_base(self, base, current)?;
+        }
+        if !self.comparison_fixtures.is_empty() && self.mode != Mode::Requirements {
+            return Err(Diagnostic::new(
+                "E_POLICY",
+                "comparison fixtures need requirements mode",
+            ));
+        }
+        if let Some(guard) = &self.studio {
+            let name = &guard.name;
+            if self.fields.len() != 1
+                || !matches!(
+                    base.program.get(name).map(|d| &d.body),
+                    Some(Body::Chart(_))
+                )
+            {
+                return Err(
+                    Diagnostic::new("E_PATCH", "Studio preview must target one chart").at(name),
+                );
+            }
+            // The snapshot contains exactly one chart and its dependencies.
+            // Never let an inspected edit change a caller the editor could
+            // not see, including a new caller added after the export.
+            let target = self.fields.keys().next().unwrap();
+            let closure = stdlib::closure(&base.program, name)?;
+            for member in closure.keys() {
+                unchanged(member, base, current)?;
+            }
+            if target != name {
+                if !matches!(
+                    closure.get(target).map(|d| &d.body),
+                    Some(Body::Fn(_) | Body::Kernel(_))
+                ) {
+                    return Err(Diagnostic::new(
+                        "E_PATCH",
+                        "Studio target is outside the inspected chart",
+                    )
+                    .at(target));
+                }
+                for snapshot in [base, current] {
+                    let outside: Vec<_> = snapshot
+                        .callers(target, true)
+                        .into_iter()
+                        .filter(|n| !closure.contains_key(n))
+                        .collect();
+                    if !outside.is_empty() {
+                        return Err(Diagnostic::new(
+                            if snapshot.revision == base.revision {
+                                "E_PREVIEW_SCOPE"
+                            } else {
+                                "E_STALE"
+                            },
+                            "helper has callers outside the inspected chart",
+                        )
+                        .at(target)
+                        .details(serde_json::json!({"callers": outside}))
+                        .hint("Use a native project proposal to review all affected callers"));
+                    }
+                }
+            }
+            if guard.data_id.len() != 64 || !guard.data_id.bytes().all(|b| b.is_ascii_hexdigit()) {
+                return Err(
+                    Diagnostic::new("E_PATCH", "invalid Studio dataset fingerprint").at(name),
+                );
+            }
+            // A read-only export may have freshly rechecked an older store.
+            // Reproduce the base transition under this checker before reuse.
+            if guard.checker != *CHECKER
+                || (base.checker != *CHECKER
+                    && verify(&base.program)?.facts.get(name).map(|f| &f.id) != Some(&guard.before))
+                || base.facts.get(name).map(|f| &f.id) != Some(&guard.before)
+                || base.chart_rules_id(name) != guard.rules
+                || current.chart_rules_id(name) != guard.rules
+            {
+                return Err(Diagnostic::new(
+                    "E_STALE",
+                    "Studio checker, chart or visual requirements changed",
+                )
+                .at(name)
+                .details(
+                    serde_json::json!({"base":base.revision,"head":current.revision,
+                        "expected":guard.before,"observed":current.facts.get(name).map(|f|&f.id)}),
+                )
+                .hint("Open a fresh studio-db snapshot and preview the change again"));
+            }
+        }
         if self.mode != Mode::Implementation && self.reason.trim().is_empty() {
             return Err(Diagnostic::new(
                 "E_REASON",
@@ -92,6 +282,15 @@ impl Patch {
             && (replace || self.mode != Mode::Implementation || !self.rename.is_empty())
         {
             return Err(stale("whole snapshot", base, current));
+        }
+        if base.architecture != current.architecture {
+            return Err(stale("project architecture", base, current));
+        }
+        if self.architecture.is_some() && self.mode != Mode::Requirements {
+            return Err(Diagnostic::new(
+                "E_POLICY",
+                "project architecture changes need requirements mode",
+            ));
         }
         if !self.visual_rules.is_empty() && self.mode != Mode::Requirements {
             return Err(Diagnostic::new(
@@ -140,7 +339,19 @@ impl Patch {
                     return Err(Diagnostic::new("E_PATCH", "empty field edit").at(name));
                 }
                 out = editor::edit(&out, &current.facts, name, edits).map_err(|e| e.at(name))?;
+                let inspected = self
+                    .studio
+                    .as_ref()
+                    .map(|g| stdlib::closure(&base.program, &g.name))
+                    .transpose()?;
                 for dep in out[name].calls() {
+                    if inspected.as_ref().is_some_and(|p| !p.contains_key(&dep)) {
+                        return Err(Diagnostic::new(
+                            "E_PREVIEW_SCOPE",
+                            "new dependency was not inspected in Studio",
+                        )
+                        .at(&dep));
+                    }
                     unchanged(&dep, base, current)?;
                 }
             }
@@ -270,9 +481,68 @@ impl Patch {
     }
 }
 
+fn channel_shape(snapshot: &Snapshot, name: &str) -> Option<Def> {
+    let mut definition = snapshot.program.get(name)?.clone();
+    let Body::Chart(plot) = &mut definition.body else {
+        return None;
+    };
+    for mark in &mut plot.marks {
+        mark.coordinates.fill(Expr::Float(0));
+    }
+    Some(definition)
+}
+
+struct ChannelGraphs {
+    before: VizResult<Option<VisualGraph>>,
+    head: VizResult<Option<VisualGraph>>,
+}
+
+fn channel_node(snapshot: &Snapshot, edit: &ChannelEdit) -> Option<String> {
+    let Body::Chart(plot) = &snapshot.program.get(&edit.chart)?.body else {
+        return None;
+    };
+    let mark = plot
+        .marks
+        .iter()
+        .position(|mark| mark.name == edit.series)?;
+    Some(format!("marks/{mark}/{}", edit.channel))
+}
+
+fn stale_channel(
+    mut diagnostic: Diagnostic,
+    edit: &ChannelEdit,
+    base: &Snapshot,
+    current: &Snapshot,
+    graphs: &ChannelGraphs,
+) -> Diagnostic {
+    let describe = |graph: &VizResult<Option<VisualGraph>>, snapshot| {
+        let mut status = graph_status(graph);
+        if let Ok(Some(graph)) = graph {
+            status["dependency_groups"] = serde_json::json!(dependency_group_keys(graph));
+            let id = channel_node(snapshot, edit);
+            let hash = id
+                .as_ref()
+                .and_then(|id| graph.nodes.get(id))
+                .map(|node| &node.hash);
+            status["node"] = serde_json::json!({"id":id,"hash":hash});
+        }
+        status
+    };
+    let details = diagnostic
+        .details
+        .get_or_insert_with(|| Box::new(serde_json::json!({})));
+    details["channel"] = serde_json::json!({
+        "chart":edit.chart,"series":edit.series,"channel":edit.channel,
+        "before":describe(&graphs.before, base),
+        "head":describe(&graphs.head, current),
+    });
+    diagnostic
+}
+
 fn channel_candidate(patch: &Patch, base: &Snapshot, current: &Snapshot) -> VizResult<Program> {
     let mut out = current.program.clone();
     let mut touched = BTreeSet::new();
+    let mut observed = BTreeMap::new();
     for edit in &patch.channels {
         if !touched.insert((
             edit.chart.clone(),
@@ -281,82 +551,50 @@ fn channel_candidate(patch: &Patch, base: &Snapshot, current: &Snapshot) -> VizR
         )) {
             return Err(Diagnostic::new("E_PATCH", "duplicate channel edit").at(&edit.chart));
         }
-        if base.revision != current.revision {
+        let graphs = (base.revision != current.revision).then(|| {
+            observed
+                .entry(edit.chart.clone())
+                .or_insert_with(|| ChannelGraphs {
+                    before: graph_at(&base.program, &base.facts, &edit.chart),
+                    head: graph_at(&current.program, &current.facts, &edit.chart),
+                })
+        });
+        let channel_diagnostic = |error| match graphs.as_deref() {
+            Some(graphs) => stale_channel(error, edit, base, current, graphs),
+            None => error,
+        };
+        if let Some(graphs) = graphs.as_deref() {
             // Axis edits can rebase across a sibling axis edit, but only while
             // the chart schema and all non-axis semantics are still identical.
-            let old_plot = base.program.get(&edit.chart).and_then(|d| {
-                if let Body::Chart(p) = &d.body {
-                    Some(p)
-                } else {
-                    None
-                }
-            });
-            let now_plot = current.program.get(&edit.chart).and_then(|d| {
-                if let Body::Chart(p) = &d.body {
-                    Some(p)
-                } else {
-                    None
-                }
-            });
-            let structurally_same = old_plot.zip(now_plot).is_some_and(|(a, b)| {
-                a.kind == b.kind
-                    && a.missing == b.missing
-                    && a.gpu == b.gpu
-                    && a.summary == b.summary
-                    && a.title == b.title
-                    && a.axes == b.axes
-                    && a.bins == b.bins
-                    && a.marks.len() == b.marks.len()
-                    && a.marks.iter().zip(&b.marks).all(|(x, y)| {
-                        x.name == y.name
-                            && x.when == y.when
-                            && x.coordinates.len() == y.coordinates.len()
-                    })
-            });
-            if !structurally_same {
-                return Err(stale(&edit.chart, base, current));
-            }
-            let node = match edit.channel.as_str() {
-                "x" => "x",
-                "y" => "y",
-                "z" => "z",
-                "when" => "when",
-                _ => "",
+            let Some(prior) = channel_shape(base, &edit.chart) else {
+                return Err(channel_diagnostic(stale(&edit.chart, base, current)));
             };
-            let mark_index = base.program.get(&edit.chart).and_then(|d| {
-                if let Body::Chart(p) = &d.body {
-                    p.marks.iter().position(|m| m.name == edit.series)
-                } else {
-                    None
-                }
-            });
-            let current_mark_index = current.program.get(&edit.chart).and_then(|d| {
-                if let Body::Chart(p) = &d.body {
-                    p.marks.iter().position(|m| m.name == edit.series)
-                } else {
-                    None
-                }
-            });
-            if mark_index != current_mark_index {
-                return Err(stale(&edit.chart, base, current));
+            if channel_shape(current, &edit.chart).as_ref() != Some(&prior) {
+                return Err(channel_diagnostic(stale(&edit.chart, base, current)));
             }
-            let id = mark_index.map(|i| format!("marks/{i}/{node}"));
-            let before = id.as_deref().and_then(|id| {
-                viz_lang_compiler::visual_graph(&base.program, &base.facts, &edit.chart)
-                    .ok()?
-                    .nodes
-                    .get(id)
-                    .map(|n| n.hash.clone())
-            });
-            let now = id.as_deref().and_then(|id| {
-                viz_lang_compiler::visual_graph(&current.program, &current.facts, &edit.chart)
-                    .ok()?
-                    .nodes
-                    .get(id)
-                    .map(|n| n.hash.clone())
-            });
-            if before != now {
-                return Err(stale(&edit.chart, base, current));
+            for dependency in prior.calls() {
+                unchanged(&dependency, base, current).map_err(channel_diagnostic)?;
+            }
+            if let Some(id) = channel_node(base, edit) {
+                let before = graphs
+                    .before
+                    .as_ref()
+                    .map_err(|error| channel_diagnostic(error.clone()))?;
+                let head = graphs
+                    .head
+                    .as_ref()
+                    .map_err(|error| channel_diagnostic(error.clone()))?;
+                if before
+                    .as_ref()
+                    .and_then(|g| g.nodes.get(&id))
+                    .map(|node| &node.hash)
+                    != head
+                        .as_ref()
+                        .and_then(|g| g.nodes.get(&id))
+                        .map(|node| &node.hash)
+                {
+                    return Err(channel_diagnostic(stale(&edit.chart, base, current)));
+                }
             }
         }
         let d = out
@@ -403,7 +641,7 @@ fn channel_candidate(patch: &Patch, base: &Snapshot, current: &Snapshot) -> VizR
         };
         let deps = parsed.get("__channel").unwrap().calls();
         for dep in deps {
-            unchanged(&dep, base, current)?;
+            unchanged(&dep, base, current).map_err(channel_diagnostic)?;
         }
         if let Some(i) = idx {
             if i >= mark.coordinates.len() {
@@ -419,7 +657,55 @@ fn channel_candidate(patch: &Patch, base: &Snapshot, current: &Snapshot) -> VizR
     Ok(out)
 }
 
+fn stale_witness(name: &str, base: &Snapshot, current: &Snapshot) -> Option<serde_json::Value> {
+    const MAX_PATH: usize = 16;
+    let mut path = vec![name];
+    let mut member = name;
+    loop {
+        let before = base.program.get(member);
+        let now = current.program.get(member);
+        let kind = match (before, now) {
+            (None, None) => return None,
+            (None, Some(_)) => "added",
+            (Some(_), None) => "removed",
+            (Some(a), Some(b)) if a != b => "definition_changed",
+            _ if path.len() == MAX_PATH => "path_limit",
+            _ => {
+                let dependency = base.facts[member].calls.iter().find(|dependency| {
+                    base.program.get(*dependency) != current.program.get(*dependency)
+                        || base.facts.get(*dependency).map(|fact| &fact.id)
+                            != current.facts.get(*dependency).map(|fact| &fact.id)
+                });
+                if let Some(dependency) = dependency {
+                    path.push(dependency);
+                    member = dependency;
+                    continue;
+                }
+                "identity_changed"
+            }
+        };
+        return Some(serde_json::json!({
+            "kind":kind,"path":path,
+            "before":base.facts.get(member).map(|fact|&fact.id),
+            "now":current.facts.get(member).map(|fact|&fact.id),
+        }));
+    }
+}
+
 fn stale(n: &str, base: &Snapshot, current: &Snapshot) -> Diagnostic {
+    let mut details = serde_json::json!({
+        "base":base.revision, "head":current.revision,
+        "before":base.facts.get(n).map(|f|&f.id), "now":current.facts.get(n).map(|f|&f.id)
+    });
+    if let Some(witness) = stale_witness(n, base, current) {
+        details["witness"] = witness;
+    } else if n == "project architecture" {
+        details["witness"] = serde_json::json!({
+            "kind":"architecture_changed",
+            "before":base.architecture.as_ref().map(ArchitecturePolicy::id),
+            "now":current.architecture.as_ref().map(ArchitecturePolicy::id),
+        });
+    }
     Diagnostic::new(
         "E_STALE",
         format!(
@@ -428,10 +714,7 @@ fn stale(n: &str, base: &Snapshot, current: &Snapshot) -> Diagnostic {
         ),
     )
     .at(n)
-    .details(
-        serde_json::json!({"base":base.revision, "head":current.revision,
-            "before":base.facts.get(n).map(|f|&f.id), "now":current.facts.get(n).map(|f|&f.id)}),
-    )
+    .details(details)
     .hint("Read the current definition and its callers, then revise the proposal against head")
 }
 fn unchanged(n: &str, base: &Snapshot, current: &Snapshot) -> VizResult<()> {

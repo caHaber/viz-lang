@@ -1,0 +1,9 @@
+{
+  "seed": {"kind": "cluster", "count": 1152, "center": [0.6, 0.4]},
+  "history": 72,
+  "viewport": [1280, 640],
+  "steps": 96,
+  "start_s": 0.0,
+  "dt_s": 0.025,
+  "selected_seed": 0
+}

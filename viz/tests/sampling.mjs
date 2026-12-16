@@ -1,0 +1,71 @@
+// The UI presents original rows (one-based) while evidence keeps indices
+// (zero-based). A rejected budget must leave the last chart intact.
+import assert from "node:assert/strict"
+import {launchChrome} from "./chrome.mjs"
+const bundle=new URL(process.env.VIZ_TABLE_LAYOUT_URL||"../../target/viz/viz-lang-Studio.html",import.meta.url)
+bundle.hash="envelope"
+const browser=await launchChrome()
+try{
+  const page=await browser.newPage({viewport:{width:1280,height:880}})
+  await page.addInitScript(()=>Object.defineProperty(navigator,"gpu",{value:undefined}))
+  const errors=[]
+  page.on("pageerror",e=>errors.push(e.message))
+  await page.goto(bundle.href)
+  const status=page.locator("#statusText")
+  const ready=async()=>page.waitForFunction(()=>/^(Checked envelope|E_)/.test(document.querySelector("#statusText").textContent))
+  await ready()
+  assert.match(await status.textContent(),/^Checked envelope · 100,000 input rows · .* retained including 2 gaps/)
+  const source=await page.locator("#editor").inputValue()
+  async function receipt(){
+    await page.click("#compute")
+    const execution=JSON.parse(await page.locator("#inspectBody pre").first().textContent())
+    assert.equal(execution.target,"Wasm")
+    assert.ok(execution.stages.some(s=>s.operation.startsWith("Sample · minmax")))
+    assert.equal(execution.transfers.readback,0)
+    const sample=JSON.parse(await page.locator("#inspectBody section").filter({hasText:"Sampling · original"}).locator("pre").textContent())
+    await page.click("#closeInspector")
+    assert.equal(sample.source_rows.length,sample.retained_slots)
+    assert.equal(sample.input_rows,100000)
+    assert.equal(sample.projected_slots,100000)
+    assert.ok(sample.retained_slots<=sample.budget)
+    assert.ok(sample.source_rows.every((v,i,a)=>!i||v>a[i-1]))
+    for(const index of [0,3123,24499,26000,59237,74999,76500,84567,99999])
+      assert.ok(sample.source_rows.includes(index),"missing original row index "+index)
+    assert.equal(sample.gap_slots,2)
+    return sample
+  }
+  const initial=await receipt()
+  assert.equal(initial.budget,2048)
+  const plot=page.locator("#plot canvas[role=img]")
+  await page.mouse.move(0,0)
+  await plot.press("Escape")
+  await plot.press("ArrowRight")
+  assert.equal(await page.textContent("#selection"),"Source row 1")
+  await plot.press("ArrowRight")
+  assert.equal(await page.textContent("#selection"),"Source row "+(initial.source_rows[1]+1).toLocaleString("en-US"))
+  assert.match(await page.locator("#plot [role=status]").textContent(),/Source row/)
+  await page.click("#dataTab")
+  assert.equal(await page.locator("#editor").evaluate(e=>e.readOnly),true)
+  const recipe=JSON.parse(await page.locator("#editor").inputValue())
+  assert.equal(recipe.bytes,800000)
+  assert.equal(recipe.rows,100000)
+  await page.click("#sourceTab")
+  const replace=async n=>{
+    await page.fill("#editor",source.replace("2048",String(n)))
+    await page.click("#run")
+    await ready()
+  }
+  await replace(128)
+  const smaller=await receipt()
+  assert.equal(smaller.budget,128)
+  const counts=await page.textContent("#counts")
+  await replace(1)
+  assert.match(await status.textContent(),/^E_SAMPLE/)
+  assert.equal(await page.textContent("#counts"),counts)
+  assert.equal((await receipt()).budget,128)
+  await page.setViewportSize({width:390,height:844})
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),"horizontal overflow at 390px")
+  assert.equal((await receipt()).budget,128)
+  assert.deepEqual(errors,[])
+  console.log("Sensor trace, original-row inspection and guarded budgets passed",initial.input_rows,initial.retained_slots,smaller.retained_slots)
+}finally{await browser.close()}

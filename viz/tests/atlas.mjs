@@ -1,14 +1,41 @@
 import assert from "node:assert/strict"
-import {chromium} from "playwright-core"
+import {readFileSync} from "node:fs"
+import {fileURLToPath} from "node:url"
+import {checkAtlasScene} from "../web/atlas-scene.js"
+import {launchChrome} from "./chrome.mjs"
 
-const url=process.env.VIZ_ATLAS_URL||new URL("../../target/viz/viz-lang-Atlas.html",import.meta.url).href
-const browser=await chromium.launch({channel:"chrome",headless:true})
+const fixture=fileURLToPath(new URL("../examples/atlas/data/pacific-training.geojson",import.meta.url))
+const rawScene=JSON.parse(readFileSync(fixture,"utf8"))
+const checkedScene=checkAtlasScene(rawScene,"atlas-pacific.geojson")
+assert.equal(checkedScene.records.length,8)
+assert.deepEqual(checkedScene.bounds,{west:173.5,east:-173.5,south:-23,north:-13,span:13,center:[-180,-18]})
+assert.deepEqual(checkAtlasScene(checkedScene.collection,"scene.geojson"),checkedScene)
+assert.deepEqual(checkAtlasScene({type:"MultiPoint",coordinates:[[-180,-90],[180,90]]},"bounds.geojson").bounds,
+  {west:180,east:-180,south:-90,north:90,span:0,center:[-180,0]})
+assert.equal(checkAtlasScene({type:"Point",coordinates:[0,0]},"anonymous.geojson").collection.vizAtlas.dataKind,"unspecified")
+for(const [scene,message] of [
+  [{type:"Point",coordinates:[0,91]},/outside/],
+  [{type:"Point",coordinates:["0",0]},/requires \[longitude, latitude\]/],
+  [{type:"Point",coordinates:[0,0,0,0]},/optional height/],
+  [{type:"Polygon",coordinates:[]},/Point or MultiPoint/],
+  [{...rawScene,crs:{type:"name",properties:{name:"EPSG:3857"}}},/legacy CRS/],
+  [{...rawScene,vizAtlas:{frame:"EPSG:4326"}},/frame must be OGC:CRS84/],
+  [{...rawScene,vizAtlas:{units:"radians"}},/units must be decimal degrees/],
+  [{...rawScene,vizAtlas:{provenance:["unknown"]}},/Provenance must be text/],
+  [{type:"MultiPoint",coordinates:Array.from({length:1001},()=>[0,0])},/1,000|1000 points/],
+  [{type:"FeatureCollection",features:[]},/at least one point/],
+])assert.throws(()=>checkAtlasScene(scene,"invalid.geojson"),message)
+const bundle=new URL("../../target/viz/viz-lang-Atlas.html",import.meta.url)
+const url=process.env.VIZ_ATLAS_URL||bundle.href
+const browser=await launchChrome()
 const errors=[]
-async function atlas({cpu=false,mobile=false,hash=""}={}){
-  const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1280,height:900},hasTouch:mobile})
+async function atlas({cpu=false,mobile=false,hash="",query="",pages=false}={}){
+  const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1280,height:900},hasTouch:mobile,acceptDownloads:true})
   page.on("pageerror",e=>errors.push(e.message))
   page.on("console",e=>{if(e.type()==="error"||/Error while parsing WGSL|GPUValidationError/.test(e.text()))errors.push(e.text())})
-  const where=new URL(url)
+  const where=new URL(pages?"https://viz.test/project/viz-lang-Atlas.html":url)
+  if(pages)await page.route(where.href+"*",route=>route.fulfill({contentType:"text/html",body:readFileSync(bundle)}))
+  for(const [key,value] of new URLSearchParams(query))where.searchParams.append(key,value)
   if(cpu)where.searchParams.set("software","1")
   where.hash=hash
   await page.goto(where.href)
@@ -21,6 +48,31 @@ async function atlas({cpu=false,mobile=false,hash=""}={}){
 }
 const waitFrame=p=>p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
 const state=p=>p.evaluate(()=>({...vizAtlas.state,zoom:vizAtlas.map.zoom,center:vizAtlas.map.position(),distance:vizAtlas.view.distance}))
+async function studyLink(page,id,chart,t){
+  const link=page.locator("#studio-"+id)
+  assert.equal(await link.isVisible(),true)
+  const entry=new URL(page.url())
+  const target=new URL(await link.getAttribute("href"),entry)
+  const relative=entry.pathname.endsWith(".html")
+  assert.equal(target.pathname,relative?new URL("./viz-lang-Studio.html",entry).pathname:"/studio")
+  assert.deepEqual([...target.searchParams],[["t",String(t)]])
+  assert.equal(target.hash,"#"+chart)
+}
+async function openLocalScene(page,{training=false}={}){
+  await page.click('[data-body="local"]')
+  if(training)await page.click("#scene-sample")
+  else await page.locator("#scene-file").setInputFiles(fixture)
+  await page.waitForFunction(origin=>document.querySelector("#scene-status").textContent==="8 points loaded"&&
+    document.querySelector("#scene-info").textContent.includes(origin),training?"Bundled training scene":"Local file")
+  await waitFrame(page)
+  assert.equal(await page.textContent("#feature-count"),"08")
+  assert.match(await page.textContent("#scene-info"),training?/Synthetic data.*Bundled training scene/s:/Synthetic data.*Local file/s)
+  assert.match(await page.textContent("#scene-info"),/Fictional sampling stations/)
+  assert.match(await page.textContent("#scene-info"),/13\.00° span/)
+  assert.deepEqual(await page.evaluate(()=>vizAtlas.scene.bounds),checkedScene.bounds)
+  const [lon,lat]=await page.evaluate(()=>vizAtlas.map.position())
+  assert.ok(Math.abs(Math.abs(lon)-180)<1e-6&&Math.abs(lat+18)<1e-6)
+}
 try {
   const p=await atlas()
   assert.equal(await p.textContent("#feature-count"),"08")
@@ -40,7 +92,21 @@ try {
   assert.equal(await p.locator(".feature").count(),1)
   await p.click(".feature")
   const metadata=await p.textContent("#detail")
-  assert.match(metadata,/Aristarchus/);assert.match(metadata,/catalog record linked/);assert.match(metadata,/Diameter/)
+  assert.match(metadata,/Aristarchus/);assert.match(metadata,/Diameter/)
+  assert.equal(await p.locator("#detail .lunar-frame").textContent(),"Moon IAU/LOLA 2011; planetocentric latitude, east longitude")
+  assert.equal(await p.locator("#detail a").getAttribute("href"),"http://planetarynames.wr.usgs.gov/Feature/380")
+  assert.equal(new URL(p.url()).searchParams.get("feature"),"usgs-380")
+  const usgsLink=new URL(await p.locator("#lunar-study").getAttribute("href"))
+  assert.equal(usgsLink.hash,"#lunar_features")
+  assert.deepEqual([...usgsLink.searchParams],[["feature","usgs-380"]])
+  await waitFrame(p)
+  assert.ok(await p.evaluate(()=>vizAtlas.markers.every(marker=>marker.place.collection==="gazetteer")))
+  const lunarTiming=await p.evaluate(()=>vizAtlas.lunar)
+  assert.ok(Number.isFinite(lunarTiming.ingestionMs)&&lunarTiming.ingestionMs>=0)
+  assert.ok(Number.isFinite(lunarTiming.selectionMs)&&lunarTiming.selectionMs>=0)
+  console.log("Atlas lunar typed ingestion and centre/inspection submission (ms)", {
+    ingestion:lunarTiming.ingestionMs,selection:lunarTiming.selectionMs,
+  })
   await p.click("#projection")
   assert.match(await p.textContent("#projection"),/EQUIRECTANGULAR/)
   const flat=await state(p)
@@ -50,12 +116,44 @@ try {
   assert.notDeepEqual((await state(p)).center,flat.center)
   await p.click('[data-filter="landing"]')
   assert.equal(await p.locator(".feature").count(),6)
+  assert.equal(new URL(p.url()).searchParams.get("feature"),null)
+  const moonTime=(await state(p)).t
+  await p.evaluate(()=>{
+    const url=new URL(location.href)
+    url.searchParams.set("t",".375")
+    history.replaceState(null,"",url)
+  })
+  await p.locator('.feature[data-id="apollo-11"]').press("Enter")
+  await waitFrame(p)
+  assert.equal(await p.locator("#detail .lunar-frame").textContent(),"NASA NSSDC, planetocentric Mean Earth/Polar Axis, DE421; east longitude")
+  assert.doesNotMatch(await p.textContent("#detail"),/Diameter/)
+  assert.equal(await p.locator("#detail a").getAttribute("href"),"https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_sites.html")
+  assert.equal(new URL(p.url()).searchParams.get("feature"),"apollo-11")
+  assert.equal(new URL(p.url()).searchParams.get("t"),".375")
+  assert.equal((await state(p)).t,moonTime)
+  assert.ok(await p.evaluate(()=>vizAtlas.markers.every(marker=>marker.place.collection==="apollo")))
+  const apolloLink=new URL(await p.locator("#lunar-study").getAttribute("href"))
+  assert.equal(apolloLink.hash,"#apollo_sites")
+  assert.deepEqual([...apolloLink.searchParams],[["feature","apollo-11"]])
   await p.click('[data-body="orbit"]')
+  assert.equal(new URL(p.url()).searchParams.get("feature"),null)
+  assert.ok(!await p.locator("#lunar-study").isVisible())
   const start=await state(p)
   assert.equal(start.body,"orbit")
+  const shortcuts=await p.locator("#globe").evaluate(globe=>[
+    {key:"+",ctrlKey:true},{key:"-",metaKey:true},{key:"0",ctrlKey:true},{key:"ArrowLeft",altKey:true},
+  ].map(options=>globe.dispatchEvent(new KeyboardEvent("keydown",{...options,bubbles:true,cancelable:true}))))
+  assert.deepEqual(shortcuts,[true,true,true,true],"the globe must leave browser keyboard shortcuts unconsumed")
+  assert.equal((await state(p)).distance,start.distance)
+  await p.locator("#globe").press("Equal")
+  assert.ok((await state(p)).distance<start.distance,"the unmodified zoom key still operates the globe")
+  await p.click("#reset")
   await p.click("#event");await waitFrame(p)
   assert.equal((await state(p)).t,.5)
   assert.equal(await p.textContent("#metric"),"405,504")
+  await studyLink(p,"lunar-range","lunar_range",.5)
+  await studyLink(p,"orbit-path","orbit_path",.5)
+  assert.equal(await p.locator("#studio-altitude").isVisible(),false)
   await p.click("#size");await waitFrame(p)
   assert.equal(await p.evaluate(()=>vizAtlas.sample.earth[3]),6371)
   await p.click('[data-target="moon"]')
@@ -79,11 +177,82 @@ try {
   assert.equal(await p.textContent("#metric"),"400.0")
   const chart=await p.locator("#timeline").boundingBox()
   await p.mouse.click(chart.x+chart.width/2,chart.y+chart.height/2)
-  assert.ok(Math.abs((await state(p)).t-.5)<.01)
+  const launchTime=(await state(p)).t
+  assert.ok(Math.abs(launchTime-.5)<.01)
+  await studyLink(p,"altitude","altitude",launchTime)
+  assert.equal(await p.locator("#studio-orbit-path").isVisible(),false)
   assert.ok(await p.evaluate(()=>Math.hypot(...vizAtlas.view.pivot.map((v,i)=>v-vizAtlas.sample.craft.position[i]))<1e-6))
-  await p.click("#expand");await p.keyboard.press("Escape")
+  await p.locator("#globe").press("f")
+  assert.equal(await p.getAttribute("#expand","aria-pressed"),"true")
+  assert.equal(await p.evaluate(()=>document.activeElement.id),"expand")
+  assert.ok(await p.evaluate(()=>Array.from(document.querySelectorAll("header,aside,footer")).every(region=>region.inert)))
+  for(let i=0;i<12;i++){
+    await p.keyboard.press("Tab")
+    assert.equal(await p.evaluate(()=>Boolean(document.activeElement.closest("header,aside,footer"))),false)
+  }
+  await p.keyboard.press("Escape")
   assert.equal(await p.getAttribute("#expand","aria-pressed"),"false")
+  assert.equal(await p.evaluate(()=>document.activeElement.id),"globe")
+  assert.ok(await p.evaluate(()=>Array.from(document.querySelectorAll("header,aside,footer")).every(region=>!region.inert)))
+  await openLocalScene(p)
+  assert.equal(new URL(p.url()).hash,"#local-file")
+  assert.match(await p.textContent("#local-transfer"),/Opened files stay in this tab/)
+  await p.evaluate(()=>location.hash="#local")
+  await p.waitForFunction(()=>document.getElementById("scene-info").textContent.includes("Bundled training scene"))
+  await p.evaluate(()=>location.hash="#local-file")
+  await p.waitForFunction(()=>document.getElementById("scene-info").textContent.includes("Local file"))
+  assert.deepEqual(await p.evaluate(()=>vizAtlas.scene.collection),checkedScene.collection)
+  await waitFrame(p)
+  const {vector,rgba}=await p.evaluate(()=>{
+    const mark=vizAtlas.markers.find(marker=>marker.place.name==="Western station")
+    const canvas=document.getElementById("globe"),ratio=canvas.width/canvas.clientWidth
+    return {vector:mark.place.vector,rgba:Array.from(canvas.getContext("2d").getImageData(
+      Math.round(mark.x*ratio),Math.round(mark.y*ratio),1,1).data)}
+  })
+  assert.deepEqual(rgba,[255,151,91,255],"the new local marker must appear on the overlay")
+  const lon=173.5*Math.PI/180,lat=-18.25*Math.PI/180
+  const reference=[Math.cos(lon)*Math.cos(lat),Math.sin(lon)*Math.cos(lat),Math.sin(lat)]
+  assert.ok(vector.every((value,i)=>Math.abs(value-reference[i])<1e-12),JSON.stringify({vector,reference}))
+  await p.locator("#globe").focus()
+  await p.keyboard.press("/")
+  assert.equal(await p.evaluate(()=>document.activeElement.id),"search")
+  await p.fill("#search","station-west")
+  await p.locator("#search").press("Enter")
+  assert.match(await p.textContent("#detail"),/Western station.*124\.5 m ellipsoid height.*station-west.*OGC:CRS84/s)
+  assert.equal(new URL(p.url()).searchParams.get("feature"),null)
+  assert.equal(await p.locator('.feature[aria-pressed="true"]').count(),1)
+  const download=p.waitForEvent("download")
+  await p.click("#scene-save")
+  const exported=await download
+  assert.equal(exported.suggestedFilename(),"atlas-scene.geojson")
+  assert.deepEqual(JSON.parse(readFileSync(await exported.path(),"utf8")),checkedScene.collection)
+  await p.locator("#scene-file").setInputFiles(await exported.path())
+  await p.waitForFunction(()=>document.querySelector(".feature[aria-pressed=true]")===null)
+  await exported.delete()
+  await p.locator("#scene-file").setInputFiles({
+    name:"projected.geojson",mimeType:"application/geo+json",
+    buffer:Buffer.from(JSON.stringify({...rawScene,crs:{type:"name",properties:{name:"EPSG:3857"}}})),
+  })
+  await p.waitForFunction(()=>document.querySelector("#scene-status").dataset.error==="true")
+  assert.match(await p.textContent("#scene-status"),/legacy CRS/)
+  assert.equal(await p.textContent("#feature-count"),"08","a failed import must retain the checked scene")
+  await p.click('[data-body="earth"]')
+  assert.equal(await p.locator("#local-scene").isVisible(),false)
+  assert.equal(await p.locator(".feature").first().textContent(),"AucklandCITY")
   await p.close()
+
+  const training=await atlas({mobile:true,cpu:true,hash:"local"})
+  assert.match(await training.textContent("#scene-info"),/Bundled training scene/)
+  assert.equal(await training.textContent("#feature-count"),"08")
+  await training.close()
+
+  const freshLocal=await atlas({mobile:true,cpu:true,hash:"local-file"})
+  assert.equal(await freshLocal.evaluate(()=>vizAtlas.scene),null)
+  assert.equal(await freshLocal.evaluate(()=>vizAtlas.placement),null)
+  assert.match(await freshLocal.textContent("#local-transfer"),/does not contain local files/)
+  assert.equal(await freshLocal.locator("#scene-file").isVisible(),true)
+  assert.equal(await freshLocal.locator("#placement-file").isVisible(),true)
+  await freshLocal.close()
 
   const mobile=await atlas({mobile:true,hash:"moon"})
   const box=await mobile.locator("#globe").boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2
@@ -95,14 +264,103 @@ try {
   assert.ok((await state(mobile)).zoom>2)
   assert.ok(Math.abs((await state(mobile)).center[0])>1)
   assert.equal(await mobile.locator('.feature[aria-pressed="true"]').count(),0)
+  const deep=new URL(mobile.url())
+  deep.searchParams.set("feature","apollo-17")
+  await mobile.goto(deep.href)
+  await mobile.waitForFunction(()=>window.vizAtlas?.lunar.feature==="apollo-17")
+  assert.equal(await mobile.locator("#lunar-layer").inputValue(),"apollo")
+  assert.equal(await mobile.getAttribute('.feature[data-id="apollo-17"]',"aria-pressed"),"true")
+  assert.ok(await mobile.locator("#lunar-study").isVisible())
+  assert.ok((await state(mobile)).center.every((value,i)=>Math.abs(value-[30.7723,20.1911][i])<1e-9))
+  await mobile.locator('.feature[data-id="apollo-15"]').tap()
+  assert.equal(new URL(mobile.url()).searchParams.get("feature"),"apollo-15")
+  assert.equal(new URL(await mobile.locator("#lunar-study").getAttribute("href")).searchParams.get("feature"),"apollo-15")
+  await mobile.locator("#lunar-layer").selectOption("gazetteer")
+  await waitFrame(mobile)
+  assert.equal(new URL(mobile.url()).searchParams.get("feature"),null)
+  assert.ok(await mobile.evaluate(()=>vizAtlas.markers.every(marker=>marker.place.collection==="gazetteer")))
+  assert.ok(await mobile.evaluate(()=>document.body.scrollWidth<=innerWidth))
   await mobile.close()
 
-  const cpu=await atlas({cpu:true,hash:"launch",mobile:true})
-  assert.equal((await state(cpu)).target,"craft")
+  const cpu=await atlas({cpu:true,hash:"launch",mobile:true,query:"t=.375&note=ignored"})
+  const linkedLaunch=await state(cpu)
+  assert.equal(linkedLaunch.target,"craft")
+  assert.equal(linkedLaunch.t,.375)
+  assert.equal(linkedLaunch.playing,false)
+  await studyLink(cpu,"altitude","altitude",.375)
+  const timeline=cpu.locator("#timeline")
+  await timeline.scrollIntoViewIfNeeded()
+  const timelineBox=await timeline.boundingBox()
+  const timelineSession=await cpu.context().newCDPSession(cpu)
+  const touchAt=(fraction,id)=>({
+    x:timelineBox.x+timelineBox.width*fraction,y:timelineBox.y+timelineBox.height*.5,id,
+  })
+  const timelineTouch=(type,touchPoints)=>timelineSession.send("Input.dispatchTouchEvent",{type,touchPoints})
+  const finger=touchAt(.2,1),second=touchAt(.8,2)
+  await timelineTouch("touchStart",[finger])
+  const firstPosition=(await state(cpu)).t
+  assert.ok(Math.abs(firstPosition-.2)<.025)
+  await timelineTouch("touchStart",[finger,second])
+  assert.equal((await state(cpu)).t,firstPosition,"a second pointer must not take over a timeline drag")
+  await timelineTouch("touchMove",[touchAt(.36,1),touchAt(.72,2)])
+  assert.ok(Math.abs((await state(cpu)).t-.36)<.025)
+  await timelineTouch("touchCancel",[])
+  await timelineTouch("touchStart",[touchAt(.62,3)])
+  assert.ok(Math.abs((await state(cpu)).t-.62)<.025,"a cancelled drag must release the timeline for the next gesture")
+  await timelineTouch("touchEnd",[])
+  await timelineSession.detach()
   await cpu.click('[data-body="earth"]')
+  assert.equal(new URL(cpu.url()).searchParams.get("t"),null)
+  assert.equal(await cpu.locator("#studio-study-links").isVisible(),false)
   await cpu.click("#grid");await cpu.click("#style");await waitFrame(cpu)
   assert.ok((await state(cpu)).grid&&(await state(cpu)).outline)
   assert.ok(await cpu.evaluate(()=>document.getElementById("base").getContext("2d").getImageData(195,258,1,1).data[1]>60))
+  await openLocalScene(cpu,{training:true})
+  await cpu.locator("#globe").scrollIntoViewIfNeeded()
+  const target=await cpu.evaluate(()=>{
+    const mark=vizAtlas.markers.find(marker=>marker.place.name==="North marker")
+    const b=document.getElementById("globe").getBoundingClientRect()
+    return [b.left+mark.x,b.top+mark.y]
+  })
+  await cpu.touchscreen.tap(...target)
+  assert.match(await cpu.textContent("#detail"),/North marker/)
+  assert.equal(await cpu.locator('.feature[aria-pressed="true"]').count(),1)
+  await cpu.click("#scene-clear")
+  assert.equal(await cpu.textContent("#feature-count"),"00")
+  assert.equal(await cpu.locator("#scene-save").isDisabled(),true)
+  assert.ok(await cpu.evaluate(()=>document.body.scrollWidth<=innerWidth))
+  await cpu.close()
+
+  const pages=await atlas({cpu:true,mobile:true,pages:true,hash:"orbit",query:"t=1&download=private"})
+  assert.equal((await state(pages)).t,1)
+  assert.equal((await state(pages)).playing,false)
+  await studyLink(pages,"lunar-range","lunar_range",1)
+  await studyLink(pages,"orbit-path","orbit_path",1)
+  for(const query of ["t=0.2&t=0.7","t=Infinity","t=0x1","t=%20","t=0.5%0A","t=-0.1","t=1.001","phase=0.8"]){
+    await pages.evaluate(query=>{
+      history.replaceState(null,"","?"+query+"#orbit")
+      dispatchEvent(new HashChangeEvent("hashchange"))
+    },query)
+    assert.equal((await state(pages)).t,.143,query)
+  }
+  await pages.evaluate(()=>{
+    history.replaceState(null,"","?t=0#launch")
+    dispatchEvent(new HashChangeEvent("hashchange"))
+  })
+  assert.equal((await state(pages)).t,0)
+  await studyLink(pages,"altitude","altitude",0)
+  for(const featureQuery of ["feature=station-west","feature=apollo-11&feature=usgs-380"]){
+    await pages.evaluate(query=>{
+      history.replaceState(null,"","?"+query+"#moon")
+      dispatchEvent(new HashChangeEvent("hashchange"))
+    },featureQuery)
+    assert.equal(new URL(pages.url()).searchParams.get("feature"),null)
+    assert.equal(await pages.evaluate(()=>vizAtlas.lunar.feature),null)
+  }
+  const lunarTarget=new URL(await pages.locator("#lunar-study").getAttribute("href"))
+  assert.equal(lunarTarget.pathname,"/project/viz-lang-Studio.html")
+  assert.equal(lunarTarget.hash,"#lunar_features")
+  await pages.close()
   assert.deepEqual(errors,[])
-  console.log("Atlas maps, metadata, WebGPU, orbital controls, chart scrubbing, touch pinch and CPU fallback passed")
+  console.log("Atlas maps, metadata, WebGPU, orbital controls, chart scrubbing, touch pinch, CPU fallback and checked GeoJSON round-trip passed")
 } finally{await browser.close()}

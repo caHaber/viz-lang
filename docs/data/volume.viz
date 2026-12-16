@@ -1,0 +1,20 @@
+// Rust infers T = i64 from the declared function signature.
+rust fn clamp(x: i64, low: i64, high: i64) -> i64 needs [Numeric] = num_traits::clamp;
+
+pub fn volume(x: i64) -> i64 needs [Numeric]
+    ensures result >= 0 && result <= 100
+{
+    clamp(x, 0, 100)
+}
+
+// This replacement can run without the Rust host.
+pub fn pure_volume(x: i64) -> i64
+    ensures result >= 0 && result <= 100
+    ensures x >= 0 && x <= 100 && result == x || x < 0 && result == 0 || x > 100 && result == 100
+{
+    if x < 0 { 0 } else { if x > 100 { 100 } else { x } }
+}
+
+law idempotent(x: i64 in -200..=200) {
+    pure_volume(pure_volume(x)) == pure_volume(x)
+}

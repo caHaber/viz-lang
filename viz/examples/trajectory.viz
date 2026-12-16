@@ -1,0 +1,16 @@
+use std::geometry::polar_x;
+use std::geometry::polar_y;
+use std::geometry::wave_turn;
+
+// Two boundaries of a twisted synthetic path. Distances are dimensionless.
+pub chart trajectory(t: f64) {
+    title "Orbital ribbon";
+    axes "X", "Y", "Height";
+    missing reject;
+    rows
+        |> mutate(r = 1.0 + 0.22 * wave_turn(3.0 * t))
+        |> line3d(polar_x(t, r), polar_y(t, r), 0.38 * wave_turn(3.0 * t + 0.25)) as "Leading edge";
+    rows
+        |> mutate(r = 1.0 - 0.22 * wave_turn(3.0 * t))
+        |> line3d(polar_x(t, r), polar_y(t, r), -0.38 * wave_turn(3.0 * t + 0.25)) as "Trailing edge";
+}

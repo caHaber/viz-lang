@@ -1,0 +1,9 @@
+pub chart faceted_bands(station: String, sample: f64, estimate: f64, lower: f64, upper: f64) {
+    missing gap;
+    title "Sensor signal by station";
+    axes "Sample", "Signal";
+    units "sample", "mV";
+    facet by(station);
+    uncertainty(lower, upper);
+    line(sample, estimate) as "Estimate";
+}

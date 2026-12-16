@@ -1,0 +1,16 @@
+pub chart percentiles(species: String, petal: f64) {
+    missing reject;
+    title "Petal length percentiles by species";
+    axes "Species", "Petal length (cm)";
+    data rows
+        |> group_by(species)
+        |> summarize(
+            p10 = quantile(petal, 0.10),
+            p50 = quantile(petal, 0.50),
+            p90 = quantile(petal, 0.90)
+        )
+        |> arrange(p50);
+    scatter(group_index, p10) as "P10";
+    scatter(group_index, p50) as "P50";
+    scatter(group_index, p90) as "P90";
+}

@@ -1,0 +1,8 @@
+// Sample centres along one axis of the independent synthetic shelf grid.
+pub chart shelf_profile(position: f64, value: f64) {
+    missing reject;
+    title "Through the shelf thermocline";
+    axes "Position", "Temperature";
+    units "m", "°C";
+    line(position, value) as "Temperature";
+}

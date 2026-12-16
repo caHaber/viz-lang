@@ -34,6 +34,7 @@ fn main() {
         workgroup: 64,
         obligations: BTreeSet::new(),
         wgsl: String::new(),
+        linked_program: None,
     };
     let iterations = if frame.table.retained.len() > 100_000 {
         50

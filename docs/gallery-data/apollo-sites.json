@@ -1,0 +1,46 @@
+{
+  "body": "Moon",
+  "coordinate_frame": "NASA NSSDC, planetocentric Mean Earth/Polar Axis, DE421; east longitude",
+  "units": {
+    "coordinates": "degrees"
+  },
+  "source": "https://nssdc.gsfc.nasa.gov/planetary/lunar/lunar_sites.html",
+  "sites": [
+    {
+      "mission": "Apollo 11",
+      "site": "Lunar Module",
+      "latitude_deg": 0.67416,
+      "longitude_deg_east": 23.47314
+    },
+    {
+      "mission": "Apollo 12",
+      "site": "Lunar Module",
+      "latitude_deg": -3.0128,
+      "longitude_deg_east": -23.4219
+    },
+    {
+      "mission": "Apollo 14",
+      "site": "Lunar Module",
+      "latitude_deg": -3.64589,
+      "longitude_deg_east": -17.47194
+    },
+    {
+      "mission": "Apollo 15",
+      "site": "Lunar Module",
+      "latitude_deg": 26.13239,
+      "longitude_deg_east": 3.6333
+    },
+    {
+      "mission": "Apollo 16",
+      "site": "Lunar Module",
+      "latitude_deg": -8.9734,
+      "longitude_deg_east": 15.5011
+    },
+    {
+      "mission": "Apollo 17",
+      "site": "Lunar Module",
+      "latitude_deg": 20.1911,
+      "longitude_deg_east": 30.7723
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 //! GPU resident offscreen rendering for regular surface grids.
-use crate::{Resident, Runtime};
+use crate::{ColorTarget, DeviceOwner, Resident, Runtime};
+use std::{ops::Deref, sync::Arc};
 use viz_lang_compiler::{Diagnostic, Grid, VizResult};
 use wgpu::util::DeviceExt;
 
@@ -8,7 +9,8 @@ pub(crate) fn error(message: impl Into<String>) -> Diagnostic {
 }
 
 pub struct Surface {
-    pub color: wgpu::Texture,
+    target: ColorTarget,
+    owner: Arc<DeviceOwner>,
     pub width: u32,
     pub height: u32,
     bounds: wgpu::Buffer,
@@ -20,6 +22,14 @@ pub struct Surface {
     vertices: u32,
     pipeline: wgpu::RenderPipeline,
 }
+impl Deref for Surface {
+    type Target = ColorTarget;
+
+    fn deref(&self) -> &Self::Target {
+        &self.target
+    }
+}
+
 pub(crate) struct Pipelines {
     pub(crate) bounds: wgpu::ComputePipeline,
     pub(crate) merge: wgpu::ComputePipeline,
@@ -47,7 +57,7 @@ impl Runtime {
             || resident.rows != grid.points
             || resident.marks != 1
             || resident.precision != viz_lang_compiler::Precision::F32
-            || width.max(height) > self.device.limits().max_texture_dimension_2d
+            || width.max(height) > self.device_handle().limits().max_texture_dimension_2d
             || !yaw.is_finite()
             || !pitch.is_finite()
         {
@@ -99,7 +109,7 @@ impl Runtime {
             || trace.points > viz_lang_compiler::webgpu::MAX_GPU_PAIRS
             || width < 128
             || height < 128
-            || width.max(height) > self.device.limits().max_texture_dimension_2d
+            || width.max(height) > self.device_handle().limits().max_texture_dimension_2d
             || !yaw.is_finite()
             || !pitch.is_finite()
         {
@@ -123,7 +133,13 @@ impl Runtime {
         [width, height]: [u32; 2],
         [yaw, pitch]: [f32; 2],
     ) -> VizResult<Surface> {
-        let device = &self.device;
+        resident.backing.validate_owner(self)?;
+        if (resident.rows as u64).checked_mul(16) != Some(resident.byte_len)
+            || resident.byte_len != resident.buffer.size()
+        {
+            return Err(error("resident geometry shape does not match its buffer"));
+        }
+        let device = self.device_handle();
         let format = wgpu::TextureFormat::Rgba8Unorm;
         let count = 4;
         let color = device.create_texture(&wgpu::TextureDescriptor {
@@ -276,7 +292,8 @@ impl Runtime {
             pass.dispatch_workgroups(1, 1, 1);
         }
         let surface = Surface {
-            color,
+            target: ColorTarget { color },
+            owner: self.owner.clone(),
             width,
             height,
             bounds,
@@ -289,26 +306,27 @@ impl Runtime {
             pipeline: pipeline.clone(),
         };
         self.encode_frame(&surface, &mut encoder);
-        self.queue.submit(Some(encoder.finish()));
+        self.queue_handle().submit(Some(encoder.finish()));
         Ok(surface)
     }
 
     /// Camera-only changes need a 16 byte uniform update. Bindings, domain,
     /// mesh, multisampling and depth attachments stay on the device.
     pub fn redraw_surface(&self, surface: &Surface, yaw: f32, pitch: f32) -> VizResult<()> {
+        self.validate_surface_owner(surface)?;
         if !yaw.is_finite() || !pitch.is_finite() {
             return Err(error("invalid camera or uninitialized surface"));
         }
         let rotation = [yaw.cos(), yaw.sin(), pitch.cos(), pitch.sin()];
-        self.queue
+        self.queue_handle()
             .write_buffer(&surface.uniform, 16, bytemuck::cast_slice(&rotation));
-        let mut encoder = self
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("viz-lang camera"),
-            });
+        let mut encoder =
+            self.device_handle()
+                .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                    label: Some("viz-lang camera"),
+                });
         self.encode_frame(surface, &mut encoder);
-        self.queue.submit(Some(encoder.finish()));
+        self.queue_handle().submit(Some(encoder.finish()));
         Ok(())
     }
 
@@ -350,14 +368,13 @@ impl Runtime {
     /// Optional 32-byte status and label request, after drawing.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn surface_domain(&self, surface: &Surface) -> VizResult<[[f32; 2]; 3]> {
-        let domain = Resident {
-            buffer: surface.bounds.clone(),
-            rows: 2,
-            marks: 1,
-            precision: viz_lang_compiler::Precision::F32,
-            byte_len: 32,
-        };
-        let records = self.read(&domain)?;
+        self.validate_surface_owner(surface)?;
+        let records: [[u32; 4]; 2] = self.read_words(&surface.bounds, 8, |words| {
+            [
+                words[..4].try_into().unwrap(),
+                words[4..].try_into().unwrap(),
+            ]
+        })?;
         if f32::from_bits(records[1][3]) > 0.0 || f32::from_bits(records[0][3]) < 1.0 {
             return Err(error("GPU arithmetic guard failed or surface is empty"));
         }
@@ -369,24 +386,37 @@ impl Runtime {
     /// Explicit native final-pixel readback, with WebGPU row padding removed.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn read_rgba(&self, surface: &Surface) -> VizResult<Vec<u8>> {
+        self.validate_surface_owner(surface)?;
+        self.read_texture_rgba(&surface.color)
+    }
+
+    fn validate_surface_owner(&self, surface: &Surface) -> VizResult<()> {
+        if !Arc::ptr_eq(&self.owner, &surface.owner) {
+            return Err(error("surface belongs to a different runtime device"));
+        }
+        Ok(())
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn read_texture_rgba(&self, color: &wgpu::Texture) -> VizResult<Vec<u8>> {
         use std::sync::mpsc;
-        let row = (surface.width as u64) * 4;
+        let row = color.width() as u64 * 4;
         let padded = row.div_ceil(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT as u64)
             * wgpu::COPY_BYTES_PER_ROW_ALIGNMENT as u64;
-        let staging = self.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("viz-lang surface pixel readback"),
-            size: padded * surface.height as u64,
+        let staging = self.device_handle().create_buffer(&wgpu::BufferDescriptor {
+            label: Some("viz-lang pixels"),
+            size: padded * color.height() as u64,
             usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
             mapped_at_creation: false,
         });
-        let mut encoder = self
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("viz-lang surface readback"),
-            });
-        encoder.copy_texture_to_buffer(
+        let mut enc =
+            self.device_handle()
+                .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                    label: Some("viz-lang pixel copy"),
+                });
+        enc.copy_texture_to_buffer(
             wgpu::TexelCopyTextureInfo {
-                texture: &surface.color,
+                texture: color,
                 mip_level: 0,
                 origin: wgpu::Origin3d::ZERO,
                 aspect: wgpu::TextureAspect::All,
@@ -396,22 +426,22 @@ impl Runtime {
                 layout: wgpu::TexelCopyBufferLayout {
                     offset: 0,
                     bytes_per_row: Some(padded as u32),
-                    rows_per_image: Some(surface.height),
+                    rows_per_image: Some(color.height()),
                 },
             },
             wgpu::Extent3d {
-                width: surface.width,
-                height: surface.height,
+                width: color.width(),
+                height: color.height(),
                 depth_or_array_layers: 1,
             },
         );
-        self.queue.submit(Some(encoder.finish()));
+        self.queue_handle().submit(Some(enc.finish()));
         let slice = staging.slice(..);
         let (tx, rx) = mpsc::channel();
         slice.map_async(wgpu::MapMode::Read, move |r| {
             let _ = tx.send(r);
         });
-        self.device
+        self.device_handle()
             .poll(wgpu::PollType::Wait {
                 submission_index: None,
                 timeout: None,
@@ -421,8 +451,8 @@ impl Runtime {
             .map_err(|e| error(format!("GPU map callback failed: {e}")))?
             .map_err(|e| error(format!("GPU map failed: {e}")))?;
         let mapped = slice.get_mapped_range();
-        let mut out = Vec::with_capacity((row * surface.height as u64) as usize);
-        for y in 0..surface.height as usize {
+        let mut out = Vec::with_capacity((row * color.height() as u64) as usize);
+        for y in 0..color.height() as usize {
             let start = y * padded as usize;
             out.extend_from_slice(&mapped[start..start + row as usize]);
         }

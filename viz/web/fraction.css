@@ -1,0 +1,40 @@
+#fraction-panel{border-block:1px solid var(--grid);margin:16px 0 8px;padding:12px 0 14px;min-width:0;max-width:100%;color:var(--ink);font-size:13px;line-height:1.45}
+#fraction-panel[hidden],#fraction-live[hidden],#fraction-toggle[hidden]{display:none!important}
+#fraction-toggle[aria-pressed=true],#fraction-panel a{text-decoration:underline;text-underline-offset:4px}
+#fraction-toggle[aria-pressed=true]{text-decoration-thickness:2px}
+#fraction-panel a{display:inline-block;color:var(--primary);font-weight:600;padding:10px 0 4px}
+#fraction-panel h3{margin:0;font:normal clamp(23px,3vw,30px)/1.12 Georgia,serif;letter-spacing:-.03em}
+#fraction-panel p{font-size:13px;overflow-wrap:anywhere;margin:5px 0}
+#fraction-panel .fraction-head,#fraction-panel .fraction-buttons,#fraction-panel .fraction-selector{display:flex;align-items:center;justify-content:space-between;gap:2px 12px}
+#fraction-panel .fraction-buttons{flex-wrap:wrap;justify-content:flex-start;gap:4px 18px}
+#fraction-panel button{min-height:44px;font-weight:600;color:var(--primary);text-decoration:underline;text-underline-offset:3px;border:0;background:none;padding:0}
+#fraction-panel button:disabled{opacity:.48}
+#fraction-panel #fraction-inspect{background:var(--primary);color:var(--paper);padding:10px 14px;text-decoration:none}
+#fraction-panel .fraction-selector{min-height:44px;font:13px var(--mono);margin:0}
+#fraction-panel .fraction-selector output{white-space:nowrap}
+#fraction-panel .fraction-selector input{width:100%;min-width:0;height:44px;accent-color:var(--primary);margin:0}
+#fraction-line-controls{display:grid;grid-template-columns:auto 2ch minmax(0,1fr);gap:12px;align-items:center;font:13px var(--mono);margin-block:8px}
+#fraction-line-controls[hidden]{display:none!important}
+#fraction-panel #fraction-line-controls select{min-height:44px;width:auto;padding:7px 8px;border:1px solid var(--grid);background:var(--paper);color:var(--ink);font:inherit}
+#fraction-panel #fraction-line{width:100%;height:44px;min-width:0;margin:0;accent-color:var(--primary)}
+#fraction-panel :is(input,select):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#fraction-panel #fraction-axis{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#fraction-panel details{margin-top:12px}
+#fraction-panel summary{cursor:pointer;font-weight:600}
+#fraction-panel pre{overflow:auto;max-height:220px;padding:12px 0;font:12px/1.6 var(--mono)}
+#fraction-panel :is(.fraction-guide,#fraction-note){color:var(--muted)}
+#fraction-panel #fraction-result{font-variant-numeric:tabular-nums;margin-top:10px;font-weight:600}
+#fraction-chart{height:220px;position:relative;min-width:128px;background:var(--paper);cursor:crosshair;isolation:isolate}
+#fraction-chart canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
+#fraction-chart .fraction-grid{position:absolute;left:72px;right:18px;top:34px;bottom:57px;border-inline-start:1px solid var(--grid);font:12px var(--mono);color:var(--muted)}
+#fraction-chart .fraction-grid span{position:absolute;border-top:1px solid var(--grid);width:100%;text-indent:-48px;line-height:0}
+#fraction-chart .fraction-grid span:nth-child(2){top:50%}
+#fraction-chart .fraction-grid span:nth-child(3){top:100%}
+#fraction-guide{position:absolute;top:-10px;bottom:-7px;border-left:2px solid var(--accent);transform:translateX(-1px)}
+#fraction-chart .fraction-scale{position:absolute;top:calc(100% + 10px);width:100%;display:flex;justify-content:space-between}
+#fraction-chart .fraction-scale b{font-weight:400}
+#fraction-axis{position:absolute;top:calc(100% + 33px);width:100%;text-align:center;font:12px sans-serif}
+#fraction-panel{grid-column:1/-1}
+#fraction-panel :is(button,summary):focus-visible,#fraction-toggle:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.stream-figure #fraction-panel{padding-inline:13px}
+.fraction-link{font-weight:600;color:var(--primary);text-decoration:underline;text-underline-offset:3px}

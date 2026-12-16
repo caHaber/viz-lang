@@ -6,7 +6,7 @@ import {createServer} from "node:http"
 import {readFileSync,writeFileSync,mkdirSync} from "node:fs"
 import {fileURLToPath} from "node:url"
 import {resolve,sep,dirname} from "node:path"
-import {chromium} from "playwright-core"
+import {launchChrome,webGpuAdapter} from "./chrome.mjs"
 
 const root=new URL("../../",import.meta.url), repo=fileURLToPath(root)
 const site=resolve(repo,"target/viz")
@@ -31,10 +31,15 @@ const server=createServer((req,res)=>{
   catch{res.writeHead(404).end()}
 })
 await new Promise(r=>server.listen(0,"127.0.0.1",r))
-const browser=await chromium.launch({channel:"chrome",headless:true})
+const browser=await launchChrome()
 try{
  const page=await browser.newPage({viewport:{width:900,height:550},deviceScaleFactor:1})
  await page.goto(`http://127.0.0.1:${server.address().port}/`)
+ const adapter=await webGpuAdapter(page)
+ assert.ok(adapter,"The browser benchmark requires WebGPU")
+ assert.ok(!adapter.software||process.env.VIZ_ALLOW_SOFTWARE_GPU==="1",
+   "Set VIZ_ALLOW_SOFTWARE_GPU=1 to benchmark a software adapter")
+ console.log("Browser benchmark adapter",adapter)
  const result=await page.evaluate(async({files,samples,receipt})=>{
   const bytes=Uint8Array.from(atob(files.wasm),c=>c.charCodeAt(0))
   const source=files.source, kernelSource=source.split("pub chart")[0], rows=Array.from({length:2048},(_,i)=>[i,(i*97)%60001])
@@ -152,7 +157,7 @@ try{
   const unit=key.includes("bytes")?"bytes":"ms"
   metrics["browser."+key]={unit,raw,median:percentile(.5),p95:percentile(.95),max:sorted.at(-1)}
  }
- const report={schema_version:1,generated_at_utc:new Date().toISOString(),environment:{browser:"Chrome",browser_version:browserVersion,platform:process.platform,architecture:process.arch,viewport:"900x550",device_pixel_ratio:1,renderer:"Canvas 2D and WebGPU"},datasets:result.metadata,metrics,notes:[`samples=${samples}; cold compile, hot compile, prepare, first ready draw, and hot redraw are separate`,`Scatter uses one reused interleaved f32 input buffer; input creation is outside timed regions`,`JS heap is V8 heap usedSize; Wasm linear memory is runtime.memoryBytes(); neither reports GPU VRAM`,`GPU upload/readback values are runtime execution telemetry; no automatic readback is requested`]}
+ const report={schema_version:1,generated_at_utc:new Date().toISOString(),environment:{browser:"Chrome",browser_version:browserVersion,adapter,platform:process.platform,architecture:process.arch,viewport:"900x550",device_pixel_ratio:1,renderer:"Canvas 2D and WebGPU"},datasets:result.metadata,metrics,notes:[`samples=${samples}; cold compile, hot compile, prepare, first ready draw, and hot redraw are separate`,`Scatter uses one reused interleaved f32 input buffer; input creation is outside timed regions`,`JS heap is V8 heap usedSize; Wasm linear memory is runtime.memoryBytes(); neither reports GPU VRAM`,`GPU upload/readback values are runtime execution telemetry; no automatic readback is requested`]}
  mkdirSync(dirname(out),{recursive:true});writeFileSync(out,JSON.stringify(report,null,2)+"\n")
  console.log(`Wrote ${out}`)
 }finally{await browser.close();await new Promise(r=>server.close(r))}

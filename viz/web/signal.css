@@ -1,0 +1,44 @@
+.signal-header{padding:14px clamp(18px,4vw,64px);border-bottom:1px solid var(--grid)}
+.signal-header>a{color:var(--primary);font-weight:600;padding:10px 0}
+.signal-app{width:min(1360px,100%);margin:auto;padding:clamp(18px,3.5vw,52px) clamp(16px,4vw,58px) 44px}
+.signal-intro{display:flex;justify-content:space-between;align-items:start;flex-wrap:wrap;gap:10px 20px;margin-bottom:24px}
+.signal-intro h1{font-size:clamp(37px,5.2vw,70px);color:var(--primary);margin:0 0 10px}
+.signal-intro p{max-width:65ch;color:var(--muted)}
+.signal-intro button{min-height:44px}
+#signalNotice:not([hidden]){padding:9px 12px;border-left:3px solid var(--accent);margin-bottom:12px;font-size:14px}
+.signal-grid{display:grid;grid-template-columns: minmax(0,1fr) minmax(0,1.2fr);gap:20px}
+.signal-panel{min-width:0;border:1px solid var(--grid);padding:clamp(12px,1.8vw,22px);align-content:start}
+.signal-panel h2,.signal-replay h2{font-size:clamp(24px,3vw,38px);color:var(--primary)}
+.signal-panel h2+p,.signal-replay h2+p{margin:6px 0 8px;color:var(--muted);font-size:14px}
+.signal-panel .plot{height:clamp(240px,31vh,322px);margin:4px 0 8px}
+#signalCurve{margin-top:30px}
+.signal-panel label{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--ink)}
+.signal-panel input[type=range]{width:100%;min-height:44px;margin:0;accent-color:var(--primary)}
+.signal-panel output,.signal-stats,.signal-pair span{font-variant-numeric:tabular-nums}
+.signal-actions,.signal-legend{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.signal-actions button,.signal-intro button{border:1px solid var(--grid);min-height:44px;padding:5px 11px;font-size:13px;color:var(--primary)}
+.signal-actions button:hover,.signal-intro button:hover{border-color:var(--accent);color:var(--accent)}
+.signal-legend{height:26px;font-size:13px;color:var(--ink)}
+.signal-legend i{display:inline-block;width:11px;height:3px;background:var(--primary);vertical-align:middle;margin-right:4px}
+.signal-legend span+span i{background:var(--accent)}
+.signal-jump{display:none}
+.signal-stats{margin-top:12px;color:var(--primary);font-size:15px}
+#signalTies{margin-top:3px;font-size:13px;color:var(--muted)}
+.signal-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 12px}
+.signal-pair>div{border-left:3px solid var(--primary);padding-left:8px}
+.signal-pair>div+div{border-color:var(--accent)}
+.signal-pair b,.signal-pair span{display:block;font-size:13px;overflow-wrap:anywhere}
+.signal-pair span{color:var(--muted);margin-top:4px}
+.signal-replay{border-top:1px solid var(--grid);margin-top:23px;padding-top:19px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px 16px}
+.signal-replay details,.signal-replay label{grid-column:1/-1;min-width:0}
+.signal-replay summary{cursor:pointer;width:fit-content;color:var(--primary);padding:10px 2px}
+.signal-replay details p{margin:8px 0;font-size:14px}
+.signal-replay pre{padding:10px 14px;background:var(--major)}
+#signalShareValue{width:100%;padding:6px;min-height:44px}
+@media(max-width:840px){
+  .signal-grid{grid-template-columns:1fr}
+  .signal-replay{grid-template-columns:1fr}
+  #signalCurve{margin-top:5px}
+  .signal-jump{display:inline-flex;align-items:center;min-height:44px;color:var(--primary);font-weight:600;font-size:14px}
+}
+@media(prefers-reduced-motion:reduce){.signal-app button{transition:none}}

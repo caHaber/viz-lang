@@ -1,0 +1,15 @@
+use std::geometry::polar_x;
+use std::geometry::polar_y;
+use std::geometry::wave_turn;
+
+// A synthetic annual cycle with four peaks and a slower modulation.
+pub chart polar(turn: f64) {
+    title "Seasonal rose";
+    axes "East (relative)", "North (relative)";
+    missing reject;
+    rows
+        |> mutate(r = 1.0 + 0.43 * wave_turn(4.0 * turn) + 0.17 * wave_turn(turn))
+        |> scatter(polar_x(turn, r), polar_y(turn, r)) as "Annual cycle";
+    rows
+        |> scatter(polar_x(turn, 1.0), polar_y(turn, 1.0)) as "Unit circle";
+}

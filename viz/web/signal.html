@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%23202d85' d='M1 13 20 2l19 11-19 11z'/%3E%3Cpath fill='%23de4500' d='M1 18v7l19 11-19 11z'/%3E%3C/svg%3E">
+<title>Signal delay · viz-lang</title>
+<style>/*BASE*/</style><style>/*CSS*/</style>
+</head>
+<body>
+<header class="signal-header spread">
+  <div class="wordmark"><div class="brand"><!--MARK-->viz-lang</div><span>Signal delay</span></div>
+  <a id="signalGallery" href="/examples">Gallery</a>
+</header>
+<main id="signalStudy" class="signal-app" data-ready="false">
+  <section class="signal-intro">
+    <div>
+      <h1 id="signalTitle">A delayed sensor pulse</h1>
+      <p id="signalProvenance">Two synthetic voltage traces sampled on the same clock.</p>
+    </div>
+    <button data-related-studies type="button" aria-haspopup="dialog">Related studies</button>
+  </section>
+  <p id="signalNotice" role="status">Checking signals…</p>
+  <div class="signal-grid">
+    <section class="signal-panel" aria-labelledby="signalCurveTitle">
+      <h2 id="signalCurveTitle" tabindex="-1">Correlation by delay</h2>
+      <p>Positive delay means the recording arrives later.</p>
+      <div id="signalCurve" class="plot"></div>
+      <label for="signalLag">Delay <output id="signalDelay" for="signalLag">—</output></label>
+      <input id="signalLag" type="range" min="-25" max="25" value="0" step="1" disabled>
+      <div class="signal-actions">
+        <button id="signalPeak" type="button" disabled>Strongest match</button>
+        <button id="signalZero" type="button" disabled>Zero delay</button>
+      </div>
+      <p id="signalCorrelation" class="signal-stats" role="status" aria-atomic="true"></p>
+      <p id="signalTies" hidden></p>
+      <a class="signal-jump" href="#signalAlignedTitle">See aligned observations ↓</a>
+    </section>
+    <section class="signal-panel" aria-labelledby="signalAlignedTitle">
+      <h2 id="signalAlignedTitle" tabindex="-1">Aligned observations</h2>
+      <p id="signalAlignment">The recording shifts along the time axis. Strong lines show samples paired at this delay.</p>
+      <div class="signal-legend" aria-label="Signal colors">
+        <span><i></i> Reference</span><span><i></i> Recording</span>
+      </div>
+      <div id="signalAligned" class="plot"></div>
+      <label for="signalPair">Observed pair <output id="signalPairCount" for="signalPair">—</output></label>
+      <input id="signalPair" type="range" min="0" max="0" value="0" step="1" disabled>
+      <div id="signalPairValues" class="signal-pair" role="status" aria-atomic="true">
+        <div><b>Reference</b><span id="signalReference">—</span></div>
+        <div><b>Recording</b><span id="signalRecorded">—</span></div>
+      </div>
+      <a class="signal-jump" href="#signalCurveTitle">Change delay ↑</a>
+    </section>
+  </div>
+  <section class="signal-replay" aria-labelledby="signalReplayTitle">
+    <div>
+      <h2 id="signalReplayTitle">Replay this view</h2>
+      <p>Checked f64 Wasm computation and Canvas 2D drawing. The request pins the original sample table and selected pair.</p>
+    </div>
+    <div class="signal-actions">
+      <button id="signalShare" type="button" disabled>Copy view link</button>
+      <button id="signalDownload" type="button" disabled>Save request</button>
+    </div>
+    <label id="signalShareField" hidden>View link <input id="signalShareValue" type="text" readonly></label>
+    <details>
+      <summary>Checked source and inputs</summary>
+      <div class="signal-actions">
+        <button id="signalSourceFile" type="button" disabled>Save .viz</button>
+        <button id="signalInputFile" type="button" disabled>Save synthetic samples</button>
+      </div>
+      <p>Native replay <code>viz signal-lag delayed.json signal-request.json</code></p>
+      <pre id="signalSource"></pre>
+    </details>
+  </section>
+</main>
+<script type="module">
+/*BUNDLE*/
+</script>
+</body>
+</html>

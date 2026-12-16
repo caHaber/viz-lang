@@ -1,0 +1,72 @@
+{
+  "source": "chart points(x:f64, y:f64, z:f64) {\n    missing reject;\n    scatter3d(x, y, z) as \"Markers\";\n}",
+  "rule_name": "pinned_camera",
+  "rule": {
+    "chart": "points",
+    "rows": [
+      [
+        -1,
+        -1,
+        -1
+      ],
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        1,
+        1,
+        1
+      ]
+    ],
+    "provenance": {
+      "id": "synthetic.diagonal.v1",
+      "origin": "synthetic",
+      "dataset_hash": "09c8403c208abc66be3119ab0de0497a3d113584120e46082c9637a930d87b2c"
+    },
+    "camera_hit_extent": {
+      "frame": "webgpu_ndc",
+      "world_to_clip": [
+        [
+          0.45,
+          -0.45,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.3,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.5,
+          0.5
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "bounds": [
+        [
+          -0.15,
+          0.15
+        ],
+        [
+          -0.4,
+          0.4
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ]
+    }
+  }
+}

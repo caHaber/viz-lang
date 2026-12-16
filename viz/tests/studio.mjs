@@ -1,20 +1,21 @@
 // Run with node viz/tests/studio.mjs after installing viz's dev dependencies.
 // The desktop test requires Chrome with a working WebGPU adapter. The mobile
 // run explicitly disables that API to exercise the independent Canvas path.
+import {buildStandalone} from "./build.mjs"
 import assert from "node:assert/strict"
-import {execFileSync} from "node:child_process"
 import {readFileSync} from "node:fs"
 import {fileURLToPath} from "node:url"
-import {chromium} from "playwright-core"
+import {launchChrome} from "./chrome.mjs"
 import {palettes} from "../web/palettes.js"
 
 const root=new URL("../../",import.meta.url)
-execFileSync(process.execPath,["viz/build.mjs"],{cwd:fileURLToPath(root),stdio:"inherit"})
+buildStandalone()
 const pageURL=new URL("target/viz/viz-lang-Studio.html",root)
 const iris=JSON.parse(readFileSync(new URL("viz/examples/iris.json",root)))
 const examples={
   summary:3,means:6,profile:194,area_plot:242,petals:150,lengths:16,
   field:361,shares:4,terrain:2401,flowers:150,coil:241,multiplication:81,
+  polar:730,trajectory:722,quartiles:9,normalize:2401,
 }
 
 async function checked(page,name){
@@ -22,7 +23,14 @@ async function checked(page,name){
     const el=document.getElementById("runStatus")
     return el.classList.contains("error")||
       document.getElementById("statusText").textContent.startsWith("Checked "+name+" · ")
-  },name)
+  },name,{timeout:process.env.VIZ_ALLOW_SOFTWARE_GPU==="1"?60_000:10_000}).catch(async err=>{
+    const state=await page.evaluate(()=>({
+      sample:document.getElementById("mobileMenu")?.value,
+      status:document.getElementById("statusText")?.textContent,
+      renderer:document.getElementById("plot")?.dataset.renderer,
+    })).catch(()=>null)
+    throw Error(`Expected checked chart ${name}, got ${JSON.stringify(state)}`,{cause:err})
+  })
   const status=await page.textContent("#statusText")
   assert.ok(status.startsWith("Checked "+name+" · "),status)
 }
@@ -66,7 +74,7 @@ async function png(page,name,palette){
 async function select(page,name,mobile=false){
   if(mobile)await page.selectOption("#mobileMenu",name)
   else await page.click(`[data-sample="${name}"]`)
-  await checked(page,name)
+  await checked(page,name==="normalize"?"terrain":name)
   assert.equal(await page.getAttribute(`[data-sample="${name}"]`,"aria-pressed"),"true")
 }
 
@@ -215,7 +223,7 @@ async function imports(page){
   assert.equal(await page.inputValue("#editor"),"[[0,1],[1,2],[2,3],[3,4]]")
 }
 
-const browser=await chromium.launch({channel:"chrome",headless:true})
+const browser=await launchChrome()
 try{
   for(const mobile of [false,true]){
     const page=await browser.newPage({

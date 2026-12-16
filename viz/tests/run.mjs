@@ -1,32 +1,36 @@
 // Run the browser regression suite with the repository as the working directory.
 // This keeps file paths and build scripts stable for both `node viz/tests/run.mjs`
 // and `npm --prefix viz test`.
+import {buildBrowser} from "./build.mjs"
 import {spawnSync} from "node:child_process"
 import {fileURLToPath} from "node:url"
 import {dirname,resolve} from "node:path"
 
 const repo=resolve(dirname(fileURLToPath(import.meta.url)),"../..")
 const tests=[
-  "browser", "studio", "compute", "library", "dense", "edit", "inspect",
-  "navigation", "atlas", "instruments",
+  "browser", "semantic", "graph-dependencies", "incremental", "studio", "sampling", "sampled-band", "layout-reuse", "typed-layout", "spatial-sign", "table-layout-studio", "arrow-export", "arrow-downloads", "reduction-finish", "deviation", "facets", "availability", "reference", "compute", "library", "linked", "histogram-chart", "fraction-reference", "fraction-ui", "linked-density", "density-ui", "density-line-ui", "frame-pacing", "equal-tail-ui", "stream", "compact", "stream-lab", "stream-reference", "ridge-profile", "ridge-links", "dense", "edit", "snapshot", "snapshot-precision", "studio-revision", "fixture-review", "camera-fixture-review", "station-fixture", "requirements-ui", "multiview", "comparison-revision", "compare", "inspect",
+  "navigation", "plan-navigation", "routes", "lunar-links", "iris-links", "study-links", "flight-plan", "flight-links", "gallery-sources", "gallery-index", "gallery-values", "gallery-inspect", "gallery-navigation", "gallery-coverage", "atlas", "atlas-startup", "atlas-match", "placement", "instruments", "volume", "volume-column", "volume-focus", "surface-render", "surface-study", "volume-profile", "volume-links", "contour", "contour-links", "flow", "flow-advance", "flow-profile", "flow-links", "study-replay", "signal",
 ]
 
-for (const name of tests) {
+const args=process.argv.slice(2)
+const keepGoing=args.includes("--no-fail-fast")
+const requested=args.filter(arg=>arg!=="--no-fail-fast")
+const selected=requested.length?requested:tests
+for(const name of selected)if(!tests.includes(name))throw Error("Unknown browser regression: "+name)
+buildBrowser()
+const failed=[]
+for(const name of selected){
   console.log(`\n=== ${name} browser regression ===`)
   const result=spawnSync(process.execPath,[`viz/tests/${name}.mjs`],{
-    cwd:repo,env:process.env,stdio:"inherit",
+    cwd:repo,env:{...process.env,VIZ_TEST_BUNDLE_OWNER:String(process.pid)},stdio:"inherit",
   })
-  if (result.error) {
-    console.error(`${name}: could not start test: ${result.error.message}`)
-    process.exit(1)
-  }
-  if (result.signal) {
-    console.error(`${name}: test terminated by ${result.signal}`)
-    process.exit(1)
-  }
-  if (result.status!==0) {
-    console.error(`${name}: test failed with exit code ${result.status}`)
-    process.exit(result.status ?? 1)
-  }
+  if(result.status===0)continue
+  const reason=result.error?.message||result.signal||("exit code "+result.status)
+  console.error(`${name} failed (${reason})`)
+  failed.push(name)
+  if(!keepGoing||result.signal==="SIGINT"||result.signal==="SIGTERM")break
 }
-console.log(`\nAll ${tests.length} browser regression tests passed.`)
+if(failed.length){
+  console.error("\nFailed browser regressions: "+failed.join(" "))
+  process.exitCode=1
+}else console.log(`\nAll ${selected.length} browser regression tests passed.`)

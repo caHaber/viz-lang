@@ -1,8 +1,13 @@
 #![forbid(unsafe_code)]
 mod device;
+mod flow;
+mod gallery;
 mod plot;
 mod review;
+mod ridge;
+mod stream_review;
 mod targets;
+mod volume;
 mod web;
 use serde_json::{Value, json};
 use std::{
@@ -19,12 +24,41 @@ const HELP: &str = r#"viz — viz-lang compiler and local definition store
 Usage: viz [--db PATH] COMMAND [ARGS...]
 
   bench [FLAGS]          Run compiler, GPU, rendering and memory verification
-  fields FILE NAME       Describe hash-guarded chart editing controls
+  fields FILE NAME       Describe hash-guarded editing controls
   graph FILE NAME        Query named visual nodes, expressions and dependencies
+  gallery INDEX [--mark MARK] [--unit UNIT] [--param NAME:TYPE]
+      [--depends MODULE::DEFINITION] [--module MODULE] [--capability CAPABILITY] [--action ACTION]
+      List local gallery examples. Types: f64, i64, bool, string.
+      Capabilities: source, arrow-ipc, dense-input, typed-input, comparison-input, sampled-input, kernel, volume-contours, volume-surface, projection-density, histogram-chart, density-line.
+      Actions: brush, orbit, time, slice, local, trace, review, match, surface, density, fraction, density-line, follow.
+  gallery INDEX [ID] [--assets] [--source NAME]  Verify an example or print its checked .viz closure
   plan FILE NAME DATA    Explain workgroups, residency and transfer bytes
   compute FILE NAME DATA Run a checked wgpu kernel and return its results
   render FILE NAME DATA PNG  Render a resident surface to a native PNG
+  stream-review FILE CHART DATA ROWS [--box X0 Y0 Z0 X1 Y1 Z1] [--ellipse] [--cumulative] [--equal-tail] [--brush-fraction [--fraction-bin N]] [--inspect] [--png PATH]
+      [--source-grid COLUMNS] [--focus-row ORDINAL] [--source-row ORDINAL] [--grid-png PATH]
+      [--brush LEFT BOTTOM RIGHT TOP | --brush-cell COLUMN ROW] [--slice LOW HIGH]
+      [--density] [--density-cell COLUMN ROW] [--density-line row|column INDEX]
+      [--move-density-line row|column INDEX]
+      [--fraction-counts] [--fraction-png PATH]
+                         Measure the Arrow stream, GPU selection and redraws
+  histogram-plan FILE PRODUCER ROWS CONSUMER_FILE CHART [--counted] [--density-line]
+                         Check a resident histogram or density line consumer without data or a device
+  flight-plan DATA SPEC   Inspect a checked telemetry sample and chart table
+  flow-profile SPEC       Check the speed of one seed in a public flow field
+  flow-plan FILE U V SPEC  Inspect two velocity kernels and retained trajectory storage
+  flow FILE U V SPEC PNG  Draw trajectories to a new PNG using native wgpu
+  volume-contours DATA SPEC Extract checked isolines on a physical volume slice
+  volume-profile DATA SPEC Extract a checked line through a voxel on X, Y or Z
+  ridge-profile REQUEST  Extract a checked East or North transect through a source ordinal
+  signal-lag DATA REQUEST Compare paired signals at signed sample delays
+  volume-plan DATA SPEC   Inspect a checked volume grid, view and memory plan
+  volume DATA SPEC PNG    Render plume or a local volume JSON to a new PNG
+  compare-png BASE PNG OPTIONS  Compare two local captures with declared tolerances
   match REQUEST          Match keyed or geographic JSON datasets
+  compare FILE SPEC      Coordinate two reference scatters by key and units
+  compare-db NAME [REV]  Open a pinned comparison as a local editor packet
+  compare-guard NAME PATCH [--allow-peer-rebase]  Guard typed comparison edits
   arrow FILE             Inspect Arrow IPC fields, units and record batches
   check FILE             Check types, effects, finite laws and chart proofs
   run FILE NAME JSON     Interpret a pure function with a JSON array of inputs
@@ -43,10 +77,15 @@ Usage: viz [--db PATH] COMMAND [ARGS...]
   init FILE              Create the first checked snapshot
   init --std             Check the visualization library into a new store
   rules [REV]            Inspect chart requirements at a checked revision
+  requirement-fields CHART FIXTURE  Describe guarded numeric requirement edits
+  audit POLICY [REV]     Check a revision against architecture rules
+  evidence [REV]         Rebuild an evidence manifest without publishing
+  replay MANIFEST [REV]  Recompute portable claims and compare native fingerprints
   plan-db NAME DATA      Compute a plan directly from a checked snapshot
   kernel-db NAME         Read a cached WGSL and Wasm descriptor
   compute-db NAME DATA   Execute a checked snapshot on native wgpu
   render-db NAME DATA PNG  Render from a checked snapshot
+  studio-db NAME DATA    Export a checked Studio snapshot as JSON
   web-db NAME DATA HTML  Export a checked snapshot as a standalone chart
   list [SIGNATURE]       List definitions, optionally by exact signature
   show NAME [REV]        Source, id, effects, callers and affected laws
@@ -55,7 +94,9 @@ Usage: viz [--db PATH] COMMAND [ARGS...]
   plot-db NAME DATA      Inspect a chart from the latest snapshot
   preview PATCH          Validate a JSON proposal without publishing
   apply PATCH            Revalidate and publish a JSON proposal atomically
-  review PATCH CHART DATA Compare a proposal on native compilation and drawing
+  review PATCH CHART DATA [--cold-artifacts] Compare a proposal on native compilation and drawing
+  review-fixtures PATCH CHART  Compare stored visual fixtures on a private candidate
+  review-requirements PATCH CHART  Review visual fixture changes on the checked chart
   import BASE FILE       Replace a complete projection under implementation rules
   export [REV]           Write canonical viz-lang to stdout
   diff FROM [TO]         List edits and changed semantic identities
@@ -92,6 +133,38 @@ fn source(path: &str) -> VizResult<String> {
     } else {
         source_file(path)
     }
+}
+fn bounded_text(path: &str, limit: usize, code: &str) -> VizResult<String> {
+    let input: Box<dyn Read> = if path == "-" {
+        Box::new(io::stdin())
+    } else {
+        Box::new(fs::File::open(path).map_err(io_error)?)
+    };
+    let mut text = String::new();
+    input
+        .take(limit as u64 + 1)
+        .read_to_string(&mut text)
+        .map_err(io_error)?;
+    if text.len() > limit {
+        return Err(
+            Diagnostic::new(code, "input exceeds the byte budget").details(json!({"limit":limit}))
+        );
+    }
+    Ok(text)
+}
+fn read_png(path: &str) -> VizResult<Vec<u8>> {
+    let file = fs::File::open(path).map_err(io_error)?;
+    let mut bytes = Vec::new();
+    file.take(viz_lang::MAX_PNG_BYTES as u64 + 1)
+        .read_to_end(&mut bytes)
+        .map_err(io_error)?;
+    if bytes.len() > viz_lang::MAX_PNG_BYTES {
+        return Err(Diagnostic::new(
+            "E_IMAGE",
+            "PNG exceeds the 20 MiB input limit",
+        ));
+    }
+    Ok(bytes)
 }
 fn rev(s: &str) -> VizResult<i64> {
     s.parse()
@@ -141,6 +214,7 @@ fn executable(store: &Store) -> VizResult<(Snapshot, prove::ProofReport)> {
         viz_lang::check_rules(&s.program, &s.facts, &s.rules, &())?;
         s.checker = CHECKER.clone();
     }
+    viz_lang::architecture::enforce(s.revision, &s.program, &s.facts, s.architecture.as_ref())?;
     let proofs = store.proofs(&s)?;
     Ok((s, proofs))
 }
@@ -181,6 +255,117 @@ fn cli() -> VizResult<String> {
                 &unit.program,
                 &unit.report.facts,
                 name
+            )?)));
+        }
+        ["gallery", file, rest @ ..] => {
+            return gallery::query(std::path::Path::new(file), rest);
+        }
+        ["stream-review", file, name, data, rows, opts @ ..] => {
+            if *file == "-" && *data == "-" {
+                return Err(usage());
+            }
+            return stream_review::run(&targets::Unit::load(file)?, name, data, rows, opts);
+        }
+        [
+            "histogram-plan",
+            file,
+            producer,
+            rows,
+            consumer_file,
+            chart,
+            flags @ ..,
+        ] => {
+            if (*file == "-" && *consumer_file == "-")
+                || !matches!(
+                    flags,
+                    [] | ["--counted"]
+                        | ["--density-line"]
+                        | ["--counted", "--density-line"]
+                        | ["--density-line", "--counted"]
+                )
+            {
+                return Err(usage());
+            }
+            return Ok(result(device::histogram_plan(
+                &targets::Unit::load(file)?,
+                producer,
+                rows,
+                &targets::Unit::load(consumer_file)?,
+                chart,
+                flags.contains(&"--counted"),
+                flags.contains(&"--density-line"),
+            )?));
+        }
+        ["flight-plan", data, spec] => {
+            if *data == "-" && *spec == "-" {
+                return Err(usage());
+            }
+            let data = bounded_text(data, viz_runtime::flight::MAX_FLIGHT_BYTES, "E_FLIGHT")?;
+            let spec = bounded_text(spec, viz_runtime::flight_plan::MAX_SPEC_BYTES, "E_FLIGHT")?;
+            return Ok(result(viz_runtime::flight_plan::flight_plan(&data, &spec)?));
+        }
+        ["volume-contours", data, spec] => {
+            if *data == "-" && *spec == "-" {
+                return Err(usage());
+            }
+            return Ok(result(volume::contours(data, spec)?));
+        }
+        ["volume-profile", data, spec] => {
+            if *data == "-" && *spec == "-" {
+                return Err(usage());
+            }
+            return Ok(result(volume::profile(data, spec)?));
+        }
+        ["ridge-profile", request] => return Ok(result(ridge::run(request)?)),
+        ["signal-lag", data, spec] => {
+            if *data == "-" && *spec == "-" {
+                return Err(usage());
+            }
+            let data = bounded_text(data, 1 << 20, "E_SIGNAL")?;
+            let spec = bounded_text(spec, 16_384, "E_SIGNAL")?;
+            let input = serde_json::from_str(&data).map_err(json_error)?;
+            let request = serde_json::from_str(&spec).map_err(json_error)?;
+            return Ok(result(viz_runtime::signal::signal_lag(input, request)?));
+        }
+        ["volume-plan", data, spec] | ["volume", data, spec, _] => {
+            if *data == "-" && *spec == "-" {
+                return Err(usage());
+            }
+            return Ok(result(volume::run(data, spec, args.get(3).copied())?));
+        }
+        ["compare-png", baseline, candidate, options] => {
+            let options = serde_json::from_str(&read(options)?).map_err(json_error)?;
+            let report =
+                viz_lang::compare_pngs(&read_png(baseline)?, &read_png(candidate)?, &options)?;
+            return Ok(result(json!(report)));
+        }
+        ["flow-profile", spec] => {
+            let raw = bounded_text(spec, 16_384, "E_FLOW_PROFILE")?;
+            let request = serde_json::from_str(&raw).map_err(json_error)?;
+            return Ok(result(viz_runtime::flow_profile::public_profile(request)?));
+        }
+        ["flow-plan", file, u, v, spec] | ["flow", file, u, v, spec, _] => {
+            if *file == "-" && *spec == "-" {
+                return Err(usage());
+            }
+            let unit = targets::Unit::load(file)?;
+            return Ok(result(flow::run(
+                &unit.program,
+                [u, v],
+                spec,
+                args.get(5).copied(),
+            )?));
+        }
+        ["compare", file, spec] => {
+            if *file == "-" && *spec == "-" {
+                return Err(usage());
+            }
+            let unit = targets::Unit::load(file)?;
+            let spec = serde_json::from_str(&read(spec)?).map_err(json_error)?;
+            return Ok(result(json!(viz_runtime::compare::compare(
+                &unit.program,
+                &unit.report,
+                &spec
             )?)));
         }
         ["match", request] => {
@@ -249,11 +434,22 @@ fn cli() -> VizResult<String> {
                 fs::create_dir_all(parent).map_err(io_error)?;
             }
         }
-        ["plan-db" | "compute-db", _, _]
+        ["plan-db" | "compute-db" | "studio-db", _, _]
         | ["render-db" | "web-db", _, _, _]
         | ["kernel-db", _]
+        | ["compare-db", _]
+        | ["compare-db", _, _]
+        | ["compare-guard", _, _]
+        | ["compare-guard", _, _, "--allow-peer-rebase"]
+        | ["audit", _]
+        | ["audit", _, _]
+        | ["evidence"]
+        | ["evidence", _]
+        | ["replay", _]
+        | ["replay", _, _]
         | ["rules"]
         | ["rules", _]
+        | ["requirement-fields", _, _]
         | ["plot-db", _, _]
         | ["plot-db", _, _, "--json-chart"]
         | ["list", ..]
@@ -262,7 +458,7 @@ fn cli() -> VizResult<String> {
         | ["eval", ..]
         | ["preview", ..]
         | ["apply", ..]
-        | ["review", ..]
+        | ["review" | "review-fixtures" | "review-requirements", ..]
         | ["import", ..]
         | ["export", ..]
         | ["diff", ..]
@@ -277,7 +473,13 @@ fn cli() -> VizResult<String> {
         }
         _ => return Err(usage()),
     }
-    let mut store = Store::open(db)?;
+    let mut store = match args {
+        [
+            "review" | "review-fixtures" | "review-requirements" | "requirement-fields",
+            ..,
+        ] => Store::open_read_only(db)?,
+        _ => Store::open(db)?,
+    };
     let value = match args {
         ["plan-db" | "compute-db", name, data] | ["render-db", name, data, _] => {
             let action = match args[0] {
@@ -287,13 +489,46 @@ fn cli() -> VizResult<String> {
             };
             device::run(&targets::Unit::stored(&store, name)?, name, data, action)?
         }
+        ["studio-db", name, data] => {
+            let (snapshot, _) = executable(&store)?;
+            web::studio(&snapshot, name, data)?
+        }
         ["web-db", name, data, dest] => {
             web::export_unit(targets::Unit::stored(&store, name)?, name, data, dest)?
         }
         ["kernel-db", name] => targets::Unit::stored(&store, name)?.describe(name)?,
+        ["audit", path] | ["audit", path, _] => {
+            let policy = serde_json::from_str(&read(path)?)
+                .map_err(|e| Diagnostic::new("E_ARCH_POLICY", e.to_string()))?;
+            let selected = store.snapshot(args.get(2).map(|r| rev(r)).transpose()?)?;
+            json!(viz_lang::architecture::audit(&selected, &policy)?)
+        }
+        ["evidence"] | ["evidence", _] => {
+            let selected = store.snapshot(args.get(1).map(|r| rev(r)).transpose()?)?;
+            json!(viz_lang::replay::manifest(&selected)?)
+        }
+        ["replay", path] | ["replay", path, _] => {
+            let claimed = serde_json::from_str(&read(path)?).map_err(json_error)?;
+            let selected = store.snapshot(args.get(2).map(|r| rev(r)).transpose()?)?;
+            json!(viz_lang::replay::replay(&selected, &claimed)?)
+        }
+        ["compare-db", name] | ["compare-db", name, _] => {
+            let selected = store.snapshot(args.get(2).map(|r| rev(r)).transpose()?)?;
+            json!(viz_lang::multiview::packet(&selected, name)?)
+        }
+        ["compare-guard", name, path] | ["compare-guard", name, path, "--allow-peer-rebase"] => {
+            let patch: Patch = serde_json::from_str(&read(path)?).map_err(json_error)?;
+            json!(store.guard_comparison(name, &patch, args.len() == 4)?)
+        }
+        ["requirement-fields", chart, fixture] => store.requirement_fields(chart, fixture)?,
         ["rules"] | ["rules", _] => {
             let s = store.snapshot(args.get(1).map(|r| rev(r)).transpose()?)?;
-            json!({"revision":s.revision,"rules":s.rules})
+            let mut output =
+                json!({"revision":s.revision,"rules":s.rules,"architecture":s.architecture});
+            if !s.comparison_fixtures.is_empty() {
+                output["comparison_fixtures"] = json!(s.comparison_fixtures);
+            }
+            output
         }
         ["init", "--std"] => json!(store.init(&render(&stdlib::program()?))?),
         ["init", file] => json!(store.init(&source(file)?)?),
@@ -306,12 +541,18 @@ fn cli() -> VizResult<String> {
                 store.preview(&patch)?
             })
         }
-        ["review", patch_path, chart, data] => {
+        ["review", patch_path, chart, data]
+        | ["review", patch_path, chart, data, "--cold-artifacts"] => {
             let patch: Patch = serde_json::from_str(&read(patch_path)?).map_err(json_error)?;
-            store.preview(&patch)?;
-            let before = store.snapshot(None)?;
-            let after = store.proposal(&patch)?;
-            review::compare(&before, &after, chart, data)?
+            review::compare(&store, &patch, chart, data, args.len() == 5)?
+        }
+        ["review-fixtures", patch_path, chart] => {
+            let patch: Patch = serde_json::from_str(&read(patch_path)?).map_err(json_error)?;
+            store.review_fixtures(&patch, chart)?
+        }
+        ["review-requirements", patch_path, chart] => {
+            let patch: Patch = serde_json::from_str(&read(patch_path)?).map_err(json_error)?;
+            store.review_requirements(&patch, chart)?
         }
         ["import", base, file] => json!(store.import(rev(base)?, &source(file)?)?),
         ["export"] | ["export", _] => {
@@ -326,6 +567,13 @@ fn cli() -> VizResult<String> {
             let report = recheck(&s)?;
             let proofs = prove::chart_gate(&s.program, &report.facts, &())?;
             let evidence = viz_lang::check_rules(&s.program, &report.facts, &s.rules, &())?;
+            let architecture = viz_lang::architecture::enforce(
+                s.revision,
+                &s.program,
+                &report.facts,
+                s.architecture.as_ref(),
+            )?;
+            let comparisons = viz_lang::multiview::verified(&s, &report)?;
             let mut targets = Vec::new();
             for (name, d) in &s.program {
                 if matches!(d.body, Body::Chart(_) | Body::Kernel(_)) {
@@ -341,7 +589,11 @@ fn cli() -> VizResult<String> {
                     targets.push(name)
                 }
             }
-            json!({"revision":s.revision,"checked":report.checked,"laws":report.laws,"proofs":proofs,"visual_evidence":evidence,"targets":targets})
+            let mut output = json!({"revision":s.revision,"checked":report.checked,"laws":report.laws,"proofs":proofs,"visual_evidence":evidence,"architecture":architecture,"targets":targets});
+            if !comparisons.is_empty() {
+                output["comparison_evidence"] = json!(comparisons);
+            }
+            output
         }
         ["list"] | ["list", _] => {
             let s = store.snapshot(None)?;
@@ -368,12 +620,14 @@ fn cli() -> VizResult<String> {
                 v["fact"] = json!(s.facts[*n]);
                 v["kind"] = json!(d.kind());
                 v["needs"] = json!(d.needs);
-                if let Body::Chart(plot) = &d.body {
+                if matches!(d.body, Body::Chart(_) | Body::Fn(_) | Body::Kernel(_)) {
                     v["fields"] = json!(editor::fields(&s.program, &s.facts, n)?);
-                    v["performance"] = json!(plot.performance);
+                    if let Body::Chart(plot) = &d.body {
+                        v["performance"] = json!(plot.performance);
+                    }
                     v["linked_source"] = json!(render(&stdlib::closure(&s.program, n)?));
                 }
-                if matches!(d.body, Body::Chart(_) | Body::Kernel(_)) {
+                if matches!(d.body, Body::Chart(_) | Body::Kernel(_) | Body::Fn(_)) {
                     v["graph"] = json!(visual_graph(&s.program, &s.facts, n)?);
                     v["visual_rules"] = json!(
                         s.rules
@@ -394,26 +648,22 @@ fn cli() -> VizResult<String> {
                 .rules
                 .keys()
                 .chain(b.rules.keys())
-                .filter(|k| a.rules.get(*k) != b.rules.get(*k))
-                .collect::<std::collections::BTreeSet<_>>();
-            let mut visual = serde_json::Map::new();
-            for n in &affected {
-                if let (Ok(before), Ok(after)) = (
-                    visual_graph(&a.program, &a.facts, n),
-                    visual_graph(&b.program, &b.facts, n),
-                ) {
-                    visual.insert(
-                        n.clone(),
-                        json!(
-                            classify_changes(&before, &after)
-                                .into_iter()
-                                .filter(|c| c.change != ChangeKind::Unchanged)
-                                .collect::<Vec<_>>()
-                        ),
-                    );
-                }
+                .collect::<std::collections::BTreeSet<_>>()
+                .into_iter()
+                .filter(|k| {
+                    a.rules.get(*k).map(viz_lang::VisualRule::identity)
+                        != b.rules.get(*k).map(viz_lang::VisualRule::identity)
+                })
+                .collect::<Vec<_>>();
+            let mut visual = a.visual_changes(&b.program, &b.facts, &affected);
+            for nodes in visual.nodes.values_mut() {
+                nodes.retain(|node| node.change != ChangeKind::Unchanged);
             }
-            json!({"from":a.revision,"to":b.revision,"edited":edited,"affected":affected,"visual_rules":rules,"visual_changes":visual})
+            let fixture_keys = store.visual_fixture_key_changes(a.revision, b.revision)?;
+            json!({"from":a.revision,"to":b.revision,"edited":edited,"affected":affected,
+                "visual_rules":rules,"visual_changes":visual.nodes,"dependency_group_changes":visual.groups,
+                "visual_graph_diagnostics":visual.diagnostics,"visual_fixture_key_changes":fixture_keys,
+                "architecture_changed":a.architecture!=b.architecture})
         }
         ["plot-db", name, data] | ["plot-db", name, data, "--json-chart"] => {
             let (s, proofs) = executable(&store)?;

@@ -1,0 +1,13 @@
+// Linear interpolation between ordered measurements within each group.
+pub chart quartiles(species: String, petal: f64) {
+    title "Petal length quartiles";
+    axes "Species", "Length (cm)";
+    missing reject;
+    data rows
+        |> group_by(species)
+        |> summarize(lower = q1(petal), middle = median(petal), upper = q3(petal))
+        |> arrange(middle);
+    bar(group_index, lower) as "25th percentile";
+    bar(group_index, middle) as "Median";
+    bar(group_index, upper) as "75th percentile";
+}

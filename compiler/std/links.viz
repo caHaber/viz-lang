@@ -1,0 +1,47 @@
+// Normalized coordinates are in [0,1]. The chart supplies an integral
+// count in [4,128]. Interior ties go right. The final bin includes 1.
+kernel linked_bin(value: f64, bins: f64) -> f64 {
+    fmin(floor(value * bins), bins - 1.0)
+}
+
+// Inclusive, one-based nearest rank at one of the three displayed deciles.
+pub fn linked_decile_rank(count: i64, numerator: i64) -> i64
+    requires 1 <= count && count <= 1048576
+    requires numerator == 1 || numerator == 5 || numerator == 9
+    ensures 1 <= result && result <= count
+    ensures 10 * (result - 1) < numerator * count && numerator * count <= 10 * result
+{
+    (numerator * count + 9) / 10
+}
+
+// The rectangular projection brush and the histogram slice are closed.
+// An inactive brush spans [0,1] on each of its axes.
+fn linked_selected(x: f64, y: f64, z: f64, left: f64, bottom: f64, right: f64, top: f64, low: f64, high: f64) -> bool {
+    x >= left && y >= bottom && x <= right && y <= top && z >= low && z <= high
+}
+
+// Closed disk on signed Q10 ticks. The precondition is also the domain
+// used to bound every i32 operation in the compaction shader.
+pub fn linked_unit_disk_q10(u: i64, v: i64) -> bool
+    requires -1024 <= u && u <= 1024 && -1024 <= v && v <= 1024
+    ensures 0 <= u * u + v * v && u * u + v * v <= 2097152
+    ensures result == (u * u + v * v <= 1024 * 1024)
+{
+    u * u + v * v <= 1048576
+}
+
+// Light a projected cell by its logarithmic frequency relative to the
+// most populated cell, then dim it in proportion to the unselected share.
+// Both arguments are normalized to [0,1] at the device boundary.
+pub fn linked_density_gain(frequency: f64, selected_share: f64) -> f64 {
+    frequency * (2.0 - frequency) * (0.55 + 0.45 * selected_share)
+}
+
+// Offset and span are produced by subtracting the checked expanded f32
+// domain endpoints. A nonempty domain must have a finite, positive span.
+pub fn linked_unit_fraction(offset: f64, span: f64) -> f64
+    requires 0.0 <= offset && offset <= span && 0.0 < span
+    ensures 0.0 <= result && result <= 1.0
+{
+    offset / span
+}

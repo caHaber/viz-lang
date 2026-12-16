@@ -1,10 +1,10 @@
-import {chromium} from "playwright-core"
+import {launchChrome} from "./chrome.mjs"
 import {pathToFileURL} from "node:url"
 import {resolve,dirname} from "node:path"
 import {fileURLToPath} from "node:url"
 const [page="Plan",w="1440",h="970",mode=""] =process.argv.slice(2)
 const repo=resolve(dirname(fileURLToPath(import.meta.url)),"../..")
-const browser=await chromium.launch({channel:'chrome',headless:true})
+const browser=await launchChrome()
 try{
 const p=await browser.newPage({viewport:{width:Number(w),height:Number(h)}})
 p.on("pageerror",e=>console.log(e))

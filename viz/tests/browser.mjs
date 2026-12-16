@@ -1,10 +1,10 @@
 // Run with npm --prefix viz test. This suite requires Chrome with a working
 // WebGPU adapter. Canvas is exercised separately, never counted as a GPU pass.
+import {buildStandalone} from "./build.mjs"
 import assert from "node:assert/strict"
-import {execFileSync} from "node:child_process"
 import {readFileSync} from "node:fs"
 import {fileURLToPath} from "node:url"
-import {chromium} from "playwright-core"
+import {launchChrome} from "./chrome.mjs"
 import {camera, createRuntime} from "../web/engine.js"
 import {palettes} from "../web/palettes.js"
 
@@ -13,7 +13,7 @@ const wasm = new URL("target/viz/viz.wasm", root)
 const build = new URL("target/viz/viz-lang-Plan.html", root)
 const plan = build
 // Test a fresh build from the current checkout.
-execFileSync(process.execPath, ["viz/build.mjs"], {cwd:fileURLToPath(root), stdio:"inherit"})
+buildStandalone()
 
 // Exercise the public library independently of the example page.
 const runtime = await createRuntime(readFileSync(wasm))
@@ -203,7 +203,7 @@ async function checkPlan(browser, url, {mobile=false, canvas=false}={}) {
   }
 }
 
-const browser = await chromium.launch({channel:"chrome",headless:true})
+const browser = await launchChrome()
 try {
   await checkPlan(browser,plan)
   await checkPlan(browser,build,{mobile:true})

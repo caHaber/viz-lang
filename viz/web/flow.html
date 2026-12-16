@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%23202d85' d='M1 13 20 2l19 11-19 11z'/%3E%3Cpath fill='%23de4500' d='M1 18v7l19 11v-7z'/%3E%3C/svg%3E">
+<title>Flow explorer · viz-lang</title>
+<style>/*BASE*/</style><style>/*CSS*/
+.flow-sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+</style>
+</head>
+<body>
+<header class="flow-header spread">
+  <div class="wordmark"><div class="brand"><!--MARK-->viz-lang</div><span>Flow explorer</span></div>
+  <a id="flowGallery" href="/examples">Gallery</a>
+</header>
+<main class="flow-app">
+  <section class="flow-intro">
+    <div>
+      <p class="flow-kicker">Lagrangian advection</p>
+      <h1 id="flowTitle">Oscillating double gyre</h1>
+      <p id="flowProvenance"></p><button data-related-studies type="button" aria-haspopup="dialog">Related studies</button>
+    </div>
+    <label for="flowField">Vector field
+      <select id="flowField"><option value="gyre">Oscillating double gyre</option><option value="cell">Steady circulation cell</option></select>
+    </label>
+  </section>
+  <div class="flow-grid">
+    <section class="flow-scene" aria-label="Particle advection">
+      <div class="flow-scene-bar"><span id="flowMode">Starting…</span><output id="flowTime" aria-live="off">t = 0.000 s</output></div>
+      <div id="flowStage" data-ready="false">
+        <canvas id="flowGpu" aria-hidden="true" hidden></canvas>
+        <canvas id="flowCpu" aria-hidden="true" hidden></canvas>
+        <canvas id="flowOverlay" role="img" tabindex="0" aria-label="Particle trajectories on a two metre by one metre plane" aria-describedby="flowHelp"></canvas>
+      </div>
+      <div class="flow-scene-key"><span><i></i> Slower</span><span><i></i> Faster</span><span><i></i> Inspected trajectory</span></div>
+      <p id="flowHelp">Tap or click the plot to release a cluster. Use the arrow keys to move the marker, Enter to release, and Space to play or pause.</p>
+    </section>
+    <aside class="flow-controls" aria-label="Flow controls">
+      <section>
+        <h2>Time</h2>
+        <div class="flow-actions"><button id="flowPlay" class="flow-primary" type="button">Play</button><button id="flowStep" type="button">Step</button><button id="flowReset" type="button">Reset</button></div>
+        <label for="flowPhase">Release time <output id="flowPhaseValue" aria-live="off">0.00 s</output></label>
+        <input type="range" id="flowPhase" min="0" max="10" step=".25" value="0">
+      </section>
+      <section>
+        <h2>Release</h2>
+        <div class="flow-pair">
+          <label for="flowX">X (m)<input type="number" id="flowX" min="0" max="2" step=".01" value=".45"></label>
+          <label for="flowY">Y (m)<input type="number" id="flowY" min="0" max="1" step=".01" value=".55"></label>
+        </div>
+        <button id="flowRelease" type="button">Release here</button>
+      </section>
+      <section>
+        <h2>Inspect a seed</h2>
+        <label for="flowSeed">Seed index <output id="flowSeedValue" aria-live="off">1</output></label>
+        <input type="range" id="flowSeed" min="1" max="1" value="1">
+        <div id="flowInspect"><p id="flowSeedContext">Checked Wasm trajectory</p><dl><dt>Start (m)</dt><dd id="flowStart">—</dd><dt>Position (m)</dt><dd id="flowPosition">—</dd><dt>Speed (m/s)</dt><dd id="flowSpeed">—</dd></dl></div>
+        <p id="flowSeedAnnouncement" class="flow-sr-only" role="status" aria-atomic="true"></p>
+        <button id="flowTrack" type="button" disabled>Plot seed speed in Studio ↗</button>
+      </section>
+    </aside>
+  </div>
+  <div class="flow-notes">
+    <p id="flowStatus" role="status" aria-live="polite"></p>
+    <div class="flow-actions">
+      <button id="flowShare" type="button" disabled>Copy replay link</button>
+      <button id="flowExport" type="button" disabled>Download replay JSON</button>
+    </div>
+    <div id="flowSharedReplay" hidden>
+      <label for="flowReplayAddress">Paused replay</label>
+      <input id="flowReplayAddress" type="text" readonly>
+      <p id="flowShareStatus" role="status"></p>
+    </div>
+    <details><summary>Numerics and device work</summary>
+      <p>Local Cartesian frame, X right and Y up. Coordinates in metres, time in seconds and velocity in metres per second. Midpoint RK2 uses a 25 ms step and clamps the midpoint and endpoint to the field bounds.</p>
+      <p id="flowMetrics"></p>
+      <p id="flowContract"></p>
+      <pre id="flowSource"></pre>
+    </details>
+  </div>
+</main>
+<script type="module">/*BUNDLE*/</script>
+</body>
+</html>

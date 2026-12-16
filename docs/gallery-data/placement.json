@@ -1,0 +1,17 @@
+{
+  "format": "viz-atlas-placement@1",
+  "title": "Research aircraft above the Pacific",
+  "provenance": "Original viz-lang aircraft model and a fictional placement off California. The anchor height and heading are synthetic.",
+  "data_kind": "synthetic",
+  "frame": "Earth display sphere",
+  "metres_per_model_unit": 1,
+  "model_axes": "aircraft-z-up-x-forward",
+  "heading_deg": 55,
+  "origin": {
+    "lon_deg": -122.05,
+    "lat_deg": 36.7,
+    "height_m": 3200,
+    "height_policy": "above-reference-sphere"
+  },
+  "display_exaggeration": 10000
+}

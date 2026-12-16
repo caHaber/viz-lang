@@ -1,0 +1,144 @@
+{
+  "frame": "Local XY plane, Y up",
+  "units": "metres, seconds",
+  "provenance": "Independent Python f64 evaluation of the documented synthetic velocity formulas and bounded midpoint step.",
+  "dt": 0.025,
+  "cases": [
+    {
+      "field": "gyre",
+      "seed": [
+        0.38,
+        0.64
+      ],
+      "phase": 0,
+      "steps": 80,
+      "velocity": [
+        0.12432089015659081,
+        0.10452643498703669
+      ],
+      "position": [
+        0.7486241859886102,
+        0.7352028328344524
+      ]
+    },
+    {
+      "field": "gyre",
+      "seed": [
+        1.55,
+        0.21
+      ],
+      "phase": 2.5,
+      "steps": 25,
+      "velocity": [
+        0.22985228101058008,
+        -0.09343662993290965
+      ],
+      "position": [
+        1.7067074582752033,
+        0.20088482071725672
+      ]
+    },
+    {
+      "field": "gyre",
+      "seed": [
+        0,
+        0.52
+      ],
+      "phase": 7,
+      "steps": 40,
+      "velocity": [
+        0.0,
+        0.46269015859007867
+      ],
+      "position": [
+        0,
+        0.8650104828254113
+      ]
+    },
+    {
+      "field": "gyre",
+      "seed": [
+        2,
+        0.42
+      ],
+      "phase": 0,
+      "steps": 40,
+      "velocity": [
+        -0.0,
+        0.3043535554659545
+      ],
+      "position": [
+        2,
+        0.7504065212835274
+      ]
+    },
+    {
+      "field": "cell",
+      "seed": [
+        0.38,
+        0.64
+      ],
+      "phase": 0,
+      "steps": 80,
+      "velocity": [
+        -0.07756560000000003,
+        -0.12856320000000002
+      ],
+      "position": [
+        0.3814534315151066,
+        0.3576209035669998
+      ]
+    },
+    {
+      "field": "cell",
+      "seed": [
+        1.55,
+        0.21
+      ],
+      "phase": 2.5,
+      "steps": 25,
+      "velocity": [
+        0.1820475,
+        0.0821205
+      ],
+      "position": [
+        1.6441170311822622,
+        0.27145166185045905
+      ]
+    },
+    {
+      "field": "cell",
+      "seed": [
+        0,
+        0.52
+      ],
+      "phase": 7,
+      "steps": 40,
+      "velocity": [
+        -0.0,
+        -0.22464
+      ],
+      "position": [
+        0,
+        0.3057715712712059
+      ]
+    },
+    {
+      "field": "cell",
+      "seed": [
+        2,
+        0.42
+      ],
+      "phase": 0,
+      "steps": 40,
+      "velocity": [
+        0.0,
+        0.21924000000000002
+      ],
+      "position": [
+        2,
+        0.6404307892834786
+      ]
+    }
+  ]
+}

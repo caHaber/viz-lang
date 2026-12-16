@@ -203,3 +203,109 @@ fn all_file_front_ends_require_viz_source() {
         w.ok(&["check", "-"], text)
     );
 }
+
+#[test]
+#[ignore = "requires a native GPU adapter"]
+fn linked_review_compares_real_frames_and_keeps_store_unchanged() {
+    let workspace = Workspace::new();
+    let source = "pub chart example(x:f64,y:f64,z:f64){compute gpu; missing reject;
+        link {projection x,y;histogram z, 11;} scatter3d(x,y,z);}";
+    workspace.ok(&["init", "-"], source);
+    fs::write(
+        workspace.0.join("fixture.json"),
+        "[[0,0,1],[1,0,1],[0,1,1],[1,1,2]]",
+    )
+    .unwrap();
+    let proposal =
+        json!({"base":1,"bodies":{"linked_bin":"fmin(floor(value * bins) + 1.0, bins - 1.0)"}});
+    let reviewed = workspace.ok(
+        &["review", "-", "example", "fixture.json"],
+        &proposal.to_string(),
+    );
+    assert_eq!(reviewed["revision"], 1);
+    assert_ne!(
+        reviewed["lanes"]["before"]["id"],
+        reviewed["lanes"]["after"]["id"]
+    );
+    for name in ["before", "after"] {
+        let lane = &reviewed["lanes"][name];
+        assert_eq!(lane["status"], "measured", "{lane}");
+        assert_eq!(lane["plan"]["rows"], 4);
+        assert_eq!(lane["optional_inspection"]["full_histogram_bytes"], 104);
+        let native = &lane["native"];
+        assert_eq!(
+            native["warm"]["linked_pipeline_reused"],
+            json!([true, true, true])
+        );
+        assert_eq!(native["transfers"]["input_upload_bytes"], 48);
+        assert_eq!(native["transfers"]["automatic_readback_bytes"], 0);
+        for kind in ["camera_queue_complete_ms", "brush_queue_complete_ms"] {
+            let samples = native["interaction"][kind].as_array().unwrap();
+            assert_eq!(samples.len(), 5);
+            assert!(samples.iter().all(|v| v.as_f64().unwrap() > 0.));
+        }
+    }
+    assert_eq!(
+        workspace.ok(&["apply", "-"], &proposal.to_string())["committed"],
+        2
+    );
+}
+
+#[test]
+fn evidence_cli_checks_selected_revision_without_publishing() {
+    let w = Workspace::new();
+    w.ok(&["init", "-"], "fn count()->i64{2}");
+    let manifest = w.ok(&["evidence", "1"], "");
+    w.ok(&["apply", "-"], r#"{"base":1,"put":"fn count()->i64{3}"}"#);
+    let report = w.ok(&["replay", "-", "1"], &manifest.to_string());
+    assert_eq!(report["manifest_digest"], manifest["digest"]);
+    assert_eq!(report["native"], "same_fingerprint");
+    assert_eq!(report["local_revision"], 1);
+    assert_eq!(
+        w.error(&["replay", "-"], &manifest.to_string())["code"],
+        "E_REPLAY_STALE"
+    );
+    assert_eq!(w.ok(&["show", "count"], "")["revision"], 2);
+}
+
+#[test]
+fn diff_reports_dependency_scope_and_persisted_fixture_key_changes() {
+    let workspace = Workspace::new();
+    let source = r#"chart trace(x:f64,y:f64) { missing reject; line(x,y) as "Trace"; }"#;
+    let init = format!("fn retained()->bool {{true}} {source}");
+    workspace.ok(&["init", "-"], &init);
+    let requirements = json!({
+        "base":1,"mode":"requirements","reason":"Check the scene",
+        "visual_rules":{"fixture":{"chart":"trace","rows":[[0,0],[1,1]],"series_counts":{"Trace":2}}}
+    });
+    let before = workspace.ok(&["apply", "-"], &requirements.to_string());
+    let put = source.replace("line(x,y)", "title \"New title\"; line(x,y)");
+    let edit = workspace.ok(&["apply", "-"], &json!({"base":2,"put":put}).to_string());
+    let compared = workspace.ok(&["diff", "2", "3"], "");
+    assert_eq!(
+        compared["dependency_group_changes"],
+        edit["dependency_group_changes"]
+    );
+    let groups = &compared["dependency_group_changes"]["trace"];
+    assert_eq!(groups.as_object().unwrap().len(), 1);
+    assert_eq!(groups["presentation"]["change"], "changed");
+    assert_eq!(
+        compared["visual_fixture_key_changes"]["fixture"]["before"],
+        before["visual_evidence"]["fixture"]["key"]
+    );
+    assert_eq!(
+        compared["visual_fixture_key_changes"]["fixture"]["after"],
+        edit["visual_evidence"]["fixture"]["key"]
+    );
+
+    let before_rule = workspace.ok(&["diff", "1", "2"], "");
+    assert_eq!(before_rule["dependency_group_changes"], json!({}));
+    assert_eq!(
+        before_rule["visual_fixture_key_changes"]["fixture"]["before"],
+        Value::Null
+    );
+    assert_eq!(
+        before_rule["visual_fixture_key_changes"]["fixture"]["after"],
+        before["visual_evidence"]["fixture"]["key"]
+    );
+}

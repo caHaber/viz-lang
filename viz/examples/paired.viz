@@ -1,0 +1,17 @@
+// Separate tables use the specimen key supplied by the comparison request.
+// Both length and width are in centimetres. The two tables may be reordered.
+pub chart sepals(length: f64, width: f64) {
+    title "Sepals";
+    axes "Length", "Width";
+    units "cm", "cm";
+    missing drop;
+    scatter(length, width) as "Sepal";
+}
+
+pub chart petals(length: f64, width: f64) {
+    title "Petals";
+    axes "Length", "Width";
+    units "cm", "cm";
+    missing drop;
+    scatter(length, width) as "Petal";
+}

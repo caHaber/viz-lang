@@ -51,6 +51,9 @@ fn bundle(payload: &Value, wasm: &[u8]) -> VizResult<String> {
     let mut js = String::new();
     for file in [
         include_str!("../viz/web/engine.js"),
+        include_str!("../viz/web/stream.js"),
+        include_str!("../viz/web/compact.js"),
+        include_str!("../viz/web/histogram-chart.js"),
         include_str!("../viz/web/palettes.js"),
         include_str!("../viz/web/view.js"),
         include_str!("../viz/web/export.js"),
@@ -157,4 +160,64 @@ pub fn export_unit(unit: Unit, name: &str, data: &str, dest: &str) -> VizResult<
         json!({"name":name,"output":dest,"id":id,"bytes":html.len(),"rows":count,
         "target":target,"proved":packet["receipt"]["proved"].as_object().map(|m|m.keys().collect::<Vec<_>>()).unwrap_or_default()}),
     )
+}
+
+/// A local interchange file. Only the requested chart's dependency closure
+/// leaves the store, with data supplied explicitly by the caller.
+pub fn studio(snapshot: &viz_lang::Snapshot, name: &str, data: &str) -> VizResult<Value> {
+    let program = stdlib::closure(&snapshot.program, name)?;
+    let def = &program[name];
+    if !matches!(def.body, Body::Chart(_)) {
+        return Err(Diagnostic::new("E_CHART", "Studio expects a chart").at(name));
+    }
+    let raw = Input::load(data)?;
+    let categories = raw.categories();
+    let frame = raw.frame(def)?;
+    let table = frame.reference(def)?;
+    viz_runtime::bind_table(&program, name, &table, categories.clone())?.layout(960., 560.)?;
+    let source = render(&program);
+    if parse(&source)? != program || snapshot.checker != *CHECKER {
+        return Err(
+            Diagnostic::new("E_STALE", "refresh this snapshot with the current compiler").at(name),
+        );
+    }
+    let outside_callers: std::collections::BTreeMap<_, _> = program
+        .keys()
+        .filter_map(|n| {
+            let count = snapshot
+                .callers(n, true)
+                .iter()
+                .filter(|c| !program.contains_key(*c))
+                .count();
+            (count > 0).then_some((n, count))
+        })
+        .collect();
+    let data_id = raw.identity(&categories);
+    let mut packet = json!({
+        "outside_callers":outside_callers,
+        "format":"viz-studio-1","source":source,"name":name,"revision":snapshot.revision,
+        "id":snapshot.facts[name].id,"checker":snapshot.checker,
+        "rules":snapshot.chart_rules_id(name),"data_id":data_id
+    });
+    if let Some(review) = viz_lang::fixture_review(
+        &snapshot.rules,
+        name,
+        &data_id,
+        matches!(&raw, Input::Json(_)),
+    ) {
+        packet["fixture_review_json"] =
+            Value::String(serde_json::to_string(&review).map_err(super::json_error)?);
+    }
+    match raw {
+        // Preserve the exact byte representation used by Input::identity.
+        // Browser JSON numbers can spell 1.0 as 1 after parsing.
+        Input::Json(d) => {
+            packet["json"] = Value::String(
+                serde_json::to_string(&("viz-lang-data-1", &d.rows, &categories))
+                    .map_err(super::json_error)?,
+            )
+        }
+        Input::Arrow(bytes) => packet["ipc"] = Value::String(STANDARD.encode(bytes)),
+    }
+    Ok(packet)
 }

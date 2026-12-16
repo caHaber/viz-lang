@@ -1,0 +1,92 @@
+# Inspect a gallery example
+
+Every preview opens the live example. The **Details** button next to a preview opens its provenance, the original checked definitions where available, typed parameters, editable field fingerprints and a native command. Use **Related examples** to move through connected studies without closing the panel. Standard library links open the named definition in the gallery’s compiler-backed library.
+
+The inspector loads its module and generated catalogue on demand. Search and filtering work without either file. An inspector link uses `?example=ID`, and search filters remain in the address when it opens. Close the panel to return to the same filtered gallery.
+
+Download the selected definition with **Download .viz**. Where the catalogue lists original inputs, their links preserve the published file and show its length and SHA-256 fingerprint. For dense studies, choose a row count and use **Generate Arrow IPC** to download the deterministic Float32 input columns for the checked chart. The exporter runs in a browser worker and uses Wasm to write an Arrow IPC stream with the generator recipe and checked definition identity. This step does not project the chart or dispatch a GPU workload. The finished control shows the row count, file size and a `viz plan` command for the downloaded inputs and source. Closing the panel or moving to a related study cancels in-progress generation. **Download example JSON** writes a `viz-lang:gallery-example@1` record with the checker fingerprint, example metadata, checked source and input references. The record describes the published study and does not carry live interaction state or verify a run.
+
+
+## Find a study by its controls
+
+Use **What can I do?** to find examples with brushing, camera motion, timeline controls, slices, local input, [geographic matching](atlas-match.md), [fixture review](studio-edits.md) or [tracing one source row](stream-grid.md). Choose **Patterns and form** for studies such as braided filaments, wave interference, and sunflower phyllotaxis. A card lists the featured controls beneath its preview. Combine an interaction with a topic or text search. The address carries the active filters as `action`, `topic`, and `q`, so you can share the results or return after opening an example.
+
+Press `/` to focus search, Enter in search to focus the first match, or Escape there to clear the filters. When filters are active, **Show results** jumps to the first match. Browser Back restores the previous filter choice or returns from an opened study. Following a collection section link clears the filters for that visit and keeps the previous filtered page in history.
+
+Filtering uses the gallery’s existing card markup. The compiler and downloadable data load when you open a feature that needs them.
+
+## Follow a study
+
+**Related studies** opens the neighbouring examples in Studio and the specialist viewers. Within one application, opening a related study focuses its heading. Back restores the previous route and keeps the current session’s drafts. A different application opens in a separate tab. On hosted pages, the Gallery link preserves search, topic, and interaction filters from the originating gallery visit. The menu is embedded in each standalone document. Keep the other public HTML files beside it to follow cross-application links offline.
+
+Use `?action=density-line` to compare a row or column of selected shares on a live WebGPU projection. The two sliders distinguish movement of the line from movement of a cursor along it. [Signal delay](signal.md) is a standalone Wasm and Canvas study that follows pairs in synthetic traces with gaps.
+
+Filter by `?action=fraction` to compare the [selected fraction](histogram-chart.md) on the streamed ridge, braided field and spiral. The [two ridge transects](../../docs/ridge-profile.md) connect Studio to the source grid by input ordinal.
+
+For an exact sample, use the chart's own link. The [Iris selector](iris.md) carries a dataset-local specimen key. The [scene profiles](../../docs/study-profiles.md) carry a checked voxel or a guarded seed replay. Related studies show other built-in examples without transferring edited inputs.
+
+The [native query guide](../../docs/gallery-query.md) connects these interaction labels, typed parameters and library dependencies to compact agent queries and a guarded private edit.
+
+## Query the local gallery from native code
+
+Build the gallery and the native `viz` from the same checkout, then query the generated JSON offline.
+
+```sh
+viz gallery target/viz/gallery.json
+viz gallery target/viz/gallery.json studio-percentiles
+viz gallery target/viz/gallery.json studio-percentiles --assets
+viz gallery downloaded-example.json
+```
+
+The default index query lists compact example metadata and reports whether the checker fingerprint matches. Selecting an ID or passing one downloaded inspector record requires the matching checker. It rechecks each included .viz closure and compares its definition ID, typed parameters, field fingerprints and chart metadata, including mark, missing policy, declared units and dependency groups. An asset-only example reports that it has no embedded program to check.
+
+The `--assets` flag checks the length and SHA-256 of the published files named in a selected example. Put the original `gallery-data` directory alongside the JSON. The check accepts flat local paths of the published form `./gallery-data/NAME.EXT` and refuses symbolic links. The reply distinguishes checked source, asset byte checks and display metadata. Commands, destinations and provenance descriptions remain text. The query performs no chart render, GPU dispatch or network access.
+
+### Replay the volume surfaces
+
+Choose **Extract a level surface** in the gallery's interaction filter to find **Plume isosurface** and **Shelf isotherm**. Each route opens its own checked level and camera. WebGPU renders the surface mesh, and the Canvas fallback traces the same level on the selected slice. **Related studies** connects both to their original volume cards, where you can download the separate contour requests.
+
+Open the surface card's **Details** to download its native frame request. The shelf request also needs the public `strata.json` grid from the same card. The plume command uses the embedded checked field.
+
+```sh
+viz volume-plan plume plume-surface.json
+viz volume-plan strata.json strata-surface.json
+```
+
+These commands validate each 480 × 340 frame, including its voxel, typed view, surface extraction plan and expected identity. The identity guards the native replay against a changed checker, grid or view.
+
+### Open a checked closure as a project
+
+Use `--mark` and `--unit` to find examples by exact gallery metadata. Both filters must match one embedded chart when used together. Units match explicit declaration tokens, including case. A unit mentioned in an axis label does not satisfy the filter. Listing remains a discovery query.
+
+```sh
+viz gallery target/viz/gallery.json --mark line --unit m/s
+viz gallery target/viz/gallery.json studio-flow_speed --assets
+viz gallery target/viz/gallery.json studio-flow_speed --source flow_speed \
+  | viz --db target/gallery-flow.sqlite init -
+viz --db target/gallery-flow.sqlite show flow_speed
+```
+
+Choose a fresh database path under `target/`. `--source NAME` writes the canonical .viz closure to stdout after checking every embedded program in the selected example. It works with an index and ID or a downloaded inspector record. Combine it with `--assets` if the original files must also pass the byte checks before anything is printed.
+
+Use the verified field fingerprint from the gallery JSON in a typed proposal. The example below assumes the new project is still at revision 1.
+
+```sh
+viz gallery target/viz/gallery.json studio-flow_speed \
+  | jq '{base:1,fields:{flow_speed:[.example.programs[]
+      | select(.name=="flow_speed") | .fields[]
+      | select(.id=="presentation/title")
+      | {id,hash,value:"Particle speed draft"}]}}' \
+  > target/gallery-flow-edit.json
+viz --db target/gallery-flow.sqlite preview target/gallery-flow-edit.json
+```
+
+Preview checks the proposal without publishing it. If a field fingerprint or the guarded revision has changed, read the current project and refresh the proposal before applying it.
+
+## Explore a density map
+
+Filter the gallery by **Explore density**. Open **Braided field**, **Spiral arms** or **Streamed ridge** and use **Pick cell** with a touch, click or arrow keys. The gallery starts on an occupied cell. The highlight costs no readback. **Brush cell** links the same points to the orbit and histogram. **Inspect cell** requests the total and selected counts and the projection status, 12 bytes in all. The map requires WebGPU.
+
+Each study’s **Details** lists the matching native stream command and a direct link that only stores the column and row. Dense studies offer their generated Arrow file at several sizes. Use the displayed row count when reproducing the command. The [browser guide](linked-density.md) explains the colour scale, boundary rules and retained storage.
+
+Use **Follow a point** to find studies that carry a specimen, sample, record or time to another view. **Trace a row** opens the source-ordinal study. Its Canvas reference can locate the original survey point and indicate whether it passes the current filters without a device index.

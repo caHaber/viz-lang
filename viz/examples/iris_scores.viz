@@ -1,0 +1,24 @@
+use std::stats::z_score;
+
+// Fixed reference means and sample SDs from all 150 bundled Iris observations.
+// Filtering a species leaves the common baseline intact.
+pub chart iris_scores(sepal: f64, petal: f64, species: String) {
+    missing reject;
+    title "Iris lengths on a common scale";
+    axes "Sepal length", "Petal length";
+    units "SD", "SD";
+    rows |> filter(species == "setosa")
+         |> scatter(sepal_score(sepal), petal_score(petal)) as "Setosa";
+    rows |> filter(species == "versicolor")
+         |> scatter(sepal_score(sepal), petal_score(petal)) as "Versicolor";
+    rows |> filter(species == "virginica")
+         |> scatter(sepal_score(sepal), petal_score(petal)) as "Virginica";
+}
+
+fn sepal_score(cm: f64) -> f64 {
+    z_score(cm, 5.843333333333334, 0.828066127977863)
+}
+
+fn petal_score(cm: f64) -> f64 {
+    z_score(cm, 3.758, 1.7652982332594664)
+}

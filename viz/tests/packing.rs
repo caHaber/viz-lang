@@ -21,6 +21,7 @@ fn packs_arrow_numeric_columns_directly() {
         workgroup: 64,
         obligations: BTreeSet::new(),
         wgsl: String::new(),
+        linked_program: None,
     };
     let packed = frame.pack(def, &kernel).unwrap();
     assert_eq!(packed.words.len(), 300);

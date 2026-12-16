@@ -1,10 +1,10 @@
-import {chromium} from "playwright-core"
+import {launchChrome} from "./chrome.mjs"
 import {fileURLToPath} from "node:url"
 import {mkdirSync} from "node:fs"
 const root=new URL("../../",import.meta.url)
 const out=new URL("docs/preview/",root)
 mkdirSync(out,{recursive:true})
-const browser=await chromium.launch({channel:"chrome",headless:true})
+const browser=await launchChrome()
 try{
   const page=await browser.newPage({viewport:{width:1440,height:920},deviceScaleFactor:1})
   await page.goto(new URL("docs/viz-lang-Studio.html",root).href)

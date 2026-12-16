@@ -1,0 +1,18 @@
+// USGS Gazetteer Moon centre points in the IAU/LOLA 2011 frame.
+// The diameter is a catalogue estimate in kilometres.
+pub chart lunar_features(latitude_deg: f64, diameter_km: f64) {
+    missing reject;
+    title "Lunar feature centres and diameters";
+    axes "Planetocentric centre latitude (°)", "Catalogue diameter (km)";
+    units "deg", "km";
+    rows |> scatter(latitude_deg, diameter_km) as "USGS / IAU named features";
+}
+
+// NASA NSSDC Lunar Module landing positions in Mean Earth/Polar Axis, DE421.
+pub chart apollo_sites(longitude_deg_east: f64, latitude_deg: f64) {
+    missing reject;
+    title "Apollo Lunar Module landing sites";
+    axes "Longitude (° east)", "Planetocentric latitude (°)";
+    units "deg", "deg";
+    rows |> scatter(longitude_deg_east, latitude_deg) as "NASA NSSDC landing sites";
+}

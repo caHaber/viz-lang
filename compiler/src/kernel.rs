@@ -29,6 +29,8 @@ pub struct GpuKernel {
     pub checker: String,
     pub precision: Precision,
     pub stage: Stage,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub linked_program: Option<LinkedProgram>,
     pub columns: usize,
     pub marks: usize,
     pub workgroup: usize,
@@ -44,6 +46,11 @@ pub struct Receipt {
     pub solver: String,
     pub proved: BTreeMap<String, ProofEvidence>,
 }
+
+// A process runs one immutable ABI. Avoid rehashing the full host source
+// for every definition on every edit. The digest remains part of every ID.
+static HOST_ABI: std::sync::LazyLock<String> =
+    std::sync::LazyLock::new(|| env!("VIZ_LANG_WEBGPU_ABI").into());
 
 pub fn gpu_kernel(p: &Program, facts: &BTreeMap<String, Fact>, name: &str) -> VizResult<GpuKernel> {
     let Some(d) = p.get(name) else {
@@ -97,16 +104,21 @@ pub fn gpu_kernel(p: &Program, facts: &BTreeMap<String, Fact>, name: &str) -> Vi
         }
         pending.extend(facts[n].calls.iter().map(String::as_str));
     }
+    let linked_program = match &d.body {
+        Body::Chart(plot) => plot.links.as_ref().map(|l| l.compile(p)).transpose()?,
+        _ => None,
+    };
     let shader_hash = hash(&wgsl);
     let chart_id = facts[name].id.clone();
     let workgroup = webgpu::WORKGROUP;
     let id = hash(&(
         webgpu::HOST_MODULE,
-        hash(&include_str!("webgpu.rs")),
+        &*HOST_ABI,
         &*CHECKER,
         &*MODEL,
         &chart_id,
         &shader_hash,
+        &linked_program,
         stage,
         precision,
         columns,
@@ -118,6 +130,7 @@ pub fn gpu_kernel(p: &Program, facts: &BTreeMap<String, Fact>, name: &str) -> Vi
         chart_id,
         checker: CHECKER.clone(),
         shader_hash,
+        linked_program,
         stage,
         precision,
         columns,

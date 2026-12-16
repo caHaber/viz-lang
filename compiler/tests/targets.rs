@@ -76,22 +76,31 @@ fn actual_modules_validate_and_dispatch_into_the_versioned_import() {
 
 #[test]
 fn reusable_std_kernels_roundtrip_and_validate() {
-    for (module, source) in stdlib::MODULES {
-        let all = parse(source).unwrap();
-        verify(&all).unwrap();
-        for n in all.keys() {
-            if module == "charts" {
-                continue;
+    // A parsed module contains the transitive closure of its imports. Only
+    // definitions declared in that module can be addressed through its path.
+    let catalogue = stdlib::catalog().unwrap();
+    let mut seen = std::collections::BTreeSet::new();
+    for entry in catalogue["definitions"].as_array().unwrap() {
+        let name = entry["name"].as_str().unwrap();
+        let source = entry["import"].as_str().unwrap();
+        assert!(seen.insert(name.to_owned()), "duplicate export {source}");
+        let p = parse(source).unwrap();
+        assert_eq!(verify(&p).unwrap().facts[name].id, entry["id"]);
+        assert_eq!(parse(&render(&p)).unwrap(), p, "{source}");
+        match p[name].body {
+            Body::Chart(_) => continue,
+            Body::Kernel(_) => {
+                let k = checked(source, name);
+                assert_eq!(k.stage, Stage::Map);
+                k.wasm().unwrap();
             }
-            let source = format!("use std::{module}::{n};");
-            let p = parse(&source).unwrap();
-            let k = checked(&source, n);
-            assert_eq!(k.stage, Stage::Map);
-            assert_eq!(parse(&render(&p)).unwrap(), p);
-            k.wasm().unwrap();
-            emit_scalar_wasm(&p, std::slice::from_ref(n)).unwrap();
+            Body::Fn(_) => (),
+            _ => panic!("unexpected standard export {source}"),
         }
+        emit_scalar_wasm(&p, &[name.to_owned()]).unwrap();
     }
+    assert_eq!(seen, stdlib::program().unwrap().into_keys().collect());
+    assert!(parse("use std::flow::wave_turn;").is_err());
     for source in [
         "kernel mixed(x:f64)->i64{1}",
         "kernel empty()->i64{1}",

@@ -2,6 +2,14 @@ import {createRuntime} from "./engine.js"
 import {createView} from "./view.js"
 import {palettes,applyPalette} from "./palettes.js"
 
+const planGallery=document.getElementById("plan-gallery")
+if(location.protocol==="file:"){
+  planGallery.href="./viz-lang-Studio.html"
+  planGallery.setAttribute("aria-label","viz-lang Studio")
+}else if(location.pathname.endsWith(".html")){
+  planGallery.href="./index.html"
+}
+
 const syntax = [
   ["Typed pipes", "Rust types, R flow", "Declare columns once. Each step names a transformation that an agent can inspect or change.", "Long pipelines need clear rules for column names, grouping and missing values."],
   ["Chart blocks", "Put the mark first", "Write the coordinate expressions directly inside the shape. Named functions hold calculations you want to reuse.", "Great for short formulas. Larger data transformations need helpers or a separate table step."],

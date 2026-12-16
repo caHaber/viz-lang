@@ -1,0 +1,8 @@
+// Sample centres along one axis of the synthetic, local Cartesian plume.
+pub chart plume_profile(position: f64, value: f64) {
+    missing reject;
+    title "Through the thermal plume";
+    axes "Position", "Temperature anomaly";
+    units "m", "K anomaly";
+    line(position, value) as "Temperature anomaly";
+}

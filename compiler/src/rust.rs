@@ -152,7 +152,13 @@ fn item(d: &Def, floats: &Cell<bool>, source: &str) -> VizResult<TokenStream> {
     let attrs = quote!(#[allow(dead_code,non_snake_case,unused_variables,unused_parens,
         clippy::clone_on_copy,clippy::redundant_closure_call,clippy::let_and_return,
         clippy::needless_bool,clippy::nonminimal_bool,clippy::eq_op,clippy::identity_op)]);
-    if matches!(&d.body,Body::Chart(plot) if plot.summary.is_some()) {
+    // These operations need the complete input table or produce chart data
+    // beyond a row's projected coordinates.
+    if matches!(&d.body, Body::Chart(plot) if plot.summary.is_some()
+        || plot.sampling.is_some()
+        || plot.facet.is_some()
+        || plot.uncertainty.is_some())
+    {
         return Ok(quote! {
             #attrs pub fn #id(rows:&[::viz_runtime::Row])->::viz_runtime::ChartResult {
                 ::viz_runtime::bind(#source,stringify!(#id),rows,::std::vec::Vec::new())

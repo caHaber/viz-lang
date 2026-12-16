@@ -16,3 +16,7 @@ wasm-encoder = "0.264"
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 wasmparser = { version = "0.264", default-features = false, features = ["std", "validate", "features"] }
 naga = { version = "29.0.4", features = ["wgsl-in"] }
+
+[build-dependencies]
+sha2.workspace = true
+serde_json.workspace = true

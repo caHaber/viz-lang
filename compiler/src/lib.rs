@@ -117,6 +117,7 @@ pub use chart::*;
 mod check;
 mod eval;
 mod graph;
+mod resident_expression;
 mod rust;
 mod syntax;
 pub use eval::*;
@@ -139,6 +140,8 @@ mod kernel;
 pub mod prove;
 pub use kernel::*;
 
+mod flow;
+pub use flow::*;
 mod gpu;
 pub use gpu::*;
 mod data;
@@ -163,3 +166,6 @@ mod plan;
 pub use plan::*;
 
 pub mod editor;
+
+pub mod volume;
+pub use volume::*;

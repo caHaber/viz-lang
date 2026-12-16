@@ -1,12 +1,12 @@
-import {chromium} from "playwright-core"
+import {buildStandalone} from "./build.mjs"
+import {launchChrome} from "./chrome.mjs"
 import assert from "node:assert/strict"
 import {readFileSync} from "node:fs"
 import {fileURLToPath} from "node:url"
-import {execFileSync} from "node:child_process"
 const root=new URL("../../",import.meta.url)
-if(!process.env.VIZ_SERVER&&!process.env.VIZ_STUDIO_URL)execFileSync(process.execPath,["viz/build.mjs"],{cwd:fileURLToPath(root),stdio:"inherit"})
+if(!process.env.VIZ_SERVER&&!process.env.VIZ_STUDIO_URL)buildStandalone()
 const pageURL=process.env.VIZ_STUDIO_URL||(process.env.VIZ_SERVER?process.env.VIZ_SERVER+"/studio":new URL("target/viz/viz-lang-Studio.html",root).href)
-const browser=await chromium.launch({channel:"chrome",headless:true})
+const browser=await launchChrome()
 try{
  const page=await browser.newPage({viewport:{width:1440,height:940}})
  const errors=[]
@@ -60,6 +60,19 @@ try{
  assert.equal(first.execution.transfers.inspection,36)
  assert.equal(first.execution.plan.allocations,4)
  assert.equal(first.graph.nodes["links/histogram"].metadata.bins,72)
+ assert.equal(first.interaction.cumulative_bytes,0)
+ await page.selectOption("#distributionMode","cumulative")
+ await page.click("#inspectBins")
+ await page.locator("#binDetails[open]").waitFor()
+ assert.match(await page.textContent("#binCaption"),/1,048,576 brushed of 1,048,576 points.*592 bytes/)
+ assert.equal(await page.locator("#binRows tr").count(),72)
+ assert.equal(await page.locator("#binRows tr:last-child td").last().textContent(),"1,048,576")
+ await page.keyboard.press("Escape")
+ const cumulative=await report()
+ assert.equal(cumulative.interaction.cumulative_bytes,592)
+ assert.equal(cumulative.interaction.cumulative_dispatches,1)
+ assert.equal(cumulative.execution.transfers.inspection,36+592)
+ assert.equal(cumulative.execution.transfers.readback,0)
  await page.click("#expand")
  await open("surface")
  await open("scatter")

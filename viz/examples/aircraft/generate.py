@@ -22,16 +22,42 @@ prism(-2.45,-1.55,.72,-.08,.32,3)
 box(-.25,.55,-.16,.16,.18,.48,4)
 box(2.35,2.75,-.10,.10,-.04,.04,5)
 blob=bytearray()
-for p in verts:blob.extend(struct.pack('<3f',*p))
-pos_len=len(blob); index_offset=(pos_len+3)&~3; blob.extend(b'\0'*(index_offset-len(blob)))
-for f in faces:blob.extend(struct.pack('<3H',*f))
-doc={"asset":{"version":"2.0","generator":"viz-lang original aircraft generator"},"buffers":[{"byteLength":len(blob)}],
-"bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":pos_len,"byteStride":12,"target":34962},{"buffer":0,"byteOffset":index_offset,"byteLength":len(faces)*6,"target":34963}],
-"accessors":[{"bufferView":0,"componentType":5126,"count":len(verts),"type":"VEC3"},{"bufferView":1,"componentType":5123,"count":len(faces)*3,"type":"SCALAR"}],
-"materials":[{"name":n} for n in ["deep ocean","lagoon","sea glass","copper","canopy","sensor"]],
-"meshes":[{"primitives":[{"attributes":{"POSITION":0},"indices":1,"material":m} for m in sorted(set(mats))]}],
+views=[]
+accessors=[]
+primitives=[]
 
-"nodes":[{"mesh":0}],"scenes":[{"nodes":[0]}],"scene":0}
-j=json.dumps(doc,separators=(',',':')).encode();j+=b' ' *((-len(j))%4);blob+=b'\0'*((-len(blob))%4)
+
+def accessor(payload, component_type, count, kind, target, bounds=None):
+    blob.extend(b'\0' * ((-len(blob)) % 4))
+    views.append(dict(buffer=0, byteOffset=len(blob), byteLength=len(payload), target=target))
+    blob.extend(payload)
+    entry=dict(bufferView=len(views)-1, componentType=component_type, count=count, type=kind)
+    if bounds is not None:
+        entry["min"], entry["max"] = bounds
+    accessors.append(entry)
+    return len(accessors)-1
+
+
+materials=["deep ocean","lagoon","sea glass","copper","canopy","sensor"]
+for material in range(len(materials)):
+    points=[verts[index] for face, assigned in zip(faces, mats) if assigned==material for index in face]
+    bounds=([min(point[axis] for point in points) for axis in range(3)],
+            [max(point[axis] for point in points) for axis in range(3)])
+    position=accessor(b"".join(struct.pack("<3f", *point) for point in points),
+                      5126, len(points), "VEC3", 34962, bounds)
+    indices=accessor(b"".join(struct.pack("<H", index) for index in range(len(points))),
+                     5123, len(points), "SCALAR", 34963)
+    primitives.append(dict(attributes=dict(POSITION=position), indices=indices, material=material))
+
+doc={
+    "asset":{"version":"2.0","generator":"viz-lang original aircraft generator",
+             "extras":{"authoredForward":"+X","authoredUp":"+Z"}},
+    "buffers":[{"byteLength":len(blob)}],"bufferViews":views,"accessors":accessors,
+    "materials":[{"name":name} for name in materials],"meshes":[{"primitives":primitives}],
+    "nodes":[{"mesh":0}],"scenes":[{"nodes":[0]}],"scene":0,
+}
+j=json.dumps(doc,separators=(',',':')).encode()
+j+=b' '*((-len(j))%4)
+blob+=b'\0'*((-len(blob))%4)
 out=b'glTF'+struct.pack('<II',2,12+8+len(j)+8+len(blob))+struct.pack('<II',len(j),0x4e4f534a)+j+struct.pack('<II',len(blob),0x004e4942)+blob
 Path(__file__).with_name('research_aircraft.glb').write_bytes(out)

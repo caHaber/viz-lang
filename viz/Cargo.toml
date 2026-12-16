@@ -7,7 +7,13 @@ edition.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+base64 = "0.22"
+libm = "0.2"
 serde.workspace = true
-serde_json.workspace = true
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+sha2.workspace = true
 viz-lang-compiler.workspace = true
 viz-lang-arrow = { path = "../arrow" }
+
+[build-dependencies]
+viz-lang-compiler.workspace = true

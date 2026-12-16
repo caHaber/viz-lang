@@ -1,3 +1,8 @@
+import {ridgeFractionFixture} from "./web/fraction-reference.js"
+import {createRuntime} from "./web/engine.js"
+import {attachStudyLinks} from "./study-links.mjs"
+import {writeGallery} from "./gallery-index.mjs"
+import {stationFixtureLesson} from "./fixture-lesson.mjs"
 import {execFileSync} from "node:child_process"
 import {readFileSync,writeFileSync,mkdirSync,existsSync,copyFileSync,readdirSync} from "node:fs"
 import {fileURLToPath} from "node:url"
@@ -12,14 +17,33 @@ const flags=process.env.CARGO_ENCODED_RUSTFLAGS?.split("\x1f")||process.env.RUST
 const cargoHome=process.env.CARGO_HOME||resolve(homedir(),".cargo")
 const remap=[homedir()+"=/home/builder",resolve(root)+"=.",resolve(cargoHome)+"=/cargo"]
 const env={...process.env,CARGO_ENCODED_RUSTFLAGS:[...flags,...remap.map(p=>"--remap-path-prefix="+p)].join("\x1f")}
-execFileSync("cargo",["build","-p","viz-runtime","--target",target,"--profile","web","--locked"],{stdio:"inherit",env})
-const wasm=readFileSync(resolve(process.env.CARGO_TARGET_DIR||"target",target,"web/viz_runtime.wasm"))
+// Host-only development can rebundle the exact previous Wasm image. The
+// default build, tests and site generator always invoke Cargo.
+const bundleOnly=process.argv[2]==="--bundle-only"
+if(!bundleOnly)execFileSync("cargo",["build","-p","viz-runtime","--target",target,"--profile","web","--locked"],{stdio:"inherit",env})
+const wasm=readFileSync(bundleOnly?"target/viz/viz.wasm":resolve(process.env.CARGO_TARGET_DIR||"target",target,"web/viz_runtime.wasm"))
+// Resolve stock chart closures once with the very same compiler the page
+// carries. Studio still checks each opened chart, including all draft edits.
+const runtime=await createRuntime(wasm,{compute:"wasm"})
+const compiler=runtime.compiler
+const fractionFixture=await ridgeFractionFixture(runtime,readFileSync("viz/examples/stream-lab.viz","utf8"),
+  readFileSync("arrow/fixtures/normalized.arrows"))
+const studioCatalogue={definitions:compiler.library().definitions.filter(d=>d.module==="charts")
+  .map(({module,name,mark,linked_source,id})=>({module,name,mark,linked_source,id}))}
+
+// Bind links to the checked charts and the exact public Arrow fixture.
+const transects=[0,1].map(axis=>runtime.ridgeProfile({axis,ordinal:101}))
+const ridgeGrid={grid:transects[0].grid,arrow:transects[0].arrow_sha256,side:transects[0].rows.length,
+  charts:transects.map(({chart,definition})=>({name:chart,definition}))}
+if(transects.some(cut=>cut.grid!==ridgeGrid.grid||cut.rows.length!==ridgeGrid.side))
+  throw Error("Ridge profiles must share one square source grid")
 const get=file=>readFileSync("viz/web/"+file,"utf8")
 const mark=`<svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><path fill="var(--primary)" d="M1 13 20 2l19 11-19 11z"/><path fill="var(--accent)" d="M1 18v7l19 11v-7z"/><path fill="var(--middle)" d="M39 18v7L20 36v-7z"/></svg>`
 const out="target/viz"
 mkdirSync(out,{recursive:true})
-writeFileSync(out+"/viz.wasm",wasm)
-for(const script of ["engine","view","palettes"])copyFileSync("viz/web/"+script+".js",out+"/"+script+".js")
+const fixtureLesson=stationFixtureLesson({compiler,bundleOnly,cache:out+"/station-fixture-lesson.json"})
+if(!bundleOnly)writeFileSync(out+"/viz.wasm",wasm)
+for(const script of ["engine","stream","compact","histogram-chart","view","palettes"])copyFileSync("viz/web/"+script+".js",out+"/"+script+".js")
 // Escape embedded data so a title or record containing </script> cannot
 // prematurely close the offline document's module.
 const inline=value=>JSON.stringify(value).replaceAll("<","\\u003c")
@@ -28,27 +52,74 @@ function exampleSource(){
   const programs = Object.fromEntries(files.map(file=>[
     file.slice(0,-4),readFileSync("viz/examples/"+file,"utf8")
   ]))
+  for(const [name,path] of Object.entries({
+    observatory:"examples/observatory/iris.viz",latency:"examples/statistics/latency.viz",
+    orbits:"viz/examples/atlas/orbits.viz",multiview:"examples/statistics/multiview.viz",
+  }))programs[name]=readFileSync(path,"utf8")
   const rows=JSON.parse(readFileSync("viz/examples/iris.json","utf8"))
   return get("samples.js")
+    .replace("/*STUDIO_CATALOGUE*/null",()=>inline(studioCatalogue))
     .replace("/*IRIS*/[]",()=>inline(rows))
+    .replace("/*LUNAR_CATALOGUES*/null",()=>inline(["moon-features","apollo-sites"].map(
+      name=>JSON.parse(readFileSync("viz/examples/atlas/data/"+name+".json","utf8")))))
+    .replace("/*STATION_FIXTURE*/null",()=>inline(JSON.parse(
+      readFileSync("examples/statistics/multiview-requirements.json","utf8")).comparison_fixtures.station_shift))
+    .replace("/*LATENCY*/[]",()=>inline(JSON.parse(readFileSync("examples/statistics/latency.json","utf8"))))
+    .replace("/*FRACTION*/[]",()=>inline(fractionFixture))
+    .replace("/*NORMALIZED*/[]",()=>inline(JSON.parse(readFileSync("viz/examples/normalized.json","utf8"))))
     .replace("/*EXAMPLES*/{}",()=>inline(programs))
 }
-for(const page of ["plan","studio","atlas","instruments"]){
+let gallery
+for(const page of ["plan","studio","atlas","instruments","volume","stream-lab","flow","signal"]){
   if(!existsSync("viz/web/"+page+".html") || !existsSync("viz/web/"+page+".js"))continue
-  const modules=["engine","palettes","view"]
-  if(page==="studio")modules.push("samples","dense","edit")
-  if(page==="atlas")modules.push("navigation","planets","space")
+  const modules=["engine","stream","compact","histogram-chart","palettes","view"]
+  if(page==="studio"||page==="stream-lab")modules.push("projection-density","fraction","studio-ridge")
+  if(page==="stream-lab")modules.push("stream-reference")
+  if(page==="instruments"||page==="studio")modules.push("instruments-scene")
+  if(page==="studio"||page==="atlas"||page==="instruments")modules.push("timeline")
+  if(page==="studio")modules.push("studio-orbit","studio-lunar","studio-instruments","samples","dense","studio-iris","requirements","edit","availability","compare-editor","compare","reference")
+  if(page==="atlas")modules.push("navigation","planets","space","atlas-scene","atlas-placement","atlas-match")
+  if(page==="volume"||page==="studio")modules.push("studio-volume")
+  if(page==="flow"||page==="studio")modules.push("studio-flow")
+  if(page==="flow")modules.push("flow-data","flow-render")
+  if(page==="volume")modules.push("volume-data","volume-column","volume-render")
   modules.push(page)
   const sources=modules.map(file=>{
     let source=file==="samples"?exampleSource():get(file+".js")
+    if(file==="signal"){
+      const input=name=>inline(JSON.parse(readFileSync("viz/examples/signal/"+name+".json","utf8")))
+      source=source.replace("/*SIGNAL_INPUT*/null",()=>input("delayed"))
+        .replace("/*SIGNAL_REQUEST*/null",()=>input("request"))
+    }
+    if(file==="studio")source=source.replace("/*FIXTURE_LESSON*/null",()=>inline(fixtureLesson))
     if(file==="atlas"){
       source=source.replace('/*ORBIT_SOURCE*/""',()=>inline(readFileSync("viz/examples/atlas/orbits.viz","utf8")))
       const jpg=file=>"data:image/jpeg;base64,"+readFileSync("viz/examples/atlas/maps/"+file+".jpg").toString("base64")
       source=source.replace("/*PLANET_MAPS*/{}",()=>inline({earth:jpg("earth"),moon:jpg("moon")}))
       const data=file=>JSON.parse(readFileSync("viz/examples/atlas/data/"+file,"utf8"))
+      source=source.replace("/*PLACEMENT*/{}",()=>inline(data("placement.json")))
+      source=source.replace("/*MATCH_EXAMPLE*/{}",()=>inline(data("dateline-match.json")))
+      source=source.replace('/*AIRCRAFT*/""',()=>inline(readFileSync("viz/examples/aircraft/research_aircraft.glb").toString("base64")))
       source=source.replace("/*ATLAS_DATA*/{}",()=>inline({
-        earth:data("earth-land-110m.geojson"),moon:data("moon-features.json"),sites:data("apollo-sites.json")
+        earth:data("earth-land-110m.geojson"),moon:data("moon-features.json"),sites:data("apollo-sites.json"),
+        training:data("pacific-training.geojson")
       }))
+    }
+    if(file==="studio-ridge")source=source.replace("/*RIDGE_GRID*/null",()=>inline(ridgeGrid))
+    if(file==="stream-lab"){
+      source=source.replace('/*STREAM_SOURCE*/""',()=>inline(readFileSync("viz/examples/stream-lab.viz","utf8")))
+      source=source.replace('/*STREAM_ARROW*/""',()=>inline(readFileSync("arrow/fixtures/normalized.arrows").toString("base64")))
+    }
+    if(file==="flow"){
+      source=source.replace('/*FLOW_SOURCE*/""',()=>inline(readFileSync("viz/examples/flow.viz","utf8")))
+    }
+    if(file==="volume"){
+      source=source.replace('/*VOLUME_FIELD*/""',()=>inline("use std::geometry::thermal_plume;"))
+      source=source.replace("/*VOLUME_SAMPLE*/{}",()=>inline(JSON.parse(readFileSync("viz/examples/volume/strata.json","utf8"))))
+    }
+    if(file==="instruments-scene"){
+      const routes=["coastal","basin"].map(name=>readFileSync("viz/examples/aircraft/"+name+".json","utf8"))
+      source=source.replace("/*FLIGHT_SCENES*/[]",()=>inline(routes))
     }
     if(file==="instruments"){
       const glb=readFileSync("viz/examples/aircraft/research_aircraft.glb")
@@ -56,9 +127,15 @@ for(const page of ["plan","studio","atlas","instruments"]){
     }
     return source.replace(/^import .*$/gm,"").replace(/^export /gm,"")
   })
-  const bundle=`function wasmBytes(){return Uint8Array.from(atob("${wasm.toString('base64')}"),c=>c.charCodeAt(0))}\n`+sources.join("\n")
-  const html=get(page+".html").replace("/*BASE*/",()=>get("base.css")).replace("/*CSS*/",()=>get(page+".css")).replace("/*EDITOR_CSS*/",()=>get("edit.css")).replace("<!--MARK-->",()=>mark).replace("/*BUNDLE*/",()=>bundle)
-  const name="viz-lang-"+page[0].toUpperCase()+page.slice(1)+".html"
-  writeFileSync(out+"/"+name,html)
+  if(page==="studio")gallery=await writeGallery(runtime,["instruments-scene","samples"].map(name=>sources[modules.indexOf(name)]),out,fixtureLesson)
+  const bundle=`function wasmBytes(){return decodeBase64Bytes("${wasm.toString('base64')}")}\n`+sources.join("\n")
+  const html=get(page+".html")
+    .replace("/*DENSITY_CSS*/",()=>get("projection-density.css")+"\n"+get("fraction.css"))
+    .replace("<!--DENSITY-->",()=>get("projection-density.html")+"\n"+get("fraction.html"))
+    .replace("/*BASE*/",()=>get("base.css")).replace("/*CSS*/",()=>get(page+".css")).replace("/*EDITOR_CSS*/",()=>get("edit.css")).replace("/*AVAILABILITY_CSS*/",()=>get("availability.css")).replace("/*COMPARE_CSS*/",()=>get("compare.css")).replace("<!--COMPARE-->",()=>get("compare.html")).replace("/*REFERENCE_CSS*/",()=>get("reference.css")).replace("<!--REFERENCE-->",()=>get("reference.html")).replace("<!--MARK-->",()=>mark).replace("/*BUNDLE*/",()=>bundle)
+  const title=page==="stream-lab"?"Stream":page[0].toUpperCase()+page.slice(1)
+  const name="viz-lang-"+title+".html"
+  writeFileSync(out+"/"+name,gallery?attachStudyLinks(html,gallery,page):html)
   console.log(resolve(out,name))
 }
+runtime.destroy()

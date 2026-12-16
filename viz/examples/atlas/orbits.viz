@@ -21,6 +21,7 @@ pub chart lunar_range(day: f64, km: f64) {
 
 pub chart orbit_path(x: f64, y: f64, z: f64) {
     missing reject;
+    title "Lunar orbit path";
     axes "X · km", "Y · km", "Z · km";
     line3d(x, y, z) as "Orbit";
 }

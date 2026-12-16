@@ -11,9 +11,10 @@ const MAX_DEPTH: usize = 64;
 // only the final output for NaN/Inf is insufficient. Constrain each operand to
 // 0 or 2^-60..2^60 in magnitude so even products and ratios have headroom.
 // On the first unsafe value substitute zero and set a sticky per-mark flag.
-const PRELUDE: &str = r#"@group(0) @binding(0) var<storage, read> inputs: array<f32>;
+const STORAGE: &str = r#"@group(0) @binding(0) var<storage, read> inputs: array<f32>;
 @group(0) @binding(1) var<storage, read_write> output: array<vec4f>;
-var<private> failed: bool;
+"#;
+const PRELUDE: &str = r#"var<private> failed: bool;
 
 fn reject_value() -> f32 {
   failed = true;
@@ -95,17 +96,62 @@ fn generate(p: &Program, name: &str, integer: bool) -> VizResult<String> {
     let chart = Shader {
         program: p,
         source: if integer {
-            include_str!("checked.wgsl")
+            include_str!("checked.wgsl").to_owned()
         } else {
-            PRELUDE
-        }
-        .to_owned(),
+            [STORAGE, PRELUDE].concat()
+        },
         integer,
         next: 0,
         remaining: MAX_NODES,
         columns: d.params.len(),
     };
     chart.generate(d, marks).map_err(|e| e.at(name))
+}
+
+/// Emit a storage-independent vector function. The same checked expression
+/// generator, sticky arithmetic guards and size limits apply to projections
+/// and to both velocity components. No source identifiers enter the shader.
+pub(crate) fn lower_field(program: &Program, names: [&str; 2], advance: &str) -> VizResult<String> {
+    let mut shader = Shader {
+        program,
+        source: PRELUDE.to_owned(),
+        integer: false,
+        next: 0,
+        remaining: MAX_NODES,
+        columns: 3,
+    };
+    shader
+        .source
+        .push_str("fn field_components(x:f32,y:f32,t:f32)->vec2f {\n");
+    let args = ["x", "y", "t"].map(|id| Value {
+        id: id.into(),
+        ty: Number,
+    });
+    let [u, v] = names.map(|name| {
+        let def = program
+            .get(name)
+            .ok_or_else(|| Diagnostic::new("E_UNKNOWN", "unknown velocity component").at(name))?;
+        if !matches!(def.body, Body::Kernel(_))
+            || def.ret != Type::F64
+            || def.params.len() != 3
+            || def.params.iter().any(|arg| arg.ty != Type::F64)
+        {
+            return Err(Diagnostic::new(
+                "E_FLOW",
+                "expected a velocity kernel (x: f64, y: f64, t: f64) -> f64",
+            )
+            .at(name));
+        }
+        shader.call(name, &args, 0).map_err(|e| e.at(name))
+    });
+    writeln!(shader.source, "  return vec2f({}, {});\n}}", u?.id, v?.id).unwrap();
+    shader
+        .source
+        .push_str(&include_str!("flow.wgsl").replace("/*ADVANCE_AXIS*/", advance));
+    if shader.source.len() > MAX_BYTES {
+        return Err(limit());
+    }
+    Ok(shader.source)
 }
 
 fn unsupported(message: impl Into<String>) -> Diagnostic {

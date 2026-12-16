@@ -419,7 +419,7 @@ fn parse_model(params: &[String], model: &str) -> VizResult<Vec<Value>> {
     Ok(args)
 }
 
-pub(crate) static MODEL: LazyLock<String> = LazyLock::new(|| hash(&include_str!("prove.rs")));
+pub(crate) static MODEL: LazyLock<String> = LazyLock::new(|| env!("VIZ_LANG_PROOF_MODEL").into());
 
 /// Per-kernel evidence. The id already includes every resolved dependency,
 /// including calls in preconditions, postconditions and specification helpers.

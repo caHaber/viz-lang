@@ -1,0 +1,327 @@
+#!/usr/bin/env python3
+"""Check and compare two portable matched Canvas benchmark reports."""
+
+import argparse
+import functools
+import hashlib
+import json
+import math
+import re
+import struct
+
+PROTOCOL = "matched-canvas-scatter@1"
+COMPLETION = "renderer-then-two-animation-frames"
+GEOMETRY = dict(width=900, height=550, left=41, right=882, top=15, bottom=515, radius=2.25)
+LABEL = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,79}")
+SYSTEMS = ("viz", "vega")
+STAGES = ("first", "recolor", "brush")
+COLD = {
+    "firstTotalReady": "totalReadyMs", "firstNodeCapture": "nodeCaptureMs",
+    "init": "initMs", "firstRenderer": "rendererMs",
+}
+WARM = {
+    "recolorReady": ("recolor", "readyMs"), "recolorRenderer": ("recolor", "rendererMs"),
+    "brushReady": ("brush", "readyMs"), "brushRenderer": ("brush", "rendererMs"),
+}
+
+
+class Invalid(ValueError):
+    def __init__(self, field, code):
+        self.field = field
+        self.code = code
+
+
+def require(condition, field, code="invalid_metadata"):
+    if not condition:
+        raise Invalid(field, code)
+
+
+def object_field(parent, key):
+    value = parent.get(key) if isinstance(parent, dict) else None
+    require(isinstance(value, dict), key)
+    return value
+
+
+def digest_field(parent, key):
+    value = parent.get(key)
+    require(isinstance(value, str) and re.fullmatch(r"[a-f0-9]{64}", value), key)
+    return value
+
+
+def text_field(parent, key):
+    value = parent.get(key)
+    require(isinstance(value, str) and 0 < len(value) <= 200, key)
+    return value
+
+
+def integer(value, low, high):
+    return type(value) is int and low <= value <= high
+
+
+def numeric(value, low, high):
+    return type(value) in (int, float) and low <= value <= high
+
+
+def fingerprint(value):
+    encoded = json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return hashlib.sha256(encoded.encode("ascii")).hexdigest()
+
+
+@functools.lru_cache(maxsize=4)
+def fixture_reference(rows):
+    """Regenerate the protocol's deterministic binary32 x/y fixture."""
+    data = bytearray(rows * 8)
+    struct.pack_into("<ff", data, 8, 1, 1)
+    state = 0xB49C8231
+    for offset in range(16, rows * 8, 4):
+        state ^= (state << 13) & 0xFFFFFFFF
+        state ^= state >> 17
+        state ^= (state << 5) & 0xFFFFFFFF
+        struct.pack_into("<f", data, offset, (state & 1023) / 1024)
+    selected = sum(0.125 <= x <= 0.375 for x, _ in struct.iter_unpack("<ff", data))
+    return hashlib.sha256(data).hexdigest(), selected
+
+
+def checked_fixture(report):
+    fixture = object_field(report, "fixture")
+    rows = fixture.get("rows")
+    require(integer(rows, 1501, 50000), "fixture.rows")
+    require(integer(fixture.get("bytes"), rows * 8, rows * 8), "fixture.bytes")
+    require(fixture.get("encoding") == "little-endian interleaved f32 x,y", "fixture.encoding")
+    for axis in ("xDomain", "yDomain"):
+        domain = fixture.get(axis)
+        require(domain == [0, 1] and all(type(x) in (int, float) for x in domain), "fixture." + axis)
+    geometry = object_field(fixture, "geometry")
+    require(geometry == GEOMETRY, "fixture.geometry")
+    sha = digest_field(fixture, "sha256")
+    expected_sha, selected = fixture_reference(rows)
+    require(sha == expected_sha, "fixture.sha256", "fixture_identity_mismatch")
+    return rows, sha, selected
+
+
+def check_parity(value, round_number):
+    require(isinstance(value, dict) and integer(value.get("round"), round_number, round_number),
+            "parity.round", "parity_failed")
+    for stage in STAGES:
+        stage_parity = value.get(stage)
+        field = f"parity.{stage}"
+        require(isinstance(stage_parity, dict), field, "parity_failed")
+        nearby = stage_parity.get("nearbyForeground")
+        pixels = GEOMETRY["width"] * GEOMETRY["height"]
+        require(
+            isinstance(nearby, list) and len(nearby) == 2
+            and all(numeric(score, .995, 1) for score in nearby)
+            and integer(stage_parity.get("foregroundUnionPixels"), int(pixels * .015) + 1, pixels)
+            and numeric(stage_parity.get("rgbPigmentDelta"), 0, .1)
+            and numeric(stage_parity.get("rgbMeanAbsoluteError"), 0, 255)
+            and numeric(stage_parity.get("foregroundIoU"), 0, 1),
+            field, "parity_failed",
+        )
+
+
+def timing(record, name):
+    value = record.get(name)
+    require(numeric(value, 0, math.nextafter(math.inf, 0)), name, "completion_failed")
+    return value
+
+
+def check_timing(record):
+    require(isinstance(record, dict), "sample", "completion_failed")
+    require(timing(record, "rendererMs") <= timing(record, "readyMs"), "readyMs", "completion_failed")
+
+
+def check_session(run, system, round_number, rows, samples, selected):
+    require(isinstance(run, dict) and run.get("system") == system
+            and integer(run.get("round"), round_number, round_number),
+            "runs.order", "sample_count_or_order")
+    validation = object_field(run, "validation")
+    require(integer(validation.get("rows"), rows, rows)
+            and integer(validation.get("selected"), selected, selected)
+            and numeric(validation.get("maxDelta"), 0, .0001), "runs.validation", "parity_failed")
+    images = object_field(run, "displayHashes")
+    first_image = digest_field(images, "first")
+    for stage in STAGES[1:]:
+        require(digest_field(images, stage) != first_image, "displayHashes." + stage, "parity_failed")
+    first = object_field(run, "first")
+    check_timing(first)
+    expected = timing(first, "initMs") + timing(first, "readyMs")
+    require(timing(first, "totalReadyMs") == expected, "totalReadyMs", "completion_failed")
+    timing(first, "nodeCaptureMs")
+    warm = object_field(run, "warm")
+    for stage in STAGES[1:]:
+        records = warm.get(stage)
+        require(isinstance(records, list) and len(records) == samples,
+                "warm." + stage, "sample_count_or_order")
+        for sample in records:
+            check_timing(sample)
+    return text_field(run, "browserVersion")
+
+
+def summarize(values):
+    ordered = sorted(values)
+    return {
+        "n": len(ordered),
+        "p50Ms": ordered[math.ceil(len(ordered) * .5) - 1],
+        "p95Ms": ordered[math.ceil(len(ordered) * .95) - 1],
+    }
+
+
+def checked_metrics(report, runs):
+    metrics = object_field(report, "metrics")
+    measured = {}
+    for system in SYSTEMS:
+        sessions = [run for run in runs if run["system"] == system]
+        raw = {metric: [run["first"][key] for run in sessions] for metric, key in COLD.items()}
+        raw.update({metric: [sample[key] for run in sessions for sample in run["warm"][phase]]
+                    for metric, (phase, key) in WARM.items()})
+        measured[system] = {}
+        for name, values in raw.items():
+            observed = summarize(values)
+            reported = object_field(object_field(metrics, system), name)
+            samples = reported.get("rawMs")
+            require(isinstance(samples, list) and len(samples) == len(values)
+                    and all(numeric(x, 0, math.nextafter(math.inf, 0)) for x in samples)
+                    and samples == values and integer(reported.get("n"), len(values), len(values)),
+                    f"metrics.{system}.{name}", "sample_count_or_order")
+            require(all(numeric(reported.get(key), value, value) for key, value in observed.items()),
+                    f"metrics.{system}.{name}", "invalid_aggregate")
+            measured[system][name] = observed
+    return measured
+
+
+def check_report(report):
+    require(isinstance(report, dict) and integer(report.get("schemaVersion"), 1, 1)
+            and isinstance(report.get("reproduction"), dict), "reproduction", "unsupported_report")
+    reproduction = report["reproduction"]
+    require(reproduction.get("protocol") == PROTOCOL, "reproduction.protocol", "unsupported_report")
+    require(reproduction.get("completion") == COMPLETION, "reproduction.completion", "completion_failed")
+    transport = reproduction.get("transport")
+    require(transport in ("rows", "typed"), "reproduction.transport")
+    rows, data_sha, selected = checked_fixture(report)
+    workload = {
+        "protocol": PROTOCOL, "transport": transport, "rows": rows, "fixtureSha256": data_sha,
+        **{key: digest_field(reproduction, key)
+           for key in ("harnessSha256", "workloadSha256", "documentSha256")},
+    }
+    environment = object_field(report, "environment")
+    require(environment.get("renderer") == "Canvas 2D", "environment.renderer")
+    require(numeric(environment.get("devicePixelRatio"), 1, 1), "environment.devicePixelRatio")
+    measurement = {"renderer": "Canvas 2D", "devicePixelRatio": 1, "completion": COMPLETION}
+    for key, low, high in (("rounds", 1, 20), ("samples", 2, 100), ("warmup", 0, 30)):
+        value = report.get(key)
+        require(integer(value, low, high), key, "sample_count_or_order")
+        measurement[key] = value
+    rounds, samples = measurement["rounds"], measurement["samples"]
+    order = [list(SYSTEMS[::(-1 if i % 2 else 1)]) for i in range(rounds)]
+    require(report.get("order") == order, "order", "sample_count_or_order")
+    measurement["order"] = order
+    runs, parity = report.get("runs"), report.get("parity")
+    require(isinstance(runs, list) and len(runs) == rounds * 2, "runs", "sample_count_or_order")
+    require(isinstance(parity, list) and len(parity) == rounds, "parity", "parity_failed")
+    browsers = set()
+    for i, systems in enumerate(order):
+        check_parity(parity[i], i + 1)
+        for j, system in enumerate(systems):
+            browsers.add(check_session(runs[i * 2 + j], system, i + 1, rows, samples, selected))
+    require(len(browsers) == 1, "runs.browserVersion", "mixed_browser_versions")
+    overrides = object_field(environment, "overrides")
+    args, headful = overrides.get("args"), overrides.get("headful")
+    require(isinstance(args, list) and all(isinstance(arg, str) for arg in args), "environment.overrides.args")
+    require(type(headful) is bool, "environment.overrides.headful")
+    systems = object_field(report, "systems")
+    viz, vega = [object_field(systems, system) for system in SYSTEMS]
+    toolchain = {
+        "browserVersion": browsers.pop(), "node": text_field(environment, "node"),
+        "headful": headful, "browserArgs": args,
+        "engineSha256": digest_field(viz, "engineSha256"),
+        "wasmSha256": digest_field(viz, "wasmSha256"),
+        "vegaVersion": text_field(vega, "version"), "vegaBundleSha256": digest_field(vega, "bundleSha256"),
+    }
+    return {
+        "workload": workload, "toolchain": toolchain, "measurement": measurement,
+        "selected": selected, "metrics": checked_metrics(report, runs),
+    }
+
+
+def unique_object(fields):
+    result = {}
+    for key, value in fields:
+        require(key not in result, "report", "invalid_json")
+        result[key] = value
+    return result
+
+
+def invalid_constant(_):
+    raise Invalid("report", "invalid_json")
+
+
+def load_report(path):
+    try:
+        with open(path, "rb") as stream:
+            limit = 16 * 1024 * 1024
+            data = stream.read(limit + 1)
+    except (OSError, ValueError):
+        raise Invalid("report", "unreadable_report") from None
+    require(len(data) <= limit, "report", "report_too_large")
+    try:
+        parsed = json.loads(data, object_pairs_hook=unique_object, parse_constant=invalid_constant)
+    except Invalid:
+        raise
+    except (ValueError, RecursionError):
+        raise Invalid("report", "invalid_json") from None
+    return check_report(parsed)
+
+
+def compare(left, right):
+    reasons = []
+    for section in ("workload", "measurement", "toolchain"):
+        for key, value in left[section].items():
+            if value != right[section][key]:
+                reasons.append({"side": "pair", "code": "metadata_mismatch", "field": f"{section}.{key}"})
+    return reasons
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("left")
+    parser.add_argument("right")
+    for side in ("left", "right"):
+        for label in ("machine", "adapter"):
+            parser.add_argument(f"--{side}-{label}", required=True)
+    parser.add_argument("--independent-hosts", action="store_true", help="record caller attestation")
+    arguments = parser.parse_args(argv)
+    reasons, reports, labels = [], {}, {}
+    for side in ("left", "right"):
+        labels[side] = {label: getattr(arguments, f"{side}_{label}") for label in ("machine", "adapter")}
+        for label, value in labels[side].items():
+            if not LABEL.fullmatch(value):
+                reasons.append({"side": side, "code": "invalid_label", "field": label})
+        try:
+            reports[side] = load_report(getattr(arguments, side))
+        except Invalid as error:
+            reasons.append({"side": side, "code": error.code, "field": error.field})
+    if arguments.independent_hosts and labels["left"]["machine"] == labels["right"]["machine"]:
+        reasons.append({"side": "pair", "code": "duplicate_host_label", "field": "machine"})
+    if len(reports) == 2:
+        reasons.extend(compare(reports["left"], reports["right"]))
+    if reasons:
+        print(json.dumps({"status": "non_comparable", "reasons": reasons}, indent=2))
+        return 1
+    print(json.dumps({
+        "status": "matched",
+        "protocol": PROTOCOL,
+        "independent_hosts": {"caller_attested": arguments.independent_hosts, "verified": False},
+        "fingerprints": {section: fingerprint(reports["left"][section])
+                         for section in ("workload", "toolchain", "measurement")},
+        "workload": reports["left"]["workload"],
+        "measurement": reports["left"]["measurement"],
+        "selected_rows": reports["left"]["selected"],
+        "observations": {
+            side: {**labels[side], "metrics": reports[side]["metrics"]} for side in ("left", "right")
+        },
+    }, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

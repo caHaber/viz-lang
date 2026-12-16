@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
+    "bundle": "node build.mjs --bundle-only",
     "test": "node tests/run.mjs",
     "start": "node serve.mjs",
     "site": "node site.mjs"

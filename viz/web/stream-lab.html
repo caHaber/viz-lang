@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns=%22http%3A//www.w3.org/2000/svg%22%20viewBox=%220%200%2040%2040%22%3E%3Cpath%20fill=%22%23202d85%22%20d=%22M1%2013%2020%202l19%2011-19%2011z%22/%3E%3Cpath%20fill=%22%23de4500%22%20d=%22M1%2018v7l19%2011v-7z%22/%3E%3Cpath%20fill=%22%23d99e73%22%20d=%22M39%2018v7L20%2036v-7z%22/%3E%3C/svg%3E">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f7f6f1">
+<title>Streamed ridge · viz-lang</title>
+<style>/*BASE*/
+/*DENSITY_CSS*/
+.equal-tail-report{padding:6px 0;font-size:12px}
+.equal-tail-report p{margin:5px 0;overflow-wrap:anywhere}
+.equal-tail-report table{max-width:100%;border-collapse:collapse;font:12px/1.4 var(--mono)}
+.equal-tail-report :is(th,td){padding:3px 6px;text-align:right;border-bottom:1px solid var(--grid)}
+.equal-tail-report th:first-child{text-align:left}
+</style><style>/*CSS*/</style>
+</head>
+<body>
+<a class="stream-skip" href="#stream-main">Skip to chart</a>
+<header class="stream-header">
+  <div class="stream-wrap spread">
+    <a class="brand" id="stream-wordmark" href="/examples" aria-label="viz-lang gallery"><!--MARK-->viz-lang</a>
+    <nav aria-label="Gallery"><a id="stream-gallery" href="/examples">All examples</a></nav>
+  </div>
+</header>
+<main class="stream-wrap" id="stream-main">
+  <section class="stream-intro" aria-labelledby="stream-title">
+    <div>
+      <h1 id="stream-title">Streamed ridge</h1>
+      <p>Stream synthetic terrain samples into a linked orbit view. Change the elevation range to compact the resident points, then brush the map or histogram.</p>
+    </div>
+    <div class="stream-links">
+      <a id="stream-download-arrow" class="stream-link" href="./data/normalized.arrows" download="normalized.arrows">Download Arrow <span aria-hidden="true">↓</span></a>
+      <a id="stream-view-source" class="stream-link" href="#stream-source">View source <span aria-hidden="true">↓</span></a><button data-related-studies type="button" aria-haspopup="dialog">Related studies</button>
+    </div>
+  </section>
+  <section class="stream-replay" id="stream-source-replay" aria-labelledby="stream-replay-title" hidden>
+    <div>
+      <h2 id="stream-replay-title">Follow source row 101</h2>
+      <p>The sample is about 0.546 m high. Raise the minimum to 0.60 m and watch the same cell drop out. Restore the full range to bring it back.</p>
+    </div>
+    <div class="stream-replay-tools" role="group" aria-label="Source row replay controls">
+      <button id="stream-replay-include" type="button" aria-pressed="true" disabled>Restore full range</button>
+      <button id="stream-replay-exclude" type="button" aria-pressed="false" disabled>Raise minimum to 0.60 m</button>
+      <a id="stream-replay-grid" href="#stream-source-index" hidden>Go to source grid</a>
+    </div>
+  </section>
+  <div class="stream-workspace">
+    <section class="stream-figure" aria-label="Linked ridge chart">
+      <div class="stream-figure-head spread">
+        <span id="stream-backend">Preparing the chart</span>
+        <span class="stream-file">Synthetic elevation · local ENU</span>
+      </div>
+      <div class="plot" id="stream-plot">
+        <div id="stream-chart-host"></div>
+        <p id="stream-empty" hidden>No samples in this elevation range.</p>
+      </div>
+      <div class="stream-figure-foot">
+        <p id="stream-interaction">Drag to orbit or brush either companion plot. Use O, P or S to choose a view with the keyboard. Arrow keys move the brush and Shift + arrows resize it.</p>
+        <div class="stream-view-tools" role="group" aria-label="Chart controls">
+          <button id="fraction-toggle" type="button" hidden disabled aria-pressed="false" aria-controls="fraction-panel">Selected fraction</button>
+<button id="projection-density" type="button" hidden disabled aria-pressed="false" aria-controls="density-panel" title="Group the projection into cells without changing the orbit or histogram">Density map</button>
+          <button id="stream-cumulative" type="button" disabled aria-pressed="false" title="Show running counts through each bin on the same scale">Cumulative</button>
+          <button id="stream-equal-tail" type="button" hidden disabled aria-pressed="false" title="Show the p10, p50 and p90 elevation bins for all and brushed points">Equal-tail markers</button>
+          <button id="stream-inspect-markers" type="button" hidden disabled>Inspect markers</button>
+          <button id="stream-clear" type="button" disabled>Clear brush</button>
+          <button id="stream-reset-view" type="button" disabled>Reset view</button>
+        </div>
+        <section id="stream-marker-report" class="equal-tail-report" aria-label="Inspected equal-tail markers" hidden>
+  <p id="stream-marker-status" role="status"></p>
+  <table aria-label="Equal-tail percentile bins">
+    <thead><tr><th scope="col">Points</th><th scope="col">Count</th><th scope="col" aria-label="10th percentile bin">p10</th><th scope="col" aria-label="50th percentile bin">p50</th><th scope="col" aria-label="90th percentile bin">p90</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">All</th><td id="stream-marker-all-count"></td><td id="stream-marker-all-p10"></td><td id="stream-marker-all-p50"></td><td id="stream-marker-all-p90"></td></tr>
+      <tr><th scope="row">Brushed</th><td id="stream-marker-selected-count"></td><td id="stream-marker-selected-p10"></td><td id="stream-marker-selected-p50"></td><td id="stream-marker-selected-p90"></td></tr>
+    </tbody>
+  </table>
+</section>
+      </div>
+      <!--DENSITY-->
+      <details id="stream-source-index" class="stream-index" open>
+        <summary>Source grid <small>49 × 49</small><small id="stream-source-mode" hidden>CPU reference</small></summary>
+        <p id="stream-source-unavailable">The source grid requires WebGPU. Elevation and footprint filters still work in the CPU reference.</p>
+        <a class="stream-link" id="stream-source-reference-link" hidden>Open CPU row lookup</a>
+        <p id="stream-ridge-notice" role="status" hidden></p>
+        <div id="stream-source-tools" hidden>
+          <div class="stream-index-map">
+            <div id="stream-source-canvas-host"></div>
+            <span id="stream-source-span" aria-hidden="true" hidden></span>
+            <span id="stream-source-crosshair" aria-hidden="true"></span>
+          </div>
+          <div class="stream-index-side">
+            <p id="stream-source-help">One cell per zero-based projection ordinal after the missing policy. Input order starts at top left. East increases right and North increases down.</p>
+            <p id="stream-source-span-caption" hidden></p>
+            <ul class="stream-index-key" aria-label="Cell colours">
+              <li><i aria-hidden="true"></i> Filtered out</li>
+              <li><i aria-hidden="true"></i> <span id="stream-source-retained-label">Outside brush</span></li>
+              <li id="stream-source-brushed-key"><i aria-hidden="true"></i> Brushed</li>
+            </ul>
+            <div class="stream-index-controls">
+              <label for="stream-source-ordinal">Ordinal <input id="stream-source-ordinal" type="number" min="0" max="2400" step="1" inputmode="numeric" value="0"></label>
+              <button id="stream-source-inspect" type="button" disabled>Inspect row</button>
+            </div>
+            <p id="stream-source-keys">Hover or use the arrow keys to highlight a retained row in all three plots. Click, tap or press Enter to read it. Escape clears the highlight.</p>
+            <p id="stream-source-status" role="status"></p>
+            <nav id="stream-ridge-links" hidden aria-label="Original survey cross-sections">
+              <p>Studio transects through ordinal <strong id="stream-ridge-ordinal"></strong> show all 49 samples. Their interval readout distinguishes which samples pass the footprint and elevation range.</p>
+              <a id="stream-ridge-east">East profile ↗</a>
+              <a id="stream-ridge-north">North profile ↗</a>
+            </nav>
+            <span id="stream-source-navigation" class="stream-visually-hidden" aria-live="polite"></span>
+          </div>
+        </div>
+      </details>
+    </section>
+    <aside class="stream-panel" aria-label="Stream and selection controls">
+      <section class="stream-controls" aria-labelledby="stream-range-heading">
+        <h2 id="stream-range-heading">Elevation range</h2>
+        <fieldset id="stream-range" disabled>
+          <legend class="stream-visually-hidden">Elevation range in metres</legend>
+          <div class="stream-slider">
+            <label for="stream-min">Minimum</label><output id="stream-min-value" for="stream-min">0.35 m</output>
+            <input id="stream-min" type="range" min="0.35" max="1.10" step="0.01" value="0.35">
+          </div>
+          <div class="stream-slider">
+            <label for="stream-max">Maximum</label><output id="stream-max-value" for="stream-max">1.10 m</output>
+            <input id="stream-max" type="range" min="0.35" max="1.10" step="0.01" value="1.10">
+          </div>
+        </fieldset>
+        <button id="stream-reset-range" class="stream-text-button" type="button" disabled>Reset range</button>
+      </section>
+      <section class="stream-footprint" aria-labelledby="stream-footprint-heading">
+        <h2 id="stream-footprint-heading">Map footprint</h2>
+        <fieldset id="stream-footprint" disabled>
+          <legend class="stream-visually-hidden">Footprint on the source map</legend>
+          <label for="stream-shape">Shape</label>
+          <select id="stream-shape">
+            <option value="box">Rectangle</option>
+            <option value="ellipse">Ellipse</option>
+          </select>
+          <div class="stream-footprint-map" aria-hidden="true"><mark id="stream-footprint-preview"></mark></div>
+          <details>
+            <summary>Position and size</summary>
+            <div class="stream-slider"><label for="stream-east">East centre</label><output id="stream-east-value">0.00 km</output><input id="stream-east" type="range" min="0" max="100" value="50"></div>
+            <div class="stream-slider"><label for="stream-north">North centre</label><output id="stream-north-value">0.00 km</output><input id="stream-north" type="range" min="0" max="100" value="50"></div>
+            <div class="stream-slider"><label for="stream-width">East–west width</label><output id="stream-width-value">6.00 km</output><input id="stream-width" type="range" min="10" max="100" value="100"></div>
+            <div class="stream-slider"><label for="stream-height">North–south width</label><output id="stream-height-value">6.00 km</output><input id="stream-height" type="range" min="10" max="100" value="100"></div>
+          </details>
+        </fieldset>
+        <p id="stream-footprint-coordinates">E −3.00 to 3.00 km · N −3.00 to 3.00 km</p>
+        <p id="stream-footprint-precision">North up. Source map spans −3 to 3 km on each axis.</p>
+        <button class="stream-text-button" id="stream-reset-footprint" type="button" disabled>Reset footprint</button>
+      </section>
+      <section class="stream-counts" aria-labelledby="stream-count-title">
+        <div class="spread stream-count-head">
+          <h2 id="stream-count-title">Samples</h2>
+          <button id="stream-inspect" type="button" disabled>Inspect counts</button>
+        </div>
+        <dl class="stream-numbers">
+          <div><dt>Source</dt><dd id="stream-loaded">—</dd></div>
+          <div><dt>In range</dt><dd id="stream-compacted">—</dd></div>
+          <div id="stream-brush-count"><dt>Brushed</dt><dd id="stream-brushed">—</dd></div>
+        </dl>
+        <p id="stream-inspection-note">Inspect counts to request 16 bytes from the GPU.</p>
+      </section>
+      <section class="stream-resource" aria-labelledby="stream-resource-title">
+        <h2 id="stream-resource-title">Data movement</h2>
+        <dl class="stream-details">
+          <div><dt>Source records</dt><dd id="stream-batches">—</dd></div>
+          <div><dt>Input upload</dt><dd id="stream-upload">—</dd></div>
+          <div><dt>Live linked buffers</dt><dd id="stream-resident">—</dd></div>
+          <div><dt>Per range update</dt><dd id="stream-range-upload">—</dd></div>
+          <div><dt>Automatic readback</dt><dd id="stream-readback">—</dd></div>
+          <div><dt>Explicit inspection</dt><dd id="stream-read-inspect">—</dd></div>
+        </dl>
+      </section>
+    </aside>
+  </div>
+  <div class="stream-statusbar">
+    <p class="status" id="stream-status" role="status" data-mode="loading" data-ready="false">Opening the Arrow source…</p>
+    <button id="stream-reload" class="stream-text-button" type="button">Reload data</button>
+  </div>
+  <section class="stream-source-grid" id="stream-source" aria-label="Dataset and source">
+    <div>
+      <h2>Dataset</h2>
+      <p>A deterministic folded ridge on a 49 × 49 grid. East and north are kilometres in a local east–north–up frame. The Arrow field stores elevation in centimetres and the chart converts it to metres.</p>
+      <dl class="stream-details"><div><dt>Provenance</dt><dd id="stream-provenance">Synthetic folded ridge</dd></div><div><dt>IPC payload</dt><dd id="stream-ipc">—</dd></div><div><dt>Largest input chunk</dt><dd id="stream-chunk">—</dd></div><div><dt>Largest batch upload</dt><dd id="stream-batch">—</dd></div><div><dt>First plot ready</dt><dd id="stream-ready-time">—</dd></div></dl>
+    </div>
+    <div>
+      <details class="stream-code">
+        <summary>Checked chart source</summary>
+        <pre><code id="stream-code"></code></pre>
+      </details>
+      <a id="stream-download-source" class="stream-link" download="stream-lab.viz">Download .viz <span aria-hidden="true">↓</span></a>
+      <details id="stream-residency-report" class="stream-code">
+        <summary>Residency report</summary>
+        <button class="stream-text-button" id="stream-download-report" type="button">Download JSON</button>
+        <pre><code id="stream-report-json"></code></pre>
+      </details>
+    </div>
+  </section>
+</main>
+<script type="module">/*BUNDLE*/</script>
+</body>
+</html>

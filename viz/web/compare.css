@@ -1,0 +1,105 @@
+#compareDialog{
+  width:min(1160px,calc(100% - 30px));max-width:none;max-height:calc(100dvh - 24px);
+  padding:clamp(14px,2.5vw,28px);border:1px solid var(--grid);background:var(--paper);color:var(--ink);
+  overflow:auto;overscroll-behavior:contain
+}
+#compareDialog::backdrop{background:var(--ink);opacity:.52}
+#compareDialog .compare-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+#compareDialog h2{font-size:clamp(28px,4vw,48px)}
+#compareProvenance{margin:7px 0 18px;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+#compareSetupSummary{display:none}
+#compareDialog button{min-height:34px}
+#compareDialog .compare-tools,#compareDialog .compare-groups,#compareDialog .compare-options,
+#compareDialog .compare-actions,#compareDialog .compare-result-head{
+  display:flex;gap:7px 12px;align-items:center;flex-wrap:wrap
+}
+#compareDialog .compare-tools{justify-content:space-between;border-block:1px solid var(--grid);padding-block:9px}
+#compareDialog .compare-groups button,#compareBrush{
+  border:1px solid var(--grid);padding:4px 9px;color:var(--ink);font-size:13px;
+}
+#compareDialog .compare-groups [aria-pressed=true],#compareBrush[aria-pressed=true]{
+  background:var(--primary);color:var(--major);border-color:var(--primary)
+}
+#compareDialog .compare-options label,#compareSelectedControl{font-size:13px;white-space:nowrap}
+#compareDialog input[type=checkbox]{accent-color:var(--primary);vertical-align:middle}
+#compareCounts{margin:7px 0 8px;font:12px/1.5 var(--mono)}
+#compareInstructions{font-size:12px;color:var(--muted);margin:4px 0 10px}
+#compareDialog .compare-plots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#compareDialog .compare-chart{border:1px solid var(--grid);min-width:0}
+#compareDialog .compare-chart header{position:static;display:block;min-height:0;height:auto;padding:9px 12px 7px;border:0;border-bottom:1px solid var(--grid)}
+#compareDialog .compare-chart h3{font-size:17px;overflow-wrap:anywhere}
+#compareDialog .compare-chart header p,#compareDialog .compare-renderer{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+#compareDialog .compare-plot-wrap{position:relative;min-width:0}
+#compareDialog .compare-plot{height:clamp(252px,34vh,370px);position:relative;isolation:isolate;overflow:hidden}
+#compareDialog .compare-renderer{padding:4px 10px;border-top:1px solid var(--grid)}
+#compareDialog .compare-rectangle{
+  position:absolute;pointer-events:none;z-index:2;border:1px solid var(--accent);
+  background:color-mix(in srgb,var(--accent) 15%,transparent)
+}
+#compareDialog[data-brush=true] .compare-plot canvas{touch-action:none!important}
+#compareDialog .compare-results{margin-top:12px;border-block:1px solid var(--grid);padding-block:9px}
+#compareDialog .compare-result-head{justify-content:space-between}
+#compareSelectionStatus{font-size:13px}
+#compareSelected{max-width:170px;border:1px solid var(--grid);padding:5px;color:var(--ink);background:var(--paper)}
+#compareDialog .compare-actions{margin-inline-start:auto}
+#compareDialog .compare-actions button{padding:6px 11px;font-size:13px}
+#compareDetails{margin-top:8px;font-size:13px;color:var(--muted)}
+#compareDetails .compare-key{font:12px/1.6 var(--mono);color:var(--ink);overflow-wrap:anywhere}
+#compareDetails .compare-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#compareDetails .compare-observation{padding:6px 8px;border-left:2px solid var(--grid);overflow-wrap:anywhere}
+#compareDetails .compare-observation b{display:block;color:var(--ink)}
+#compareDialog .compare-import{display:flex;align-items:center;flex-wrap:wrap;gap:7px 12px;border:0;margin-top:10px;padding:0;font-size:12px}
+#compareFile{max-width:100%;font-size:12px}
+#compareError{flex-basis:100%;color:#a9341d;overflow-wrap:anywhere}
+#compareDialog .compare-sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-width:700px){
+  #compareDialog{width:calc(100% - 14px);max-height:calc(100dvh - 12px)}
+  #compareDialog h2{font-size:clamp(23px,6vw,32px)}
+  #compareDialog .compare-heading{margin-bottom:5px}
+  #compareSetupSummary{display:list-item;min-height:44px;padding:12px 2px;border-bottom:1px solid var(--grid);
+    font-size:13px;font-weight:650;color:var(--primary);cursor:pointer}
+  #compareDialog .compare-plots{grid-template-columns:minmax(0,1fr);gap:7px}
+  #compareDialog .compare-actions{margin-inline-start:0}
+  #compareDialog .compare-chart .compare-plot{height:clamp(153px,23dvh,192px)}
+  #compareDialog .compare-chart header{padding:5px 8px}
+  #compareDialog .compare-chart h3{font-size:15px}
+  #compareDialog .compare-chart header p,#compareDialog .compare-renderer{font-size:10px;line-height:1.35}
+  #compareDialog .compare-renderer{padding:2px 8px}
+  #compareDialog>#compareDetails{position:sticky;top:0;z-index:3;padding:3px 0 5px;margin:0 0 6px;
+    background:var(--paper);border-bottom:1px solid var(--grid);font-size:12px}
+  #compareDetails .compare-observation{padding-block:2px}
+}
+#compareDialog .compare-groups button[style][aria-pressed=true]{background:var(--group-color);border-color:var(--group-color);color:white}
+#compareDialog .compare-groups button[aria-pressed=false]{text-decoration:line-through;text-decoration-thickness:1.5px}
+#compareDialog .compare-study{font-size:13px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#compareStudy,#compareFields input,#compareFields select{min-width:0;max-width:100%;font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--grid);padding:6px}
+#compareEditor{padding:13px 0;border-block-end:1px solid var(--grid);font-size:14px;overflow-wrap:anywhere}
+#compareEditor summary{cursor:pointer;color:var(--primary);font-weight:600;line-height:1.5}
+#compareProtocol,#compareReview{margin-block:9px;color:var(--muted)}
+#compareReview[data-error="true"]{color:#a9341d}
+#compareFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#compareFields fieldset{min-width:0;border:1px solid var(--grid);padding:9px 12px;display:grid;gap:7px}
+#compareFields legend{padding-inline:6px;font:14px var(--mono);color:var(--primary)}
+#compareFields label{display:grid;grid-template-columns:minmax(95px,2fr) minmax(120px,3fr);align-items:center;gap:6px;font-size:13px}
+#compareFields input[data-field^="marks/"]{font-family:var(--mono)}
+#compareChanges{padding-inline-start:20px;line-height:1.7;font:13px/1.6 var(--mono)}
+#comparePeerLabel{margin-block-start:10px}
+#comparePeerLabel:not([hidden]){display:block}
+#compareEditor .compare-actions{margin-top:12px}
+@media(max-width:700px){
+  #compareFields{grid-template-columns:minmax(0,1fr)}
+  #compareFields input,#compareFields select,#compareStudy{font-size:16px;min-height:40px}
+  #compareEditor .compare-actions button{min-height:42px}
+}
+@media(max-width:365px){#compareFields label{grid-template-columns:minmax(0,1fr)}}
+
+#compareRevisionReview{padding:14px;border:1px solid var(--grid);margin-block:12px;background:color-mix(in srgb,var(--paper) 94%,var(--primary))}
+#compareRevisionTitle{font-size:19px;margin:0 0 6px}
+#compareRevisionStatus{margin:0 0 6px}
+#compareRevisionConflicts{padding-inline-start:20px;color:#a9341d}
+#compareRevisionConflicts:empty{display:none}
+#compareRevisionDetails{margin:8px 0}
+#compareRevisionDetails div{padding:5px 0;border-bottom:1px solid var(--grid);overflow-wrap:anywhere}
+#compareRevisionDetails dt{font-weight:600}
+#compareRevisionDetails dd{margin:0;font:12px/1.5 var(--mono)}
+#compareStudy{max-width:min(100%,300px)}

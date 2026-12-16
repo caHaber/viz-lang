@@ -1,0 +1,23 @@
+{
+  "title": "Across the date line",
+  "data_kind": "synthetic",
+  "provenance": "Authored sample positions designed to illustrate a dateline crossing, equal-distance ties, and radius-dependent matches. No measurements or catalogue entries are used.",
+  "coordinate_reference": "OGC:CRS84",
+  "left_frame": {"body":"earth","frame":"WGS84","longitude":"east","units":"degrees"},
+  "right_frame": {"body":"earth","frame":"WGS84","longitude":"east","units":"degrees"},
+  "nearest": {"left":["longitude","latitude"],"right":["longitude","latitude"],"max_m":160000},
+  "left": [
+    {"id":"O1","name":"Crossing fix","longitude":179.15,"latitude":-15.8},
+    {"id":"O2","name":"Twin fix","longitude":177,"latitude":-20},
+    {"id":"O3","name":"Open-water fix","longitude":-174,"latitude":-17.9},
+    {"id":"O4","name":"Shelf fix","longitude":-177.5,"latitude":-22.3},
+    {"id":"O5","name":"Outer fix","longitude":174,"latitude":-16.5}
+  ],
+  "right": [
+    {"id":"R1","name":"Dateline reference","longitude":-179.55,"latitude":-15.7},
+    {"id":"R2","name":"North twin","longitude":177,"latitude":-18.8},
+    {"id":"R3","name":"South twin","longitude":177,"latitude":-21.2},
+    {"id":"R4","name":"Shelf reference","longitude":-176.7,"latitude":-21.9},
+    {"id":"R5","name":"Outer reference","longitude":172.2,"latitude":-15.5}
+  ]
+}

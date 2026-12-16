@@ -1,0 +1,10 @@
+// One synthetic day at one-second intervals. Two recording gaps are explicit.
+pub chart tide_watch(hour: f64, level: f64, lower: f64, upper: f64) {
+    missing gap;
+    sample minmax(1024);
+    uncertainty(lower, upper);
+    title "One day at the tide gauge";
+    axes "Time from midnight", "Water level";
+    units "h", "m";
+    line(hour, level) as "Gauge" when (hour < 7.0 || hour >= 7.25) && (hour < 15.5 || hour >= 16.0);
+}

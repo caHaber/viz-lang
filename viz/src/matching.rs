@@ -27,22 +27,22 @@ pub fn match_data(request: &Value) -> VizResult<Value> {
         return Err(err("matching input exceeds 50,000 total records"));
     }
     if let Some(on) = request.get("on") {
-        key_match(&left, &right, on)
+        key_match(left, right, on)
     } else if let Some(n) = request.get("nearest") {
-        nearest(&left, &right, n, request)
+        nearest(left, right, n, request)
     } else {
         Err(err("request requires on or nearest"))
     }
 }
-fn records(v: &Value) -> VizResult<Vec<Value>> {
+fn records(v: &Value) -> VizResult<&[Value]> {
     if let Some(a) = v.as_array() {
-        return Ok(a.clone());
+        return Ok(a);
     }
     if v.get("type").and_then(Value::as_str) == Some("FeatureCollection") {
         return v
             .get("features")
             .and_then(Value::as_array)
-            .cloned()
+            .map(Vec::as_slice)
             .ok_or_else(|| err("FeatureCollection.features must be an array"));
     }
     Err(err(
@@ -167,12 +167,20 @@ fn frame(v: Option<&Value>) -> VizResult<Frame> {
         }
         _ => return Err(err("body must be earth or moon")),
     };
-    let longitude = match v.get("longitude").and_then(Value::as_str).unwrap_or("east") {
+    let longitude = match v
+        .get("longitude")
+        .map_or(Some("east"), Value::as_str)
+        .unwrap_or("")
+    {
         "east" => false,
         "west" => true,
         _ => return Err(err("longitude must be east or west")),
     };
-    let deg = match v.get("units").and_then(Value::as_str).unwrap_or("degrees") {
+    let deg = match v
+        .get("units")
+        .map_or(Some("degrees"), Value::as_str)
+        .unwrap_or("")
+    {
         "degrees" => true,
         "radians" => false,
         _ => return Err(err("units must be degrees or radians")),
@@ -210,22 +218,47 @@ fn coord(row: &Value, p: &[String], f: Frame) -> VizResult<(f64, f64)> {
         if lat.abs() > 90.0 {
             return Err(err("latitude outside [-90,90] degrees"));
         }
+        // Reduce each coordinate before subtracting. Opposite large finite
+        // radians can otherwise overflow and equivalent wraps can disagree.
+        if lon.abs() > 180.0 {
+            lon %= 360.0;
+        }
         lon = lon.to_radians();
         lat = lat.to_radians()
     } else if lat.abs() > std::f64::consts::FRAC_PI_2 {
         return Err(err("latitude outside [-pi/2,pi/2] radians"));
     }
+    if lon.abs() > std::f64::consts::PI {
+        lon = lon.rem_euclid(std::f64::consts::TAU);
+        if lon > std::f64::consts::PI {
+            lon -= std::f64::consts::TAU;
+        }
+    }
     if f.west {
         lon = -lon
+    }
+    // Every meridian represents the same pole, even at zero search radius.
+    if lat.abs() == std::f64::consts::FRAC_PI_2 {
+        lon = 0.;
     }
     Ok((lon, lat))
 }
 fn distance(a: (f64, f64), b: (f64, f64), r: f64) -> f64 {
-    let dlat = b.1 - a.1;
-    let dlon = (b.0 - a.0 + std::f64::consts::PI).rem_euclid(2. * std::f64::consts::PI)
-        - std::f64::consts::PI;
-    let h = (dlat / 2.).sin().powi(2) + a.1.cos() * b.1.cos() * (dlon / 2.).sin().powi(2);
-    2. * r * h.sqrt().asin()
+    use std::f64::consts::{PI, TAU};
+    let delta = (b.0 - a.0).abs();
+    let dlon = delta.min(TAU - delta);
+    let scale = a.1.cos() * b.1.cos();
+    let haversine =
+        |lat: f64, lon: f64| (lat * 0.5).sin().powi(2) + scale * (lon * 0.5).sin().powi(2);
+    let h = haversine(b.1 - a.1, dlon);
+    if h <= 0.5 {
+        2. * r * h.sqrt().asin()
+    } else {
+        // Compute the distance from the antipode to avoid rounding the
+        // haversine up to (or past) one for nearly opposite sites.
+        let opposite = haversine(b.1 + a.1, PI - dlon);
+        r * (PI - 2. * opposite.sqrt().asin())
+    }
 }
 fn nearest(l: &[Value], r: &[Value], n: &Value, req: &Value) -> VizResult<Value> {
     let lp = n
@@ -296,8 +329,14 @@ fn nearest(l: &[Value], r: &[Value], n: &Value, req: &Value) -> VizResult<Value>
     let mut rows = Vec::new();
     let mut unmatched = Vec::new();
     let mut used: HashSet<usize> = HashSet::new();
+    const TIE_M: f64 = 1e-7;
+    let mut candidates = Vec::<usize>::new();
+    let mut hits = Vec::new();
     for (i, a) in lc.iter().enumerate() {
-        let mut candidates = HashSet::new();
+        // Every right record belongs to a single grid cell. The narrow
+        // search visits fewer than nlon distinct wrapped columns, and the
+        // wide search visits each bucket once. No per-row hash set needed.
+        candidates.clear();
         let (_, cy) = cell(*a);
         let y0 = (cy - lat_cells).max(0);
         let y1 = (cy + lat_cells).min(nlat - 1);
@@ -333,21 +372,24 @@ fn nearest(l: &[Value], r: &[Value], n: &Value, req: &Value) -> VizResult<Value>
             return Err(err("nearest matching exceeds bounded candidate-work limit"));
         }
         let mut best = f64::INFINITY;
-        let mut hits = Vec::new();
-        for j in candidates {
+        hits.clear();
+        for &j in &candidates {
             let d = distance(*a, rc[j], lf.radius);
-            if d <= max {
-                if d + 1e-7 < best {
-                    best = d;
+            if d <= max && d - best <= TIE_M {
+                if best - d > TIE_M {
                     hits.clear();
-                    hits.push(j)
-                } else if (d - best).abs() <= 1e-7 {
-                    hits.push(j)
                 }
+                best = best.min(d);
+                hits.push((j, d));
             }
         }
+        // Ties must refer to the actual minimum. Pairwise closeness isn't
+        // transitive, and the polar scan can visit buckets in any order.
+        if hits.len() > 1 {
+            hits.retain(|(_, d)| *d - best <= TIE_M);
+        }
         if hits.len() == 1 {
-            let j = hits[0];
+            let j = hits[0].0;
             used.insert(j);
             rows.push(json!({"left":l[i],"right":r[j],"distance_m":best}));
         } else {
@@ -358,7 +400,9 @@ fn nearest(l: &[Value], r: &[Value], n: &Value, req: &Value) -> VizResult<Value>
             row.insert("left".into(), l[i].clone());
             row.insert("right".into(), Value::Null);
             if !hits.is_empty() {
-                row.insert("right_candidates".into(), json!(hits));
+                let mut indices = hits.iter().map(|&(j, _)| j).collect::<Vec<_>>();
+                indices.sort_unstable();
+                row.insert("right_candidates".into(), json!(indices));
             }
             rows.push(Value::Object(row));
         }
@@ -411,6 +455,67 @@ mod tests {
         q["right_frame"]["body"] = json!("moon");
         assert!(match_data(&q).is_err());
     }
+    fn earth(left: Value, right: Value, max_m: f64) -> Value {
+        let frame = json!({"body":"earth","frame":"WGS84","longitude":"east","units":"degrees"});
+        json!({"left":left,"right":right,"nearest":{"left":["x","y"],"right":["x","y"],"max_m":max_m},
+            "left_frame":frame,"right_frame":frame})
+    }
+
+    #[test]
+    fn nearest_is_ordered_across_wraps_poles_and_chains_of_near_ties() {
+        let q = earth(
+            json!([{"x":179.5,"y":90.},{"x":180.,"y":0.}]),
+            json!([{"x":5.,"y":90.},{"x":-180.,"y":0.},{"x":-75.,"y":90.},{"x":540.,"y":0.}]),
+            0.,
+        );
+        for _ in 0..8 {
+            let out = match_data(&q).unwrap();
+            assert_eq!(out["rows"][0]["right_candidates"], json!([0, 2]));
+            assert_eq!(out["rows"][1]["right_candidates"], json!([1, 3]));
+            assert_eq!(out["matched"], 0);
+        }
+        // Consecutive distances differ by 75 nm. Only the two closest
+        // records fall within 100 nm of the true nearest distance.
+        let step = (7.5e-8 / EARTH_R).to_degrees();
+        for order in [
+            [2, 1, 0],
+            [1, 0, 2],
+            [0, 2, 1],
+            [1, 2, 0],
+            [0, 1, 2],
+            [2, 0, 1],
+        ] {
+            let right = order.map(|n| json!({"x":n as f64*step,"y":0.}));
+            let q = earth(json!([{"x":0.,"y":0.}]), json!(right), 1.);
+            let out = match_data(&q).unwrap();
+            let expected = order
+                .iter()
+                .enumerate()
+                .filter_map(|(i, &n)| (n < 2).then_some(i))
+                .collect::<Vec<_>>();
+            assert_eq!(out["rows"][0]["right_candidates"], json!(expected));
+        }
+    }
+
+    #[test]
+    fn nearest_preserves_distance_near_an_antipode_and_rejects_invalid_frame_options() {
+        let mut q = earth(
+            json!([{"x":0.,"y":0.}]),
+            json!([{"x":180.,"y":0.},{"x":179.99999999,"y":0.}]),
+            21_000_000.,
+        );
+        let out = match_data(&q).unwrap();
+        assert_eq!(out["matched"], 1);
+        assert_eq!(out["rows"][0]["right"], q["right"][1]);
+        let expected = EARTH_R * 179.99999999_f64.to_radians();
+        assert!((out["rows"][0]["distance_m"].as_f64().unwrap() - expected).abs() < 1e-7);
+        q["right_frame"]["units"] = json!(true);
+        assert!(match_data(&q).is_err());
+        q["right_frame"]["units"] = json!("degrees");
+        q["left_frame"]["longitude"] = Value::Null;
+        assert!(match_data(&q).is_err());
+    }
+
     #[test]
     fn indexed_nearest_agrees_with_brute_force() {
         let mut seed = 0x12345678_u64;

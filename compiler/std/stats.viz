@@ -1,3 +1,5 @@
+use std::viz::axis_fraction;
+
 // Statistical transforms shared by checked charts, Wasm and Rust.
 kernel z_score(x: f64, center: f64, sigma: f64) -> f64 {
     (x - center) / sigma
@@ -5,6 +7,35 @@ kernel z_score(x: f64, center: f64, sigma: f64) -> f64 {
 
 kernel standard_error(spread: f64, n: f64) -> f64 {
     spread / sqrt(n)
+}
+
+// The host accumulates a centered Euclidean norm in working units. It
+// restores the input scale only after this finalizer returns.
+pub fn sample_sd_from_norm(norm: f64, n: f64, squared: bool) -> f64
+    requires norm >= 0.0 && n >= 2.0
+{
+    if squared { sqrt(norm / (n - 1.0)) }
+    else { norm / sqrt(n - 1.0) }
+}
+
+pub fn sample_se_from_norm(norm: f64, n: f64, squared: bool) -> f64
+    requires norm >= 0.0 && n >= 2.0
+{
+    if squared { sqrt((norm / (n - 1.0)) / n) }
+    else { standard_error(sample_sd_from_norm(norm, n, false), n) }
+}
+
+// The caller accumulates centered products and squared norms on the same
+// paired finite observations. Bound each division before evaluating it.
+pub fn pearson_from_centered(cross: f64, a2: f64, b2: f64) -> f64
+    requires a2 > 0.0 && b2 > 0.0
+    ensures -1.0 <= result && result <= 1.0
+{
+    let larger = fmax(a2, b2);
+    let smaller_norm = sqrt(fmin(a2, b2));
+    let bounded_cross = fmax(-larger, fmin(larger, cross));
+    let scaled_cross = bounded_cross / sqrt(larger);
+    fmax(-smaller_norm, fmin(smaller_norm, scaled_cross)) / smaller_norm
 }
 
 kernel clamp_i64(x: i64, low: i64, high: i64) -> i64
@@ -15,4 +46,107 @@ kernel clamp_i64(x: i64, low: i64, high: i64) -> i64
     ensures x < low || x > high || result == x
 {
     if x < low { low } else if x > high { high } else { x }
+}
+
+// Integer-width bins over a closed domain. Internal edges go to the next bin;
+// the high endpoint goes to the last bin, even when it lies on an edge.
+// The endpoint bounds keep a valid domain span within signed 32-bit range.
+kernel histogram_bin_i64(x: i64, low: i64, high: i64, width: i64) -> i64
+    requires -1000000000 <= low && high <= 1000000000
+    requires low <= x && x <= high
+    requires 1 <= width && width <= 1000000000
+    ensures 0 <= result
+    ensures low != high || result == 0
+    ensures x == high || result * width <= x - low && x - low - result * width < width
+    ensures x != high || low == high || result * width < high - low && high - low - result * width <= width
+{
+    if low == high { 0 }
+    else if x == high { (high - low - 1) / width }
+    else { (x - low) / width }
+}
+
+// Round a rough interval up to the first representable step on the 1, 2,
+// 2.5, 5, 10 decade ladder. A zero step asks the caller to keep its endpoints.
+// The caller supplies a finite nonnegative decade and rough interval.
+pub fn cartesian_tick_step(rough: f64, decade: f64, whole: bool) -> f64
+    requires rough >= 0.0 && decade >= 0.0
+{
+    let step = if rough <= decade { decade }
+        else {
+            let twice = cartesian_tick_multiple(decade, 2.0);
+            if twice < 0.0 || rough <= twice { twice }
+            else {
+                let two_and_half = cartesian_tick_multiple(decade, 2.5);
+                if two_and_half < 0.0 || rough <= two_and_half { two_and_half }
+                else {
+                    let five = cartesian_tick_multiple(decade, 5.0);
+                    if five < 0.0 || rough <= five { five }
+                    else {
+                        let ten = cartesian_tick_multiple(decade, 10.0);
+                        if ten < 0.0 || rough <= ten { ten } else { rough }
+                    }
+                }
+            }
+        };
+    if step < 0.0 { 0.0 }
+    else if whole { fmax(ceil(step), 1.0) }
+    else { step }
+}
+
+// Check multiplication before evaluating it. The sentinel distinguishes an
+// unrepresentable step from a zero decade after subnormal underflow.
+fn cartesian_tick_multiple(decade: f64, multiplier: f64) -> f64
+    requires decade >= 0.0
+    requires multiplier == 2.0 || multiplier == 2.5 || multiplier == 5.0 || multiplier == 10.0
+{
+    if decade > 1.7976931348623157e308 / multiplier { -1.0 }
+    else { decade * multiplier }
+}
+
+// Equal-width f64 bins on the reference path. Count and result are integral
+// f64 values. Roundoff near an internal decimal edge goes to the upper bin.
+// The caller requests one bin for a constant sample.
+pub fn histogram_slot(value: f64, low: f64, high: f64, bins: f64) -> f64
+    requires low <= high
+    requires 1.0 <= bins && bins <= 200.0 && floor(bins) == bins
+    ensures 0.0 <= result && result < bins
+{
+    if low == high { 0.0 }
+    else {
+        let scaled = axis_fraction(value, low, high) * bins;
+        let boundary = floor(scaled + 0.5);
+        let slot = if fabs(boundary - scaled) <= 2.220446049250313e-16 * bins * 2.0 {
+            boundary
+        } else { floor(scaled) };
+        fmin(slot, bins - 1.0)
+    }
+}
+
+// Keep up to five intervals along a spatial axis. The host still estimates
+// the power of ten and limits how many labels fit the projection.
+pub fn spatial_tick_step(target: f64, decade: f64) -> f64
+    requires target > 0.0 && decade >= 0.0
+{
+    let threshold = 0.9 * target;
+    let top = cartesian_tick_multiple(decade, 10.0);
+    if top >= 0.0 && top < threshold { target }
+    else { cartesian_tick_step(threshold, decade, false) }
+}
+
+// Interpolate a pair of ordered type-7 quantile endpoints. The host supplies
+// their sign-bit difference because numeric comparisons identify both zeros.
+// Splitting the weights for opposite signs avoids overflowing the difference.
+pub fn type7_interpolate(lower: f64, upper: f64, fraction: f64, opposite_sign: bool) -> f64
+    requires lower <= upper
+    requires 0.0 <= fraction && fraction <= 1.0
+    requires lower == 0.0 || upper == 0.0 || opposite_sign == (lower < 0.0 && upper > 0.0)
+    ensures lower <= result && result <= upper
+{
+    if fraction == 0.0 { lower }
+    else if fraction == 1.0 { upper }
+    else {
+        let value = if opposite_sign { lower * (1.0 - fraction) + upper * fraction }
+            else { lower + (upper - lower) * fraction };
+        if value < lower { lower } else if value > upper { upper } else { value }
+    }
 }

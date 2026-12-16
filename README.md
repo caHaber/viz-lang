@@ -14,11 +14,25 @@ The [braided field](https://cahaber.github.io/viz-lang/viz-lang-Studio.html#brai
 
 ## Try it locally
 
-A checkout includes the prebuilt examples. With Node installed, run the following from the repository root and open [the gallery](http://127.0.0.1:4173/examples). Use a WebGPU-enabled browser for resident charts. The planetary atlas has a software mode.
+A checkout includes the prebuilt examples. Search the [gallery](viz/docs/gallery.md) by name, topic or interaction, follow a dependency through the library, and try numeric functions in both the interpreter and generated Wasm. Studio includes [comparison across two independent tables](viz/docs/comparison.md) and [project snapshot editing](viz/docs/studio-edits.md). With Node installed, run the following from the repository root and open [the gallery](http://127.0.0.1:4173/examples). Use a WebGPU-enabled browser for resident charts. The planetary atlas has a software mode.
 
 ```sh
 node viz/serve.mjs
 ```
+
+From [localhost:4173/examples](http://127.0.0.1:4173/examples), try these connected studies.
+
+- Follow a [single specimen](viz/docs/iris.md) across four Iris charts and a reordered comparison.
+- Brush the [streamed ridge](viz/docs/stream-grid.md) and see each retained sample at its input ordinal. Request one point or inspect the upload and readback counters.
+- [Align two voltage traces](https://cahaber.github.io/viz-lang/viz-lang-Signal.html) across a known synthetic delay. Compare the correlation to the observed pairs and inspect the original timestamps.
+- [Compare a density row](https://cahaber.github.io/viz-lang/viz-lang-Stream.html?density=14,10&line=row). Drag the line across the map, switch to a column or read one exact selected share. The second plot reuses the resident counts.
+- Open [selected fractions](http://127.0.0.1:4173/stream?fraction=8). A [second checked chart](docs/histogram-chart.md) consumes the linked histogram on the GPU. Compare the [fixed Canvas reference](http://127.0.0.1:4173/studio#std_brush_fraction) and cross the [ridge profiles](docs/ridge-profile.md) at the same source ordinal.
+- Turn a [thermal plume](viz/docs/volume.md), trace a scalar level through a slice, then inspect the same sample in [Studio](docs/study-profiles.md).
+- Open the [shelf isotherm](http://127.0.0.1:4173/volume#strata-surface), clip its lit surface at a sample centre, and [replay the checked frame](docs/volume-surface.md) on native wgpu.
+- Adjust the radius of a [geographic match](viz/docs/atlas-match.md) across the date line. Check ties and out-of-range observations.
+- Open a [checked station fixture](http://127.0.0.1:4173/studio#fixture_station), edit a chart and inspect the assertions that would block a change. Use [requirement review](docs/requirement-review.md) to propose an assertion change separately.
+
+Use [native gallery discovery](docs/gallery-query.md) to find a checked example by dependency, signature or unit, verify its assets and open a private project. The bundled examples and local server work independently of the latest public deployment.
 
 To compile your first program, install stable Rust with Cargo and use the checked-in example. Its rows can come from JSON or uncompressed Arrow IPC.
 
@@ -66,7 +80,7 @@ target/debug/viz --db "$db" diff 2 3
 - **Enforce requirements.** Keep a requirement change separate from implementation work. Check contracts, visual assertions and device budgets against named inputs. A supported integer proof uses Z3. Runtime guards and finite examples carry different evidence.
 - **Work in parallel.** Independent changes based on the same revision can land. A conflicting edit fails with a diagnostic and leaves the shared head intact.
 
-Try the [native review](docs/review.md), [transaction protocol](docs/transactions.md) and [swarm tests](docs/swarm.md). The store is local. Browser drafts and direct Cargo builds do not automatically join a shared database.
+Try the [native review](docs/review.md), [transaction protocol](docs/transactions.md) and [swarm tests](docs/swarm.md). The store is local. Use `viz studio-db` to inspect a private project draft and export a guarded browser proposal. Keep [architecture policy](docs/architecture.md) and [visual fixtures](docs/visual-fixtures.md) separate from implementation changes. A [replay manifest](docs/replay.md) lets another checkout reproduce the evidence.
 
 ## Bring a Rust project
 
@@ -94,8 +108,9 @@ The full GPU and proof checks, build instructions for Pages and headless command
 | --- | --- |
 | Language design and trade-offs | [Four principles](docs/design.md), [research index](docs/research/links.md), [Blood](docs/research/blood.md), [handwired](docs/research/handwired.md) |
 | Compiler and standard library | [Compiler](compiler/src), [checked charts and kernels](compiler/std), [Wasm and WebGPU](docs/research/wasm-webgpu.md) |
-| Native and browser runtimes | [wgpu](runtime), [Wasm interface](viz/src/wasm.rs), [browser host](viz/web/engine.js), [Arrow IPC](arrow) |
-| Visual tools | [Editor](viz/docs/studio-edits.md), [linked views](viz/docs/dense.md), [atlas](viz/docs/atlas.md), [instruments](viz/docs/instruments.md), [matching](viz/docs/data-matching.md) |
+| Native and browser runtimes | [wgpu](runtime), [Wasm interface](viz/src/wasm.rs), [browser host](viz/web/engine.js), [Arrow IPC](arrow), [incremental streams](docs/streaming.md), [GPU compaction](docs/compaction.md), [source index](docs/source-index.md) |
+| Visual tools | [Editor](viz/docs/studio-edits.md), [linked views](viz/docs/dense.md), [atlas](viz/docs/atlas.md), [instruments](viz/docs/instruments.md), [matching](viz/docs/data-matching.md), [paired plots](viz/docs/comparison.md) |
+| Scientific views | [Flow](viz/docs/flow.md), [volume](viz/docs/volume.md), [contours](docs/contours.md), [lunar features](viz/docs/lunar.md), [instruments](viz/docs/instruments.md) |
 | Data provenance | [Planet imagery](docs/research/planet-maps.md), [atlas records](docs/research/atlas-data.md), [Arrow fixtures](arrow/fixtures/README.md), [mesh](viz/docs/gltf.md) |
 
 This is an experimental language. Standard chart definitions and portable kernels are progressively moving into viz-lang. Rust, WGSL and JavaScript still implement core lowering, layout, rendering and host integration. See [what remains](ROADMAP.md).

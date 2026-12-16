@@ -1,0 +1,35 @@
+// Synthetic velocity fields on a 2 m by 1 m local plane. Positive y is up.
+// x and y are metres, t is seconds and velocity components are m/s.
+use std::geometry::wave_turn;
+
+// Oscillating double gyre. Period 10 s, amplitude 0.1 and lateral excursion
+// 0.25. The checked wave_turn polynomial approximates sine in turns.
+kernel gyre_u(x: f64, y: f64, t: f64) -> f64 {
+    let a = 0.25 * wave_turn(0.1 * t);
+    let f = a*x*x + (1.0 - 2.0*a)*x;
+    -0.3141592653589793 * wave_turn(0.5*f) * wave_turn(0.5*y + 0.25)
+}
+
+kernel gyre_v(x: f64, y: f64, t: f64) -> f64 {
+    let a = 0.25 * wave_turn(0.1 * t);
+    let f = a*x*x + (1.0 - 2.0*a)*x;
+    let d = 2.0*a*x + 1.0 - 2.0*a;
+    0.3141592653589793 * wave_turn(0.5*f + 0.25) * wave_turn(0.5*y) * d
+}
+
+// A steady polynomial circulation cell with streamfunction
+// 0.45 x (2-x) y (1-y). Time is present in both field signatures.
+kernel cell_u(x: f64, y: f64, t: f64) -> f64 {
+    0.45 * x * (2.0 - x) * (1.0 - 2.0*y)
+}
+
+kernel cell_v(x: f64, y: f64, t: f64) -> f64 {
+    -0.45 * (2.0 - 2.0*x) * y * (1.0 - y)
+}
+
+// One component of a bounded planar step. The flow ABI checks a finite
+// in-domain position, 0 < step <= 0.25 seconds, and an upper wall of 1 or 2 m.
+// The same update is used at the midpoint and at the end of an RK2 step.
+pub fn flow_advance_axis(position: f64, velocity: f64, step: f64, upper: f64) -> f64 {
+    fmin(upper, fmax(0.0, position + step * velocity))
+}

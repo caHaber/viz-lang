@@ -1,0 +1,9 @@
+// Coastal transect fixture: elapsed seconds and SI speeds.
+pub chart coastal_speed(elapsed: f64, airspeed: f64, wind: f64) {
+    missing reject;
+    title "Coastal flight speeds";
+    axes "Elapsed time", "Speed";
+    units "s", "m/s";
+    line(elapsed, airspeed) as "True airspeed";
+    line(elapsed, wind) as "Wind speed";
+}

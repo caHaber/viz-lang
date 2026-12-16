@@ -131,6 +131,12 @@ pub fn parse_expression(text: &str) -> VizResult<Expr> {
 }
 
 pub fn parse(source: &str) -> VizResult<Program> {
+    parse_with_imports(source).map(|(p, _)| p)
+}
+
+// The bundled catalogue needs to distinguish a definition declared in
+// this module from its imported closure. Stored programs remain resolved.
+pub(crate) fn parse_with_imports(source: &str) -> VizResult<(Program, BTreeSet<String>)> {
     if source.len() > MAX_BYTES {
         return Err(Diagnostic::new("E_PARSE", "source exceeds 1 MiB"));
     }
@@ -144,7 +150,7 @@ pub fn parse(source: &str) -> VizResult<Program> {
         let mut roots = BTreeSet::new();
         while !input.is_empty() {
             let position = input.span();
-            let def = if input.peek(Token![use]) {
+            let mut def = if input.peek(Token![use]) {
                 input.parse::<Token![use]>()?;
                 let path = input.call(syn::Path::parse_mod_style)?;
                 input.parse::<Token![;]>()?;
@@ -179,6 +185,33 @@ pub fn parse(source: &str) -> VizResult<Program> {
             } else {
                 definition(input, &mut current)?
             };
+            // Expand the original link shorthand just like explicit imports.
+            // Render references explicitly so editing a stored chart never
+            // silently restores the default implementations.
+            if let Body::Chart(plot) = &mut def.body
+                && let Some(links) = &mut plot.links
+                && links.bin.is_empty()
+            {
+                links.bin = "linked_bin".into();
+                links.selection = "linked_selected".into();
+                for name in [&links.bin, &links.selection] {
+                    if imported.contains(name) {
+                        continue;
+                    }
+                    let helper = crate::stdlib::resolve("links", name)
+                        .map_err(|e| Error::new(position, e.message))?;
+                    if program.contains_key(name) {
+                        return Err(Error::new(
+                            position,
+                            format!(
+                                "implicit import conflicts with {name}, specify using in the link block"
+                            ),
+                        ));
+                    }
+                    imported.insert(name.clone());
+                    program.insert(name.clone(), helper);
+                }
+            }
             if program.contains_key(&def.name) {
                 return Err(Error::new(
                     position,
@@ -188,11 +221,11 @@ pub fn parse(source: &str) -> VizResult<Program> {
             program.insert(def.name.clone(), def);
             current = None;
         }
-        Ok(program)
+        Ok((program, imported))
     };
     let piped =
         preflight(tokens.clone(), 0, &mut 0).map_err(|e| diagnostic(e.span(), e.to_string()))?;
-    let program = parser.parse2(tokens).map_err(|error| {
+    let (program, imported) = parser.parse2(tokens).map_err(|error| {
         let mut d = diagnostic(error.span(), error.to_string());
         d.definition = current;
         d
@@ -215,7 +248,7 @@ pub fn parse(source: &str) -> VizResult<Program> {
                 .hint("Split a long pipeline into named helpers")
         })?;
     }
-    Ok(program)
+    Ok((program, imported))
 }
 
 fn definition(input: ParseStream, current: &mut Option<String>) -> Result<Def> {
@@ -897,8 +930,12 @@ fn chart_body(input: ParseStream) -> Result<crate::Plot> {
     let mut gpu = false;
     let mut summary = None;
     let mut axes = None;
+    let mut units = None;
     let mut bins = None;
     let mut performance = None;
+    let mut sampling = None;
+    let mut facet = None;
+    let mut uncertainty = None;
     let mut links = None;
     let mut kind = None;
     let mut marks = Vec::new();
@@ -929,18 +966,8 @@ fn chart_body(input: ParseStream) -> Result<crate::Plot> {
             }
             "data" if summary.is_none() => summary = Some(summary_body(&content)?),
             "title" if title.is_none() => title = Some(chart_string(&content)?),
-            "axes" if axes.is_none() => {
-                let mut labels = [String::new(), String::new(), String::new()];
-                labels[0] = chart_string(&content)?;
-                for label in &mut labels[1..] {
-                    if !content.peek(Token![,]) {
-                        break;
-                    }
-                    content.parse::<Token![,]>()?;
-                    *label = chart_string(&content)?;
-                }
-                axes = Some(labels);
-            }
+            "axes" if axes.is_none() => axes = Some(axis_strings(&content)?),
+            "units" if units.is_none() => units = Some(axis_strings(&content)?),
             "bins" if bins.is_none() => {
                 let lit: LitInt = content.parse()?;
                 let n = integer(&lit, false)?;
@@ -977,6 +1004,22 @@ fn chart_body(input: ParseStream) -> Result<crate::Plot> {
                 let bins = u32::try_from(count)
                     .map_err(|_| Error::new(n.span(), "invalid number of histogram bins"))?;
                 body.parse::<Token![;]>()?;
+                let (bin, selection, normalization) = if body.is_empty() {
+                    (String::new(), String::new(), None)
+                } else {
+                    expect("using")?;
+                    let bin: Ident = body.parse()?;
+                    body.parse::<Token![,]>()?;
+                    let selection: Ident = body.parse()?;
+                    let normalization = if body.peek(Token![,]) {
+                        body.parse::<Token![,]>()?;
+                        Some(body.parse::<Ident>()?.to_string())
+                    } else {
+                        None
+                    };
+                    body.parse::<Token![;]>()?;
+                    (bin.to_string(), selection.to_string(), normalization)
+                };
                 if !body.is_empty() {
                     return Err(body.error("expected end of link block"));
                 }
@@ -984,9 +1027,48 @@ fn chart_body(input: ParseStream) -> Result<crate::Plot> {
                     projection: [x, y],
                     histogram,
                     bins,
+                    bin,
+                    selection,
+                    normalization,
                 });
                 content.parse::<Option<Token![;]>>()?;
                 continue;
+            }
+            "facet" if facet.is_none() => {
+                let method: Ident = content.parse()?;
+                if method != "by" {
+                    return Err(Error::new(method.span(), "expected facet by(column)"));
+                }
+                let args;
+                parenthesized!(args in content);
+                facet = Some(args.parse::<Ident>()?.to_string());
+                if !args.is_empty() {
+                    return Err(args.error("expected one facet column"));
+                }
+            }
+            "uncertainty" if uncertainty.is_none() => {
+                let args;
+                parenthesized!(args in content);
+                uncertainty = Some(uncertainty_bounds(&args)?);
+            }
+            "sample" if sampling.is_none() => {
+                let method: Ident = content.parse()?;
+                if method != "minmax" {
+                    return Err(Error::new(method.span(), "expected sample minmax(budget)"));
+                }
+                let args;
+                parenthesized!(args in content);
+                let literal: LitInt = args.parse()?;
+                let budget = integer(&literal, false)?;
+                if !(1..=crate::webgpu::MAX_PAIRS as i64).contains(&budget) || !args.is_empty() {
+                    return Err(Error::new(
+                        literal.span(),
+                        "sample minmax expects one budget from 1 through 50,000",
+                    ));
+                }
+                sampling = Some(crate::Sampling {
+                    budget: budget as usize,
+                });
             }
             "performance" if performance.is_none() => {
                 performance = Some(performance_body(&content)?);
@@ -1073,11 +1155,69 @@ fn chart_body(input: ParseStream) -> Result<crate::Plot> {
         summary,
         title: title.unwrap_or_default(),
         axes: axes.unwrap_or_default(),
+        units,
         bins: bins.unwrap_or(12),
+        sampling,
+        facet,
+        uncertainty,
         marks,
         performance,
         links,
     })
+}
+
+pub(crate) fn parse_uncertainty_bounds(text: &str) -> VizResult<Option<[Expr; 2]>> {
+    if text.trim().is_empty() {
+        return Ok(None);
+    }
+    uncertainty_bounds
+        .parse_str(text)
+        .map(Some)
+        .map_err(|error| Diagnostic::new("E_PARSE", error.to_string()))
+}
+
+fn uncertainty_bounds(args: ParseStream) -> Result<[Expr; 2]> {
+    let lower = Context::new(false).expression(args, 1)?.value;
+    args.parse::<Token![,]>()?;
+    let upper = Context::new(false).expression(args, 1)?.value;
+    if !args.is_empty() {
+        return Err(args.error("expected lower and upper uncertainty expressions"));
+    }
+    Ok([lower, upper])
+}
+
+fn axis_strings(content: ParseStream) -> Result<[String; 3]> {
+    let mut values = std::array::from_fn(|_| String::new());
+    for (index, value) in values.iter_mut().enumerate() {
+        if index > 0 {
+            if !content.peek(Token![,]) {
+                break;
+            }
+            content.parse::<Token![,]>()?;
+        }
+        *value = chart_string(content)?;
+    }
+    Ok(values)
+}
+
+pub(crate) fn parse_axis_units(text: &str) -> VizResult<Option<[String; 3]>> {
+    if text.trim().is_empty() {
+        return Ok(None);
+    }
+    let parser = |input: ParseStream| axis_strings(input);
+    parser
+        .parse_str(text)
+        .map(Some)
+        .map_err(|e| Diagnostic::new("E_UNITS", e.to_string()))
+}
+
+pub(crate) fn axis_units_text(units: &[String; 3]) -> String {
+    units
+        .iter()
+        .filter(|unit| !unit.is_empty())
+        .map(|unit| format!("{unit:?}"))
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 fn performance_body(input: ParseStream) -> Result<crate::Performance> {
@@ -1184,6 +1324,14 @@ fn render_chart(mut out: String, plot: &crate::Plot) -> String {
             .aggregates
             .iter()
             .map(|a| {
+                if let crate::Statistic::Quantile(bits) = a.kind {
+                    return format!(
+                        "{} = quantile({}, {:?})",
+                        a.alias,
+                        a.column.as_deref().unwrap_or(""),
+                        f64::from_bits(bits)
+                    );
+                }
                 let kind = serde_json::to_value(a.kind).unwrap();
                 format!(
                     "{} = {}({})",
@@ -1216,17 +1364,48 @@ fn render_chart(mut out: String, plot: &crate::Plot) -> String {
         );
         out.push_str(";\n");
     }
+    if let Some(units) = &plot.units {
+        out.push_str("    units ");
+        out.push_str(&axis_units_text(units));
+        out.push_str(";\n");
+    }
     if plot.bins != 12 {
         out.push_str(&format!("    bins {};\n", plot.bins));
     }
     if let Some(l) = &plot.links {
         out.push_str(&format!(
-            "    link {{\n        projection {}, {};\n        histogram {}, {};\n    }}\n",
+            "    link {{\n        projection {}, {};\n        histogram {}, {};\n{}    }}\n",
             l.projection[0].name(),
             l.projection[1].name(),
             l.histogram.name(),
-            l.bins
+            l.bins,
+            if l.bin.is_empty() {
+                String::new()
+            } else {
+                let normalization = l
+                    .normalization
+                    .as_ref()
+                    .map(|name| format!(", {name}"))
+                    .unwrap_or_default();
+                format!(
+                    "        using {}, {}{};\n",
+                    l.bin, l.selection, normalization
+                )
+            }
         ));
+    }
+    if let Some(key) = &plot.facet {
+        out.push_str(&format!("    facet by({key});\n"));
+    }
+    if let Some([lower, upper]) = &plot.uncertainty {
+        out.push_str(&format!(
+            "    uncertainty({}, {});\n",
+            render_expr(lower),
+            render_expr(upper)
+        ));
+    }
+    if let Some(sampling) = plot.sampling {
+        out.push_str(&format!("    sample minmax({});\n", sampling.budget));
     }
     if let Some(p) = &plot.performance {
         out.push_str("    performance {\n");
@@ -1271,6 +1450,24 @@ fn render_chart(mut out: String, plot: &crate::Plot) -> String {
     out
 }
 
+fn parse_probability(input: ParseStream) -> Result<f64> {
+    let negative = input.peek(Token![-]);
+    if negative {
+        input.parse::<Token![-]>()?;
+    }
+    let value = match input.parse::<syn::Lit>()? {
+        syn::Lit::Int(lit) => integer(&lit, false)? as f64,
+        syn::Lit::Float(lit) if lit.suffix().is_empty() => lit.base10_parse::<f64>()?,
+        lit => {
+            return Err(Error::new(
+                lit.span(),
+                "expected a constant numeric probability",
+            ));
+        }
+    };
+    Ok(if negative { -value } else { value })
+}
+
 fn summary_body(input: ParseStream) -> Result<crate::Summary> {
     use crate::{Aggregate, Statistic, Summary};
     let rows = input.parse::<Ident>()?;
@@ -1305,22 +1502,35 @@ fn summary_body(input: ParseStream) -> Result<crate::Summary> {
         let alias = name(&args.parse()?)?;
         args.parse::<Token![=]>()?;
         let op = args.parse::<Ident>()?;
-        let kind: Statistic = serde_json::from_value(serde_json::Value::String(op.to_string()))
-            .map_err(|_| {
-                Error::new(
-                    op.span(),
-                    "expected count, sum, mean, min, max, median, q1, q3, sd or se",
-                )
-            })?;
         let col;
         parenthesized!(col in args);
-        let column = if kind == Statistic::Count {
-            None
+        let (kind, column) = if op == "quantile" {
+            let column = name(&col.parse()?)?;
+            col.parse::<Token![,]>()?;
+            let probability = parse_probability(&col)?;
+            (
+                Statistic::quantile(probability).map_err(|e| Error::new(op.span(), e.message))?,
+                Some(column),
+            )
         } else {
-            Some(name(&col.parse()?)?)
+            let kind: Statistic = serde_json::from_value(serde_json::Value::String(op.to_string()))
+                .map_err(|_| {
+                    Error::new(
+                        op.span(),
+                        "expected count, sum, mean, min, max, median, q1, q3, quantile, sd or se",
+                    )
+                })?;
+            let column = if kind == Statistic::Count {
+                None
+            } else {
+                Some(name(&col.parse()?)?)
+            };
+            (kind, column)
         };
         if !col.is_empty() {
-            return Err(col.error("count() takes no arguments, other summaries take one column"));
+            return Err(
+                col.error("expected count(), summary(column), or quantile(column, probability)")
+            );
         }
         aggregates.push(Aggregate {
             alias,

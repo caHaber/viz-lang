@@ -1,7 +1,7 @@
 // The native exporter embeds the runtime and an immutable checked input.
 const $out=id=>document.getElementById(id)
 const colors=applyPalette("coast")
-const decode64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0))
+const decode64=decodeBase64Bytes
 const packet=JSON.parse(new TextDecoder().decode(decode64("/*PAYLOAD*/")))
 const {source,name,rows,categories,kernel,receipt}=packet
 const arrow=packet.ipc&&decode64(packet.ipc)

@@ -44,3 +44,8 @@ lto = true
 codegen-units = 1
 panic = "abort"
 strip = true
+
+# Even debug evidence replay hashes the complete running executable. Optimize
+# the digest loop while keeping the compiler and store debuggable.
+[profile.dev.package.sha2]
+opt-level = 3

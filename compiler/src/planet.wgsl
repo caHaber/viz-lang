@@ -25,11 +25,13 @@ fn globe_uv(n:vec3f,spin:f32)->vec2f{
     return vec2f(fract(0.5+lon/TAU),0.5-asin(clamp(n.z,-1.0,1.0))/PI);
 }
 fn sample_map(uv:vec2f,moon:bool,scale:f32)->vec3f{
-    let texels=select(5400.0,2048.0,moon);
-    let level=max(0.0,log2(texels/max(scale,1.0)));
-    if(moon){return textureSampleLevel(lunar,projection,uv,level).rgb;}
-    if(v.style.x>0.5){return textureSampleLevel(outline,projection,uv,level).rgb;}
-    return textureSampleLevel(blue,projection,uv,level).rgb;
+    let pixels=max(scale,1.0);
+    if(moon){return textureSampleLevel(lunar,projection,uv,max(0.0,log2(2048.0/pixels))).rgb;}
+    if(v.style.x>0.5){
+        let mask_level=max(0.0,log2(f32(textureDimensions(outline,0).x)/pixels));
+        return textureSampleLevel(outline,projection,uv,mask_level).rgb;
+    }
+    return textureSampleLevel(blue,projection,uv,max(0.0,log2(5400.0/pixels))).rgb;
 }
 fn graticule(uv:vec2f,arc:f32)->f32{
     if(v.light.w<=0.0){return 0.0;}

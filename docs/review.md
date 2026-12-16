@@ -1,28 +1,22 @@
 # Native proposal review
 
-`viz preview PATCH` and `viz apply PATCH` include a static review receipt. It
-reports edited and semantically affected definitions, their signatures and
-resolved dependency identities, invalidated cached evidence keys, graph
-changes, and device-plan changes for charts with attached visual rules. A
-proposal without an attached fixture still gets the static receipt. This path
-does not start timers or a GPU device.
+`viz preview PATCH` and `viz apply PATCH` return static review receipts. These identify edited definitions, affected callers, published signatures, resolved dependencies, evidence added or invalidated, graph changes and device plans for named visual rules. They work without initializing a GPU.
 
-Use `viz review PATCH CHART DATA` when a concrete comparison is useful. The
-command resolves the patch in memory and leaves the store unchanged. For each
-version it measures artifact construction and native dispatch plus drawing
-against the same data file. Cold timings cover the first dispatch and draw;
-warm timings run three more submits on the same runtime, device, queue, and
-uploaded input. Each timing waits for queue completion. The report also gives
-the renderer's transfer and residency plan, upload time, pixel byte count,
-adapter, artifact size, and before/after deltas. If a version cannot compile,
-plan, or render, its lane says `unsupported` and includes the reason; the other
-lane is still reported. Data upload and pixel readback are reported separately
-from the queue-complete dispatch and draw timings.
+`viz review PATCH CHART DATA` compares the two versions on one named JSON or Arrow dataset. It resolves a candidate in memory without publishing a revision. A [Studio guard](../viz/docs/studio-edits.md) requires the exact inspected chart and dataset. Each lane identifies its checked definition, data preparation path, actual packed payload, device precision, planned passes and logical storage. A version that cannot compile, plan or draw includes a diagnostic or fallback reason. The native timing path currently requires resident, non-reduction charts.
 
-Example:
+The report separates the full candidate publication gate from the selected artifact, host preparation, initial input upload and GPU work. The candidate keeps the proof report from that gate and reuses the requested target when the gate built it. The baseline checks its own proof obligations with the current solver and revalidates stale checker snapshots before loading targets. Both lanes bind any required proof receipt to the selected kernel. A cache read checks the target key, stored checksum, program and shader identity, and checker identity. These checks detect corruption and accidental replacement; the local cache is not authenticated against someone who can rewrite the SQLite database and its checksums.
 
-```sh
-viz --db .viz-lang/store.sqlite review proposal.json scatter fixtures/scatter.json
-```
+Use `--cold-artifacts` to measure two actual target builds. By default, `lanes.*.compile.ms` is `null` for a cache hit and `lanes.*.compile.source` identifies `sqlite_cache`, `candidate_gate_build`, `targeted_build`, or `unavailable`. `comparison.compile_ms_delta` is `null` until both lanes have true cold measurements. Existing callers that require a numeric comparison should use `--cold-artifacts`. A selected build measured inside the full gate remains part of `gates.candidate.ms`. Add neither that build nor the gate to the timed GPU stages.
 
-Input data accepts the same JSON and Arrow forms as `render`.
+For two eligible lanes with a changed chart absent from the target cache, the previous path ran three full chart proof walks, five selected GPU lowerings and three Wasm emissions. The current default path runs two proof walks and one selected lowering and Wasm emission. It consumes the existing baseline artifact and the candidate’s gate build. With both targets already cached, the default emits no selected artifacts. Full candidate checks still include the rest of the project, and fixture validation may separately use device plans.
+
+Both versions draw into a 1,152 × 768 RGBA8 target. The cold GPU sample uses the first dispatch and draw. Three warm samples reuse the runtime, queue and uploaded input. Each dispatch and draw waits for queue completion. Linked charts also report five brush updates and five camera moves on a retained surface. Brush updates write 24 uniform bytes and rebuild the histogram. Camera updates write 16 uniform bytes and retain the histogram. Neither path automatically reads the coordinates or pixels back.
+
+Device limits and renderer allocations are distinct. Logical storage counts exclude driver resources, staging, uniforms and target textures. The report gives the color target size separately. Optional selected and total counts cost eight bytes, while a complete histogram includes the bins. The comparison performs neither inspection nor pixel export. Review timings describe these samples on the current machine. Use [the benchmark protocol](benchmark-protocol.md) for isolated multi-process comparisons.
+
+
+## Review a bounded Arrow stream
+
+`viz stream-review FILE CHART DATA ROWS` runs a checked linked projection, compaction, reduction and draw over an uncompressed Arrow IPC stream. The report distinguishes bytes read from the input around the first upload from bytes the decoder consumed through that batch. The first read can contain bytes for later batches. First and subsequent packed uploads have separate byte counts and timings. An IPC end marker and the exact declared retained row count are required before projection. Typed batch validation and packing errors report the batch ordinal and source row offset.
+
+Reuse begins after projection completes and the packed input allocation is released. A repeated device selection and brush update reuse the projection and graph. The report accounts for logical peak resident resources and identifies optional histogram, guard, bounds and PNG work separately. It describes f32 input and projection, including finite normal-range packing of nonzero inputs, and reports the enrolled device limits. See [native resident compaction](compaction.md#review-a-native-stream-from-the-cli) for the command, options and reference timings.

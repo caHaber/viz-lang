@@ -1,0 +1,7 @@
+pub chart flow_speed(elapsed: f64, speed: f64) {
+    missing reject;
+    title "Speed along a particle trajectory";
+    axes "Elapsed time", "Speed";
+    units "s", "m/s";
+    line(elapsed, speed) as "Instantaneous speed";
+}

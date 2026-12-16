@@ -1,0 +1,9 @@
+{
+  "chart": "basin_path",
+  "elapsed": 17.5,
+  "expected_frame": {
+    "id": "local_ned",
+    "origin": "Fictional basin survey origin",
+    "vertical_reference": "height_above_local_origin"
+  }
+}

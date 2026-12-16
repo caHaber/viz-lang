@@ -4,7 +4,42 @@ use serde_json::{Value, json};
 use std::{fs, path::Path};
 use viz_lang_compiler::*;
 
-fn to_png(pixels: &[u8], width: u32, height: u32) -> VizResult<Vec<u8>> {
+pub fn histogram_plan(
+    producer: &Unit,
+    producer_name: &str,
+    rows: &str,
+    consumer: &Unit,
+    chart: &str,
+    counted: bool,
+    density_line: bool,
+) -> VizResult<Value> {
+    let rows = rows
+        .parse::<usize>()
+        .ok()
+        .filter(|rows| (1..=webgpu::MAX_GPU_PAIRS).contains(rows))
+        .ok_or_else(|| {
+            Diagnostic::new(
+                "E_GPU_LIMIT",
+                format!("ROWS must be between 1 and {}", webgpu::MAX_GPU_PAIRS),
+            )
+        })?;
+    let (producer_kernel, producer_receipt) = producer.kernel(producer_name)?;
+    let plan = producer_kernel.plan_linked_rows(&producer.program[producer_name], rows)?;
+    let recipe = if density_line {
+        HistogramChart::compile_density_line(&plan, counted, &consumer.program, chart)?
+    } else {
+        HistogramChart::compile(&plan, counted, &consumer.program, chart)?
+    };
+    let (_, consumer_receipt) = consumer.kernel(chart)?;
+    let mut report = recipe.description();
+    report["producer"] = json!(producer_name);
+    report["producerReceipt"] = json!(producer_receipt);
+    report["consumerReceipt"] = json!(consumer_receipt);
+    report["executed"] = json!(false);
+    Ok(report)
+}
+
+pub(crate) fn to_png(pixels: &[u8], width: u32, height: u32) -> VizResult<Vec<u8>> {
     let mut bytes = vec![];
     let mut encoder = png::Encoder::new(&mut bytes, width, height);
     encoder.set_color(png::ColorType::Rgba);
@@ -85,11 +120,26 @@ pub fn run(unit: &Unit, name: &str, path: &str, action: Action<'_>) -> VizResult
             return Err(e.at(name));
         }
         let table = raw.frame(def)?.reference(def)?;
-        let bound = viz_runtime::bind_table(&unit.program, name, &table, raw.categories())?;
+        let (bound, sampling) =
+            viz_runtime::bind_table_with_sampling(&unit.program, name, &table, raw.categories())?;
         bound.layout(960., 560.)?;
         report["target"] = json!("reference");
         report["reason"] = json!(e);
-        report["plan"] = json!({"resident":false,"passes":["reference","layout"],"transfers":{"upload":0,"readback":0}});
+        let mut passes = vec!["reference"];
+        if let Some(sampling) = sampling {
+            passes.push("sampling");
+            report["sampling"] = json!(sampling);
+        }
+        if bound.uncertainty.is_some() {
+            passes.push("uncertainty");
+        }
+        if !bound.facets.is_empty() {
+            passes.push("facet");
+        }
+        passes.push("layout");
+        report["plan"] =
+            json!({"resident":false,"passes":passes,"transfers":{"upload":0,"readback":0}});
+        report["executed"] = json!(false);
         Ok(report)
     };
     let (kernel, receipt) = match unit.kernel(name) {
@@ -111,6 +161,14 @@ pub fn run(unit: &Unit, name: &str, path: &str, action: Action<'_>) -> VizResult
         Err(e) => return reject(report, e),
     };
     report["plan"] = json!(plan);
+    if plan.resident
+        && let Some(recipe) = plan
+            .linked_program
+            .as_ref()
+            .and_then(|program| program.density_recipe(false))
+    {
+        report["optional_projection_density"] = recipe.description();
+    }
     report["target"] = json!("webgpu");
     report["abi"] = json!(kernel.abi());
     report["proved"] = json!(

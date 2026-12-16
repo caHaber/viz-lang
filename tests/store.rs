@@ -253,3 +253,43 @@ fn preview_and_apply_enforce_the_same_source_limits() {
     assert_eq!(err, s.apply(&p).unwrap_err());
     assert_eq!(s.snapshot(None).unwrap().revision, 1);
 }
+
+#[test]
+fn stale_read_names_the_changed_transitive_definition() {
+    let mut store = start(
+        r#"
+        fn leaf(x:f64)->f64 { x }
+        fn middle(x:f64)->f64 { leaf(x) }
+        chart trace(x:f64){ missing reject; line(x,middle(x)); }
+        fn independent()->bool { false }
+    "#,
+    );
+    let base = store.snapshot(None).unwrap();
+    store
+        .apply(&Patch::put(1, "fn independent()->bool {true}"))
+        .unwrap();
+    store
+        .apply(&Patch::put(1, "fn leaf(x:f64)->f64 {x + 1.0}"))
+        .unwrap();
+    let head = store.snapshot(None).unwrap();
+
+    let mut read = Patch::put(1, "fn another()->bool {true}");
+    read.read.insert("trace".into());
+    for err in [
+        store.preview(&read).unwrap_err(),
+        store.apply(&read).unwrap_err(),
+    ] {
+        assert_eq!(err.code, "E_STALE");
+        assert_eq!(err.definition.as_deref(), Some("trace"));
+        assert_eq!(
+            err.details.unwrap()["witness"],
+            json!({
+                "kind":"definition_changed",
+                "path":["trace","middle","leaf"],
+                "before":base.facts["leaf"].id,
+                "now":head.facts["leaf"].id,
+            }),
+        );
+    }
+    assert_eq!(store.snapshot(None).unwrap().revision, 3);
+}

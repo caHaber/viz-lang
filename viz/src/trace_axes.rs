@@ -13,23 +13,29 @@ fn ticks([lo, hi]: [f64; 2]) -> Vec<f64> {
         return vec![lo, hi];
     }
     let rough = (hi - lo) / 5.0;
+    if !rough.is_finite() || rough <= 0. {
+        return vec![lo, hi];
+    }
     let mag = 10f64.powf(rough.log10().floor());
-    let step = [1., 2., 2.5, 5., 10.]
-        .into_iter()
-        .map(|m| m * mag)
-        .find(|s| *s >= rough)
-        .unwrap_or(rough);
+    let step = crate::plane::cartesian_tick_step(rough, mag, false);
+    if step <= 0. {
+        return vec![lo, hi];
+    }
     let start = (lo / step).ceil();
     let end = (hi / step).floor();
-    if end - start > 20. {
+    if !start.is_finite() || !end.is_finite() || !(0.0..=20.0).contains(&(end - start)) {
         return vec![lo, hi];
     }
-    if start > end {
-        return vec![lo, hi];
-    }
-    (0..=(end - start) as usize)
+    let mut values = (0..=(end - start) as usize)
         .map(|i| (start + i as f64) * step)
-        .collect()
+        .filter(|v| *v >= lo && *v <= hi)
+        .collect::<Vec<_>>();
+    values.dedup();
+    if values.len() < 2 {
+        vec![lo, hi]
+    } else {
+        values
+    }
 }
 
 fn label(v: f64) -> String {
@@ -55,18 +61,19 @@ pub fn axes(chart: &Chart, width: f32, height: f32, ranges: [[f64; 2]; 3]) -> Sc
     let (left, right, top, bottom) = (LEFT, width - RIGHT, TOP, height - BOTTOM);
     let xr = ranges[0];
     let yr = ranges[1];
-    let xden = xr[1] - xr[0];
-    let yden = yr[1] - yr[0];
-    if xden <= 0. || yden <= 0. {
+    if [xr, yr]
+        .iter()
+        .any(|[lo, hi]| !lo.is_finite() || !hi.is_finite() || lo >= hi)
+    {
         return scene;
     }
     for v in ticks(xr) {
-        let x = left + ((v - xr[0]) / xden) as f32 * (right - left);
+        let x = left + crate::plane::axis_fraction(v, xr[0], xr[1]) as f32 * (right - left);
         scene.line([x, top, 0.], [x, bottom, 0.], GRID);
         scene.label([x, bottom + 17., 0.], label(v), "center", false);
     }
     for v in ticks(yr) {
-        let y = bottom - ((v - yr[0]) / yden) as f32 * (bottom - top);
+        let y = bottom - crate::plane::axis_fraction(v, yr[0], yr[1]) as f32 * (bottom - top);
         scene.line([left, y, 0.], [right, y, 0.], GRID);
         scene.label([left - 8., y, 0.], label(v), "right", false);
     }
@@ -93,6 +100,8 @@ mod tests {
 
     fn chart() -> Chart {
         Chart {
+            facets: Vec::new(),
+            uncertainty: None,
             kind: Kind::Line,
             title: String::new(),
             axes: ["time".into(), "value".into(), String::new()],
@@ -114,6 +123,21 @@ mod tests {
         assert!(s.labels.iter().any(|l| l.text == "time"));
         assert!(s.labels.iter().any(|l| l.text == "value"));
         assert_eq!(s.lines[0], 72.);
+    }
+
+    #[test]
+    fn extreme_and_adjacent_domains_produce_finite_coordinates() {
+        for extent in [
+            [-f64::MAX, f64::MAX],
+            [0., f64::from_bits(1)],
+            [f64::MAX.next_down(), f64::MAX],
+            [1., 1.0_f64.next_up()],
+        ] {
+            let scene = axes(&chart(), 400., 260., [extent, extent, [0., 0.]]);
+            assert!(!scene.lines.is_empty());
+            assert!(scene.lines.iter().all(|x| x.is_finite()));
+            assert!(ticks(extent).windows(2).all(|pair| pair[0] < pair[1]));
+        }
     }
 
     #[test]

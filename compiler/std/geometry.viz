@@ -22,3 +22,82 @@ kernel polar_x(t: f64, radius: f64) -> f64 {
 kernel polar_y(t: f64, radius: f64) -> f64 {
     radius * wave_turn(t)
 }
+
+// Synthetic spiral arms. All angles are fractions of a turn, distances
+// are dimensionless. The sampling distribution is supplied by the caller.
+kernel spiral_phase(radius: f64, arm: f64, jitter: f64) -> f64 {
+    arm + 0.83 * radius + (0.055 - 0.03 * radius) * jitter
+}
+
+kernel spiral_lift(radius: f64, phase: f64, depth: f64) -> f64 {
+    let core = 1.0 - radius;
+    0.11 * wave_turn(2.0 * phase) * radius + (0.045 + 0.21 * core * core) * depth
+}
+
+// Radial waves from two sources in a dimensionless plane.
+kernel radial_wave(x: f64, y: f64) -> f64 {
+    let d = sqrt(x*x + y*y);
+    wave_turn(2.2 * d + 0.25) / (1.0 + 2.0 * d)
+}
+
+kernel interference_height(x: f64, y: f64) -> f64 {
+    radial_wave(x - 0.52, y) + radial_wave(x + 0.52, y)
+}
+
+// Synthetic temperature anomaly in kelvin. Sample x, y, z in [-1,1]
+// with +z up. The two rising filaments and spreading cap illustrate
+// a transfer function. This analytic field is not a fluid simulation.
+kernel thermal_plume(x: f64, y: f64, z: f64) -> f64 {
+    let t = 0.5 * (z + 1.0);
+    let bend = 0.16 * wave_turn(0.73 * t);
+    let a = 0.12 + 0.31 * t;
+    let phase = 1.16 * t;
+    let dx = a * wave_turn(phase + 0.25);
+    let dy = a * wave_turn(phase);
+    let u = x - bend;
+    let v = y - 0.06;
+    let width = 0.012 + 0.034 * t;
+    let r = ((u-dx)*(u-dx) + (v-dy)*(v-dy)) / width;
+    let s = ((u+dx)*(u+dx) + (v+dy)*(v+dy)) / width;
+    let fade = fmax(0.0, 1.0 - 0.66 * t);
+    let stem = 14.0 / (1.0 + r*r) + 9.0 / (1.0 + s*s);
+    let cap = (u*u + v*v) / 0.34 + (z-0.61)*(z-0.61) / 0.042;
+    fade * stem + 4.5 / (1.0 + cap*cap)
+}
+
+// Canonical edge order is the increasing grid-coordinate direction. Either
+// endpoint can be above the contour. The host limits samples to the volume
+// study's finite f32 range and supplies only edges that cross the level.
+pub fn isoline_fraction(a: f64, b: f64, level: f64) -> f64
+    requires -1.0e18 <= a && a <= 1.0e18 && -1.0e18 <= b && b <= 1.0e18
+    requires (a < level && level <= b) || (b < level && level <= a)
+    ensures 0.0 <= result && result <= 1.0
+{
+    if level == a { 0.0 }
+    else if level == b { 1.0 }
+    else { (level - a) / (b - a) }
+}
+
+// In an alternating bilinear cell A,B,C,D wind counterclockwise from the
+// lower left. A nonnegative determinant chooses the A–C connection.
+// The host uses the same choice for an exact zero determinant.
+pub fn isoline_determinant(a: f64, b: f64, c: f64, d: f64, level: f64) -> f64
+    requires -1.0e18 <= a && a <= 1.0e18 && -1.0e18 <= b && b <= 1.0e18
+    requires -1.0e18 <= c && c <= 1.0e18 && -1.0e18 <= d && d <= 1.0e18
+    requires -1.0e18 <= level && level <= 1.0e18
+{
+    (a - level) * (c - level) - (b - level) * (d - level)
+}
+
+// A level belongs to the high side. An edge with both endpoints exactly
+// on the level has no crossing. The same rule holds in either direction.
+pub fn level_crossing(a: f64, b: f64, level: f64) -> bool {
+    (a < level && level <= b) || (b < level && level <= a)
+}
+
+// Illumination of a two-sided level surface in the Coastal palette.
+// Inputs are a diffuse cosine, a grazing-angle rim and a specular lobe,
+// each clamped to [0, 1]. The host applies the gain to the base pigment.
+pub fn surface_lighting(diffuse: f64, rim: f64, specular: f64) -> f64 {
+    fmin(1.8, 0.34 + 0.74 * diffuse + 0.31 * rim + 0.56 * specular)
+}

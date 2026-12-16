@@ -1,0 +1,17 @@
+// A fixed upper cap limits the influence of long-tail latency spikes.
+// Values are integer milliseconds. The raw observations remain in latency.json.
+pub kernel capped_ms(ms: i64) -> i64
+    requires ms >= 0
+    requires ms <= 60000
+    ensures result >= 0 && result <= 1000
+    ensures (ms <= 1000 && result == ms) || (ms > 1000 && result == 1000)
+{
+    if ms > 1000 { 1000 } else { ms }
+}
+
+pub chart latency(sample: i64, ms: i64) {
+    title "Capped latency";
+    axes "Observation", "Latency (ms)";
+    missing reject;
+    line(to_float(sample), to_float(capped_ms(ms))) as "Upper cap 1 s";
+}

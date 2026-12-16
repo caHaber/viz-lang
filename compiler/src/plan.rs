@@ -20,6 +20,7 @@ pub struct Transfers {
     pub readback: usize,
     /// Optional post-draw inspection of the reduced bounds for axis labels.
     pub metadata: usize,
+    /// Explicit linked histogram inspection payload for a full snapshot.
     pub inspection: usize,
 }
 
@@ -35,6 +36,8 @@ pub enum Complexity {
 pub struct DevicePlan {
     pub kernel: String,
     pub stage: Stage,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub linked_program: Option<LinkedProgram>,
     pub precision: Precision,
     pub rows: usize,
     pub workgroups: usize,
@@ -43,6 +46,8 @@ pub struct DevicePlan {
     pub trace: Option<Trace>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub links: Option<LinkedViews>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub linked_histogram: Option<LinkedHistogramRecipe>,
     pub bounds_workgroups: u32,
     pub passes: Vec<String>,
     pub buffers: Vec<BufferPlan>,
@@ -196,16 +201,42 @@ impl GpuKernel {
         groups: usize,
         retain: bool,
     ) -> VizResult<DevicePlan> {
+        self.plan_input(d, words.len(), Some(words), groups, retain)
+    }
+
+    /// Build a linked projection plan from the input row count.
+    pub fn plan_linked_rows(&self, d: &Def, rows: usize) -> VizResult<DevicePlan> {
+        if self.stage != Stage::Project
+            || !matches!(&d.body, Body::Chart(plot) if plot.links.is_some())
+        {
+            return Err(
+                Diagnostic::new("E_GPU_PLAN", "expected a linked project chart").at(&d.name),
+            );
+        }
+        let words = rows.checked_mul(self.columns).ok_or_else(|| {
+            Diagnostic::new("E_GPU_PLAN", "input word count overflow").at(&d.name)
+        })?;
+        self.plan_input(d, words, None, 0, true)
+    }
+
+    fn plan_input(
+        &self,
+        d: &Def,
+        words_len: usize,
+        words: Option<&[u32]>,
+        groups: usize,
+        retain: bool,
+    ) -> VizResult<DevicePlan> {
         let invalid =
             || Diagnostic::new("E_GPU_PLAN", "invalid storage shape or group count").at(&d.name);
         if self.columns == 0
-            || !words.len().is_multiple_of(self.columns)
+            || !words_len.is_multiple_of(self.columns)
             || self.marks == 0
             || self.workgroup == 0
         {
             return Err(invalid());
         }
-        let rows = words.len() / self.columns;
+        let rows = words_len / self.columns;
         let reduce = self.stage == Stage::Reduce;
         if rows == 0
             || rows > self.abi().max_rows
@@ -230,7 +261,7 @@ impl GpuKernel {
             .at(&d.name));
         }
         let grid = if retain {
-            surface_grid(d, self, words)
+            words.and_then(|words| surface_grid(d, self, words))
         } else {
             None
         };
@@ -269,7 +300,7 @@ impl GpuKernel {
         } else {
             0
         };
-        let input = std::mem::size_of_val(words);
+        let input = words_len.checked_mul(4).ok_or_else(invalid)?;
         let output = outputs * 16;
         let precision = match self.precision {
             Precision::F32 => "f32",
@@ -285,7 +316,7 @@ impl GpuKernel {
             BufferPlan {
                 name: "input".into(),
                 element: precision.into(),
-                elements: words.len(),
+                elements: words_len,
                 bytes: input,
                 produced_by: "pack".into(),
                 consumers: vec![pass.into()],
@@ -296,7 +327,13 @@ impl GpuKernel {
                 elements: outputs,
                 bytes: output,
                 produced_by: pass.into(),
-                consumers: if resident {
+                consumers: if links.is_some() {
+                    vec![
+                        "bounds".into(),
+                        "linked_histogram".into(),
+                        "draw_linked".into(),
+                    ]
+                } else if resident {
                     vec!["bounds".into(), "draw".into()]
                 } else {
                     vec!["host".into()]
@@ -310,7 +347,6 @@ impl GpuKernel {
             }
             if let Some(l) = &links {
                 passes.extend(["linked_histogram".into(), "draw_linked".into()]);
-                buffers[1].consumers.push("linked_histogram".into());
                 buffers.push(BufferPlan {
                     name: "linked_bins".into(),
                     element: "u32".into(),
@@ -328,7 +364,11 @@ impl GpuKernel {
                 elements: bounds_workgroups as usize,
                 bytes: bounds_workgroups as usize * 32,
                 produced_by: "bounds".into(),
-                consumers: vec!["draw".into(), "labels (optional)".into()],
+                consumers: if links.is_some() {
+                    vec!["linked_histogram".into(), "draw_linked".into()]
+                } else {
+                    vec!["draw".into(), "labels (optional)".into()]
+                },
             });
             None
         } else {
@@ -348,6 +388,12 @@ impl GpuKernel {
             grid,
             trace,
             links: links.clone(),
+            linked_program: self.linked_program.clone(),
+            linked_histogram: links
+                .as_ref()
+                .zip(self.linked_program.as_ref())
+                .map(|(links, program)| program.histogram_recipe(links.bins, false))
+                .transpose()?,
             bounds_workgroups,
             passes,
             storage_bytes: buffers.iter().map(|b| b.bytes).sum(),
@@ -369,7 +415,7 @@ impl GpuKernel {
                 } else {
                     0
                 },
-                inspection: 0,
+                inspection: links.as_ref().map_or(0, |links| links.words() * 4),
             },
             reason,
         };

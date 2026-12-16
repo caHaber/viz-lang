@@ -114,6 +114,24 @@ Each `rows` pipeline describes one series. An optional initial `filter` becomes 
 
 The compiler expands the derived columns to ordered `let` bindings in each coordinate. Even unused bindings are checked and evaluated. Formatting and exporting show ordinary calls, bindings and mark guards. Pipelines share the graph identity and nesting limits of their expanded versions. Outside a mark pipeline, `rows`, `filter` and `mutate` remain available as ordinary identifiers.
 
+### Grouped measurements
+
+The table pipeline starts with `data rows`. Grouped reducers share a source column and produce one result per represented group. A separate mark expression can use the named output columns. In the [mean error example](../viz/examples/mean_error.viz), `group_index` refers to the order after sorting.
+
+```viz
+pub chart mean_error(species: String, petal: f64) {
+    missing reject;
+    axes "Species", "Length (cm)";
+    data rows
+        |> group_by(species)
+        |> summarize(center = mean(petal), error = se(petal))
+        |> arrange(center);
+    interval(group_index, center, error) as "Mean ± SE";
+}
+```
+
+Both [sample spread reducers](deviation.md) require two observations per group. `sd` measures sample standard deviation and `se` measures standard error of the mean. An explicit [quantile](quantiles.md) uses an ordered CPU reduction with a probability in [0, 1]. Inspect the chart graph for the checked reference helpers and any eligible device stages.
+
 ### Floating point and geometry
 
 A finite `f64` uses binary64 arithmetic. Write `1.0`, `-0.0`, `1e-6` or `2f64`. The compiler retains the sign of zero, though the two zeros compare equal. The checker rejects mixing `i64` and `f64` in an expression. An `f64` parameter accepts finite JSON numbers, including numbers written without a decimal point.

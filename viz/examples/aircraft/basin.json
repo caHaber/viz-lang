@@ -1,0 +1,232 @@
+{
+  "format": "viz-flight-scene@1",
+  "units": {
+    "position": "m",
+    "time": "s",
+    "attitude": "deg",
+    "airspeed": "m/s",
+    "wind": "m/s"
+  },
+  "angles": {
+    "heading": "clockwise_grid_north",
+    "pitch": "positive_nose_up",
+    "bank": "positive_right_wing_down",
+    "wind": "from_clockwise_grid_north"
+  },
+  "geometry": {
+    "asset": "research_aircraft.glb",
+    "forward": "+X",
+    "up": "+Z"
+  },
+  "interpolation": "linear_short_arc",
+  "camera": {
+    "projection": "orthographic",
+    "azimuth_deg": -24,
+    "elevation_deg": 18,
+    "zoom": 1
+  },
+  "lighting": {
+    "key_enu": [
+      -0.3,
+      -0.55,
+      0.8
+    ],
+    "ambient": 0.52,
+    "diffuse": 0.63
+  },
+  "title": "Basin survey",
+  "frame": {
+    "id": "local_ned",
+    "origin": "Fictional basin survey origin",
+    "vertical_reference": "height_above_local_origin"
+  },
+  "provenance": {
+    "kind": "synthetic",
+    "source": "Independent synthetic closed survey loop, with tabulated trajectory, attitude and wind samples.",
+    "license": "CC0-1.0"
+  },
+  "rows": [
+    {
+      "t": 0,
+      "position": [
+        -4200,
+        -2600,
+        -820
+      ],
+      "heading": 45,
+      "pitch": 5,
+      "bank": 3,
+      "airspeed": 58,
+      "wind_from": 320,
+      "wind_speed": 4.1
+    },
+    {
+      "t": 35,
+      "position": [
+        -2900,
+        -1350,
+        -940
+      ],
+      "heading": 46,
+      "pitch": 5,
+      "bank": 3,
+      "airspeed": 60,
+      "wind_from": 331,
+      "wind_speed": 4.2
+    },
+    {
+      "t": 70,
+      "position": [
+        -1600,
+        100,
+        -1110
+      ],
+      "heading": 53,
+      "pitch": 7,
+      "bank": 10,
+      "airspeed": 65,
+      "wind_from": 344,
+      "wind_speed": 5.2
+    },
+    {
+      "t": 105,
+      "position": [
+        -440,
+        1650,
+        -1280
+      ],
+      "heading": 75,
+      "pitch": 4,
+      "bank": 14,
+      "airspeed": 69,
+      "wind_from": 351,
+      "wind_speed": 5.4
+    },
+    {
+      "t": 140,
+      "position": [
+        -640,
+        3450,
+        -1350
+      ],
+      "heading": 111,
+      "pitch": 1,
+      "bank": 21,
+      "airspeed": 71,
+      "wind_from": 358,
+      "wind_speed": 5.9
+    },
+    {
+      "t": 175,
+      "position": [
+        -1740,
+        4800,
+        -1300
+      ],
+      "heading": 145,
+      "pitch": -2,
+      "bank": 17,
+      "airspeed": 67,
+      "wind_from": 5,
+      "wind_speed": 6.1
+    },
+    {
+      "t": 210,
+      "position": [
+        -3430,
+        5470,
+        -1180
+      ],
+      "heading": 199,
+      "pitch": -4,
+      "bank": 24,
+      "airspeed": 65,
+      "wind_from": 10,
+      "wind_speed": 6.4
+    },
+    {
+      "t": 245,
+      "position": [
+        -5150,
+        5000,
+        -1080
+      ],
+      "heading": 220,
+      "pitch": -3,
+      "bank": 18,
+      "airspeed": 62,
+      "wind_from": 19,
+      "wind_speed": 5.9
+    },
+    {
+      "t": 280,
+      "position": [
+        -6290,
+        3510,
+        -1030
+      ],
+      "heading": 253,
+      "pitch": -2,
+      "bank": 15,
+      "airspeed": 58,
+      "wind_from": 24,
+      "wind_speed": 5.6
+    },
+    {
+      "t": 315,
+      "position": [
+        -6760,
+        1610,
+        -980
+      ],
+      "heading": 274,
+      "pitch": -1,
+      "bank": 5,
+      "airspeed": 59,
+      "wind_from": 31,
+      "wind_speed": 4.8
+    },
+    {
+      "t": 350,
+      "position": [
+        -6520,
+        -200,
+        -955
+      ],
+      "heading": 292,
+      "pitch": -1,
+      "bank": 8,
+      "airspeed": 60,
+      "wind_from": 39,
+      "wind_speed": 4.3
+    },
+    {
+      "t": 385,
+      "position": [
+        -5600,
+        -1740,
+        -920
+      ],
+      "heading": 321,
+      "pitch": -2,
+      "bank": 11,
+      "airspeed": 59,
+      "wind_from": 51,
+      "wind_speed": 4.1
+    },
+    {
+      "t": 420,
+      "position": [
+        -4200,
+        -2600,
+        -850
+      ],
+      "heading": 345,
+      "pitch": -3,
+      "bank": 12,
+      "airspeed": 55,
+      "wind_from": 63,
+      "wind_speed": 4.2
+    }
+  ]
+}

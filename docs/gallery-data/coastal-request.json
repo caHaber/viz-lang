@@ -1,0 +1,9 @@
+{
+  "chart": "coastal_speed",
+  "elapsed": 197.18,
+  "expected_frame": {
+    "id": "local_enu",
+    "origin": "Fictional coastal survey origin",
+    "vertical_reference": "height_above_local_origin"
+  }
+}

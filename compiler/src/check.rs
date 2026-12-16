@@ -60,6 +60,9 @@ pub(crate) fn check_definition(p: &Program, d: &Def) -> VizResult<()> {
             .expr(e, &mut scope, Some(&d.ret))?;
         }
         Body::Chart(plot) => {
+            plot.check_units()?;
+            plot.check_sampling(&d.params)?;
+            plot.check_line_layers(&d.params)?;
             if let Some(links) = &plot.links {
                 links.check(d, plot)?;
             }
@@ -74,7 +77,24 @@ pub(crate) fn check_definition(p: &Program, d: &Def) -> VizResult<()> {
                 ));
             }
             if let Some(summary) = &plot.summary {
+                if plot.gpu
+                    && summary
+                        .aggregates
+                        .iter()
+                        .any(|op| matches!(op.kind, Statistic::Quantile(_)))
+                {
+                    return Err(Diagnostic::new(
+                        "E_SUMMARY",
+                        "quantile(column, probability) uses a CPU summary",
+                    )
+                    .hint("Remove compute gpu from this chart"));
+                }
                 scope = summary.check(&scope, plot.missing)?;
+            }
+            if let Some(bounds) = &plot.uncertainty {
+                for expression in bounds {
+                    pure.expr(expression, &mut scope, Some(&Type::F64))?;
+                }
             }
             for mark in &plot.marks {
                 for e in &mark.coordinates {

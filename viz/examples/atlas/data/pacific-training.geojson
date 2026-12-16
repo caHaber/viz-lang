@@ -1,0 +1,42 @@
+{
+  "type": "FeatureCollection",
+  "vizAtlas": {
+    "version": 1,
+    "frame": "OGC:CRS84",
+    "units": "decimal degrees",
+    "heightUnits": "metres",
+    "title": "Pacific transect training scene",
+    "dataKind": "synthetic",
+    "provenance": "Fictional sampling stations authored for viz-lang Atlas validation. Coordinates exercise both sides of the antimeridian."
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "id": "station-west",
+      "geometry": {"type": "Point", "coordinates": [173.5, -18.25, 124.5]},
+      "properties": {"name": "Western station", "type": "Station", "description": "Imaginary reference station with an authored ellipsoid height."}
+    },
+    {
+      "type": "Feature",
+      "id": "station-east",
+      "geometry": {"type": "Point", "coordinates": [-173.5, -20]},
+      "properties": {"name": "Eastern station", "type": "Station"}
+    },
+    {
+      "type": "Feature",
+      "id": "line-central",
+      "geometry": {"type": "MultiPoint", "coordinates": [[177, -17], [179.25, -19], [-179.25, -17.5], [-176, -21]]},
+      "properties": {"name": "Transect buoy", "type": "Buoy"}
+    },
+    {
+      "type": "Feature",
+      "geometry": {"type": "Point", "coordinates": [178, -23]},
+      "properties": {"name": "South marker"}
+    },
+    {
+      "type": "Feature",
+      "geometry": {"type": "Point", "coordinates": [-177, -13]},
+      "properties": {"name": "North marker"}
+    }
+  ]
+}

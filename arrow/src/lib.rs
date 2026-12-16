@@ -4,6 +4,11 @@ use arrow_format::ipc::planus::ReadAsRoot;
 use arrow_format::ipc::{MessageHeaderRef, TypeRef};
 use std::collections::HashSet;
 
+mod export;
+pub use export::DenseStream;
+mod stream;
+pub use stream::StreamDecoder;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     I32,
@@ -309,140 +314,7 @@ pub fn decode(bytes: &[u8]) -> Result<Vec<Batch<'_>>, String> {
                 let fields = schema
                     .as_ref()
                     .ok_or("record batch arrived before schema")?;
-                if rb.compression().map_err(err)?.is_some() {
-                    return Err("compressed record batches are unsupported".into());
-                }
-                let rows = usize::try_from(rb.length().map_err(err)?)
-                    .map_err(|_| "negative record batch row count")?;
-                let nodes = rb
-                    .nodes()
-                    .map_err(err)?
-                    .ok_or("record batch has no field nodes")?;
-                let buffers = rb
-                    .buffers()
-                    .map_err(err)?
-                    .ok_or("record batch has no buffers")?;
-                if nodes.len() != fields.len() {
-                    return Err("record batch field node count does not match schema".into());
-                }
-                let expected = fields
-                    .iter()
-                    .try_fold(0usize, |n, (_, k, _)| {
-                        n.checked_add(if *k == Kind::Utf8 { 3 } else { 2 })
-                    })
-                    .ok_or("buffer count overflow")?;
-                if buffers.len() != expected {
-                    return Err(format!(
-                        "record batch has {} buffers; expected {expected}",
-                        buffers.len()
-                    ));
-                }
-                let mut slices = Vec::with_capacity(expected);
-                for b in buffers.iter() {
-                    let off = usize::try_from(b.offset()).map_err(|_| "negative buffer offset")?;
-                    let len = usize::try_from(b.length()).map_err(|_| "negative buffer length")?;
-                    let end = off.checked_add(len).ok_or("buffer bounds overflow")?;
-                    if off % 8 != 0 {
-                        return Err("misaligned Arrow buffer offset".into());
-                    }
-                    slices.push(
-                        body.get(off..end)
-                            .ok_or("Arrow buffer is outside message body")?,
-                    );
-                }
-                let mut columns = Vec::with_capacity(fields.len());
-                let mut bi = 0;
-                for (i, (name, kind, field_metadata)) in fields.iter().enumerate() {
-                    let n = nodes.get(i).ok_or("missing field node")?;
-                    if n.length() < 0
-                        || n.length() as usize != rows
-                        || n.null_count() < 0
-                        || n.null_count() as usize > rows
-                    {
-                        return Err("invalid field node length/null count".into());
-                    }
-                    let validity = slices[bi];
-                    bi += 1;
-                    let (values, offsets) = if *kind == Kind::Utf8 {
-                        let off = slices[bi];
-                        bi += 1;
-                        let val = slices[bi];
-                        bi += 1;
-                        (val, off)
-                    } else {
-                        let val = slices[bi];
-                        bi += 1;
-                        (val, &[][..])
-                    };
-                    let validity_need = rows.checked_add(7).ok_or("row count overflow")? / 8;
-                    if !validity.is_empty() && validity.len() < validity_need {
-                        return Err(format!("validity bitmap too short for {name}"));
-                    }
-                    if n.null_count() > 0 && validity.is_empty() {
-                        return Err(format!("missing validity bitmap for nullable {name}"));
-                    }
-                    if !validity.is_empty() {
-                        let nulls = (0..rows)
-                            .filter(|j| validity[j / 8] & (1 << (j % 8)) == 0)
-                            .count();
-                        if nulls != n.null_count() as usize {
-                            return Err(format!("validity bitmap null count mismatch for {name}"));
-                        }
-                    }
-                    let value_need = match kind {
-                        Kind::I32 | Kind::F32 => {
-                            Some(rows.checked_mul(4).ok_or("value buffer size overflow")?)
-                        }
-                        Kind::I64 | Kind::F64 => {
-                            Some(rows.checked_mul(8).ok_or("value buffer size overflow")?)
-                        }
-                        Kind::Bool => Some(validity_need),
-                        Kind::Utf8 => None,
-                    };
-                    if value_need.is_some_and(|need| need > values.len()) {
-                        return Err(format!("value buffer too short for {name}"));
-                    }
-                    if *kind == Kind::Utf8 {
-                        let offset_need = rows
-                            .checked_add(1)
-                            .and_then(|x| x.checked_mul(4))
-                            .ok_or("offset buffer size overflow")?;
-                        if offsets.len() < offset_need {
-                            return Err(format!("offset buffer too short for {name}"));
-                        }
-                        let mut prev = read_i32(offsets, 0).ok_or("truncated string offsets")?;
-                        if prev != 0 {
-                            return Err(format!("string offsets for {name} do not start at zero"));
-                        }
-                        for j in 0..rows {
-                            let next =
-                                read_i32(offsets, (j + 1) * 4).ok_or("truncated string offsets")?;
-                            if next < prev || next < 0 || next as usize > values.len() {
-                                return Err(format!("invalid string offset for {name}"));
-                            }
-                            std::str::from_utf8(
-                                values
-                                    .get(prev as usize..next as usize)
-                                    .ok_or("invalid string range")?,
-                            )
-                            .map_err(err)?;
-                            prev = next;
-                        }
-                    }
-                    columns.push(Column {
-                        name: name.clone(),
-                        kind: *kind,
-                        validity,
-                        values,
-                        offsets,
-                        metadata: field_metadata.clone(),
-                    });
-                }
-                batches.push(Batch {
-                    rows,
-                    columns,
-                    metadata: schema_metadata.clone(),
-                });
+                batches.push(decode_batch(rb, body, fields, &schema_metadata)?);
             }
             MessageHeaderRef::DictionaryBatch(_) => {
                 return Err("dictionary batches are unsupported".into());
@@ -454,4 +326,141 @@ pub fn decode(bytes: &[u8]) -> Result<Vec<Batch<'_>>, String> {
         return Err("empty input or missing schema".into());
     }
     Ok(batches)
+}
+
+fn decode_batch<'a>(
+    rb: arrow_format::ipc::RecordBatchRef<'_>,
+    body: &'a [u8],
+    fields: &Fields,
+    schema_metadata: &Metadata,
+) -> Result<Batch<'a>, String> {
+    if rb.compression().map_err(err)?.is_some() {
+        return Err("compressed record batches are unsupported".into());
+    }
+    let rows = usize::try_from(rb.length().map_err(err)?)
+        .map_err(|_| "negative record batch row count")?;
+    let nodes = rb
+        .nodes()
+        .map_err(err)?
+        .ok_or("record batch has no field nodes")?;
+    let buffers = rb
+        .buffers()
+        .map_err(err)?
+        .ok_or("record batch has no buffers")?;
+    if nodes.len() != fields.len() {
+        return Err("record batch field node count does not match schema".into());
+    }
+    let expected = fields
+        .iter()
+        .try_fold(0usize, |n, (_, k, _)| {
+            n.checked_add(if *k == Kind::Utf8 { 3 } else { 2 })
+        })
+        .ok_or("buffer count overflow")?;
+    if buffers.len() != expected {
+        return Err(format!(
+            "record batch has {} buffers; expected {expected}",
+            buffers.len()
+        ));
+    }
+    let mut slices = Vec::with_capacity(expected);
+    for b in buffers.iter() {
+        let off = usize::try_from(b.offset()).map_err(|_| "negative buffer offset")?;
+        let len = usize::try_from(b.length()).map_err(|_| "negative buffer length")?;
+        let end = off.checked_add(len).ok_or("buffer bounds overflow")?;
+        if off % 8 != 0 {
+            return Err("misaligned Arrow buffer offset".into());
+        }
+        slices.push(
+            body.get(off..end)
+                .ok_or("Arrow buffer is outside message body")?,
+        );
+    }
+    let mut columns = Vec::with_capacity(fields.len());
+    let mut bi = 0;
+    for (i, (name, kind, field_metadata)) in fields.iter().enumerate() {
+        let n = nodes.get(i).ok_or("missing field node")?;
+        let node_rows =
+            usize::try_from(n.length()).map_err(|_| "invalid field node length/null count")?;
+        let null_count =
+            usize::try_from(n.null_count()).map_err(|_| "invalid field node length/null count")?;
+        if node_rows != rows || null_count > rows {
+            return Err("invalid field node length/null count".into());
+        }
+        let validity = slices[bi];
+        bi += 1;
+        let (values, offsets) = if *kind == Kind::Utf8 {
+            let off = slices[bi];
+            bi += 1;
+            let val = slices[bi];
+            bi += 1;
+            (val, off)
+        } else {
+            let val = slices[bi];
+            bi += 1;
+            (val, &[][..])
+        };
+        let validity_need = rows.checked_add(7).ok_or("row count overflow")? / 8;
+        if !validity.is_empty() && validity.len() < validity_need {
+            return Err(format!("validity bitmap too short for {name}"));
+        }
+        if null_count > 0 && validity.is_empty() {
+            return Err(format!("missing validity bitmap for nullable {name}"));
+        }
+        if !validity.is_empty() {
+            let nulls = (0..rows)
+                .filter(|j| validity[j / 8] & (1 << (j % 8)) == 0)
+                .count();
+            if nulls != null_count {
+                return Err(format!("validity bitmap null count mismatch for {name}"));
+            }
+        }
+        let value_need = match kind {
+            Kind::I32 | Kind::F32 => Some(rows.checked_mul(4).ok_or("value buffer size overflow")?),
+            Kind::I64 | Kind::F64 => Some(rows.checked_mul(8).ok_or("value buffer size overflow")?),
+            Kind::Bool => Some(validity_need),
+            Kind::Utf8 => None,
+        };
+        if value_need.is_some_and(|need| need > values.len()) {
+            return Err(format!("value buffer too short for {name}"));
+        }
+        if *kind == Kind::Utf8 {
+            let offset_need = rows
+                .checked_add(1)
+                .and_then(|x| x.checked_mul(4))
+                .ok_or("offset buffer size overflow")?;
+            if offsets.len() < offset_need {
+                return Err(format!("offset buffer too short for {name}"));
+            }
+            let mut prev = read_i32(offsets, 0).ok_or("truncated string offsets")?;
+            if prev != 0 {
+                return Err(format!("string offsets for {name} do not start at zero"));
+            }
+            for j in 0..rows {
+                let next = read_i32(offsets, (j + 1) * 4).ok_or("truncated string offsets")?;
+                if next < prev || next < 0 || next as usize > values.len() {
+                    return Err(format!("invalid string offset for {name}"));
+                }
+                std::str::from_utf8(
+                    values
+                        .get(prev as usize..next as usize)
+                        .ok_or("invalid string range")?,
+                )
+                .map_err(err)?;
+                prev = next;
+            }
+        }
+        columns.push(Column {
+            name: name.clone(),
+            kind: *kind,
+            validity,
+            values,
+            offsets,
+            metadata: field_metadata.clone(),
+        });
+    }
+    Ok(Batch {
+        rows,
+        columns,
+        metadata: schema_metadata.clone(),
+    })
 }

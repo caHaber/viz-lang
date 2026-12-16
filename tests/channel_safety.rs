@@ -77,3 +77,58 @@ fn standalone_compute_edit_and_stale_compute_edit() {
             .unwrap();
     assert_eq!(store.apply(&p).unwrap_err().code, "E_STALE");
 }
+
+#[test]
+fn stale_axis_edit_rejects_changes_to_new_chart_clauses() {
+    const CHART: &str = r#"chart latency(sample: f64, ms: f64, station: String) {
+        missing reject;
+        axes "Observation", "Latency";
+        line(sample, ms) as "Latency";
+    }"#;
+    for clause in [
+        "sample minmax(10);",
+        "uncertainty(ms - 1.0, ms + 1.0);",
+        "facet by(station);",
+        "units \"sample\", \"ms\";",
+    ] {
+        let mut store = Store::open(":memory:").unwrap();
+        store.init(CHART).unwrap();
+        let changed = CHART.replace("line(sample", &format!("{clause} line(sample"));
+        assert_eq!(
+            store.apply(&Patch::put(1, changed)).unwrap().committed,
+            Some(2)
+        );
+
+        let mut stale = Patch::put(1, "");
+        stale.channels.push(edit("x", "sample + 1.0"));
+        assert_eq!(
+            store.preview(&stale).unwrap_err().code,
+            "E_STALE",
+            "{clause}"
+        );
+        assert_eq!(store.apply(&stale).unwrap_err().code, "E_STALE", "{clause}");
+        assert_eq!(store.snapshot(None).unwrap().revision, 2);
+    }
+}
+
+#[test]
+fn changes_in_a_non_axis_helper_stale_axis_edits() {
+    let mut store = Store::open(":memory:").unwrap();
+    let source = BASE.replace(
+        "line(axis(sample), axis(ms)) as \"Latency\";",
+        "line(axis(sample), axis(ms)) as \"Latency\" when visible(sample);",
+    );
+    store
+        .init(&format!(
+            "fn visible(sample:i64)->bool {{sample > 0}}\n{source}"
+        ))
+        .unwrap();
+    store
+        .apply(&Patch::put(1, "fn visible(sample:i64)->bool {sample > 1}"))
+        .unwrap();
+    let mut stale = Patch::put(1, "");
+    stale.channels.push(edit("x", "to_float(sample) + 1.0"));
+    let error = store.apply(&stale).unwrap_err();
+    assert_eq!(error.code, "E_STALE");
+    assert_eq!(error.definition.as_deref(), Some("visible"));
+}

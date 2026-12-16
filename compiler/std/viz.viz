@@ -18,3 +18,62 @@ kernel radius(x: f64, y: f64) -> f64 {
 kernel radius3(x: f64, y: f64, z: f64) -> f64 {
     sqrt(x * x + y * y + z * z)
 }
+
+// Clipped reference coordinates for numeric axes. A flat axis is centred.
+// Halving only a very wide, zero-crossing domain avoids an overflowing span
+// and preserves the spacing between adjacent numbers in a narrow domain.
+pub fn axis_fraction(value: f64, low: f64, high: f64) -> f64
+    requires low <= high
+    ensures 0.0 <= result && result <= 1.0
+{
+    if low == high { 0.5 }
+    else if value <= low { 0.0 }
+    else if value >= high { 1.0 }
+    else if low < 0.0 && high > 0.0 &&
+            (low < -8.988465674311579e307 || high > 8.988465674311579e307) {
+        (value * 0.5 - low * 0.5) / (high * 0.5 - low * 0.5)
+    }
+    else { (value - low) / (high - low) }
+}
+
+// For a constant Cartesian sample, preserve the 10% expansion, or one
+// least subnormal at the narrowest nonzero scales. Zero expands by one.
+pub fn cartesian_domain_endpoint(low: f64, high: f64, upper: bool) -> f64
+    requires low <= high
+    ensures if upper { result >= high } else { result <= low }
+{
+    if low < high { if upper { high } else { low } }
+    else {
+        let pad = if low == 0.0 { 1.0 } else { fmax(fabs(low) * 0.1, 5e-324) };
+        if upper { padded_domain_endpoint(high, pad, true) }
+        else { padded_domain_endpoint(low, pad, false) }
+    }
+}
+
+// A constant spatial sample expands by 5%, with a one-unit minimum.
+pub fn spatial_domain_endpoint(low: f64, high: f64, upper: bool) -> f64
+    requires low <= high
+    ensures if upper { result >= high } else { result <= low }
+{
+    if low < high { if upper { high } else { low } }
+    else {
+        let pad = fmax(0.05 * fabs(low), 1.0);
+        if upper { padded_domain_endpoint(high, pad, true) }
+        else { padded_domain_endpoint(low, pad, false) }
+    }
+}
+
+// Near MAX the remaining span is an exact difference of nearby floats.
+// Guard it before adding or subtracting on the outward side of zero.
+fn padded_domain_endpoint(value: f64, pad: f64, upper: bool) -> f64
+    requires 0.0 <= pad && pad <= 8.988465674311579e307
+{
+    let limit = 1.7976931348623157e308;
+    if upper {
+        if value > 0.0 && pad > limit - value { limit }
+        else { value + pad }
+    } else {
+        if value < 0.0 && pad > limit + value { -limit }
+        else { value - pad }
+    }
+}

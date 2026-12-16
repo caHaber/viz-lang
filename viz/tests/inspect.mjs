@@ -1,13 +1,13 @@
 // End to end coverage for the Studio execution inspector and Arrow-backed run.
+import {buildStandalone} from "./build.mjs"
 import assert from "node:assert/strict"
-import {execFileSync} from "node:child_process"
 import {readFileSync} from "node:fs"
 import {fileURLToPath} from "node:url"
-import {chromium} from "playwright-core"
+import {launchChrome} from "./chrome.mjs"
 
 const root=new URL("../../",import.meta.url)
-execFileSync(process.execPath,["viz/build.mjs"],{cwd:fileURLToPath(root),stdio:"inherit"})
-const browser=await chromium.launch({channel:"chrome",headless:true})
+buildStandalone()
+const browser=await launchChrome()
 try{
   const page=await browser.newPage()
   await page.goto(new URL("target/viz/viz-lang-Studio.html",root).href)

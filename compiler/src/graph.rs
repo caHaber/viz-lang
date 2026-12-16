@@ -3,41 +3,9 @@ use crate::*;
 use sha2::{Digest, Sha256};
 use std::sync::LazyLock;
 
-// Keep semantic IDs stable across tooling edits. Invalidate local evidence conservatively.
-pub static CHECKER: LazyLock<String> = LazyLock::new(|| {
-    hash(&(
-        env!("CARGO_PKG_VERSION"),
-        hash(&[
-            include_str!("stdlib.rs"),
-            include_str!("gpu.rs"),
-            include_str!("checked.wgsl"),
-            include_str!("wasm.rs"),
-            include_str!("webgpu.rs"),
-            include_str!("kernel.rs"),
-            include_str!("plan.rs"),
-            include_str!("mesh.rs"),
-            include_str!("links.rs"),
-            include_str!("linked.wgsl"),
-            include_str!("density.wgsl"),
-            include_str!("planet.wgsl"),
-            include_str!("domain.wgsl"),
-            include_str!("surface.wgsl"),
-            include_str!("trace.wgsl"),
-            include_str!("reduce.rs"),
-            include_str!("reduce.wgsl"),
-        ]),
-        include_str!("lib.rs"),
-        include_str!("editor.rs"),
-        include_str!("visual_graph.rs"),
-        include_str!("syntax.rs"),
-        include_str!("check.rs"),
-        include_str!("data.rs"),
-        include_str!("chart.rs"),
-        include_str!("graph.rs"),
-        include_str!("eval.rs"),
-        include_str!("rust.rs"),
-    ))
-});
+// Build-time fingerprints keep compiler sources out of the browser binary.
+// The source tree, proof model and host ABI are tracked by compiler/build.rs.
+pub static CHECKER: LazyLock<String> = LazyLock::new(|| env!("VIZ_LANG_CHECKER").into());
 
 pub fn hash(value: &impl Serialize) -> String {
     let bytes = serde_json::to_vec(value).expect("serializable viz-lang data");
@@ -113,6 +81,20 @@ impl Def {
             visit(c, &mut f);
         }
         if let Body::Chart(c) = &mut self.body {
+            if let Some(links) = &mut c.links
+                && !links.bin.is_empty()
+            {
+                f(&mut links.bin);
+                f(&mut links.selection);
+                if let Some(normalization) = &mut links.normalization {
+                    f(normalization);
+                }
+            }
+            if let Some(bounds) = &mut c.uncertainty {
+                for bound in bounds {
+                    visit(bound, &mut f);
+                }
+            }
             for mark in &mut c.marks {
                 for e in mark.coordinates.iter_mut().chain(&mut mark.when) {
                     visit(e, &mut f);
@@ -158,13 +140,46 @@ pub fn verify(p: &Program) -> VizResult<Report> {
 }
 
 pub fn verify_with(p: &Program, cache: &impl Evidence) -> VizResult<Report> {
+    check_program(p, cache, None)
+}
+
+/// The data kept by an incremental checker. Read-only access through a
+/// Checkpoint keeps previously resolved facts paired with their exact AST.
+pub struct Resolution {
+    pub program: Program,
+    pub report: Report,
+}
+
+/// An in-process, non-serializable checkpoint. Only a successful check can
+/// create one. No caller-owned report can supply semantic IDs on a new edit.
+pub struct Checkpoint(Resolution);
+
+impl Checkpoint {
+    pub fn check(
+        program: Program,
+        cache: &impl Evidence,
+        previous: Option<&Self>,
+    ) -> VizResult<Self> {
+        let report = check_program(&program, cache, previous.map(Self::resolution))?;
+        Ok(Self(Resolution { program, report }))
+    }
+    pub fn resolution(&self) -> &Resolution {
+        &self.0
+    }
+}
+
+fn check_program(
+    p: &Program,
+    cache: &impl Evidence,
+    previous: Option<&Resolution>,
+) -> VizResult<Report> {
     if p.is_empty() {
         return Err(Diagnostic::new("E_EMPTY", "no definitions"));
     }
     let mut report = Report::default();
     let mut active = Vec::new();
     for n in p.keys() {
-        resolve(p, n, &mut report, &mut active, cache)?;
+        resolve(p, n, &mut report, &mut active, cache, previous)?;
     }
     let kernels: Vec<_> = p
         .values()
@@ -232,6 +247,7 @@ fn resolve<'a>(
     report: &mut Report,
     active: &mut Vec<&'a str>,
     cache: &impl Evidence,
+    previous: Option<&Resolution>,
 ) -> VizResult<()> {
     if report.facts.contains_key(n) {
         return Ok(());
@@ -251,7 +267,8 @@ fn resolve<'a>(
     }
     active.push(n);
     let d = &p[n];
-    let calls = d.calls();
+    let prior = previous.filter(|prior| prior.program.get(n) == Some(d));
+    let calls = prior.map_or_else(|| d.calls(), |prior| prior.report.facts[n].calls.clone());
     let mut depth = 1;
     let mut opaque = matches!(d.body, Body::Rust(_));
     for callee in &calls {
@@ -262,7 +279,7 @@ fn resolve<'a>(
                     .hint("Query definitions or include the missing function in this proposal"),
             );
         };
-        resolve(p, target, report, active, cache)?;
+        resolve(p, target, report, active, cache, previous)?;
         let fact = &report.facts[target];
         opaque |= fact.opaque;
         depth = depth.max(fact.depth + 1);
@@ -271,6 +288,21 @@ fn resolve<'a>(
         return Err(depth_error());
     }
     active.pop();
+    // Still traverse every reachable edge. Reuse resolution only after the
+    // dependency checks, so cycles, new overloads and changes to a grandchild
+    // cannot leave an old ID on an apparently unchanged caller.
+    if let Some(prior) = prior
+        && calls
+            .iter()
+            .all(|callee| report.facts[callee].id == prior.report.facts[callee].id)
+    {
+        let mut fact = prior.report.facts[n].clone();
+        fact.depth = depth;
+        fact.opaque = opaque;
+        report.facts.insert(n.to_owned(), fact);
+        report.reused.push(n.to_owned());
+        return Ok(());
+    }
     let mut shape = d.clone();
     shape.name.clear();
     shape.map_calls(|n| *n = format!("{} {}", p[n].kind(), report.facts[n].signature));

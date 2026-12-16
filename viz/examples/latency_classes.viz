@@ -1,0 +1,11 @@
+use std::stats::clamp_i64;
+use std::stats::histogram_bin_i64;
+
+// Band 1 covers [0,100) ms, band 10 covers [900,1000] ms after clipping.
+pub chart latency_classes(sample: i64, ms: i64) {
+    missing reject;
+    title "Response time in 100 ms bands";
+    axes "Observation", "100 ms band";
+    rows |> mutate(capped = clamp_i64(ms, 0, 1000))
+         |> bar(to_float(sample), 1.0 + to_float(histogram_bin_i64(capped, 0, 1000, 100))) as "Band";
+}

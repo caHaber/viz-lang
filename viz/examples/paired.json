@@ -1,0 +1,19 @@
+{
+  "left": {
+    "chart":"sepals", "key":"specimen", "group":"species",
+    "rows":[
+      {"specimen":"A","species":"I","length":5.1,"width":3.5},
+      {"specimen":"B","species":"II","length":6.0,"width":2.8},
+      {"specimen":"C","species":"II","length":null,"width":3.1}
+    ]
+  },
+  "right": {
+    "chart":"petals", "key":"specimen", "group":"species",
+    "rows":[
+      {"specimen":"C","species":"II","length":5.2,"width":1.8},
+      {"specimen":"B","species":"II","length":4.5,"width":1.3},
+      {"specimen":"A","species":"I","length":1.4,"width":0.2}
+    ]
+  },
+  "shared": [true, true]
+}

@@ -1,0 +1,1 @@
+{"expected_field":"4489705f8c931fd1e8bec005bcfe79ff2829f9a379717b551e2dde1da8c555eb","expected_identity":"92269e57f38f2db22f25569423b547e2d0b38f65394a0b9d836ab4c601cc2e1f","expected_seed_sha256":"a501d00db2f175d4e8765c3aee176b8daf29e0b9b7a06a25500c5008501b5177","field":"gyre","phase":0,"seed":{"count":1152,"kind":"halton"},"selected_seed":36,"steps":400}

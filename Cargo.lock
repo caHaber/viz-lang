@@ -1215,8 +1215,11 @@ dependencies = [
 name = "viz-runtime"
 version = "0.1.0"
 dependencies = [
+ "base64",
+ "libm",
  "serde",
  "serde_json",
+ "sha2",
  "viz-lang-arrow",
  "viz-lang-compiler",
 ]

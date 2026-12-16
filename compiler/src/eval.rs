@@ -503,6 +503,153 @@ pub fn project_table(
     name: &str,
     table: &crate::Table,
 ) -> VizResult<Vec<Vec<Option<[f64; 3]>>>> {
+    project_table_with_layers(program, name, table).map(|projection| projection.series)
+}
+
+pub struct Projection {
+    pub series: Vec<Vec<Option<[f64; 3]>>>,
+    pub uncertainty: Option<Vec<Option<[f64; 2]>>>,
+}
+
+struct DirectMark<'a> {
+    name: &'a str,
+    slots: [usize; 3],
+    dimensions: usize,
+}
+
+impl<'a> DirectMark<'a> {
+    fn resolve(plot: &'a crate::Plot, columns: &[crate::Param]) -> Option<Vec<Self>> {
+        if plot.summary.is_some() || plot.uncertainty.is_some() {
+            return None;
+        }
+        if !plot.marks.iter().all(|mark| {
+            mark.when.is_none()
+                && (1..=3).contains(&mark.coordinates.len())
+                && mark.coordinates.iter().all(|e| matches!(e, Expr::Var(_)))
+        }) {
+            return None;
+        }
+        let by_name: BTreeMap<_, _> = columns
+            .iter()
+            .enumerate()
+            .map(|(slot, column)| (column.name.as_str(), (slot, &column.ty)))
+            .collect();
+        if by_name.len() != columns.len() {
+            // A malformed program can contain duplicate columns. The ordinary
+            // environment retains the last non-null value in that case.
+            return None;
+        }
+        plot.marks
+            .iter()
+            .map(|mark| {
+                let mut slots = [0; 3];
+                for (slot, coordinate) in slots.iter_mut().zip(&mark.coordinates) {
+                    let Expr::Var(name) = coordinate else {
+                        return None;
+                    };
+                    let &(index, Type::F64) = by_name.get(name.as_str())? else {
+                        return None;
+                    };
+                    *slot = index;
+                }
+                Some(Self {
+                    name: &mark.name,
+                    slots,
+                    dimensions: mark.coordinates.len(),
+                })
+            })
+            .collect()
+    }
+
+    fn project(&self, values: &[Option<f64>]) -> (Option<[f64; 3]>, usize) {
+        let mut point = [0.0; 3];
+        for (axis, &slot) in self.slots[..self.dimensions].iter().enumerate() {
+            match values[slot] {
+                Some(value) => point[axis] = value,
+                None => return (None, axis + 1),
+            }
+        }
+        (Some(point), self.dimensions)
+    }
+}
+
+fn projection_row_error(name: &str, row: usize, message: String) -> Diagnostic {
+    Diagnostic::new("E_ROW", format!("row {row}: {message}"))
+        .at(name)
+        .details(serde_json::json!({"row":row}))
+}
+
+fn projection_mark_error(error: Diagnostic, name: &str, row: usize, mark: &str) -> Diagnostic {
+    let origin = error.definition.clone();
+    error
+        .at(name)
+        .details(serde_json::json!({"row":row,"series":mark,"origin":origin}))
+}
+
+fn project_direct(
+    name: &str,
+    table: &crate::Table,
+    columns: &[crate::Param],
+    direct: &[DirectMark<'_>],
+    series: &mut [Vec<Option<[f64; 3]>>],
+    mut remaining: usize,
+) -> VizResult<()> {
+    let mut values = vec![None; columns.len()];
+    for (i, row) in table.rows.iter().enumerate() {
+        if row.is_empty() {
+            for output in &mut *series {
+                output.push(None);
+            }
+            continue;
+        }
+        let row_index = || table.retained.get(i).copied().unwrap_or(i);
+        if row.len() != columns.len() {
+            return Err(projection_row_error(
+                name,
+                row_index(),
+                "wrong column count".into(),
+            ));
+        }
+        for ((cell, column), slot) in row.iter().zip(columns).zip(&mut values) {
+            *slot = if cell.is_null() {
+                None
+            } else {
+                let value = Val::decode(cell, &column.ty).ok_or_else(|| {
+                    projection_row_error(
+                        name,
+                        row_index(),
+                        format!("column {} must be {}", column.name, column.ty),
+                    )
+                })?;
+                match value {
+                    Val::Float(n) => Some(n),
+                    _ => None,
+                }
+            };
+        }
+        for (resolved, output) in direct.iter().zip(&mut *series) {
+            let (point, steps) = resolved.project(&values);
+            // A variable lookup costs one step even when its bound value is
+            // missing. Later coordinates on a gapped mark cost nothing.
+            remaining = remaining.checked_sub(steps).ok_or_else(|| {
+                projection_mark_error(
+                    Diagnostic::new("E_LIMIT", format!("evaluation exceeds {MAX_STEPS} steps")),
+                    name,
+                    row_index(),
+                    resolved.name,
+                )
+            })?;
+            output.push(point);
+        }
+    }
+    Ok(())
+}
+
+pub fn project_table_with_layers(
+    program: &Program,
+    name: &str,
+    table: &crate::Table,
+) -> VizResult<Projection> {
     let d = program
         .get(name)
         .ok_or_else(|| Diagnostic::new("E_UNKNOWN", "no such chart").at(name))?;
@@ -516,16 +663,31 @@ pub fn project_table(
         .iter()
         .map(|_| Vec::with_capacity(table.rows.len()))
         .collect::<Vec<_>>();
+    if let Some(direct) = DirectMark::resolve(plot, columns) {
+        project_direct(name, table, columns, &direct, &mut series, MAX_STEPS)?;
+        return Ok(Projection {
+            series,
+            uncertainty: None,
+        });
+    }
+    let mut uncertainty = plot
+        .uncertainty
+        .as_ref()
+        .map(|_| Vec::with_capacity(table.rows.len()));
     let mut interpreter = Interpreter::new(program);
     for (i, row) in table.rows.iter().enumerate() {
-        let error = |message: String| {
-            Diagnostic::new("E_ROW", format!("row {i}: {message}"))
-                .at(name)
-                .details(serde_json::json!({"row":i}))
+        let source_row = if plot.summary.is_none() {
+            table.retained.get(i).copied().unwrap_or(i)
+        } else {
+            i
         };
+        let error = |message| projection_row_error(name, source_row, message);
         if row.is_empty() {
             for output in &mut series {
                 output.push(None);
+            }
+            if let Some(bounds) = &mut uncertainty {
+                bounds.push(None);
             }
             continue;
         }
@@ -541,6 +703,7 @@ pub fn project_table(
             }
         }
         for (mark, out) in plot.marks.iter().zip(&mut series) {
+            let mut bounds = None;
             let result = (|| -> Result<Option<[f64; 3]>, Stop<'_>> {
                 if let Some(g) = &mark.when
                     && !interpreter.eval(g, &mut env, 0)?.boolean()?
@@ -554,27 +717,90 @@ pub fn project_table(
                     };
                     *coord = f;
                 }
+                if let Some(expressions) = &plot.uncertainty {
+                    let mut endpoints = [0.0; 2];
+                    for (bound, expression) in endpoints.iter_mut().zip(expressions) {
+                        let Val::Float(value) = interpreter.eval(expression, &mut env, 0)? else {
+                            return Err(error("expected f64 uncertainty bound".into()).into());
+                        };
+                        *bound = value;
+                    }
+                    let [lower, upper] = endpoints;
+                    if !(lower.is_finite()
+                        && upper.is_finite()
+                        && lower <= point[1]
+                        && point[1] <= upper)
+                    {
+                        return Err(Diagnostic::new(
+                            "E_UNCERTAINTY",
+                            "expected finite lower ≤ center ≤ upper",
+                        )
+                        .into());
+                    }
+                    bounds = Some(endpoints);
+                }
                 Ok(Some(point))
             })();
             match result {
                 Ok(p) => out.push(p),
                 Err(Stop::Fault(e)) if e.code == "E_MISSING" => out.push(None),
                 Err(Stop::Fault(e)) => {
-                    let origin = e.definition.clone();
-                    return Err(e
-                        .at(name)
-                        .details(serde_json::json!({"row":i,"series":mark.name,"origin":origin})));
+                    return Err(projection_mark_error(*e, name, source_row, &mark.name));
                 }
                 Err(Stop::ReturnErr(_)) => return Err(error("unexpected Result in mark".into())),
             }
+            if let Some(output) = &mut uncertainty {
+                output.push(bounds);
+            }
         }
     }
-    Ok(series)
+    Ok(Projection {
+        series,
+        uncertainty,
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn direct_budget_counts_the_first_missing_coordinate_and_skips_empty_rows() {
+        let p = crate::parse(
+            r#"chart cloud(x:f64,y:f64) {
+                missing gap;
+                scatter(x,y) as "first";
+                scatter(y,x) as "second";
+            }"#,
+        )
+        .unwrap();
+        let d = &p["cloud"];
+        let Body::Chart(plot) = &d.body else {
+            panic!("expected chart")
+        };
+        let direct = DirectMark::resolve(plot, &d.params).unwrap();
+        let table = crate::Table {
+            rows: vec![vec![], vec![Json::Null, Json::from(5.0)]],
+            retained: vec![8, 21],
+            ..Default::default()
+        };
+
+        // First mark spends one failed lookup; the second spends a successful
+        // lookup before exhausting the budget at its own missing coordinate.
+        let mut series = vec![vec![], vec![]];
+        let error =
+            project_direct("cloud", &table, &d.params, &direct, &mut series, 2).unwrap_err();
+        assert_eq!(
+            error,
+            Diagnostic::new("E_LIMIT", format!("evaluation exceeds {MAX_STEPS} steps"))
+                .at("cloud")
+                .details(serde_json::json!({"row":21,"series":"second","origin":null}))
+        );
+        assert_eq!(series, [vec![None, None], vec![None]]);
+        let mut complete = vec![vec![], vec![]];
+        project_direct("cloud", &table, &d.params, &direct, &mut complete, 3).unwrap();
+        assert_eq!(complete, [vec![None, None], vec![None, None]]);
+    }
 
     #[test]
     fn budget_spans_calls_contracts_and_repeated_cases() {

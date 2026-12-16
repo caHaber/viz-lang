@@ -1,0 +1,87 @@
+<dialog id="compareDialog" aria-labelledby="compareTitle" aria-describedby="compareProvenance">
+  <div class="compare-heading">
+    <h2 id="compareTitle">Compare observations</h2>
+    <button id="compareClose" type="button" class="secondary" autofocus>Close</button>
+  </div>
+  <details id="compareSetup" open>
+    <summary id="compareSetupSummary">Study options and filters</summary>
+    <p id="compareProvenance"></p>
+  <div class="compare-tools">
+    <label class="compare-study">Study
+      <select id="compareStudy">
+        <option value="compare">Iris measurements</option>
+        <option value="station_shift">Coastal stations</option>
+      </select>
+    </label>
+    <div id="compareGroups" class="compare-groups" role="group" aria-label="Visible categories"></div>
+    <div class="compare-options" role="group" aria-label="Comparison controls">
+      <label><input id="compareSharedX" type="checkbox"> Shared X scale</label>
+      <label><input id="compareSharedY" type="checkbox"> Shared Y scale</label>
+      <button id="compareBrush" type="button" aria-pressed="false" title="Enable brush gestures on touch screens">Brush</button>
+    </div>
+  </div>
+  <div id="compareIris" hidden>
+    <label>Specimen <select id="compareSpecimen"></select></label>
+    <label>Show in <select id="compareIrisStudy"></select></label>
+    <a id="compareIrisOpen" hidden>Open study ↗</a>
+  </div>
+  <p id="compareInstructions">Pick or drag across marks. Use arrows to inspect, Enter to select, and Space to add or remove a mark. Enable Brush to drag on touch screens.</p>
+  </details>
+  <p id="compareCounts"></p>
+  <div class="compare-plots">
+    <section class="compare-chart" aria-labelledby="compareLeftTitle">
+      <header><h3 id="compareLeftTitle">Left chart</h3><p id="compareLeftAxes"></p></header>
+      <div class="compare-plot-wrap"><div id="compareLeftPlot" class="compare-plot"></div><div class="compare-rectangle" hidden aria-hidden="true"></div></div>
+      <p id="compareLeftRenderer" class="compare-renderer"></p>
+    </section>
+    <section class="compare-chart" aria-labelledby="compareRightTitle">
+      <header><h3 id="compareRightTitle">Right chart</h3><p id="compareRightAxes"></p></header>
+      <div class="compare-plot-wrap"><div id="compareRightPlot" class="compare-plot"></div><div class="compare-rectangle" hidden aria-hidden="true"></div></div>
+      <p id="compareRightRenderer" class="compare-renderer"></p>
+    </section>
+  </div>
+  <div class="compare-results">
+    <div class="compare-result-head">
+      <p id="compareSelectionStatus" role="status">No keys selected</p>
+      <label id="compareSelectedControl" hidden>Inspect selection <select id="compareSelected"></select></label>
+      <div class="compare-actions">
+        <button id="compareClear" type="button" class="secondary" disabled>Clear</button>
+        <button id="compareExport" type="button" class="action" disabled>Save selected observations</button>
+      </div>
+    </div>
+    <div id="compareDetails" aria-label="Paired observation"></div>
+    <p id="compareAnnouncement" class="compare-sr-only" role="status"></p>
+  </div>
+  <details id="compareEditor" hidden>
+    <summary id="compareEditSummary">Edit both plots</summary>
+    <p id="compareProtocol"></p>
+    <section id="compareRevisionReview" aria-labelledby="compareRevisionTitle" hidden>
+      <h3 id="compareRevisionTitle" tabindex="-1"></h3>
+      <p id="compareRevisionStatus" role="status"></p>
+      <ul id="compareRevisionConflicts"></ul>
+      <details>
+        <summary>Revision fingerprints and field changes</summary>
+        <dl id="compareRevisionDetails"></dl>
+      </details>
+      <div class="compare-actions">
+        <button id="compareAcceptRevision" type="button" class="action">Use newer revision</button>
+        <button id="compareKeepRevision" type="button" class="secondary">Keep current draft</button>
+        <button id="compareOpenSeparate" type="button" class="secondary">Open as separate file</button>
+      </div>
+    </section>
+    <div id="compareFields"></div>
+    <label id="comparePeerLabel"><input type="checkbox" id="comparePeer"> Allow the untouched chart to change if both charts still pass the fixture</label>
+    <div class="compare-actions">
+      <button id="comparePreview" type="button" class="action" disabled>Preview both plots</button>
+      <button id="compareResetFields" type="button" class="secondary" disabled>Reset edits</button>
+      <button id="compareSavePatch" type="button" class="secondary" disabled>Save guarded patch</button>
+    </div>
+    <p id="compareReview" role="status"></p>
+    <ul id="compareChanges"></ul>
+  </details>
+  <footer class="compare-import">
+    <label for="compareFile">Open comparison or project JSON</label>
+    <input id="compareFile" type="file" accept=".json,application/json"><button data-related-studies type="button" aria-haspopup="dialog">Related studies</button>
+    <p id="compareError" role="alert" hidden></p>
+  </footer>
+</dialog>

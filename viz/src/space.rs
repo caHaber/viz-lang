@@ -12,6 +12,14 @@ const INK: u8 = 4;
 const GRID: u8 = 5;
 const AXIS: u8 = 7;
 
+/// Palette slots for single-series bars that straddle the zero plane.
+#[derive(Debug, serde::Serialize)]
+pub struct BarSigns {
+    pub negative: u8,
+    pub positive: u8,
+    pub zero: u8,
+}
+
 pub fn layout(chart: &Chart) -> Result<Scene, String> {
     let mut bounds = [[f64::INFINITY, f64::NEG_INFINITY]; 3];
     let mut count = 0;
@@ -52,6 +60,15 @@ pub fn layout(chart: &Chart) -> Result<Scene, String> {
     let mut scene = Scene {
         spatial: true,
         ranges,
+        sign_bars: (chart.kind == Kind::Bar3d
+            && chart.series.len() == 1
+            && bounds[2][0] < 0.0
+            && bounds[2][1] > 0.0)
+            .then_some(BarSigns {
+                negative: 0,
+                positive: 3,
+                zero: AXIS,
+            }),
         ..Default::default()
     };
     axes(&mut scene, chart, positions.as_ref());
@@ -65,23 +82,11 @@ pub fn layout(chart: &Chart) -> Result<Scene, String> {
 }
 
 fn expand_constant([lo, hi]: [f64; 2]) -> [f64; 2] {
-    if lo < hi {
-        return [lo, hi];
-    }
-    let d = (0.05 * lo.abs()).max(1.0);
-    [(lo - d).max(f64::MIN), (hi + d).min(f64::MAX)]
+    [false, true].map(|upper| crate::plane::spatial_domain_endpoint(lo, hi, upper))
 }
 
-// Halving the endpoints before subtracting avoids infinite spans near ±MAX.
-// Keeping the computation in f64 also preserves differences of adjacent floats.
 fn coordinate(v: f64, [lo, hi]: [f64; 2]) -> f32 {
-    let span = hi - lo;
-    let unit = if span.is_finite() {
-        (v - lo) / span
-    } else {
-        (v * 0.5 - lo * 0.5) / (hi * 0.5 - lo * 0.5)
-    };
-    (unit * 2.0 - 1.0).clamp(-1.0, 1.0) as f32
+    (crate::plane::axis_fraction(v, lo, hi) * 2.0 - 1.0) as f32
 }
 
 fn position(scene: &Scene, p: Sample) -> Point {
@@ -128,11 +133,10 @@ fn ticks([lo, hi]: [f64; 2]) -> Vec<f64> {
         };
     }
     let base = 10.0f64.powf(target.log10().floor());
-    let step = [1.0, 2.0, 2.5, 5.0, 10.0]
-        .into_iter()
-        .map(|s| s * base)
-        .find(|&s| s >= target * 0.9)
-        .unwrap_or(target);
+    let step = crate::plane::spatial_tick_step(target, base);
+    if step <= 0.0 {
+        return vec![lo, hi];
+    }
     let first = (lo / step).ceil();
     let mut ticks = Vec::new();
     for i in 0..=5 {
@@ -161,7 +165,7 @@ fn axes(scene: &mut Scene, chart: &Chart, columns: Option<&[Vec<f64>; 2]>) {
     let [lo, hi] = scene.ranges[2];
     let base = Z * coordinate(0.0, scene.ranges[2]);
     for i in 0..3 {
-        let values = if let Some(cols) = columns
+        let mut values = if let Some(cols) = columns
             && i < 2
         {
             let col = &cols[i];
@@ -172,6 +176,9 @@ fn axes(scene: &mut Scene, chart: &Chart, columns: Option<&[Vec<f64>; 2]>) {
         } else {
             ticks(scene.ranges[i])
         };
+        if i == 2 && scene.sign_bars.is_some() && !values.contains(&0.0) {
+            values.insert(values.partition_point(|v| *v < 0.0), 0.0);
+        }
         let mut text: Vec<_> = values.iter().copied().map(number).collect();
         let mut title = chart.axes[i].clone();
         // Show small differences around a large common offset without labelling
@@ -202,7 +209,12 @@ fn axes(scene: &mut Scene, chart: &Chart, columns: Option<&[Vec<f64>; 2]>) {
                 scene.label(tick, label, if i == 0 { "left" } else { "right" }, false);
             } else {
                 scene.line([-1.0, 1.0, t * Z], [-1.05, 1.05, t * Z], AXIS);
-                scene.label([-1.08, 1.08, t * Z], label, "right", false);
+                scene.label(
+                    [-1.08, 1.08, t * Z],
+                    label,
+                    "right",
+                    v == 0.0 && scene.sign_bars.is_some(),
+                );
             }
         }
         if !title.is_empty() {
@@ -337,6 +349,15 @@ fn bars(scene: &mut Scene, chart: &Chart, columns: &[Vec<f64>; 2]) -> Result<(),
                 + slot * (series as f32 + 0.5);
             let y = y.clamp(-1.0 + half_depth, 1.0 - half_depth);
             scene.hit([x, y, z], series, index, value);
+            let color = scene.sign_bars.as_ref().map_or(s.color, |signs| {
+                if value[2] < 0.0 {
+                    signs.negative
+                } else if value[2] > 0.0 {
+                    signs.positive
+                } else {
+                    signs.zero
+                }
+            });
             let face = |h| {
                 [
                     [x - half_width, y - half_depth, h],
@@ -346,18 +367,18 @@ fn bars(scene: &mut Scene, chart: &Chart, columns: &[Vec<f64>; 2]) -> Result<(),
                 ]
             };
             let (base, cap) = (face(zero), face(z));
-            scene.triangle(cap[0], cap[1], cap[2], s.color);
-            scene.triangle(cap[2], cap[3], cap[0], s.color);
+            scene.triangle(cap[0], cap[1], cap[2], color);
+            scene.triangle(cap[2], cap[3], cap[0], color);
             if z != zero {
-                scene.triangle(base[0], base[3], base[2], s.color);
-                scene.triangle(base[2], base[1], base[0], s.color);
+                scene.triangle(base[0], base[3], base[2], color);
+                scene.triangle(base[2], base[1], base[0], color);
             }
             for i in 0..4 {
                 let j = (i + 1) % 4;
                 scene.line(cap[i], cap[j], INK);
                 if z != zero {
-                    scene.triangle(base[i], base[j], cap[j], s.color);
-                    scene.triangle(cap[j], cap[i], base[i], s.color);
+                    scene.triangle(base[i], base[j], cap[j], color);
+                    scene.triangle(cap[j], cap[i], base[i], color);
                     scene.line(base[i], base[j], INK);
                     scene.line(base[i], cap[i], INK);
                 }
@@ -501,7 +522,14 @@ pub fn axes_only(chart: &Chart, ranges: [[f64; 2]; 3]) -> Scene {
         ranges,
         ..Default::default()
     };
-    axes(&mut scene, chart, None);
+    // Direct Rust users can also supply ranges, independently of Wasm's
+    // request validation. Do not invoke a checked scalar on invalid bounds.
+    if ranges
+        .iter()
+        .all(|[lo, hi]| lo.is_finite() && hi.is_finite() && lo <= hi)
+    {
+        axes(&mut scene, chart, None);
+    }
     scene
 }
 
@@ -511,6 +539,8 @@ mod tests {
 
     fn chart(kind: Kind, rows: impl IntoIterator<Item = Sample>) -> Chart {
         Chart {
+            facets: Vec::new(),
+            uncertainty: None,
             kind,
             title: "Test".into(),
             axes: ["x".into(), "y".into(), "z".into()],
@@ -557,7 +587,11 @@ mod tests {
         );
         for p in scene.triangles.as_chunks::<4>().0 {
             assert!(p[0].abs() <= 1.02 && p[1].abs() <= 1.02 && p[2].abs() <= Z + 0.02);
-            assert!((0.0..=3.0).contains(&p[3]));
+            let neutral_cap = scene
+                .sign_bars
+                .as_ref()
+                .is_some_and(|signs| p[3] == f32::from(signs.zero));
+            assert!((0.0..=3.0).contains(&p[3]) || neutral_cap);
         }
     }
 
@@ -644,6 +678,7 @@ mod tests {
         c.categories = vec!["Spring".into(), "Autumn".into()];
         let scene = layout(&c).unwrap();
         assert_geometry(&scene);
+        assert!(scene.sign_bars.is_none());
         assert_eq!(scene.ranges[2], [-2., 3.]);
         assert_eq!(scene.hits.len(), 4);
         assert_eq!(scene.triangles.len(), 4 * 12 * 12);
@@ -654,9 +689,67 @@ mod tests {
         for (cap, hit) in scene.triangles.as_chunks::<144>().0.iter().zip(&scene.hits) {
             assert_eq!(cap[2], hit.pos[2]);
             assert_eq!(cap[2 * 12 + 2], baseline);
+            assert!(
+                cap.as_chunks::<4>()
+                    .0
+                    .iter()
+                    .all(|vertex| vertex[3] == c.series[hit.series].color as f32)
+            );
         }
         c.series[0].points.push(Some([0., 0., -1.]));
         assert!(layout(&c).is_err());
+    }
+
+    #[test]
+    fn single_series_colors_signed_bars_without_reassigning_hits() {
+        let mut c = chart(Kind::Bar3d, [[0., 0., -3.], [1., 0., 2.], [2., 0., -0.]]);
+        c.series[0].points.insert(1, None);
+        let scene = layout(&c).unwrap();
+        assert_geometry(&scene);
+        let BarSigns {
+            negative,
+            positive,
+            zero,
+        } = *scene.sign_bars.as_ref().unwrap();
+        assert_ne!(negative, positive);
+        assert_eq!(zero, AXIS);
+        assert_eq!(scene.ranges[2], [-3., 2.]);
+        let mut vertex = 0;
+        let baseline = Z * coordinate(0., scene.ranges[2]);
+        for (hit, (index, color, triangles)) in
+            scene
+                .hits
+                .iter()
+                .zip([(0, negative, 12), (2, positive, 12), (3, zero, 2)])
+        {
+            let count = triangles * 12;
+            let bar = &scene.triangles[vertex..vertex + count];
+            assert_eq!(hit.series, 0);
+            assert_eq!(hit.index, index);
+            assert_eq!(hit.value, c.series[0].points[index].unwrap());
+            assert_eq!(bar[2], hit.pos[2]);
+            assert!(bar.as_chunks::<4>().0.iter().all(|v| v[3] == color as f32));
+            assert!(bar.as_chunks::<4>().0.iter().any(|v| v[2] == baseline));
+            vertex += count;
+        }
+        assert_eq!(vertex, scene.triangles.len());
+        assert!(
+            scene
+                .labels
+                .iter()
+                .any(|l| l.text == "0" && l.pos[2] == baseline)
+        );
+        c.series[0].points[0] = Some([0., 0., 3.]);
+        let nonnegative = layout(&c).unwrap();
+        assert!(nonnegative.sign_bars.is_none());
+        assert!(
+            nonnegative
+                .triangles
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .all(|v| v[3] == c.series[0].color as f32)
+        );
     }
 
     #[test]

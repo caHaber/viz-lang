@@ -1,0 +1,16 @@
+// Transects of the synthetic ridge in local ENU kilometres.
+pub chart ridge_east(position: f64, elevation_cm: f64) {
+    missing reject;
+    title "East across the folded ridge";
+    axes "East", "Elevation";
+    units "km", "m";
+    line(position, elevation_cm / 100.0) as "Elevation";
+}
+
+pub chart ridge_north(position: f64, elevation_cm: f64) {
+    missing reject;
+    title "North across the folded ridge";
+    axes "North", "Elevation";
+    units "km", "m";
+    line(position, elevation_cm / 100.0) as "Elevation";
+}

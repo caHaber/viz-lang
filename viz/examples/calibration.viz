@@ -1,0 +1,14 @@
+use std::viz::unit_interval;
+use std::viz::saturate;
+use std::viz::lerp;
+
+// A synthetic 0.5–4.5 V transducer represents −20 to 80 degrees Celsius.
+pub chart calibration(second: f64, voltage: f64) {
+    missing reject;
+    title "Where the dial stops";
+    axes "Elapsed time", "Temperature";
+    units "s", "°C";
+    line(second, lerp(-20.0, 80.0, unit_interval(voltage, 0.5, 4.5))) as "Linear estimate";
+    rows |> mutate(fraction = saturate(unit_interval(voltage, 0.5, 4.5)))
+         |> line(second, lerp(-20.0, 80.0, fraction)) as "Limited dial";
+}

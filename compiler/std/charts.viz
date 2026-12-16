@@ -94,6 +94,8 @@ pub chart columns(x: f64, y: f64, height: f64) {
     bar3d(x, y, height);
 }
 
+use std::links::linked_bin;
+use std::links::linked_selected;
 use std::geometry::polar_x;
 use std::geometry::polar_y;
 use std::geometry::braid_radius;
@@ -116,6 +118,7 @@ pub chart braid(t: f64, strand: f64, offset: f64) {
     link {
         projection x, y;
         histogram z, 72;
+        using linked_bin, linked_selected;
     }
     performance {
         resident gpu;
@@ -126,4 +129,57 @@ pub chart braid(t: f64, strand: f64, offset: f64) {
     rows
         |> mutate(r = braid_radius(t, strand, offset))
         |> scatter3d(polar_x(2.0*t, r), polar_y(2.0*t, r), braid_height(t, strand, offset)) as "Filaments";
+}
+
+use std::geometry::spiral_phase;
+use std::geometry::spiral_lift;
+use std::geometry::interference_height;
+
+pub chart spiral(radius: f64, arm: f64, jitter: f64, depth: f64) {
+    compute gpu;
+    missing reject;
+    title "Spiral arms";
+    axes "X", "Y", "Disk height";
+    link {
+        projection x, y;
+        histogram z, 64;
+        using linked_bin, linked_selected;
+    }
+    performance {
+        resident gpu;
+        max_readback 0.bytes;
+        max_allocations 4;
+        complexity linear;
+    }
+    rows
+        |> mutate(phase = spiral_phase(radius, arm, jitter))
+        |> scatter3d(polar_x(phase, radius), polar_y(phase, radius), spiral_lift(radius, phase, depth)) as "Synthetic disk";
+}
+
+pub chart interference(x: f64, y: f64) {
+    compute gpu;
+    missing reject;
+    title "Wave interference";
+    axes "X", "Y", "Amplitude";
+    performance {
+        resident gpu;
+        max_readback 32.bytes;
+        max_allocations 3;
+        complexity linear;
+    }
+    surface(x, y, interference_height(x, y)) as "Superposition";
+}
+
+pub chart brush_fraction(bin: f64, bins: f64, total: f64, selected: f64) {
+    compute gpu;
+    missing reject;
+    title "Selected fraction by bin";
+    axes "Normalized bin centre", "Selected fraction";
+    performance {
+        resident gpu;
+        max_readback 0.bytes;
+        max_allocations 3;
+        complexity linear;
+    }
+    scatter((bin + 0.5) / bins, selected / total) as "Selected fraction" when total > 0.0;
 }

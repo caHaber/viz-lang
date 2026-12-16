@@ -11,10 +11,22 @@ export async function createView(root,runtime,options={}) {
   const {renderer="auto",onPick=()=>{},onChange=()=>{},onError=console.error}=options
   const colors=[...(options.colors||palettes.coast)]
   let view=home(), cam, scene, chart, frame, dead=false, active=-1, drag
+  // Only event-driven redraws are paced. Explicit updates and inspections
+  // consume the latest state immediately, even while a device is busy.
+  const freshPacing=()=>({limit:2,requested:0,coalesced:0,deferred:0,submitted:0,completed:0,
+    outstanding:0,peak:0,waiting:false,flushed:0})
+  let pacing=freshPacing()
+  const initialMinimum=root.style.minHeight
+  let facetRows
   const noFilter=()=>({brush:[0,0,1,1],slice:[0,1]})
-  let focus=noFilter(),brushDrag,panels,canvasSize=""
+  let distribution="histogram",equalTail=false
+  let projection="points",projectionCell=null,projectionCellPicking=false,projectionVersion=0,projectionPointer=false
+  let projectionLine=null
+  let focus=noFilter(),brushDrag,panels,canvasSize="",linkedMode="orbit",selectionRevision=0
+  let spatialPointer
   const fingers=new Map()
   let inspectingDot=null
+  let emphasized=new Set()
   const isDense=()=>!!scene?.resident?.density
   const dotScale=()=>Math.min(cam.width,cam.height)*.93*view.zoom
   const plotAt=([x,y])=>[view.x+(x-cam.width/2)/dotScale(),view.y-(y-cam.height/2)/dotScale()]
@@ -55,7 +67,10 @@ export async function createView(root,runtime,options={}) {
   const tooltip=document.createElement("div")
   tooltip.style.cssText="position:absolute;pointer-events:none;display:none;padding:9px 12px;max-width:225px;font:12px/1.6 system-ui;white-space:pre-line;overflow-wrap:anywhere;z-index:1"
   if(getComputedStyle(root).position==="static") root.style.position="relative"
-  root.replaceChildren(surface,overlay,tooltip)
+  const announcement=document.createElement("span")
+  announcement.setAttribute("role","status")
+  announcement.style.cssText="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap"
+  root.replaceChildren(surface,overlay,tooltip,announcement)
   let engine, fallbackReason, pending, bounds, inspecting=0
   function fallback(reason){
     if(dead)return
@@ -80,8 +95,17 @@ export async function createView(root,runtime,options={}) {
   function dimensions(){
     return [Math.max(280,root.clientWidth),Math.max(240,root.clientHeight)]
   }
+  function cancelScheduled(){
+    if(frame!=null)cancelAnimationFrame(frame)
+    frame=null
+    pacing.waiting=false
+  }
   function draw(){
     if(dead||!scene)return
+    if(frame!=null||pacing.waiting){
+      pacing.flushed++
+      cancelScheduled()
+    }
     const [w,h]=dimensions()
     const dpr=Math.min(window.devicePixelRatio||1,2,4096/Math.max(w,h))
     for(const el of [overlay,surface]) {
@@ -93,17 +117,53 @@ export async function createView(root,runtime,options={}) {
       const key=w+"/"+h
       if(key!==canvasSize){panels=runtime.linkLayout(w,h);canvasSize=key}
       scene.panels=panels
-      scene.focus={...focus,zoom:view.zoom}
+      scene.focus={...focus,zoom:view.zoom,distribution,equalTail,projection}
     }
     if(isDense())scene.density={x:view.x,y:view.y,zoom:view.zoom}
     engine.draw(scene,cam)
     annotate()
-    onChange({renderer:engine.name,reason:fallbackReason,points:count(),
-      density:isDense(),triangles:scene.resident?.grid.triangles??scene.triangles.length/12,spatial:scene.spatial,ranges:scene.ranges,view:{...view}})
+    onChange({renderer:engine.name,reason:fallbackReason,points:count(),sampling:chart.execution?.sampling,
+      capacityOnly:!!scene.resident?.compacted,density:isDense(),triangles:scene.resident?.grid.triangles??scene.triangles.length/12,spatial:scene.spatial,ranges:scene.ranges,view:{...view}})
   }
   function schedule(){
-    if(frame)return
-    frame=requestAnimationFrame(()=>{frame=0;draw()})
+    if(dead||!scene)return
+    pacing.requested++
+    if(frame!=null||pacing.waiting){
+      pacing.coalesced++
+      return
+    }
+    if(pacing.outstanding>=pacing.limit){
+      pacing.waiting=true
+      pacing.deferred++
+      return
+    }
+    frame=requestAnimationFrame(interactiveFrame)
+  }
+  function interactiveFrame(){
+    frame=null
+    if(!scene?.resident||engine.name!=="WebGPU"){draw();return}
+    const state=pacing
+    const release=()=>{
+      state.outstanding--
+      if(!dead&&state===pacing&&state.waiting){
+        state.waiting=false
+        frame=requestAnimationFrame(interactiveFrame)
+      }
+    }
+    draw()
+    if(dead||pacing!==state||!engine.ready)return
+    state.submitted++
+    state.outstanding++
+    state.peak=Math.max(state.peak,state.outstanding)
+    // Queue completion carries no data. Avoid queuing stale intermediate
+    // cameras or brushes faster than this adapter can actually draw them.
+    engine.ready().then(()=>{
+      state.completed++
+      release()
+    },error=>{
+      release()
+      if(!dead&&state===pacing)onError(error)
+    })
   }
   function annotate() {
     const {width:w,height:h}=cam
@@ -130,6 +190,18 @@ export async function createView(root,runtime,options={}) {
       pen.fillText("DENSITY   /   "+view.zoom.toFixed(2)+"×",14,18)
       pen.fillText("X →    Y ↑",14,h-16)
     }
+    if(emphasized.size&&!scene.resident){
+      // Linked, materialized charts already have CSS-space hit positions.
+      // Refresh just this overlay, leaving projection and draw buffers alone.
+      pen.beginPath()
+      for(const hit of scene.hits){
+        if(!emphasized.has(hit.index))continue
+        const [x,y]=cam.project(hit.pos)
+        pen.moveTo(x+7,y);pen.arc(x,y,7,0,Math.PI*2)
+      }
+      pen.lineWidth=4;pen.strokeStyle=colors[6];pen.stroke()
+      pen.lineWidth=2;pen.strokeStyle=colors[3];pen.stroke()
+    }
     const hit=isDense()?inspectingDot:scene.hits[active]
     if(!hit)return
     const [x,y]=isDense()?screenAt(hit.normalized):cam.project(hit.pos)
@@ -142,13 +214,18 @@ export async function createView(root,runtime,options={}) {
       pen.fillStyle=colors[6];pen.fill();pen.stroke()
     }
     const {kind,axes,series,categories}=chart
-    const header=categories?.[hit.index]||series[hit.series]?.name||""
+    const panel=facetRows?.[hit.index]
+    const header=panel?.label||categories?.[hit.index]||series[hit.series]?.name||""
     const labels=kind==="histogram"?["Midpoint","Count","Bin width"]:axes
     const n=cam.spatial||kind==="heatmap"||kind==="histogram"?3:2
     const values=hit.value.slice(0,n).map((v,i)=>(labels[i]||"XYZ"[i])+"  "+number(v))
     const detail = kind==="interval"
       ? [values[1]+" ± "+number(hit.value[2]),series[hit.series]?.name]
       : kind==="donut"?values.slice(1):values
+    const band=chart.uncertainty?.[hit.index]
+    if(band)detail.push("Bounds  "+number(band[0])+" to "+number(band[1]))
+    const row=panel?.sourceRow??chart.execution?.sampling?.source_rows[hit.index]
+    if(row!=null)detail.push("Source row "+(row+1).toLocaleString("en-US"))
     tooltip.textContent=[header,...detail].filter((s,i,a)=>s && a.indexOf(s)===i).join("\n")
     Object.assign(tooltip.style,{display:"block",color:colors[6],background:colors[4]})
     tooltip.style.left=clamp(x+14,2,w-tooltip.offsetWidth-2)+"px"
@@ -175,9 +252,12 @@ export async function createView(root,runtime,options={}) {
       line(0,main[3]+.5,cam.width,main[3]+.5)
       line(cam.width/2,main[3],cam.width/2,cam.height)
     }
-    for(const [x,y,w,h] of [projection,histogram]){
+    for(const [key,[x,y,w,h]] of Object.entries({projection,histogram})){
+      const keyboardFocus=key===linkedMode&&document.activeElement===overlay
+      if(keyboardFocus){pen.globalAlpha=1;pen.strokeStyle=accent;pen.lineWidth=2}
+
       pen.strokeRect(x+.5,y+.5,w-1,h-1)
-      pen.globalAlpha=.1
+      pen.globalAlpha=.1;pen.strokeStyle=ink;pen.lineWidth=1
       for(let i=1;i<4;i++){
         line(x+w*i/4,y,x+w*i/4,y+h);line(x,y+h*i/4,x+w,y+h*i/4)
       }
@@ -185,8 +265,9 @@ export async function createView(root,runtime,options={}) {
     }
     pen.globalAlpha=1
     text("01   ORBIT",14,16,main[2]-16)
-    text("02   "+axes.join(" × ")+"  /  BRUSH",projection[0],projection[1]-12,projection[2])
-    text("03   "+channel(link.histogram)+"  /  SLICE",histogram[0],histogram[1]-12,histogram[2])
+    const projectionLabel=scene.focus.projection==="density"?"DENSITY":"BRUSH"
+    text("02   "+axes.join(" × ")+"  /  "+projectionLabel,projection[0],projection[1]-12,projection[2])
+    text("03   "+channel(link.histogram)+(distribution==="cumulative"?"  /  CUMULATIVE":"  /  SLICE"),histogram[0],histogram[1]-12,histogram[2])
     const drawBox=(rect,low,high)=>{
       const [x,y,w,h]=rect
       const a=x+w*low[0],b=y+h*(1-high[1]),dx=w*(high[0]-low[0]),dy=h*(high[1]-low[1])
@@ -196,6 +277,21 @@ export async function createView(root,runtime,options={}) {
     }
     if(focus.brush.join()!=="0,0,1,1")drawBox(projection,focus.brush.slice(0,2),focus.brush.slice(2))
     if(focus.slice.join()!=="0,1")drawBox(histogram,[focus.slice[0],0],[focus.slice[1],1])
+    if(scene.focus.projection==="density"&&projectionCell){
+      const [x,y,w,h]=projection
+      const side=scene.resident.projectionDensity.side
+      const cellWidth=w/side,cellHeight=h/side
+      const left=x+projectionCell[0]*cellWidth,top=y+(side-1-projectionCell[1])*cellHeight
+      if(projectionLine){
+        const box=projectionLine==="row"?[x,top,w,cellHeight]:[left,y,cellWidth,h]
+        pen.save()
+        pen.lineWidth=2;pen.strokeStyle=colors[4];pen.strokeRect(...box)
+        pen.setLineDash([4,3]);pen.lineWidth=1.25;pen.strokeStyle=colors[6];pen.strokeRect(...box)
+        pen.restore()
+      }
+      pen.lineWidth=3;pen.strokeStyle=colors[4];pen.strokeRect(left,top,cellWidth,cellHeight)
+      pen.lineWidth=1;pen.strokeStyle=colors[6];pen.strokeRect(left,top,cellWidth,cellHeight)
+    }
     const center=[35,main[3]-32],r=cam.uniforms.slice(4)
     for(const [axis,dx,dy] of [["X",r[0],-r[3]*r[1]],["Y",-r[1],-r[3]*r[0]],["Z",0,-r[2]]]){
       const [x,y]=center
@@ -217,6 +313,66 @@ export async function createView(root,runtime,options={}) {
       return p[0]>=x&&p[0]<=x+w&&p[1]>=y&&p[1]<=y+h
     })
   }
+  function checkProjectionCell(column,row){
+    const side=scene?.resident?.projectionDensity?.side
+    if(dead||projection!=="density"||!side)throw Error("Show projection density before choosing a cell")
+    if(![column,row].every(value=>Number.isInteger(value)&&value>=0&&value<side))
+      throw RangeError("Projection density cell is outside the checked grid")
+    return side
+  }
+  function setProjectionCell(cell){
+    if(cell!==null){
+      if(!Array.isArray(cell)||cell.length!==2)throw TypeError("Expected a projection cell [column, row] or null")
+      checkProjectionCell(...cell)
+    }
+    if(cell===null?projectionCell===null:cell.every((value,i)=>value===projectionCell?.[i]))return
+    projectionCell=cell&&[...cell]
+    projectionVersion++
+    if(!dead&&scene&&cam)annotate()
+  }
+  function setProjectionLine(direction){
+    if(direction!==null&&(!["row","column"].includes(direction)||projection!=="density"))
+      throw RangeError("Expected a row or column on a density map")
+    if(direction===projectionLine)return
+    projectionLine=direction
+    if(!dead&&scene&&cam)annotate()
+  }
+  function pickProjectionCell(cell){
+    setProjectionCell(cell)
+    announcement.textContent="Density cell. Column "+cell[0]+", row "+cell[1]+"."
+    options.onProjectionCell?.([...cell])
+  }
+  function setProjectionCellPicking(enabled){
+    if(typeof enabled!=="boolean")throw TypeError("Expected a projection cell picking flag")
+    if(enabled)checkProjectionCell(0,0)
+    if(enabled===projectionCellPicking)return
+    cancelLinkedGesture()
+    projectionCellPicking=enabled
+    if(enabled){
+      linkedMode="projection"
+      announcement.textContent="Use arrow keys or tap the projection to focus a density cell. Choose Inspect cell to read its counts. Escape ends picking."
+    }
+    if(!dead&&scene&&cam)annotate()
+    options.onProjectionCellPicking?.(enabled)
+  }
+  function projectionCellAt(point){
+    const [x,y,w,h]=panels.projection,side=scene.resident.projectionDensity.side
+    const bin=coordinate=>clamp(Math.floor(coordinate*side),0,side-1)
+    return [bin((point[0]-x)/w),bin(1-(point[1]-y)/h)]
+  }
+  function brushProjectionCell(column,row){
+    const side=checkProjectionCell(column,row)
+    // Linked selection is closed while the checked bins are half-open.
+    // Both interior edges are exactly representable because the side is 32.
+    const edge=new Float32Array(1),bits=new Uint32Array(edge.buffer)
+    const upper=index=>{
+      if(index===side-1)return 1
+      edge[0]=(index+1)/side
+      bits[0]--
+      return edge[0]
+    }
+    setFilter({brush:[column/side,row/side,upper(column),upper(row)]},true)
+  }
   function setFilter(next,now=false){
     if(!scene?.resident?.links)throw Error("Chart has no linked views")
     for(const [key,a] of Object.entries(next)){
@@ -224,9 +380,42 @@ export async function createView(root,runtime,options={}) {
       if(!size||!Array.isArray(a)||a.length!==size||a.some(v=>!Number.isFinite(v)||v<0||v>1)||
          (size===4?(a[0]>a[2]||a[1]>a[3]):a[0]>a[1]))throw RangeError("Brush bounds must be ordered within [0,1]")
     }
+    if(Object.entries(next).every(([key,range])=>range.every((value,i)=>value===focus[key][i])))return
     focus={brush:[...(next.brush||focus.brush)],slice:[...(next.slice||focus.slice)]}
+    selectionRevision++
     if(now)draw();else schedule()
     options.onBrush?.(structuredClone(focus))
+  }
+  function announceBrush(key){
+    const percent=value=>Math.round(value*100)+"%"
+    const range=(low,high)=>percent(low)+" to "+percent(high)
+    const [left,bottom,right,top]=focus.brush
+    announcement.textContent=key==="histogram"
+      ? "Histogram slice: "+range(...focus.slice)
+      : "Projection brush: horizontal "+range(left,right)+", vertical "+range(bottom,top)
+  }
+  function moveRange([low,high],delta,resize,minimum){
+    if(resize){
+      const center=(low+high)/2
+      const radius=clamp((high-low)/2+delta,minimum/2,.5)
+      const left=clamp(center-radius,0,1-2*radius)
+      return [left,left+2*radius]
+    }
+    const span=high-low>=1?.25:high-low
+    const left=clamp((low+high-span)/2+delta,0,1-span)
+    return [left,left+span]
+  }
+  function keyboardBrush(key,dx,dy,resize){
+    const step=.04
+    if(key==="histogram"){
+      setFilter({slice:moveRange(focus.slice,step*(dx+dy),resize,1/scene.resident.links.bins)})
+    }else{
+      let [left,bottom,right,top]=focus.brush
+      if(dx)[left,right]=moveRange([left,right],step*dx,resize,.035)
+      if(dy)[bottom,top]=moveRange([bottom,top],step*dy,resize,.035)
+      setFilter({brush:[left,bottom,right,top]})
+    }
+    announceBrush(key)
   }
   function moveBrush(e){
     const {start,key}=brushDrag
@@ -245,8 +434,13 @@ export async function createView(root,runtime,options={}) {
     active=i
     const id=++inspecting
     annotate()
+    if(!scene.resident)announcement.textContent=i<0?"":tooltip.textContent
     const live=scene.resident
-    if(!live||i<0||scene.hits[i]){onPick(scene.hits[i]||null);return}
+    if(!live||i<0||scene.hits[i]){
+      const hit=scene.hits[i],panel=hit&&facetRows?.[hit.index]
+      onPick(panel?{...hit,facet:panel.label,sourceRow:panel.sourceRow}:hit||null)
+      return
+    }
     onPick({index:i,series:0})
     // A keyboard inspection requests one point, never the full mesh.
     Promise.all([live.summary(),live.point(i)]).then(([domain,value])=>{
@@ -309,7 +503,30 @@ export async function createView(root,runtime,options={}) {
     if(!scene?.spatial)return
     view.zoom=clamp(view.zoom*factor,.55,2.5);schedule()
   }
-  function reset(){view=home();active=-1;inspectingDot=null;inspecting++;onPick(null);if(scene?.resident?.links)setFilter(noFilter());schedule()}
+  function cancelLinkedGesture(){
+    if(spatialPointer===undefined)return
+    const pointer=spatialPointer
+    spatialPointer=undefined
+    brushDrag=null
+    drag=null
+    projectionPointer=false
+    overlay.style.cursor="grab"
+    if(overlay.hasPointerCapture(pointer))overlay.releasePointerCapture(pointer)
+  }
+  function reset(){
+    view=home()
+    active=-1
+    inspectingDot=null
+    inspecting++
+    onPick(null)
+    if(scene?.resident?.links){
+      cancelLinkedGesture()
+      linkedMode="orbit"
+      setFilter(noFilter())
+      announcement.textContent="Orbit reset. Selection cleared."
+    }
+    schedule()
+  }
   overlay.onpointerdown=e=>{
     if(!scene||!cam)return
     if(isDense()){
@@ -318,12 +535,29 @@ export async function createView(root,runtime,options={}) {
       startFlatDrag()
       return
     }
+    if(spatialPointer!==undefined)return
     if(scene.resident?.links){
+      if(e.button!==0)return
       const start=pointerPosition(e),key=panelAt(start)
-      if(key){overlay.setPointerCapture(e.pointerId);brushDrag={key,start};moveBrush(e);return}
+      if(key){
+        overlay.focus({preventScroll:true})
+        overlay.setPointerCapture(e.pointerId)
+        spatialPointer=e.pointerId
+        if(key==="projection"&&projectionCellPicking){
+          projectionPointer=true
+          linkedMode=key
+          return
+        }
+        brushDrag={key,start}
+        linkedMode=key
+        moveBrush(e)
+        return
+      }
+      linkedMode="orbit"
     }
     if(scene?.spatial){
       overlay.setPointerCapture(e.pointerId)
+      spatialPointer=e.pointerId
       drag=[e.clientX,e.clientY]
       overlay.style.cursor="grabbing"
     }
@@ -339,6 +573,7 @@ export async function createView(root,runtime,options={}) {
       reposition(drag.anchor,next,drag.zoom*(ps.length===1?1:dist(ps)/drag.length))
       return
     }
+    if(spatialPointer!==undefined&&e.pointerId!==spatialPointer)return
     if(brushDrag){moveBrush(e);return}
     if(scene?.resident?.links&&!drag){overlay.style.cursor=panelAt(pointerPosition(e))?"crosshair":"grab";return}
     if(drag){
@@ -356,10 +591,32 @@ export async function createView(root,runtime,options={}) {
       overlay.style.cursor=drag?"grabbing":"crosshair"
       return
     }
-    brushDrag=null;drag=null;overlay.style.cursor=scene?.spatial?"grab":"crosshair"
+    if(e.pointerId!==spatialPointer)return
+    if(projectionPointer&&e.type==="pointerup"){
+      const point=pointerPosition(e)
+      if(panelAt(point)==="projection")pickProjectionCell(projectionCellAt(point))
+    }
+    if(brushDrag){
+      if(e.type==="pointerup")moveBrush(e)
+      announceBrush(brushDrag.key)
+    }
+    if(e.type==="pointercancel"&&e.pointerType==="touch"&&scene.spatial&&!scene.resident)select(-1)
+    spatialPointer=undefined;brushDrag=null;drag=null;projectionPointer=false
+    overlay.style.cursor=scene?.spatial?"grab":"crosshair"
   }
-  overlay.onpointerleave=()=>{if(scene&&!drag)select(-1)}
-  overlay.ondblclick=e=>isDense()?zoom(e.shiftKey?.5:2,pointerPosition(e)):reset()
+  overlay.onpointerleave=e=>{
+    if(!scene||drag||brushDrag)return
+    // Releasing a tap emits pointerleave even though the observation was selected.
+    if(e.pointerType==="touch"&&scene.spatial&&!scene.resident)return
+    select(-1)
+  }
+  overlay.onblur=()=>{if(cam&&scene?.resident?.links)annotate()}
+  overlay.onfocus=overlay.onblur
+  overlay.ondblclick=e=>{
+    if(projectionCellPicking&&panelAt(pointerPosition(e))==="projection")return
+    if(isDense())zoom(e.shiftKey?.5:2,pointerPosition(e))
+    else reset()
+  }
   overlay.addEventListener("wheel",e=>{
     if(isDense()){
       e.preventDefault()
@@ -371,23 +628,40 @@ export async function createView(root,runtime,options={}) {
     zoom(Math.exp(-e.deltaY*.001))
   },{passive:false})
   overlay.onkeydown=e=>{
-    if(!scene)return
+    if(!scene||e.altKey||e.ctrlKey||e.metaKey)return
     const k=e.key
-    if(k==="Home"||k==="0")reset()
+    const linked=scene.resident?.links
+    if(linked&&["p","s","o"].includes(k.toLowerCase())){
+      linkedMode=({p:"projection",s:"histogram",o:"orbit"})[k.toLowerCase()]
+      if(linkedMode==="orbit")announcement.textContent="Orbit. Use arrow keys to rotate."
+      else announceBrush(linkedMode)
+      if(cam)annotate()
+    }
+    else if(k==="Home"||k==="0")reset()
     else if(k==="Escape"&&isDense()){inspectingDot=null;inspecting++;onPick(null);annotate()}
-    else if(k==="Escape"&&scene.resident?.links)setFilter(noFilter())
+    else if(k==="Escape"&&projectionCellPicking){
+      setProjectionCellPicking(false)
+      announcement.textContent="Projection cell picking ended. Projection brushing is available."
+    }
+    else if(k==="Escape"&&linked){
+      cancelLinkedGesture()
+      setFilter(noFilter())
+      announcement.textContent="Selection cleared."
+    }
     else if(k==="Escape")select(-1)
     else if(k==="+"||k==="=") zoom(1.12)
     else if(k==="-")zoom(1/1.12)
     else if(k.startsWith("Arrow")){
       const dx=(k==="ArrowRight")-(k==="ArrowLeft")
       const dy=(k==="ArrowUp")-(k==="ArrowDown")
-      if(isDense()&&!e.shiftKey){
+      if(projectionCellPicking&&linkedMode==="projection"){
+        const side=checkProjectionCell(0,0)
+        const cell=projectionCell??[Math.floor(side/2),Math.floor(side/2)]
+        pickProjectionCell([clamp(cell[0]+dx,0,side-1),clamp(cell[1]+dy,0,side-1)])
+      }else if(isDense()&&!e.shiftKey){
         reposition([view.x,view.y],[cam.width/2-dx*36,cam.height/2+dy*36],view.zoom)
-      }else if(scene.resident?.links && e.shiftKey){
-        const [a,b]=focus.slice,span=Math.min(.25,b-a)
-        const lo=clamp((a+b-span)/2+(dx+dy)*.04,0,1-span)
-        setFilter({slice:[lo,lo+span]})
+      }else if(linked&&(linkedMode!=="orbit"||e.shiftKey)){
+        keyboardBrush(linkedMode==="orbit"?"histogram":linkedMode,dx,dy,linkedMode!=="orbit"&&e.shiftKey)
       }else if(scene.spatial&&!e.shiftKey)rotate(dx*.1,dy*.1)
       else select(clamp(active+dx+dy,0,count()-1))
     }else return
@@ -398,17 +672,80 @@ export async function createView(root,runtime,options={}) {
     update(fallback,true)
     options.onFallback?.(fallback)
   }
-  function layout(next,domain){
+  // A fixed-domain comparison can filter and recolor materialized dots
+  // without shipping the table across the Wasm boundary on each toggle.
+  // The caller replaces the immutable chart on a data or domain change.
+  let scatterCache
+  function styledScatter(next){
+    const [width,height]=dimensions()
+    if(scatterCache?.model!==next||scatterCache.width!==width||scatterCache.height!==height){
+      const source=runtime.layout(next,width,height)
+      if(source.dots.length!==5*source.hits.length)throw Error("Expected one scatter mark per hit")
+      scatterCache={model:next,width,height,source,output:new Float32Array(source.dots.length)}
+    }
+    const {source,output}=scatterCache,hits=[]
+    for(let i=0,j=0;i<source.hits.length;i++){
+      const hit=source.hits[i]
+      const color=options.scatterStyle(hit.index,hit.series)
+      if(color===null)continue
+      if(!Number.isInteger(color)||color<0||color>=colors.length)throw Error("Invalid scatter color index")
+      const k=5*i
+      output[j++]=source.dots[k]
+      output[j++]=source.dots[k+1]
+      output[j++]=source.dots[k+2]
+      output[j++]=color
+      output[j++]=source.dots[k+4]
+      hits.push(hit)
+    }
+    return {...source,dots:output.subarray(0,5*hits.length),hits}
+  }
+  let heldLayout,layoutFallback,tableLayout
+  const tableSizes=new WeakMap()
+  function tableScene({handle,size}){
+    const [width,height]=dimensions()
+    const previous=tableSizes.get(handle)??size
+    if(previous[0]===width&&previous[1]===height){
+      tableSizes.set(handle,previous)
+      return handle.scene
+    }
+    const scene=handle.layout(width,height)
+    tableSizes.set(handle,[width,height])
+    return scene
+  }
+  function materialize(next,resize){
+    const [width,height]=dimensions()
+    // Only a ResizeObserver pass reuses the immutable snapshot. A public
+    // update may carry edits even when the caller reuses the same JS object.
+    if(resize&&heldLayout)return heldLayout.layout(width,height)
+    if(!runtime.retainLayout)return runtime.layout(next,width,height)
+    let nextLayout
+    try{nextLayout=runtime.retainLayout(next,width,height)}
+    catch(error){
+      if(error.code!=="E_LAYOUT_LIMIT")throw error
+      const scene=runtime.layout(next,width,height)
+      heldLayout?.destroy()
+      heldLayout=null
+      layoutFallback={profile:"materialized",reason:error.message}
+      return scene
+    }
+    heldLayout?.destroy()
+    heldLayout=nextLayout
+    layoutFallback=null
+    return nextLayout.scene
+  }
+  function layout(next,domain,resize=false,retained=null){
     const live=next.resident
+    if(options.scatterStyle&&!live&&next.kind==="scatter"&&next.domains)return styledScatter(next)
+    scatterCache=undefined
     const built=live&&!domain ? {
       spatial:live.spatial,ranges:null,hits:[],labels:[],
       triangles:new Float32Array(),lines:new Float32Array(),dots:new Float32Array()
-    } : runtime.layout(next,...dimensions(),domain?.ranges)
+    } : live?runtime.layout(next,...dimensions(),domain.ranges):retained?tableScene(retained):materialize(next,resize)
     if(live)built.resident=live
     built.labels.sort((a,b)=>Number(b.strong)-Number(a.strong))
     return built
   }
-  function update(next,keepView=false) {
+  function update(next,keepView=false,resize=false,retained=null) {
     if(dead)throw new Error("View closed")
     const live=next.resident
     if(live && engine.name!=="WebGPU"){
@@ -419,21 +756,65 @@ export async function createView(root,runtime,options={}) {
       return
     }
     const changed=chart!==next
-    const built=layout(next,changed?undefined:bounds)
+    const previousMinimum=root.style.minHeight
+    // Reserve one row per pair of panels on wide screens, one per
+    // panel on narrow screens. Match the reference layout's CSS units.
+    const n=next.facets?.length||0
+    const minHeight=n?240*Math.ceil(n/(root.clientWidth>=560?2:1))+"px":initialMinimum
+    if(minHeight!==previousMinimum)root.style.minHeight=minHeight
+    let built
+    try{built=layout(next,changed?undefined:bounds,resize&&!changed,retained)}
+    catch(e){root.style.minHeight=previousMinimum;throw e}
+    if(live||scatterCache||retained){
+      heldLayout?.destroy()
+      heldLayout=null
+      layoutFallback=null
+    }
     if(changed){
+      cancelScheduled()
+      pacing=freshPacing()
+      facetRows=undefined
+      if(n){
+        facetRows=[]
+        for(const panel of next.facets)for(let i=0;i<panel.slots.length;i++)
+          facetRows[panel.slots[i]]={label:panel.label,sourceRow:panel.source_rows[i]}
+      }
       if(chart?.resident && chart.resident!==live)chart.resident.destroy()
       bounds=undefined
       pending=undefined
     }
-    if(!keepView){view=home();focus=noFilter()}
-    if(changed){brushDrag=null;drag=null;fingers.clear();inspectingDot=null}
+    if(!keepView||!live?.distribution?.recipe)distribution="histogram"
+    if(!keepView||!live?.distribution?.equalTailRecipe)equalTail=false
+    if(changed||!live?.projectionDensity){
+      projection="points"
+      projectionCell=null
+      projectionLine=null
+      projectionVersion++
+      if(projectionCellPicking){
+        projectionCellPicking=false
+        options.onProjectionCellPicking?.(false)
+      }
+    }
+    if(!keepView){view=home();focus=noFilter();linkedMode="orbit";selectionRevision++;announcement.textContent=""}
+    if(changed){
+      emphasized.clear()
+      spatialPointer=undefined;brushDrag=null;drag=null;projectionPointer=false;fingers.clear();inspectingDot=null
+      announcement.textContent=""
+      selectionRevision++
+    }
     chart=next
     scene=built
-    active=-1
+    tableLayout=retained
+    if(changed||live||active>=scene.hits.length)active=-1
     inspecting++
     overlay.setAttribute("aria-label",chart.title+" · "+chart.kind+". "+count()+
       " points. "+(scene.spatial?"Arrow keys rotate. Shift and arrow keys inspect values.":"Arrow keys inspect values."))
-    if(live?.links)overlay.setAttribute("aria-label",chart.title+" · linked 3D cloud with "+count()+" points. Drag the main view to rotate. Drag over the projection or histogram to select. Shift and arrows move the slice. Escape clears.")
+    if(n)overlay.setAttribute("aria-label",chart.title+". "+n+" panels with shared scales. "+next.facets.map(f=>f.label).join(", ")+". Use arrow keys to inspect bounds and original rows.")
+    if(live?.links){
+      const amount=live.compacted?"source capacity "+count()+" points":count()+" points"
+      overlay.setAttribute("aria-label",chart.title+" · linked 3D cloud with "+amount+". Drag to rotate or select. Press P for projection brush, S for histogram slice, O to orbit. Use arrows to move or rotate, Shift and arrows to resize, and Escape to clear.")
+      overlay.setAttribute("aria-keyshortcuts","P S O Escape")
+    }else overlay.removeAttribute("aria-keyshortcuts")
     if(live?.density)overlay.setAttribute("aria-label",chart.title+" · "+count()+" samples. Drag to pan, scroll or pinch to zoom, click to inspect. Shift and arrows step through rows.")
     overlay.style.touchAction=scene.spatial||live?.density?"none":"pan-y"
     overlay.style.cursor=scene.spatial?"grab":"crosshair"
@@ -454,29 +835,139 @@ export async function createView(root,runtime,options={}) {
       pending.catch(()=>{})
     }
   }
+  async function inspectLinked(kind){
+    const live=scene?.resident
+    if(dead||!live?.distribution)throw Error("Chart has no linked distribution")
+    if(kind==="markers"&&!equalTail)throw Error("Show equal-tail markers before inspection")
+    const revision=selectionRevision,range=live.revision,mode=distribution
+    if(live.compacted&&live.histogramRevision!==range)throw Error("Draw the current compacted selection before inspecting bins")
+    if(frame!=null||pacing.waiting)draw()
+    const owner=engine.distributionOwner
+    const current=()=>!dead&&scene?.resident===live&&revision===selectionRevision&&
+      live.revision===range&&!live.distribution.needsHistogram(owner)&&
+      (kind==="markers"?equalTail:kind==="selection"||distribution===mode)
+    if(!current())return null
+    try{
+      const result=kind==="markers"?await live.distribution.readEqualTail(owner):
+        kind==="selection"?await live.selection():await live.distribution.read(mode,owner)
+      return current()?result:null
+    }catch(error){if(current())throw error;return null}
+  }
+  async function inspectProjectionCell(column,row){
+    checkProjectionCell(column,row)
+    const live=scene.resident,version=projectionVersion,selection=selectionRevision,range=live.revision
+    const current=()=>!dead&&scene?.resident===live&&projection==="density"&&projectionVersion===version&&
+      selectionRevision===selection&&live.revision===range
+    if(frame!=null||pacing.waiting)draw()
+    if(!current())return null
+    try{
+      const counts=await engine.inspectProjectionCell(column,row)
+      return current()?counts??null:null
+    }catch(error){if(current())throw error;return null}
+  }
   async function ready(){
     await pending
+    if(frame!=null||pacing.waiting)draw()
     await engine.ready?.()
   }
   const observer=new ResizeObserver(()=>{
     if(dead||!chart)return
-    try{update(chart,true)}catch(e){onError(e)}
+    try{update(chart,true,true,tableLayout)}catch(e){onError(e)}
   })
   observer.observe(root)
   return {
-    update,reset,zoom,rotate,redraw:draw,
+    update:(next,keepView=false)=>update(next,keepView),reset,zoom,rotate,redraw:draw,requestRedraw:schedule,
+    get framePacing(){return {...pacing}},
+    // The caller owns this checked table snapshot and may keep it for undo.
+    updateTableLayout:(next,retained,keepView=false)=>update(next,keepView,false,retained),
+    clear(){
+      cancelScheduled()
+      pacing=freshPacing()
+      heldLayout?.destroy()
+      chart?.resident?.destroy()
+      chart=scene=tableLayout=heldLayout=bounds=pending=layoutFallback=undefined
+      projection="points"
+      projectionCell=null
+      projectionLine=null
+      projectionVersion++
+      setProjectionCellPicking(false)
+      active=-1
+      inspecting++
+      root.style.minHeight=initialMinimum
+      tooltip.style.display="none"
+      announcement.textContent=""
+    },
+    inspectMark(index,series=0){
+      if(dead||!scene||scene.resident)throw Error("Mark inspection requires a materialized plot")
+      const hit=scene.hits.findIndex(h=>h.index===index&&h.series===series)
+      if(hit===-1)return false
+      select(hit)
+      return true
+    },
+    emphasize(indices){
+      if(dead||!scene||scene.resident)throw Error("Highlighting keys requires a materialized plot")
+      emphasized=new Set(indices)
+      annotate()
+    },
     brush:rect=>setFilter({brush:rect},true),
     slice:range=>setFilter({slice:range},true),
     clearSelection:()=>setFilter(noFilter(),true),
     get focus(){return structuredClone(focus)},
-    async selection(){
-      if(!scene?.resident?.links)throw Error("Chart has no linked views")
-      if(frame){cancelAnimationFrame(frame);frame=0;draw()}
-      return scene.resident.selection()
+    get projection(){return projection},
+    setProjection(mode){
+      if(!["points","density"].includes(mode))throw TypeError("Expected points or density")
+      if(dead||!scene?.resident?.links)throw Error("Chart has no linked projection")
+      if(mode==="density"&&scene.resident.projectionDensity?.abi!=="viz-lang:linked-density@1")
+        throw Error("No checked projection density plan")
+      if(mode===projection)return
+      const old=projection
+      projection=mode
+      try{draw()}catch(error){projection=old;scene.focus.projection=old;throw error}
+      projectionVersion++
+      if(mode==="points"){
+        projectionLine=null
+        setProjectionCell(null)
+        setProjectionCellPicking(false)
+      }
+      announcement.textContent=mode==="density"?"Projection density. Each cell separates all and brushed counts.":
+        "Projection points."
     },
+    get projectionCell(){return projectionCell&&[...projectionCell]},
+    get projectionCellPicking(){return projectionCellPicking},
+    setProjectionCell,setProjectionLine,setProjectionCellPicking,inspectProjectionCell,brushProjectionCell,
+    get distribution(){return distribution},
+    setDistribution(mode){
+      if(dead||!scene?.resident?.links)throw Error("Chart has no linked distribution")
+      if(!["histogram","cumulative"].includes(mode))throw Error("Expected histogram or cumulative")
+      if(mode==="cumulative"&&!scene.resident.distribution?.recipe)throw Error("No checked cumulative plan")
+      if(mode===distribution)return
+      const old=distribution
+      distribution=mode
+      try{draw()}catch(e){distribution=old;throw e}
+      announcement.textContent=mode==="cumulative"
+        ?"Cumulative counts. Heights show fractions of all observations up to each bin, including the brushed subset."
+        :"Histogram. Heights show counts in each bin."
+    },
+    get equalTail(){return equalTail},
+    setEqualTail(enabled){
+      if(dead||!scene?.resident?.links)throw Error("Chart has no linked distribution")
+      if(typeof enabled!=="boolean")throw Error("Expected a marker visibility flag")
+      if(enabled&&!scene.resident.distribution?.equalTailRecipe)throw Error("No checked equal-tail plan")
+      if(equalTail===enabled)return
+      equalTail=enabled
+      try{draw()}catch(e){equalTail=!enabled;throw e}
+      announcement.textContent=enabled
+        ?"Markers show the 10th, 50th and 90th percentile bins for all and brushed observations."
+        :"Percentile markers hidden."
+    },
+    inspectDistribution:()=>inspectLinked("distribution"),
+    inspectEqualTail:()=>inspectLinked("markers"),
+    selection:()=>inspectLinked("selection"),
     ready,
     get scene(){return scene},
     get renderer(){return engine.name},
+    get layoutSize(){return dimensions()},
+    get layoutReport(){return tableLayout?.handle.report()??heldLayout?.report()??layoutFallback},
     get model(){return chart},
     get view(){return {...view}},
     recolor(next){colors.splice(0,colors.length,...next);schedule()},
@@ -496,13 +987,22 @@ export async function createView(root,runtime,options={}) {
       ctx.fillText(chart.title,14,25,cam.width-28)
       ctx.font=font
       let x=14
-      for(const s of chart.series){
+      const signs=scene.sign_bars
+      const legend=signs?[
+        {name:"Negative",color:signs.negative},
+        {name:"Zero baseline",color:signs.zero},
+        {name:"Positive",color:signs.positive},
+      ]:(chart.uncertainty||chart.has_uncertainty)?[...chart.series,{name:"Uncertainty",color:1}]:chart.series
+      const labelWidth=signs?Math.max(1,(cam.width-28)/legend.length-18):undefined
+      for(const s of legend){
         ctx.fillStyle=colors[s.color];ctx.fillRect(x,40,10,10)
-        ctx.fillStyle=colors[4];ctx.fillText(s.name,x+15,50)
-        x+=ctx.measureText(s.name).width+35
+        ctx.fillStyle=colors[4]
+        if(signs)ctx.fillText(s.name,x+15,50,labelWidth)
+        else ctx.fillText(s.name,x+15,50)
+        x+=signs?(cam.width-28)/legend.length:ctx.measureText(s.name).width+35
       }
       return new Promise((resolve,reject)=>out.toBlob(b=>b?resolve(b):reject(new Error("PNG encoding failed"))))
     },
-    destroy(){dead=true;chart?.resident?.destroy();observer.disconnect();cancelAnimationFrame(frame);engine.destroy();root.replaceChildren()}
+    destroy(){dead=true;heldLayout?.destroy();heldLayout=null;root.style.minHeight=initialMinimum;chart?.resident?.destroy();observer.disconnect();cancelScheduled();engine.destroy();root.replaceChildren()}
   }
 }

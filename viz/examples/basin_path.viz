@@ -1,0 +1,8 @@
+// Basin survey fixture: local NED converted to ENU before binding.
+pub chart basin_path(east: f64, north: f64, up: f64) {
+    missing reject;
+    title "Basin survey path";
+    axes "East", "North", "Up";
+    units "m", "m", "m";
+    line3d(east, north, up) as "Flight path";
+}

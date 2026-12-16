@@ -1,0 +1,18 @@
+<section id="density-panel" aria-label="Projection density" hidden>
+  <div class="density-key">
+    <span><span class="density-ramp" aria-hidden="true"></span>More points · log scale</span>
+    <span><span class="density-warm" aria-hidden="true"></span>Brushed share</span>
+    <span id="density-grid"></span>
+  </div>
+  <div class="density-tools">
+    <button id="density-pick" type="button" aria-pressed="false" aria-describedby="density-guide">Pick cell</button>
+    <label>Column <input id="density-column" type="number" min="0" step="1" inputmode="numeric" required></label>
+    <label>Row <input id="density-row" type="number" min="0" step="1" inputmode="numeric" required></label>
+    <button id="density-brush" type="button" title="Replace the projection brush with this cell and keep the current histogram slice">Brush cell</button>
+    <button id="density-inspect" type="button" aria-describedby="density-read">Inspect cell</button>
+    <button id="density-plot" type="button" aria-controls="fraction-panel" aria-pressed="false">Compare cells</button>
+    <span id="density-read"></span>
+  </div>
+  <p id="density-guide"></p>
+  <output id="density-result" for="density-column density-row" role="status"></output>
+</section>

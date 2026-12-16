@@ -1,0 +1,101 @@
+:root{--paper:#f7f6f1;--ink:#161e4a;--primary:#202d85;--accent:#de4500;--muted:#4d5870;--grid:#d5dbd8;--action-ink:#fff}
+.volume-header{border-bottom:1px solid var(--grid);padding:13px clamp(14px,4vw,56px)}
+.volume-header a{font-size:13px;font-weight:600}
+#volumeApp{max-width:1500px;margin:0 auto;padding:clamp(14px,3vw,36px)}
+.volume-intro{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:end;margin-bottom:16px}
+.volume-intro small{color:var(--primary)}
+.volume-intro h1{font-size:clamp(38px,6vw,76px);margin:5px 0 7px;overflow-wrap:anywhere}
+#volumeProvenance{font-size:14px;color:var(--muted);overflow-wrap:anywhere}
+.volume-source{display:grid;grid-template-columns:auto auto;align-items:center;gap:6px 9px;font-size:13px}
+.volume-source select,.volume-axis-row select{border:1px solid var(--grid);padding:6px;background:var(--paper)}
+.volume-file{grid-column:1/-1;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#volumeFile{font-size:12px;max-width:225px}
+#volumeFile::file-selector-button{padding:5px 8px;background:var(--paper);border:1px solid var(--grid);color:var(--ink)}
+.volume-workbench{display:grid;grid-template-columns:minmax(0,1fr) minmax(275px,340px);grid-template-areas:"plot inspector" "diagnostics inspector";grid-template-rows:auto 1fr;gap:0 14px}
+.volume-main{grid-area:plot;min-width:0}
+.volume-diagnostics{grid-area:diagnostics;min-width:0}
+#volumeStage{height:clamp(300px,61vh,630px);background:#0b1627;position:relative;isolation:isolate;color:#eef5fc}
+#volumeStage canvas{display:block;width:100%;height:100%;touch-action:none}
+#volumeCanvas{cursor:grab}
+#volumeCanvas:active{cursor:grabbing}
+#volumeStage #volumeFallback,#volumeSliceCanvas{cursor:crosshair;touch-action:manipulation}
+#volumeBackend{position:absolute;top:10px;left:11px;background:#122038;border:1px solid #42536b;padding:6px 8px;font:11px var(--mono)}
+.volume-up{position:absolute;bottom:12px;left:12px;color:#b2c8df;font:12px var(--mono);pointer-events:none}
+#volumeCamera{display:flex;gap:4px;position:absolute;bottom:10px;right:10px}
+#volumeCamera button{min-width:36px;min-height:36px;background:#122038;border:1px solid #42536b;color:#eef5fc;font-size:18px}
+#volumeCamera button:hover{background:#345472}
+#volumeCameraHelp,#volumeSliceHelp{margin:6px 0 9px;font-size:12px;color:var(--muted)}
+.volume-inspector{grid-area:inspector;border:1px solid var(--grid);padding:12px;min-width:0}
+.volume-inspector fieldset{margin:0;padding:0;border:0;min-width:0}
+.volume-inspector legend,.volume-inspector h2{font:500 21px var(--serif);margin-bottom:9px}
+.volume-inspector h2{margin-top:16px}
+.volume-axis-row,.volume-control-label,.volume-range{display:flex;align-items:center;gap:6px;justify-content:space-between;font-size:13px}
+.volume-axis-row select{margin-right:auto}
+.volume-inspector output{font:12px var(--mono);color:var(--primary);text-align:right}
+.volume-inspector input[type=range]{display:block;width:100%;accent-color:var(--primary);margin:6px 0 10px;min-height:22px}
+.volume-clip{display:block;font-size:12px;margin:3px 0 8px}
+.volume-clip input{vertical-align:middle;accent-color:var(--primary)}
+#volumeSliceCanvas{width:100%;height:194px;background:#0b1627;display:block;touch-action:manipulation}
+#volumeVoxel{min-height:37px;margin-top:7px;color:var(--ink);font:12px/1.5 var(--mono);overflow-wrap:anywhere}
+.volume-ramp{height:7px;background:linear-gradient(90deg,#22388c,#2ca7a9 36%,#f29a5a 72%,#fff1a1)}
+.volume-range{font:11px var(--mono);margin-top:4px;color:var(--muted);flex-wrap:wrap;overflow-wrap:anywhere}
+.volume-stats{display:flex;flex-wrap:wrap;gap:8px 14px;margin:0;padding:9px 0;border-block:1px solid var(--grid)}
+.volume-stats div{min-width:90px}
+.volume-stats dt,.volume-metadata dt{font:11px/1.45 var(--mono);color:var(--muted)}
+.volume-stats dd,.volume-metadata dd{margin:2px 0;font:13px/1.45 var(--mono);color:var(--ink);overflow-wrap:anywhere}
+#volumeStatus{font-size:13px;margin-top:7px;color:var(--muted);min-height:1.55em}
+#volumeStatus[data-error=true]{color:#a42d11}
+.volume-metadata{font-size:13px;margin-top:14px;border-top:1px solid var(--grid);padding-top:9px}
+.volume-metadata dl{display:grid;grid-template-columns:auto 1fr;gap:5px 9px;margin:8px 0 0}
+.volume-metadata dd{font-size:11px;margin:0}
+#volumeApp[data-fallback=true] .volume-up{display:none}
+@media(max-width:760px){
+  .volume-workbench,.volume-intro{grid-template-columns:minmax(0,1fr)}
+  .volume-workbench{grid-template-areas:"plot" "inspector" "diagnostics";grid-template-rows:auto;gap:10px}
+  .volume-source{justify-content:start}
+  #volumeStage{height:clamp(265px,45svh,430px)}
+  .volume-stats{gap:6px 11px}
+}
+
+#volumeApp[data-needs-file="true"] :is(#volumeStage,#volumeCameraHelp,#volumeSliceHelp,.volume-stats,.volume-inspector){display:none}
+#volumeApp[data-needs-file="true"] .volume-workbench{display:block}
+
+#volumeExport,#volumeNative,#volumeShare{margin-top:8px;min-height:40px;padding:8px 11px;border:1px solid var(--grid);color:var(--primary);font-size:13px}
+#volumeApp[data-needs-file="true"] .volume-share-actions{display:none}
+
+.volume-share-actions{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap}
+#volumeSharedView{margin-top:8px;font-size:13px}
+#volumeViewAddress{display:block;width:100%;min-width:0;padding:7px;font-size:12px;color:inherit;background:var(--paper);border:1px solid var(--grid)}
+
+.volume-contours{border-block:1px solid var(--grid);margin:9px 0 0;padding:0 0 3px}
+.volume-contour-toggle{display:flex;align-items:center;gap:8px;min-height:44px;font-size:13px;font-weight:650;cursor:pointer}
+.volume-contour-toggle::after{content:"";width:19px;height:4px;margin-left:auto;background:#91ffe2;border:1px solid #164439}
+.volume-contour-toggle input{accent-color:var(--primary)}
+.volume-contour-level{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:space-between;font-size:13px}
+.volume-contour-level>span{flex:1 1 95px;overflow-wrap:anywhere}
+#volumeContourUnit{color:var(--muted);font-size:12px}
+#volumeContourLevel{box-sizing:border-box;flex:2 1 130px;min-width:116px;max-width:180px;min-height:44px;border:1px solid var(--grid);padding:6px 8px;background:var(--paper);color:var(--ink);font-size:16px}
+.volume-contour-presets{display:flex;gap:4px 10px;flex-wrap:wrap}
+.volume-contour-presets button{min-height:44px;color:var(--primary);text-decoration:underline;text-underline-offset:3px;padding:0;font-size:12px}
+#volumeContourStatus{min-height:2.75em;margin:0 0 6px;color:var(--muted);font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+#volumeContourStatus[data-state=error]{color:#a42d11}
+
+.volume-contour-replay{margin:1px 0 6px;font-size:12px;color:var(--muted)}
+.volume-contour-replay summary,#volumeContourDownload{min-height:44px;color:var(--primary);cursor:pointer}
+.volume-contour-replay summary{padding-block:12px 8px;text-underline-offset:3px;text-decoration:underline}
+.volume-contour-replay p{margin:4px 0;overflow-wrap:anywhere}
+#volumeContourCommand{display:block;width:100%;resize:vertical;margin:4px 0;padding:8px;border:1px solid var(--grid);background:#edf0ed;color:var(--ink);font:12px/1.5 var(--mono);overflow-wrap:anywhere}
+#volumeContourDownload{padding:6px 9px;margin:4px 0;border:1px solid var(--grid);font-size:12px;font-weight:650}
+
+#volumeStyleBar,.volume-styles,#volumeMesh{display:flex;align-items:center;flex-wrap:wrap}
+#volumeStyleBar{gap:8px 15px;margin:0 0 10px}
+.volume-styles{border:1px solid var(--primary)}
+.volume-styles button,#volumeInspectSurface{min-height:40px;padding:8px 14px;color:var(--primary);font-size:14px;font-weight:600}
+.volume-styles button[aria-pressed=true]{color:#fff;background:var(--primary)}
+.volume-styles button:focus-visible,#volumeInspectSurface:focus-visible{outline-offset:3px;z-index:1}
+#volumeLevel,#volumeQuadCount{font:13px var(--mono);color:var(--primary);overflow-wrap:anywhere}
+#volumeStyleNote{font-size:13px;margin-top:8px;line-height:1.45}
+#volumeMesh{gap:8px 12px;margin-top:8px}
+#volumeInspectSurface{border:1px solid var(--grid)}
+#volumeApp[data-needs-file=true] #volumeStyleBar{display:none}
+@media(max-width:620px){.volume-styles button,#volumeInspectSurface,#volumeNative,#volumeShare,#volumeExport{min-height:44px}#volumeLevel{font-size:12px}}

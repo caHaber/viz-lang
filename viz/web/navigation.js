@@ -155,6 +155,7 @@ export function navigateCanvas(canvas,{gesture,click,hover,reset,zoom,pan,north}
     else zoom(Math.exp(-orbitMath.bound(change*(e.ctrlKey?.009:.00235),-.95,.95)),at(e))
   },{passive:false})
   canvas.onkeydown=e=>{
+    if(e.altKey||e.ctrlKey||e.metaKey)return
     const k=e.key
     if(k==="Home"||k==="0")reset()
     else if(k==="+"||k==="=")zoom(1.35)

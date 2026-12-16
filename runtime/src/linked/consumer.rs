@@ -1,0 +1,738 @@
+//! A checked chart consuming its producer's resident histogram.
+use super::LinkedSurface;
+use crate::{ColorTarget, Runtime, error};
+use std::sync::{
+    Arc, Mutex,
+    atomic::{AtomicU64, Ordering},
+};
+use viz_lang_compiler::{DensityLine, DevicePlan, HistogramChart, VizResult};
+use wgpu::util::DeviceExt;
+
+pub(super) struct Producer {
+    pub plan: Arc<DevicePlan>,
+    pub domain: wgpu::Buffer,
+    pub counted: bool,
+}
+
+/// Generations of the raw histogram and its source range. A brush advances
+/// only the histogram generation. Camera and row focus advance neither.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize)]
+pub struct HistogramChartRevision {
+    /// Process-local identity of the producer surface, for rejecting a revision
+    /// obtained from a different surface with the same shape and generations.
+    pub producer: u64,
+    pub histogram: u64,
+    pub range: u64,
+    pub attachment: u64,
+    pub density: u64,
+    pub line: u64,
+}
+
+impl HistogramChartRevision {
+    pub(super) fn for_producer() -> Self {
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        Self {
+            producer: NEXT.fetch_add(1, Ordering::Relaxed),
+            ..Self::default()
+        }
+    }
+}
+
+/// Incremental logical payload of a second chart, excluding the shared source.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+pub struct HistogramChartPlan {
+    pub bins: u32,
+    pub size: [u32; 2],
+    pub shared_histogram_bytes: u64,
+    pub shared_density_bytes: u64,
+    pub selector_bytes: u64,
+    pub shared_domain_bytes: u64,
+    pub packed_bytes: u64,
+    pub marks_bytes: u64,
+    pub domain_bytes: u64,
+    pub settings_bytes: u64,
+    pub color_bytes: u64,
+    pub additional_peak_bytes: u64,
+    pub initial_upload_bytes: u64,
+    pub update_upload_bytes: u64,
+    pub automatic_readback_bytes: u64,
+}
+
+impl HistogramChartPlan {
+    pub const STAGES: [&'static str; 4] = [
+        "pack resident histogram table",
+        "project checked histogram chart",
+        "check histogram chart domain",
+        "draw histogram chart",
+    ];
+    pub const DENSITY_STAGES: [&'static str; 4] = [
+        "pack resident density line",
+        "project checked density line chart",
+        "check density line chart domain",
+        "draw density line chart",
+    ];
+
+    pub fn stages(self) -> [&'static str; 4] {
+        if self.selector_bytes == 0 {
+            Self::STAGES
+        } else {
+            Self::DENSITY_STAGES
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize)]
+pub struct HistogramChartActivity {
+    pub revision: Option<HistogramChartRevision>,
+    pub updates: u64,
+    pub dispatches: u64,
+    pub draws: u64,
+    /// Attachment to an already drawn producer submits one initial draw.
+    /// Later refreshes share the producer's submission.
+    pub additional_submissions: u64,
+    pub inspection_bytes: u64,
+    pub selector_upload_bytes: u64,
+}
+
+/// Explicit snapshot of the consumer. Guarded and empty draws suppress marks.
+/// The marks are projected F32 rows, including the projection status lane.
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+pub struct HistogramChartInspection {
+    pub revision: HistogramChartRevision,
+    pub guard: u32,
+    pub plotted: u32,
+    pub start_bin: u32,
+    pub marks: Vec<[f32; 4]>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub density_line: Option<DensityLine>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub counts: Option<[u32; 2]>,
+    pub readback_bytes: u64,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct Settings {
+    viewport: [f32; 4],
+    rotation: [f32; 4],
+    palette: [[f32; 4]; 8],
+    grid: [u32; 4],
+}
+
+struct Pass {
+    pipeline: wgpu::ComputePipeline,
+    bindings: wgpu::BindGroup,
+    groups: u32,
+}
+
+impl Pass {
+    fn new(
+        device: &wgpu::Device,
+        shader: &wgpu::ShaderModule,
+        entry: &str,
+        buffers: &[(u32, &wgpu::Buffer)],
+        groups: u32,
+    ) -> Self {
+        let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            label: Some(entry),
+            layout: None,
+            module: shader,
+            entry_point: Some(entry),
+            compilation_options: Default::default(),
+            cache: None,
+        });
+        let bindings = bind(device, &pipeline.get_bind_group_layout(0), entry, buffers);
+        Self {
+            pipeline,
+            bindings,
+            groups,
+        }
+    }
+
+    fn encode(&self, encoder: &mut wgpu::CommandEncoder) {
+        let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
+            label: None,
+            timestamp_writes: None,
+        });
+        pass.set_pipeline(&self.pipeline);
+        pass.set_bind_group(0, &self.bindings, &[]);
+        pass.dispatch_workgroups(self.groups, 1, 1);
+    }
+}
+
+fn bind(
+    device: &wgpu::Device,
+    layout: &wgpu::BindGroupLayout,
+    label: &str,
+    buffers: &[(u32, &wgpu::Buffer)],
+) -> wgpu::BindGroup {
+    let entries = buffers
+        .iter()
+        .map(|&(binding, buffer)| wgpu::BindGroupEntry {
+            binding,
+            resource: buffer.as_entire_binding(),
+        })
+        .collect::<Vec<_>>();
+    device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some(label),
+        layout,
+        entries: &entries,
+    })
+}
+
+struct LineState {
+    selector: wgpu::Buffer,
+    value: Mutex<DensityLine>,
+}
+
+pub(super) struct Consumer {
+    chart_id: String,
+    plan: HistogramChartPlan,
+    activity: Mutex<HistogramChartActivity>,
+    target: ColorTarget,
+    view: wgpu::TextureView,
+    packed: wgpu::Buffer,
+    line: Option<LineState>,
+    marks: wgpu::Buffer,
+    domain: wgpu::Buffer,
+    pack: Pass,
+    project: Pass,
+    guard: Pass,
+    draw: wgpu::RenderPipeline,
+    draw_group: wgpu::BindGroup,
+}
+
+impl Consumer {
+    fn new(
+        device: &wgpu::Device,
+        source: &Producer,
+        bins_buffer: &wgpu::Buffer,
+        chart: &HistogramChart,
+        line: Option<DensityLine>,
+        [width, height]: [u32; 2],
+    ) -> VizResult<Self> {
+        let bins = chart.bins();
+        let limits = device.limits();
+        let packed_bytes = chart.packed_bytes();
+        let marks_bytes = chart.marks_bytes();
+        let domain_bytes = chart.domain_bytes();
+        let groups = chart.project_workgroups();
+        if !chart.matches_producer(&source.plan, source.counted)
+            || bins_buffer.size() != chart.source_bytes()
+            || chart.density_line().is_some() != line.is_some()
+            || source.domain.size() < 32
+            || source.domain.size() > limits.max_storage_buffer_binding_size
+            || packed_bytes != u64::from(bins) * 16
+            || marks_bytes != u64::from(bins) * 16
+            || domain_bytes != 32
+        {
+            return Err(error(
+                "histogram chart does not match the checked resident producer",
+            ));
+        }
+        if !(128..=limits.max_texture_dimension_2d).contains(&width)
+            || !(128..=limits.max_texture_dimension_2d).contains(&height)
+            || packed_bytes.max(marks_bytes)
+                > limits
+                    .max_buffer_size
+                    .min(limits.max_storage_buffer_binding_size)
+            || limits.max_storage_buffers_per_shader_stage < 4
+            || limits.max_compute_workgroup_size_x < 128
+            || limits.max_compute_invocations_per_workgroup < 128
+            || groups > limits.max_compute_workgroups_per_dimension
+        {
+            return Err(error(
+                "histogram chart exceeds device limits or has an invalid viewport",
+            ));
+        }
+        let storage = |label, size, inspect| {
+            let mut usage = wgpu::BufferUsages::STORAGE;
+            if inspect {
+                usage |= wgpu::BufferUsages::COPY_SRC;
+            }
+            device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some(label),
+                size,
+                usage,
+                mapped_at_creation: false,
+            })
+        };
+        let packed = storage("histogram chart table", packed_bytes, true);
+        let line = line
+            .map(|value| -> VizResult<_> {
+                let selector = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                    label: Some("density line selector"),
+                    contents: bytemuck::bytes_of(&value.selector()?),
+                    usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                });
+                Ok(LineState {
+                    selector,
+                    value: Mutex::new(value),
+                })
+            })
+            .transpose()?;
+        let marks = storage("histogram chart marks", marks_bytes, true);
+        let domain = storage("histogram chart domain", domain_bytes, true);
+        let shader = |label, code: &str| {
+            device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some(label),
+                source: wgpu::ShaderSource::Wgsl(code.into()),
+            })
+        };
+        let transport = shader("histogram chart transport", chart.transport_wgsl());
+        let projection = shader("checked histogram chart projection", &chart.kernel().wgsl);
+        let trace = shader("histogram chart trace", chart.trace_wgsl());
+        let mut pack_bindings = vec![(0, bins_buffer), (1, &packed)];
+        let mut guard_bindings = vec![
+            (0, bins_buffer),
+            (2, &marks),
+            (3, &source.domain),
+            (4, &domain),
+        ];
+        if let Some(line) = &line {
+            pack_bindings.push((HistogramChart::DENSITY_SELECTOR_BINDING, &line.selector));
+            guard_bindings.push((HistogramChart::DENSITY_SELECTOR_BINDING, &line.selector));
+        }
+        let pack = Pass::new(
+            device,
+            &transport,
+            HistogramChart::PACK_ENTRY,
+            &pack_bindings,
+            1,
+        );
+        let project = Pass::new(
+            device,
+            &projection,
+            "main",
+            &[(0, &packed), (1, &marks)],
+            groups,
+        );
+        let guard = Pass::new(
+            device,
+            &transport,
+            HistogramChart::GUARD_ENTRY,
+            &guard_bindings,
+            1,
+        );
+        let format = wgpu::TextureFormat::Rgba8Unorm;
+        let draw = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("checked histogram chart draw"),
+            layout: None,
+            vertex: wgpu::VertexState {
+                module: &trace,
+                entry_point: Some(HistogramChart::TRACE_VERTEX),
+                compilation_options: Default::default(),
+                buffers: &[],
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: &trace,
+                entry_point: Some(HistogramChart::TRACE_FRAGMENT),
+                compilation_options: Default::default(),
+                targets: &[Some(format.into())],
+            }),
+            primitive: Default::default(),
+            depth_stencil: None,
+            multisample: Default::default(),
+            multiview_mask: None,
+            cache: None,
+        });
+        let mut palette = [[0.0; 4]; 8];
+        palette[0] = [0.125, 0.176, 0.522, 1.0];
+        let settings = Settings {
+            viewport: [width as f32, height as f32, 1.0, 0.0],
+            rotation: [1.0, 0.0, 1.0, 0.0],
+            palette,
+            grid: [bins, 2, 0, 0],
+        };
+        let uniform = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("histogram chart view settings"),
+            contents: bytemuck::bytes_of(&settings),
+            usage: wgpu::BufferUsages::UNIFORM,
+        });
+        let draw_group = bind(
+            device,
+            &draw.get_bind_group_layout(0),
+            "histogram chart draw bindings",
+            &[(0, &marks), (1, &domain), (2, &uniform)],
+        );
+        let color = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("histogram chart target"),
+            size: wgpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                | wgpu::TextureUsages::COPY_SRC
+                | wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        });
+        let view = color.create_view(&Default::default());
+        let color_bytes = u64::from(width) * u64::from(height) * 4;
+        let settings_bytes = uniform.size();
+        let selector_bytes = line.as_ref().map_or(0, |line| line.selector.size());
+        let plan = HistogramChartPlan {
+            bins,
+            size: [width, height],
+            shared_histogram_bytes: if line.is_none() {
+                bins_buffer.size()
+            } else {
+                0
+            },
+            shared_density_bytes: if line.is_some() {
+                bins_buffer.size()
+            } else {
+                0
+            },
+            selector_bytes,
+            shared_domain_bytes: source.domain.size(),
+            packed_bytes,
+            marks_bytes,
+            domain_bytes,
+            settings_bytes,
+            color_bytes,
+            additional_peak_bytes: packed_bytes
+                + marks_bytes
+                + domain_bytes
+                + settings_bytes
+                + selector_bytes
+                + color_bytes,
+            initial_upload_bytes: std::mem::size_of::<Settings>() as u64 + selector_bytes,
+            update_upload_bytes: 0,
+            automatic_readback_bytes: 0,
+        };
+        Ok(Self {
+            chart_id: chart.id().into(),
+            plan,
+            activity: Mutex::default(),
+            target: ColorTarget { color },
+            view,
+            packed,
+            line,
+            marks,
+            domain,
+            pack,
+            project,
+            guard,
+            draw,
+            draw_group,
+        })
+    }
+
+    pub(super) fn encode(&self, encoder: &mut wgpu::CommandEncoder) {
+        self.pack.encode(encoder);
+        self.project.encode(encoder);
+        self.guard.encode(encoder);
+        let mut draw = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("draw checked histogram chart"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: &self.view,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color {
+                        r: 0.970,
+                        g: 0.965,
+                        b: 0.945,
+                        a: 1.0,
+                    }),
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            depth_stencil_attachment: None,
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        draw.set_pipeline(&self.draw);
+        draw.set_bind_group(0, &self.draw_group, &[]);
+        draw.draw(0..self.plan.bins * 6, 0..1);
+    }
+
+    pub(super) fn submitted(&self, revision: HistogramChartRevision) {
+        let mut activity = self.activity.lock().expect("histogram chart activity");
+        activity.revision = Some(revision);
+        activity.updates += 1;
+        activity.dispatches += 3;
+        activity.draws += 1;
+    }
+}
+
+impl LinkedSurface {
+    pub fn histogram_chart_id(&self) -> Option<&str> {
+        self.consumer.as_ref().map(|c| c.chart_id.as_str())
+    }
+
+    pub fn histogram_chart_plan(&self) -> Option<HistogramChartPlan> {
+        self.consumer.as_ref().map(|c| c.plan)
+    }
+
+    /// Sample the last submitted chart from the same device without a readback.
+    /// Before the first producer frame, there is no rendered texture to present.
+    pub fn histogram_chart_texture(&self) -> Option<&wgpu::Texture> {
+        let consumer = self.consumer.as_ref()?;
+        consumer.activity.lock().ok()?.revision?;
+        Some(&consumer.target.color)
+    }
+
+    pub fn histogram_chart_activity(&self) -> Option<HistogramChartActivity> {
+        let consumer = self.consumer.as_ref()?;
+        Some(*consumer.activity.lock().ok()?)
+    }
+}
+
+impl Runtime {
+    /// Attach a checked consumer to a linked surface formed from an admitted
+    /// projection. An already published histogram is rendered immediately.
+    pub fn attach_histogram_chart(
+        &self,
+        surface: &mut LinkedSurface,
+        chart: &HistogramChart,
+        size: [u32; 2],
+    ) -> VizResult<()> {
+        self.attach_chart_port(surface, chart, None, size)
+    }
+
+    pub fn attach_density_line_chart(
+        &self,
+        surface: &mut LinkedSurface,
+        chart: &HistogramChart,
+        line: DensityLine,
+        size: [u32; 2],
+    ) -> VizResult<()> {
+        line.selector()?;
+        self.attach_chart_port(surface, chart, Some(line), size)
+    }
+
+    fn attach_chart_port(
+        &self,
+        surface: &mut LinkedSurface,
+        chart: &HistogramChart,
+        line: Option<DensityLine>,
+        size: [u32; 2],
+    ) -> VizResult<()> {
+        self.validate_linked_owner(surface)?;
+        let source = surface.consumer_source.as_ref().ok_or_else(|| {
+            error("histogram chart requires a surface built from an admitted checked projection")
+        })?;
+        let frame = surface
+            .frame
+            .get_mut()
+            .map_err(|_| error("linked frame unavailable"))?;
+        let counters = if line.is_some() {
+            let density = surface
+                .density
+                .as_ref()
+                .ok_or_else(|| error("density line chart requires projection density"))?;
+            if !chart
+                .density_line()
+                .is_some_and(|port| port.matches_density(&density.recipe))
+            {
+                return Err(error(
+                    "density line chart does not match the checked density producer",
+                ));
+            }
+            &density.buffer
+        } else {
+            &surface.counters
+        };
+        let consumer = Consumer::new(self.device_handle(), source, counters, chart, line, size)?;
+        frame.attachment += 1;
+        frame.line = 0;
+        if frame.histogram > 0 {
+            let mut encoder =
+                self.device_handle()
+                    .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                        label: Some("initialize histogram chart"),
+                    });
+            consumer.encode(&mut encoder);
+            self.queue_handle().submit(Some(encoder.finish()));
+            consumer.submitted(*frame);
+            consumer
+                .activity
+                .lock()
+                .expect("histogram chart activity")
+                .additional_submissions += 1;
+        }
+        surface.consumer = Some(consumer);
+        Ok(())
+    }
+
+    /// Move the fixed projection coordinate. Only the attached chart is submitted.
+    pub fn set_density_line_chart(
+        &self,
+        surface: &LinkedSurface,
+        line: DensityLine,
+    ) -> VizResult<()> {
+        self.validate_linked_owner(surface)?;
+        let selector = line.selector()?;
+        let mut frame = surface
+            .frame
+            .lock()
+            .map_err(|_| error("linked frame unavailable"))?;
+        if frame.density == 0 {
+            return Err(error("density line needs a submitted density frame"));
+        }
+        let consumer = surface
+            .consumer
+            .as_ref()
+            .ok_or_else(|| error("no linked chart is attached"))?;
+        let state = consumer
+            .line
+            .as_ref()
+            .ok_or_else(|| error("attached chart has no density selector"))?;
+        let mut value = state.value.lock().expect("density line selection");
+        if *value == line {
+            return Ok(());
+        }
+        let mut encoder =
+            self.device_handle()
+                .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                    label: Some("move density line chart"),
+                });
+        self.queue_handle()
+            .write_buffer(&state.selector, 0, bytemuck::bytes_of(&selector));
+        consumer.encode(&mut encoder);
+        self.queue_handle().submit(Some(encoder.finish()));
+        *value = line;
+        frame.line += 1;
+        consumer.submitted(*frame);
+        let mut activity = consumer.activity.lock().expect("histogram chart activity");
+        activity.additional_submissions += 1;
+        activity.selector_upload_bytes += DensityLine::SELECTOR_BYTES;
+        Ok(())
+    }
+
+    pub fn detach_histogram_chart(&self, surface: &mut LinkedSurface) -> VizResult<()> {
+        self.validate_linked_owner(surface)?;
+        surface.consumer = None;
+        Ok(())
+    }
+
+    /// Read the domain and one bin or the complete mark table on demand.
+    /// The same submission copies both parts, and the frame lock pins its revision.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn inspect_histogram_chart(
+        &self,
+        surface: &LinkedSurface,
+        expected: Option<HistogramChartRevision>,
+        bin: Option<u32>,
+    ) -> VizResult<HistogramChartInspection> {
+        self.inspect_chart(surface, expected, bin, false)
+    }
+
+    /// Read one projected slot and its two exact cell/bin counts explicitly.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn inspect_histogram_chart_counts(
+        &self,
+        surface: &LinkedSurface,
+        expected: Option<HistogramChartRevision>,
+        bin: u32,
+    ) -> VizResult<HistogramChartInspection> {
+        self.inspect_chart(surface, expected, Some(bin), true)
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn inspect_chart(
+        &self,
+        surface: &LinkedSurface,
+        expected: Option<HistogramChartRevision>,
+        bin: Option<u32>,
+        counts: bool,
+    ) -> VizResult<HistogramChartInspection> {
+        self.validate_linked_owner(surface)?;
+        let frame = surface
+            .frame
+            .lock()
+            .map_err(|_| error("linked frame unavailable"))?;
+        if frame.histogram == 0 || expected.is_some_and(|want| want != *frame) {
+            return Err(error(
+                "histogram chart inspection requires the current rendered revision",
+            ));
+        }
+        let consumer = surface
+            .consumer
+            .as_ref()
+            .ok_or_else(|| error("no histogram chart is attached"))?;
+        let (start_bin, rows) = if let Some(bin) = bin {
+            if bin >= consumer.plan.bins {
+                return Err(error("histogram chart bin is out of range"));
+            }
+            (bin, 1)
+        } else {
+            (0, consumer.plan.bins)
+        };
+        let mut components = vec![
+            (&consumer.domain, 12, 1),
+            (&consumer.domain, 28, 1),
+            (
+                &consumer.marks,
+                u64::from(start_bin) * 16,
+                rows as usize * 4,
+            ),
+        ];
+        if counts {
+            components.push((&consumer.packed, u64::from(start_bin) * 16 + 8, 2));
+        }
+        let density_line = consumer
+            .line
+            .as_ref()
+            .map(|line| *line.value.lock().expect("density line selection"));
+        let result = self.read_buffer_ranges(components.into_iter(), |words| {
+            let guard = f32::from_bits(words[1]) as u32;
+            let plotted = f32::from_bits(words[0]) as u32;
+            HistogramChartInspection {
+                revision: *frame,
+                guard,
+                plotted,
+                start_bin,
+                density_line,
+                counts: (guard == 0 && counts).then(|| {
+                    words[6..8]
+                        .try_into()
+                        .map(|row: [u32; 2]| row.map(|v| f32::from_bits(v) as u32))
+                        .expect("two packed counts")
+                }),
+                marks: if guard == 0 && plotted > 0 {
+                    words[2..2 + rows as usize * 4]
+                        .as_chunks::<4>()
+                        .0
+                        .iter()
+                        .map(|row| row.map(f32::from_bits))
+                        .collect()
+                } else {
+                    Vec::new()
+                },
+                readback_bytes: words.len() as u64 * 4,
+            }
+        })?;
+        consumer
+            .activity
+            .lock()
+            .expect("histogram chart activity")
+            .inspection_bytes += result.readback_bytes;
+        Ok(result)
+    }
+
+    /// Explicit final-pixel export for the attached chart.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn read_histogram_chart_rgba(&self, surface: &LinkedSurface) -> VizResult<Vec<u8>> {
+        self.validate_linked_owner(surface)?;
+        let frame = surface
+            .frame
+            .lock()
+            .map_err(|_| error("linked frame unavailable"))?;
+        if frame.histogram == 0 {
+            return Err(error("histogram chart has no rendered frame"));
+        }
+        let consumer = surface
+            .consumer
+            .as_ref()
+            .ok_or_else(|| error("no histogram chart is attached"))?;
+        self.read_texture_rgba(&consumer.target.color)
+    }
+}

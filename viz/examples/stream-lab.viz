@@ -1,0 +1,29 @@
+// Synthetic ridge fixture. x and y are local ENU coordinates in km.
+// z is elevation in cm. Both charts show elevation in metres.
+
+pub chart streamed_ridge(x: f64, y: f64, z: f64) {
+    compute gpu;
+    missing reject;
+    title "Streamed ridge";
+    axes "East (km)", "North (km)", "Elevation (m)";
+    link {
+        projection x, y;
+        histogram z, 28;
+    }
+    performance {
+        resident gpu;
+        max_readback 0.bytes;
+        max_allocations 4;
+        complexity linear;
+    }
+    rows |> scatter3d(x, y, z / 100.0) as "Samples";
+}
+
+pub chart ridge_reference(x: f64, y: f64, z: f64) {
+    missing reject;
+    title "Ridge reference";
+    axes "East (km)", "North (km)", "Elevation (m)";
+    rows
+        |> filter(z >= 35.0 && z <= 110.0)
+        |> scatter3d(x, y, z / 100.0) as "Samples";
+}

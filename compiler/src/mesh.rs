@@ -127,9 +127,7 @@ pub fn surface_grid(d: &Def, k: &GpuKernel, words: &[u32]) -> Option<Grid> {
 
 #[cfg(not(target_arch = "wasm32"))]
 pub fn validate_mesh() -> VizResult<()> {
-    use naga::valid::{Capabilities, ValidationFlags, Validator};
     for source in [
-        LINKED_WGSL,
         DENSITY_WGSL,
         PLANET_WGSL,
         DOMAIN_WGSL,
@@ -138,11 +136,18 @@ pub fn validate_mesh() -> VizResult<()> {
         &bounds_shader(Precision::I32),
         &trace_shader(Precision::I32),
     ] {
-        let shader = naga::front::wgsl::parse_str(source)
-            .map_err(|e| Diagnostic::new("E_WGSL", e.emit_to_string(source)))?;
-        Validator::new(ValidationFlags::all(), Capabilities::empty())
-            .validate(&shader)
-            .map_err(|e| Diagnostic::new("E_WGSL", e.emit_to_string(source)))?;
+        validate_render_shader(source)?;
     }
+    Ok(())
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn validate_render_shader(source: &str) -> VizResult<()> {
+    use naga::valid::{Capabilities, ValidationFlags, Validator};
+    let shader = naga::front::wgsl::parse_str(source)
+        .map_err(|e| Diagnostic::new("E_WGSL", e.emit_to_string(source)))?;
+    Validator::new(ValidationFlags::all(), Capabilities::empty())
+        .validate(&shader)
+        .map_err(|e| Diagnostic::new("E_WGSL", e.emit_to_string(source)))?;
     Ok(())
 }

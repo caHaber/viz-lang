@@ -1,0 +1,15 @@
+pub chart morning(distance: f64, temperature: f64) {
+    missing reject;
+    title "Morning stations";
+    axes "Distance", "Temperature";
+    units "km", "C";
+    scatter(distance, temperature) as "Station";
+}
+
+pub chart afternoon(distance: f64, temperature: f64) {
+    missing reject;
+    title "Afternoon stations";
+    axes "Distance", "Temperature";
+    units "km", "C";
+    scatter(distance, temperature) as "Station";
+}

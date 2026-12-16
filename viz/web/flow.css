@@ -1,0 +1,52 @@
+:root{--paper:#f8f7f3;--ink:#142534;--primary:#202d85;--accent:#de4500;--middle:#d99e73;--grid:#d5dbd8}
+.flow-header{max-width:1440px;margin:auto;padding:16px clamp(16px,4vw,64px);border-bottom:1px solid #dcded9}
+.flow-header a{display:inline-flex;align-items:center;min-height:40px;padding:7px 14px;border:1px solid #202d85;border-radius:7px;color:#202d85;background:#fff;font-weight:700;text-decoration:none}
+.flow-header a:hover{color:white;background:#202d85}
+.flow-app{max-width:1440px;margin:auto;padding:clamp(20px,3.4vw,54px) clamp(16px,4vw,64px) 36px;color:#142534}
+.flow-app p{margin:0}
+.flow-intro{display:flex;gap:20px;justify-content:space-between;align-items:end;margin-bottom:22px}
+.flow-intro p:not(.flow-kicker){max-width:68ch;line-height:1.55;color:#465b64}
+.flow-intro h1{font-size:clamp(2rem,5vw,4.1rem);font-weight:650;color:#202d85;line-height:1;letter-spacing:-.055em;margin:6px 0 11px}
+.flow-kicker{color:#246f68;font-weight:700;font-size:.79rem;letter-spacing:.1em;text-transform:uppercase}
+.flow-app label{display:block;font-size:.85rem;font-weight:650}
+.flow-app select,.flow-app button,.flow-app input[type=number]{font:inherit;border:1px solid #aab7b5;border-radius:6px;background:#fff;color:#152c38;padding:8px 10px;min-height:40px}
+.flow-app select,.flow-app input[type=number]{display:block;width:100%;margin-top:5px}
+.flow-app button:hover{border-color:#276b67}
+.flow-app :focus-visible{outline:3px solid #da7139;outline-offset:3px}
+.flow-app input[type=range]{display:block;width:100%;accent-color:#247d76;min-height:34px}
+.flow-grid{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:14px}
+.flow-scene{min-width:0;color:#e4efea;background:#061016;border-radius:12px;overflow:hidden}
+.flow-scene-bar,.flow-scene-key{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 18px;font-size:.84rem}
+.flow-scene-bar{color:#badfdb;border-bottom:1px solid #28434a;font-weight:650;font-variant-numeric:tabular-nums}
+#flowTime{font:inherit;color:#efd6a9}
+#flowStage{height:clamp(280px,calc(44vw - 78px),535px);position:relative;overflow:hidden}
+#flowStage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#flowStage canvas[hidden]{display:none}
+#flowOverlay{touch-action:pan-y;cursor:crosshair}
+#flowOverlay:focus-visible{outline-offset:-4px}
+.flow-scene-key{justify-content:start;flex-wrap:wrap;border-top:1px solid #28434a;color:#ccddd9}
+.flow-scene-key i{display:inline-block;width:13px;height:2px;background:#68cabf;vertical-align:middle;margin-right:4px}
+.flow-scene-key span:nth-child(2) i{background:#f6a777}
+.flow-scene-key span:nth-child(3) i{background:#fff2c6}
+#flowHelp{font-size:.79rem;color:#afc8c7;line-height:1.4;padding:0 18px 14px}
+.flow-controls{padding:0 15px;border:1px solid #d0dad6;border-radius:12px;background:#f9faf7}
+.flow-controls section{padding:12px 0;border-bottom:1px solid #dce4df}
+.flow-controls section:last-child{border-bottom:none}
+.flow-controls h2{font-size:1rem;margin:0 0 9px}
+.flow-pair,.flow-actions{display:flex;gap:7px;margin-bottom:10px}
+.flow-pair label{min-width:0;flex:1}
+.flow-app .flow-primary{background:#216e68;color:white;border-color:#216e68}
+.flow-controls label output{float:right;color:#3b605e;font-variant-numeric:tabular-nums}
+#flowInspect{font-size:.83rem;background:#e9f2ee;padding:9px;border-radius:7px}
+#flowInspect p{color:#345d58}
+#flowInspect dl{display:grid;grid-template-columns:auto auto;gap:5px;margin:6px 0 0;font-variant-numeric:tabular-nums}
+#flowInspect dd{margin:0;text-align:right;font-family:ui-monospace,monospace}
+.flow-notes{font-size:.86rem;line-height:1.6;color:#4a625f;margin-top:12px}
+.flow-notes details{margin-top:7px}
+.flow-notes summary{cursor:pointer;font-weight:650}
+.flow-notes pre{overflow:auto;margin-bottom:0}
+@media(max-width:760px){.flow-grid{grid-template-columns:minmax(0,1fr)}.flow-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.flow-controls section{border:0}.flow-intro{align-items:start;flex-direction:column}}
+@media(max-width:575px){.flow-controls{grid-template-columns:1fr 1fr}.flow-controls section:last-child{grid-column:1/-1}#flowStage{height:clamp(207px,66vw,290px)}.flow-actions{flex-wrap:wrap}.flow-scene-key{column-gap:10px;font-size:.76rem}.flow-app{padding-inline:12px}}
+
+#flowSharedReplay{margin-top:8px;font-size:13px}
+#flowReplayAddress{display:block;width:100%;min-width:0;padding:7px;font-size:12px;color:inherit;background:var(--paper);border:1px solid var(--grid)}

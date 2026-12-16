@@ -348,6 +348,9 @@ pub fn validate_wgsl(k: &GpuKernel) -> VizResult<()> {
     Validator::new(ValidationFlags::all(), Capabilities::empty())
         .validate(&shader)
         .map_err(|e| error(&e.emit_to_string(&k.wgsl)))?;
+    if let Some(program) = &k.linked_program {
+        crate::mesh::validate_render_shader(&program.wgsl())?;
+    }
     let abi = k.abi();
     let [entry] = shader.entry_points.as_slice() else {
         return Err(error("expected one entry point"));

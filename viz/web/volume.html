@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns=%22http%3A//www.w3.org/2000/svg%22%20viewBox=%220%200%2040%2040%22%3E%3Cpath%20fill=%22%23202d85%22%20d=%22M1%2013%2020%202l19%2011-19%2011z%22/%3E%3Cpath%20fill=%22%23de4500%22%20d=%22M1%2018v7l19%2011v-7z%22/%3E%3Cpath%20fill=%22%23d99e73%22%20d=%22M39%2018v7L20%2036v-7z%22/%3E%3C/svg%3E">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f7f6f1">
+<title>Volume explorer · viz-lang</title>
+<style>/*BASE*/</style><style>/*CSS*/
+#volumeStudioProfile{font-size:13px;font-weight:650;color:var(--primary);text-decoration:underline;text-underline-offset:3px;padding-block:10px}
+.volume-column-toggle{display:flex;align-items:center;gap:8px;margin:12px 0;font-weight:600}
+.volume-column{min-width:0;margin:10px 0 16px;padding:12px;border:1px solid var(--line);background:#f7f6f1}
+.volume-column h2{margin:0 0 6px;font-size:19px}
+.volume-column p{margin:6px 0;font-size:12px}
+.volume-column-plot{position:relative;height:186px;background:#fff;overflow:hidden}
+.volume-column-plot canvas{display:block;width:100%;height:100%}
+.volume-column-plot canvas[hidden]{display:none}
+.volume-column-guide{position:absolute;inset:34px 18px 57px 72px;border-left:1px solid #a9aeb4;border-bottom:1px solid #a9aeb4;pointer-events:none}
+.volume-column-cursor{position:absolute;inset-block:0;left:var(--column-x,50%);border-left:1px dashed #a6432c}
+.volume-column-y{position:absolute;inset:30px auto 53px 3px;width:65px;display:flex;flex-direction:column;justify-content:space-between;font:10px var(--mono);overflow-wrap:anywhere}
+.volume-column-x{position:absolute;inset:auto 18px 29px 72px;display:flex;justify-content:space-between;font:10px var(--mono)}
+.volume-column label[for="volumeColumnSample"]{display:block;margin-top:10px}
+.volume-column output{display:block;font-size:12px;min-height:1.3em}
+.volume-column input{width:100%}
+.volume-column button{margin:6px 0}
+</style>
+</head>
+<body>
+<header class="volume-header spread">
+  <div class="wordmark"><div class="brand"><!--MARK-->viz-lang</div><span>Volume explorer</span></div>
+  <a id="volumeGallery" href="/examples">All examples</a>
+</header>
+<main id="volumeApp">
+  <div class="volume-intro">
+    <div>
+      <small id="volumeKind">Scalar volume</small>
+      <h1 id="volumeTitle">Thermal plume</h1>
+      <p id="volumeProvenance"></p><button data-related-studies type="button" aria-haspopup="dialog">Related studies</button>
+    </div>
+    <div class="volume-source">
+      <label for="volumeDataset">Dataset</label>
+      <select id="volumeDataset">
+        <option value="plume">Thermal plume</option>
+        <option value="strata">Shelf thermocline</option>
+        <option value="local" hidden>Local volume</option>
+      </select>
+      <label class="volume-file">Open volume JSON <input id="volumeFile" type="file" accept=".json,application/json"></label>
+    </div>
+  </div>
+
+  <div class="volume-workbench">
+    <section class="volume-main" aria-label="Volume view">
+      <div id="volumeStyleBar">
+        <div class="volume-styles" role="group" aria-label="3D rendering">
+          <button id="volumeDensity" type="button" aria-pressed="true" disabled>Density</button>
+          <button id="volumeSurface" type="button" aria-pressed="false" disabled>Level surface</button>
+        </div>
+        <output id="volumeLevel" for="volumeThreshold volumeContourLevel" hidden></output>
+      </div>
+      <div id="volumeStage">
+        <canvas id="volumeCanvas" tabindex="0" aria-label="Three-dimensional scalar volume" aria-describedby="volumeCameraHelp"></canvas>
+        <canvas id="volumeFallback" tabindex="0" aria-label="Orthogonal volume slice" aria-describedby="volumeSliceHelp" hidden></canvas>
+        <span id="volumeBackend">Starting Wasm…</span>
+        <span class="volume-up" aria-hidden="true">Z ↑</span>
+        <div id="volumeCamera" aria-label="Camera controls" role="group">
+          <button id="volumeZoomOut" type="button" aria-label="Zoom out">−</button>
+          <button id="volumeZoomIn" type="button" aria-label="Zoom in">+</button>
+          <button id="volumeReset" type="button" aria-label="Reset camera">↺</button>
+        </div>
+      </div>
+      <p id="volumeStyleNote" hidden></p>
+      <p id="volumeCameraHelp">Drag or use arrow keys to rotate. Pinch or use + and − to zoom. Home resets the camera.</p>
+      <p id="volumeSliceHelp" hidden>Tap a voxel or use the arrow keys to inspect its original sample.</p>
+    </section>
+
+    <aside class="volume-inspector" aria-label="Slice and transfer controls">
+      <fieldset id="volumeControls" disabled>
+        <legend>Orthogonal slice</legend>
+        <div class="volume-axis-row">
+          <label for="volumeAxis">Normal axis</label>
+          <select id="volumeAxis">
+            <option value="0">X</option><option value="1">Y</option><option value="2" selected>Z</option>
+          </select>
+          <output id="volumeSlicePosition" for="volumeSlice">—</output>
+        </div>
+        <input id="volumeSlice" type="range" min="0" max="1" value="0" aria-label="Slice index">
+        <label class="volume-clip"><input id="volumeClip" type="checkbox"> Clip the 3D view at this sample centre</label>
+        <canvas id="volumeSliceCanvas" tabindex="0" aria-label="Inspect a slice with tap or arrow keys"></canvas>
+        <p id="volumeVoxel" aria-live="polite">Choose a sample to inspect its value and coordinates.</p>
+
+        <label class="volume-column-toggle"><input id="volumeColumnToggle" type="checkbox" aria-controls="volumeColumn"> Profile through this voxel</label>
+        <section id="volumeColumn" class="volume-column" aria-labelledby="volumeColumnTitle" hidden>
+          <h2 id="volumeColumnTitle">Voxel profile</h2>
+          <p id="volumeColumnWhere"></p>
+          <div id="volumeColumnPlot" class="volume-column-plot" aria-hidden="true">
+            <canvas id="volumeColumnGpu" hidden></canvas>
+            <canvas id="volumeColumnCpu" hidden></canvas>
+            <div class="volume-column-guide"><span class="volume-column-cursor"></span></div>
+            <div class="volume-column-y"><span id="volumeColumnHigh"></span><span id="volumeColumnLow"></span></div>
+            <div class="volume-column-x"><span id="volumeColumnStart"></span><span id="volumeColumnEnd"></span></div>
+          </div>
+          <label for="volumeColumnSample">Sample along column</label>
+          <input id="volumeColumnSample" type="range" min="0" max="1" value="0">
+          <button id="volumeColumnInspect" type="button" hidden>Inspect GPU sample · 8 B</button>
+          <output id="volumeColumnValue" aria-live="polite"></output>
+          <p id="volumeColumnStatus" role="status"></p>
+        </section>
+
+        <div class="volume-contours">
+          <label class="volume-contour-toggle"><input id="volumeContour" type="checkbox" aria-controls="volumeContourControls"> Contour line</label>
+          <div id="volumeContourControls" hidden>
+            <label class="volume-contour-level" for="volumeContourLevel"><span>Level <span id="volumeContourUnit"></span></span>
+              <input id="volumeContourLevel" type="number" step="any" min="-1e18" max="1e18" aria-describedby="volumeContourStatus">
+            </label>
+            <div class="volume-contour-presets">
+              <button id="volumeContourMidpoint" type="button">Slice midpoint</button>
+              <button id="volumeContourVoxel" type="button">Selected sample</button>
+            </div>
+            <p id="volumeContourStatus" aria-live="polite"></p>
+            <details id="volumeContourReplay" class="volume-contour-replay">
+              <summary>Replay in the CLI</summary>
+              <p id="volumeContourReplaySummary"></p>
+              <button id="volumeContourDownload" type="button" disabled>Download contour request</button>
+              <textarea id="volumeContourCommand" aria-label="Native contour command" rows="2" readonly spellcheck="false" hidden></textarea>
+              <p id="volumeContourReplayNote" hidden>Substitute your original volume JSON for <code>original-volume.json</code>.</p>
+            </details>
+          </div>
+        </div>
+
+        <h2 id="volumeTransferLabel">Transfer function</h2>
+        <label class="volume-control-label" for="volumeThreshold"><span id="volumeThresholdLabel">Minimum visible value</span> <output id="volumeThresholdValue" for="volumeThreshold">—</output></label>
+        <input id="volumeThreshold" type="range" min="0" max="1000" value="160">
+        <label class="volume-control-label" for="volumeOpacity">Opacity <output id="volumeOpacityValue" for="volumeOpacity">80%</output></label>
+        <input id="volumeOpacity" type="range" min="0" max="100" value="80">
+        <div class="volume-ramp" aria-hidden="true"></div>
+        <div class="volume-range"><span id="volumeMinimum">—</span><span id="volumeMaximum">—</span></div>
+      </fieldset>
+      <details class="volume-metadata">
+        <summary>Grid and provenance</summary>
+        <dl id="volumeMetadata"></dl>
+      </details>
+    </aside>
+    <section class="volume-diagnostics" aria-label="Render receipt and view links">
+      <dl class="volume-stats" aria-label="Data and rendering costs">
+        <div><dt>Float32 samples</dt><dd id="volumeBytes">—</dd></div>
+        <div><dt>Ingested</dt><dd id="volumeIngested">—</dd></div>
+        <div><dt>GPU upload</dt><dd id="volumeUpload">—</dd></div>
+        <div><dt>CPU slice draw</dt><dd id="volumeCpuTime">—</dd></div>
+        <div><dt>Session GPU uniform writes</dt><dd id="volumeGpuUniforms">0 B</dd></div>
+        <div><dt>Session GPU submissions</dt><dd id="volumeGpuSubmits">0</dd></div>
+        <div id="volumeSurfaceAllocation" hidden><dt>Surface storage</dt><dd id="volumeSurfaceBytes">0 B</dd></div>
+        <div id="volumeSurfaceWork" hidden><dt>Extractions / draws</dt><dd id="volumeSurfacePasses">0 / 0</dd></div>
+        <div><dt>GPU readback</dt><dd id="volumeReadback">0 B</dd></div>
+        <div><dt>Resolution</dt><dd id="volumeResolution">—</dd></div>
+        <div><dt id="volumeRenderLabel">Queue-complete draw</dt><dd id="volumeRenderTime">—</dd></div>
+      </dl>
+      <div id="volumeMesh" hidden>
+        <button id="volumeInspectSurface" type="button" disabled>Count quads · 4 B</button>
+        <output id="volumeQuadCount" for="volumeInspectSurface" aria-live="polite"></output>
+      </div>
+      <p id="volumeStatus" role="status"></p>
+      <div class="volume-share-actions">
+        <button id="volumeExport" type="button" disabled>Download plan and receipt</button>
+        <button id="volumeNative" type="button" disabled>Download native request</button>
+        <button id="volumeShare" type="button" disabled>Copy view link</button>
+        <a id="volumeStudioProfile" hidden>Open voxel profile in Studio ↗</a>
+      </div>
+      <div id="volumeSharedView" hidden>
+        <label for="volumeViewAddress">View replay</label>
+        <input id="volumeViewAddress" type="text" readonly>
+        <p id="volumeShareStatus" role="status"></p>
+      </div>
+    </section>
+  </div>
+</main>
+<script type="module">/*BUNDLE*/</script>
+</body>
+</html>

@@ -153,7 +153,8 @@ fn describe(
     let metadata = frame.metadata.clone();
     let table = frame.reference(def)?;
     let categories = input.categories();
-    let chart = viz_runtime::bind_table(program, name, &table, categories)?;
+    let (chart, sampling) =
+        viz_runtime::bind_table_with_sampling(program, name, &table, categories)?;
     let scene = chart.layout(960., 560.).map_err(|e| e.at(name))?;
     if full {
         return serde_json::to_value(chart).map_err(json_error);
@@ -219,6 +220,9 @@ fn describe(
             "data_cached":false,
         }
     });
+    if let Some(sampling) = sampling {
+        summary["sampling"] = json!(sampling);
+    }
     if let Some(revision) = revision {
         summary["revision"] = json!(revision);
     }

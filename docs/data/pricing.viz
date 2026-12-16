@@ -1,0 +1,39 @@
+rust fn read_subtotal(document: String) -> Result<i64, String> needs [Json] = crate::read_subtotal;
+
+pub fn discount(cents: i64, member: bool) -> i64
+    requires cents >= 0
+    ensures result >= 0
+    ensures result <= cents
+{
+    if member { cents / 10 } else { 0 }
+}
+
+fn price(cents: i64, member: bool) -> Result<i64, String> {
+    if cents < 0 {
+        Err("negative subtotal")
+    } else {
+        Ok(cents - discount(cents, member))
+    }
+}
+
+pub fn invoice_total(document: String, member: bool) -> Result<i64, String> needs [Json] {
+    let cents = read_subtotal(document)?;
+    price(cents, member)
+}
+
+law round_discount_down(cents: i64 in 0..=199, member: bool) {
+    let saved = discount(cents, member);
+    if member {
+        saved * 10 <= cents && cents < (saved + 1) * 10
+    } else {
+        saved == 0
+    }
+}
+
+law invoice_policy(cents: i64 in -3..=199, member: bool) {
+    if cents < 0 {
+        price(cents, member) == Err("negative subtotal")
+    } else {
+        price(cents, member) == Ok(cents - discount(cents, member))
+    }
+}

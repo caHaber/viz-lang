@@ -1,0 +1,17 @@
+{
+  "description": "Synthetic station readings in millivolts. A null reading is dropped during ingestion. The chart suppresses sample 2 after ingestion, leaving a gap in the plotted series. The closed selection uses sample index and millivolts. Its members are projected series slots. CPU hit centers stay inside the tested CSS-pixel viewport.",
+  "source": "pub chart station(sample: f64, mv: f64) { title \"Station readings\"; axes \"Sample\", \"Signal (mV)\"; missing drop; line(sample, mv) as \"Signal\" when sample != 2.0; }",
+  "rule_name": "station_gaps_and_scale",
+  "rule": {
+    "chart": "station",
+    "rows": [[0, 10], [1, null], [2, 20], [3, 20], [4, 30]],
+    "viewport": [960, 560],
+    "units": ["", "mV", ""],
+    "retained_rows": [0, 2, 3, 4],
+    "series_counts": {"Signal": 4},
+    "gaps": {"Signal": [1]},
+    "axis_ranges": [{"axis": "x", "range": [0, 4]}],
+    "selections": [{"series": "Signal", "rectangle": {"frame": "chart_xy", "bounds": [[2, 4], [20, 30]]}, "slots": [2, 3]}],
+    "hit_extent": {"frame": "css_pixels", "bounds": [[0, 960], [0, 560], [0, 0]]}
+  }
+}

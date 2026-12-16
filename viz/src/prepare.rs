@@ -13,26 +13,44 @@ pub(crate) struct Dataset {
     rows: Vec<Value>,
     #[serde(default)]
     categories: Vec<String>,
+    snapshot: Option<SnapshotInput>,
 }
 
-pub(crate) fn prepare(
-    data: Dataset,
-    receipts: &[Receipt],
-    dispatch: bool,
-    ipc: Option<&[u8]>,
-    words: &mut Vec<u32>,
-    retain: bool,
-    block: Option<(Block, &mut Dense)>,
-) -> VizResult<Value> {
-    let Dataset {
-        source,
-        name,
-        rows,
-        categories,
-    } = data;
-    let (entry, reused) = session::checked(&source)?;
-    let p = &entry.program;
-    let report = &entry.report;
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct SnapshotInput {
+    json: String,
+    data_id: String,
+}
+
+impl SnapshotInput {
+    fn checked_rows(&self) -> VizResult<(Vec<Value>, Vec<String>)> {
+        let invalid = |message| Diagnostic::new("E_SNAPSHOT_DATA", message);
+        let (format, rows, categories): (String, Vec<Value>, Vec<String>) =
+            serde_json::from_str(&self.json)
+                .map_err(|_| invalid("expected original Studio JSON input"))?;
+        if format != "viz-lang-data-1"
+            || expectation::dataset_id(&rows, &categories) != self.data_id
+        {
+            return Err(invalid("Studio snapshot data differs from its fingerprint"));
+        }
+        Ok((rows, categories))
+    }
+
+    pub(crate) fn editor_data(&self) -> VizResult<Value> {
+        #[derive(Serialize)]
+        struct EditorData {
+            rows: Vec<Value>,
+            categories: Vec<String>,
+        }
+        let (rows, categories) = self.checked_rows()?;
+        serde_json::to_string_pretty(&EditorData { rows, categories })
+            .map(Value::String)
+            .map_err(|e| Diagnostic::new("E_SNAPSHOT_DATA", e.to_string()))
+    }
+}
+
+fn resolve_chart(p: &viz_lang_compiler::Program, name: Option<String>) -> VizResult<String> {
     let name = match name {
         Some(n) => n,
         None => {
@@ -51,8 +69,47 @@ pub(crate) fn prepare(
     let def = p
         .get(&name)
         .ok_or_else(|| Diagnostic::new("E_UNKNOWN", "no such chart").at(&name))?;
-    let Body::Chart(plot) = &def.body else {
+    let Body::Chart(_) = &def.body else {
         return Err(Diagnostic::new("E_CHART", "expected a chart").at(&name));
+    };
+    Ok(name)
+}
+
+pub(crate) fn prepare(
+    data: Dataset,
+    receipts: &[Receipt],
+    dispatch: bool,
+    ipc: Option<&[u8]>,
+    words: &mut Vec<u32>,
+    retain: bool,
+    block: Option<(Block, &mut Dense)>,
+) -> VizResult<Value> {
+    let Dataset {
+        source,
+        name,
+        rows,
+        categories,
+        snapshot,
+    } = data;
+    let (entry, reused) = session::checked(&source)?;
+    let p = &entry.program;
+    let report = &entry.report;
+    let name = resolve_chart(p, name)?;
+    let def = &p[&name];
+    let Body::Chart(plot) = &def.body else {
+        unreachable!()
+    };
+    if snapshot.is_some()
+        && (ipc.is_some() || block.is_some() || !rows.is_empty() || !categories.is_empty())
+    {
+        return Err(Diagnostic::new(
+            "E_SNAPSHOT_DATA",
+            "Studio snapshot data cannot be mixed with other inputs",
+        ));
+    }
+    let (rows, categories) = match &snapshot {
+        Some(snapshot) => snapshot.checked_rows()?,
+        None => (rows, categories),
     };
     if let Some((descriptor, block)) = block {
         if ipc.is_some() || !rows.is_empty() || !categories.is_empty() {
@@ -78,30 +135,32 @@ pub(crate) fn prepare(
         Frame::arrow(def, raw)?
     } else {
         let f = Frame::json(def, &rows)?;
-        // Arrow is exact across the full i64 range. JSON arrives via JS Number.
-        for (j, param) in def
-            .params
-            .iter()
-            .enumerate()
-            .filter(|(_, p)| p.ty == Type::I64)
-        {
-            for (i, row) in rows.iter().enumerate() {
-                let value = if row.is_object() {
-                    &row[&param.name]
-                } else {
-                    &row[j]
-                };
-                if value
-                    .as_i64()
-                    .is_some_and(|v| v.unsigned_abs() > 9_007_199_254_740_991)
-                {
-                    return Err(Diagnostic::new(
-                        "E_INTEGER",
-                        "i64 exceeds the browser's exact JSON integer range",
-                    )
-                    .at(&name)
-                    .details(json!({"row":i,"column":param.name}))
-                    .hint("Use an Arrow Int64 column for exact input"));
+        if snapshot.is_none() {
+            // Ordinary browser rows arrived via JS Number.
+            for (j, param) in def
+                .params
+                .iter()
+                .enumerate()
+                .filter(|(_, p)| p.ty == Type::I64)
+            {
+                for (i, row) in rows.iter().enumerate() {
+                    let value = if row.is_object() {
+                        &row[&param.name]
+                    } else {
+                        &row[j]
+                    };
+                    if value
+                        .as_i64()
+                        .is_some_and(|v| v.unsigned_abs() > 9_007_199_254_740_991)
+                    {
+                        return Err(Diagnostic::new(
+                            "E_INTEGER",
+                            "i64 exceeds the browser's exact JSON integer range",
+                        )
+                        .at(&name)
+                        .details(json!({"row":i,"column":param.name}))
+                        .hint("Use an Arrow Int64 column for exact input"));
+                    }
                 }
             }
         }
@@ -112,6 +171,9 @@ pub(crate) fn prepare(
         "dropped":frame.table.dropped,"groups":[],"proved":[],"operations":{
             "filter":plot.marks.iter().any(|m|m.when.is_some()),
             "summary":plot.summary,"missing":plot.missing}});
+    if let Some(snapshot) = snapshot {
+        exec["snapshot_data_id"] = json!(snapshot.data_id);
+    }
     if dispatch {
         match entry.module(&name) {
             Err(e) => exec["reason"] = json!(e.message),
@@ -177,7 +239,14 @@ pub(crate) fn prepare(
     }
     let table = frame.reference(def)?;
     exec["groups"] = json!(table.counts);
-    let chart = bind_table(p, &name, &table, categories)?;
+    let helpers = viz_lang_compiler::stdlib::reference_data_helpers(plot)?;
+    if !helpers.is_empty() {
+        exec["data_helpers"] = json!(helpers);
+    }
+    let (chart, sampling) = bind_table_with_sampling(p, &name, &table, categories)?;
+    if let Some(sampling) = sampling {
+        exec["sampling"] = json!(sampling);
+    }
     Ok(json!({"chart":chart,"execution":exec}))
 }
 
@@ -199,6 +268,16 @@ pub(crate) fn finish(
         .summary
         .as_ref()
         .ok_or_else(|| Diagnostic::new("E_SUMMARY", "no reduction in this chart"))?;
+    // Consume only the same reduction stage that prepare can dispatch.
+    // A CPU fallback can be laid out directly from its reference chart.
+    let unsupported =
+        || Diagnostic::new("E_SUMMARY", "chart has no eligible device reduction").at(name);
+    let (module, _) = entry
+        .module(name)
+        .map_err(|error| unsupported().details(json!({"reason":error.code})))?;
+    if module.kernel.stage != viz_lang_compiler::Stage::Reduce {
+        return Err(unsupported());
+    }
     let stride = plan.aggregates.len() * 4;
     if counts.len() != labels.len() || results.len() != stride * labels.len() {
         return Err(Diagnostic::new(
@@ -227,15 +306,20 @@ pub(crate) fn finish(
     Ok(json!({"chart":chart,"groups":table.counts}))
 }
 
-fn render_job(plan: &viz_lang_compiler::DevicePlan) -> Option<Value> {
+pub(crate) fn render_job(plan: &viz_lang_compiler::DevicePlan) -> Option<Value> {
     use viz_lang_compiler::*;
     let bounds = bounds_shader(plan.precision);
     let tiles = plan.bounds_workgroups;
     let labels = plan.transfers.metadata > 0;
     if let Some(links) = &plan.links {
         Some(
-            json!({"links":links,"tiles":tiles,"labels":false,"bounds":bounds,"drawing":LINKED_WGSL,
+            json!({"links":links,"tiles":tiles,"labels":false,"bounds":bounds,"drawing":plan.linked_program.as_ref()?.wgsl(),
               "grid":{"points":plan.rows,"triangles":links.bins*4},
+              "linkedMarks":LinkedProgram::mark_recipe(plan.rows),
+              "linkedHistogram":plan.linked_histogram.as_ref(),
+              "cumulative":LinkedProgram::CUMULATIVE,
+              "equalTail":plan.linked_program.as_ref()?.equal_tail_recipe(),
+              "projectionDensity":plan.linked_program.as_ref()?.density_recipe(false),
               "uniforms":links.uniforms(),"spatial":true,"histogram_bytes":links.words()*4}),
         )
     } else if let Some(grid) = &plan.grid {
@@ -261,8 +345,8 @@ fn render_job(plan: &viz_lang_compiler::DevicePlan) -> Option<Value> {
 #[serde(deny_unknown_fields)]
 pub struct Block {
     pub id: u32,
-    columns: Vec<String>,
-    precision: viz_lang_compiler::Precision,
+    pub(crate) columns: Vec<String>,
+    pub(crate) precision: viz_lang_compiler::Precision,
 }
 #[derive(Default)]
 pub struct Dense {
@@ -289,12 +373,7 @@ fn dense_chart(
     };
     let words = &block.words;
     let count = words.len() / def.params.len().max(1);
-    let mut execution = json!({"name":name,"id":entry.report.facts[name].id,"target":"Wasm",
-        "cache":{"program":options.reused,"module":false,"input":false},
-        "precision":"reference","rows":count,"retained":count,
-        "input":{"format":"Typed buffer","columns":desc.columns,"rows":count,"precision":desc.precision,"bytes":words.len()*4},
-        "dropped":0,"groups":[],"proved":[],"operations":{"filter":plot.marks.iter().any(|m|m.when.is_some()),
-            "summary":plot.summary,"missing":plot.missing}});
+    let mut execution = dense_execution(entry, name, &desc, count, options.reused);
     if options.dispatch {
         match entry.module(name) {
             Err(e) => execution["reason"] = json!(e.message),
@@ -350,6 +429,54 @@ fn dense_chart(
             }
         }
     }
+    let (chart, execution) = dense_reference(entry, name, words, &desc, execution)?;
+    Ok(json!({"chart":chart,"execution":execution}))
+}
+
+fn dense_execution(
+    entry: &session::ProgramEntry,
+    name: &str,
+    desc: &Block,
+    count: usize,
+    reused: bool,
+) -> Value {
+    let Body::Chart(plot) = &entry.program[name].body else {
+        unreachable!()
+    };
+    json!({"name":name,"id":entry.report.facts[name].id,"target":"Wasm",
+        "cache":{"program":reused,"module":false,"input":false},
+        "precision":"reference","rows":count,"retained":count,
+        "input":{"format":"Typed buffer","columns":desc.columns,"rows":count,"precision":desc.precision,"bytes":count*entry.program[name].params.len()*4},
+        "dropped":0,"groups":[],"proved":[],"units":plot.units,"operations":{"filter":plot.marks.iter().any(|m|m.when.is_some()),
+            "summary":plot.summary,"missing":plot.missing}})
+}
+
+// Keep the checked reference chart inside this Wasm instance. This path is
+// explicit and must never silently bypass a device or residency contract.
+pub(crate) fn reference_table(
+    source: &str,
+    name: Option<String>,
+    block: &Dense,
+    desc: &Block,
+) -> VizResult<(Chart, Value)> {
+    let (entry, reused) = session::checked(source)?;
+    let name = resolve_chart(&entry.program, name)?;
+    let count = block.words.len() / entry.program[&name].params.len().max(1);
+    let execution = dense_execution(&entry, &name, desc, count, reused);
+    dense_reference(&entry, &name, &block.words, desc, execution)
+}
+
+fn dense_reference(
+    entry: &session::ProgramEntry,
+    name: &str,
+    words: &[u32],
+    desc: &Block,
+    mut execution: Value,
+) -> VizResult<(Chart, Value)> {
+    let def = &entry.program[name];
+    let Body::Chart(plot) = &def.body else {
+        unreachable!()
+    };
     if plot.performance.is_some() || plot.links.is_some() {
         return Err(Diagnostic::new(
             "E_PERFORMANCE",
@@ -360,7 +487,15 @@ fn dense_chart(
         .at(name));
     }
     let mut table = dense::reference(def, words, desc.precision, &desc.columns)?;
-    table.summarize_if_needed(def)?;
-    let chart = bind_table(&entry.program, name, &table, vec![])?;
-    Ok(json!({"chart":chart,"execution":execution}))
+    summarize_table(def, &mut table)?;
+    let (chart, sampling) = bind_table_with_sampling(&entry.program, name, &table, vec![])?;
+    if let Some(sampling) = sampling {
+        execution["sampling"] = json!(sampling);
+    }
+    execution["groups"] = json!(table.counts);
+    let helpers = viz_lang_compiler::stdlib::reference_data_helpers(plot)?;
+    if !helpers.is_empty() {
+        execution["data_helpers"] = json!(helpers);
+    }
+    Ok((chart, execution))
 }

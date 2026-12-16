@@ -1,0 +1,40 @@
+{
+  "format": "viz-volume@1",
+  "title": "Thermal plume",
+  "provenance": "Synthetic temperature anomaly sampled from the checked std::geometry::thermal_plume definition.",
+  "data_kind": "synthetic",
+  "frame": "local-cartesian-z-up",
+  "order": "x-fastest",
+  "sample_type": "float32-le",
+  "spatial_units": "m",
+  "value_units": "K anomaly",
+  "dimensions": [
+    64,
+    56,
+    64
+  ],
+  "spacing": [
+    5,
+    5,
+    4
+  ],
+  "origin": [
+    -157.5,
+    -137.5,
+    2
+  ],
+  "extent": [
+    [
+      -157.5,
+      157.5
+    ],
+    [
+      -137.5,
+      137.5
+    ],
+    [
+      2,
+      254
+    ]
+  ]
+}

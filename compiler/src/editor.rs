@@ -20,7 +20,27 @@ pub struct Field {
     pub control: String,
     pub value: Value,
     pub choices: Vec<String>,
+    /// A null value removes the optional operation or parameter.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub nullable: bool,
     pub hint: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub numeric: Option<NumericControl>,
+}
+
+#[derive(Deserialize, Serialize, Clone, Debug, PartialEq)]
+pub struct NumericControl {
+    pub min: f64,
+    pub max: f64,
+    /// None means the control accepts continuous values.
+    pub step: Option<f64>,
+}
+
+impl Field {
+    fn with_numeric(mut self, min: f64, max: f64, step: Option<f64>) -> Self {
+        self.numeric = Some(NumericControl { min, max, step });
+        self
+    }
 }
 
 fn field(
@@ -41,7 +61,9 @@ fn field(
         control: control.into(),
         value,
         choices,
+        nullable: matches!(id, "summary/group" | "summary/order" | "facet/column"),
         hint: hint.into(),
+        numeric: None,
     }
 }
 fn s(v: &str) -> Value {
@@ -79,7 +101,26 @@ pub fn fields(p: &Program, facts: &BTreeMap<String, Fact>, name: &str) -> VizRes
     }
     let plot = match &d.body {
         Body::Chart(x) => x,
-        _ => return Err(Diagnostic::new("E_EDITOR", "field editing expects a chart").at(name)),
+        Body::Fn(e) | Body::Kernel(e) => {
+            return Ok(vec![field(
+                "body",
+                "Implementation",
+                "Expression",
+                "expression",
+                s(&render_expr(e)),
+                vec![],
+                &format!(
+                    "{}{} · preserves signature and requirements",
+                    name,
+                    d.signature()
+                ),
+            )]);
+        }
+        _ => {
+            return Err(
+                Diagnostic::new("E_EDITOR", "expected a chart, function or kernel").at(name),
+            );
+        }
     };
     let kind_choices = kinds()
         .into_iter()
@@ -158,15 +199,56 @@ pub fn fields(p: &Program, facts: &BTreeMap<String, Fact>, name: &str) -> VizRes
                 "Use the transformed X, Y or Z coordinate.",
             ));
         }
+        for (id, label, value) in [
+            ("links/bin", "Bin function", &l.bin),
+            ("links/selection", "Selection function", &l.selection),
+        ] {
+            let choices = p
+                .keys()
+                .filter(|name| {
+                    let mut trial = l.clone();
+                    if id == "links/bin" {
+                        trial.bin.clone_from(name);
+                    } else {
+                        trial.selection.clone_from(name);
+                    }
+                    trial.compile(p).is_ok()
+                })
+                .cloned()
+                .collect();
+            out.push(field(id, "Linked views", label, "select", s(value), choices,
+                "Choose a checked helper from this program. Inspect its expression with viz fields."));
+        }
+        let normalization = std::iter::once(crate::LINKED_NORMALIZATION.to_owned())
+            .chain(
+                p.keys()
+                    .filter(|name| crate::LinkedNormalization::compile(p, name).is_ok())
+                    .cloned(),
+            )
+            .collect();
         out.push(field(
-            "links/bins",
+            "links/normalization",
             "Linked views",
-            "Histogram bins",
-            "number",
-            Value::from(l.bins),
-            vec![],
-            "Choose 4 through 128 bins.",
+            "Coordinate normalization",
+            "select",
+            s(l.normalization
+                .as_deref()
+                .unwrap_or(crate::LINKED_NORMALIZATION)),
+            normalization,
+            "Choose a checked unit quotient for the expanded device bounds.",
         ));
+        out.push(
+            field(
+                "links/bins",
+                "Linked views",
+                "Histogram bins",
+                "number",
+                Value::from(l.bins),
+                vec![],
+                "Choose 4 through 128 bins.",
+            )
+            .with_numeric(4.0, 128.0, Some(1.0)),
+        );
     }
     for i in 0..3 {
         out.push(field(
@@ -179,16 +261,81 @@ pub fn fields(p: &Program, facts: &BTreeMap<String, Fact>, name: &str) -> VizRes
             "Set the label shown for this axis.",
         ));
     }
-    if matches!(plot.kind, Kind::Histogram) {
+    if plot.kind.unit_axes().is_some()
+        && !plot
+            .summary
+            .as_ref()
+            .is_some_and(|summary| summary.group.is_some())
+    {
         out.push(field(
-            "presentation/bins",
+            "presentation/units",
             "Presentation",
-            "Bin count",
-            "number",
-            Value::from(plot.bins as u64),
+            "Axis units",
+            "text",
+            s(&plot.units.as_ref().map(crate::syntax::axis_units_text).unwrap_or_default()),
             vec![],
-            "Set the number of histogram bins.",
+            "Enter quoted units in axis order, such as \"cm\", \"cm\". An empty field clears the declaration.",
         ));
+    }
+    if plot.reference_line_layer_allowed(&d.params) {
+        let facet_columns = d
+            .params
+            .iter()
+            .filter(|param| param.ty == Type::String)
+            .map(|param| param.name.clone())
+            .collect::<Vec<_>>();
+        if plot.summary.is_none() && plot.sampling.is_none() && !facet_columns.is_empty() {
+            out.push(field(
+                "facet/column",
+                "Data",
+                "Facet column",
+                "select",
+                plot.facet.as_ref().map_or(Value::Null, |name| s(name)),
+                facet_columns,
+                "Group up to four line panels by a String column.",
+            ));
+        }
+        out.push(field(
+            "uncertainty/bounds",
+            "Data",
+            "Uncertainty bounds",
+            "text",
+            s(&plot
+                .uncertainty
+                .as_ref()
+                .map(|[lower, upper]| format!("{}, {}", render_expr(lower), render_expr(upper)))
+                .unwrap_or_default()),
+            vec![],
+            "Enter lower and upper expressions separated by a comma. Clear to remove the band.",
+        ));
+    }
+    if plot.sampling_allowed(&d.params) {
+        out.push(
+            field(
+                "sampling/budget",
+                "Data",
+                "Line sample budget",
+                "number",
+                Value::from(plot.sampling.map_or(0, |option| option.budget) as u64),
+                vec![],
+                "Set a reference min/max budget for the line and any uncertainty band, or use 0 to disable sampling.",
+            )
+            .with_numeric(0.0, webgpu::MAX_PAIRS as f64, Some(1.0)),
+        );
+    }
+    if matches!(plot.kind, Kind::Histogram) {
+        out.push(
+            field(
+                "presentation/bins",
+                "Presentation",
+                "Bin count",
+                "number",
+                Value::from(plot.bins as u64),
+                vec![],
+                "Set the number of histogram bins.",
+            )
+            .with_numeric(1.0, 200.0, Some(1.0)),
+        );
     }
     for (i, m) in plot.marks.iter().enumerate() {
         out.push(field(
@@ -245,20 +392,40 @@ pub fn fields(p: &Program, facts: &BTreeMap<String, Fact>, name: &str) -> VizRes
             "Choose a summary value for ordering, or clear the selection.",
         ));
         for a in &sm.aggregates {
+            let prefix = format!("summary/reducers/{}", a.alias);
+            let mut choices = vec![
+                "count", "sum", "mean", "min", "max", "median", "sd", "se", "q1", "q3",
+            ];
+            if !plot.gpu && a.column.is_some() {
+                choices.push("quantile");
+            }
+            let kind = match a.kind {
+                Statistic::Quantile(_) => "quantile".into(),
+                other => format!("{other:?}").to_lowercase(),
+            };
             out.push(field(
-                &format!("summary/reducers/{}/statistic", a.alias),
+                &format!("{prefix}/statistic"),
                 "Summary",
                 &format!("{} statistic", a.alias),
                 "select",
-                s(&format!("{:?}", a.kind).to_lowercase()),
-                [
-                    "count", "sum", "mean", "min", "max", "median", "sd", "se", "q1", "q3",
-                ]
-                .iter()
-                .map(|x| x.to_string())
-                .collect(),
+                s(&kind),
+                choices.into_iter().map(str::to_owned).collect(),
                 "Choose how this summary value is calculated.",
             ));
+            if let Statistic::Quantile(bits) = a.kind {
+                out.push(
+                    field(
+                        &format!("{prefix}/probability"),
+                        "Summary",
+                        &format!("{} quantile probability", a.alias),
+                        "number",
+                        Value::from(f64::from_bits(bits)),
+                        vec![],
+                        "Enter a finite probability from 0 through 1.",
+                    )
+                    .with_numeric(0.0, 1.0, None),
+                );
+            }
         }
     }
     Ok(out)
@@ -290,6 +457,19 @@ pub fn edit(
     }
     let mut candidate = p.clone();
     let d = candidate.get_mut(name).unwrap();
+    if let Body::Fn(body) | Body::Kernel(body) = &mut d.body {
+        if let Some(edit) = edits.first() {
+            *body = parse_expression(
+                edit.value
+                    .as_str()
+                    .ok_or_else(|| bad("expected an expression"))?,
+            )?;
+            if parse(&render(&candidate))? != candidate {
+                return Err(bad("expression cannot be represented as source"));
+            }
+        }
+        return Ok(candidate);
+    }
     let plot = match &mut d.body {
         Body::Chart(x) => x,
         _ => unreachable!(),
@@ -297,10 +477,7 @@ pub fn edit(
     for e in edits {
         let f = available.iter().find(|f| f.id == e.id).unwrap();
         let val = e.value.as_str().unwrap_or("");
-        if f.control != "number"
-            && !e.value.is_string()
-            && !(e.value.is_null() && (e.id == "summary/group" || e.id == "summary/order"))
-        {
+        if f.control != "number" && !e.value.is_string() && !(e.value.is_null() && f.nullable) {
             return Err(bad("field value has the wrong type"));
         }
         if f.control == "number" && !e.value.is_number() {
@@ -313,12 +490,24 @@ pub fn edit(
             continue;
         }
         match e.id.as_str() {
-            "links/horizontal" | "links/vertical" | "links/histogram" | "links/bins" => {
+            "links/bin"
+            | "links/selection"
+            | "links/normalization"
+            | "links/horizontal"
+            | "links/vertical"
+            | "links/histogram"
+            | "links/bins" => {
                 let links = plot
                     .links
                     .as_mut()
                     .ok_or_else(|| bad("linked views are unavailable"))?;
                 match e.id.as_str() {
+                    "links/bin" => links.bin = val.into(),
+                    "links/selection" => links.selection = val.into(),
+                    "links/normalization" => {
+                        links.normalization =
+                            (val != crate::LINKED_NORMALIZATION).then(|| val.into());
+                    }
                     "links/horizontal" => links.projection[0] = Axis::from_name(val)?,
                     "links/vertical" => links.projection[1] = Axis::from_name(val)?,
                     "links/histogram" => links.histogram = Axis::from_name(val)?,
@@ -365,6 +554,19 @@ pub fn edit(
                     _ => return Err(bad("unknown chart kind")),
                 }
             }
+            "facet/column" => plot.facet = e.value.as_str().map(str::to_owned),
+            "uncertainty/bounds" => {
+                plot.uncertainty = crate::syntax::parse_uncertainty_bounds(val)?
+            }
+            "sampling/budget" => {
+                let budget = e
+                    .value
+                    .as_u64()
+                    .filter(|budget| *budget <= webgpu::MAX_PAIRS as u64)
+                    .ok_or_else(|| bad("sample budget must be between 0 and 50,000"))?
+                    as usize;
+                plot.sampling = (budget != 0).then_some(Sampling { budget });
+            }
             "presentation/bins" => {
                 plot.bins = e
                     .value
@@ -373,6 +575,7 @@ pub fn edit(
                     .ok_or_else(|| bad("bin count must be between 1 and 200"))?
                     as usize;
             }
+            "presentation/units" => plot.units = crate::syntax::parse_axis_units(val)?,
             "presentation/axes/0" => plot.axes[0] = val.into(),
             "presentation/axes/1" => plot.axes[1] = val.into(),
             "presentation/axes/2" => plot.axes[2] = val.into(),
@@ -429,9 +632,9 @@ pub fn edit(
                 };
             }
             id if id.starts_with("summary/reducers/") => {
-                let alias = id
-                    .trim_start_matches("summary/reducers/")
-                    .trim_end_matches("/statistic");
+                let (alias, field) = id["summary/reducers/".len()..]
+                    .rsplit_once('/')
+                    .ok_or_else(|| bad("invalid summary field"))?;
                 let sm = plot
                     .summary
                     .as_mut()
@@ -441,23 +644,38 @@ pub fn edit(
                     .iter_mut()
                     .find(|a| a.alias == alias)
                     .ok_or_else(|| bad("summary value does not exist"))?;
-                a.kind = match val {
-                    "count" => Statistic::Count,
-                    "sum" => Statistic::Sum,
-                    "mean" => Statistic::Mean,
-                    "min" => Statistic::Min,
-                    "max" => Statistic::Max,
-                    "median" => Statistic::Median,
-                    "sd" => Statistic::Sd,
-                    "se" => Statistic::Se,
-                    "q1" => Statistic::Q1,
-                    "q3" => Statistic::Q3,
-                    _ => return Err(bad("unknown statistic")),
-                };
+                if field == "probability" {
+                    if !matches!(a.kind, Statistic::Quantile(_)) {
+                        return Err(bad("probability belongs to a quantile"));
+                    }
+                    let probability = e
+                        .value
+                        .as_f64()
+                        .ok_or_else(|| bad("expected a quantile probability"))?;
+                    a.kind = Statistic::quantile(probability)?;
+                } else {
+                    a.kind = match val {
+                        "count" => Statistic::Count,
+                        "sum" => Statistic::Sum,
+                        "mean" => Statistic::Mean,
+                        "min" => Statistic::Min,
+                        "max" => Statistic::Max,
+                        "median" => Statistic::Median,
+                        "sd" => Statistic::Sd,
+                        "se" => Statistic::Se,
+                        "q1" => Statistic::Q1,
+                        "q3" => Statistic::Q3,
+                        "quantile" => Statistic::quantile(a.kind.probability().unwrap_or(0.5))?,
+                        _ => return Err(bad("unknown statistic")),
+                    };
+                }
             }
             _ => return Err(bad("field cannot be edited")),
         }
     }
+    plot.check_units()?;
+    plot.check_sampling(&d.params)?;
+    plot.check_line_layers(&d.params)?;
     // Check the edited projection too. AST updates must satisfy syntax-only
     // constraints (unique labels and bin ranges) and be exportable as text.
     if parse(&render(&candidate))? != candidate {

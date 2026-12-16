@@ -1,0 +1,526 @@
+{
+  "format": "viz-flight-scene@1",
+  "units": {
+    "position": "m",
+    "time": "s",
+    "attitude": "deg",
+    "airspeed": "m/s",
+    "wind": "m/s"
+  },
+  "angles": {
+    "heading": "clockwise_grid_north",
+    "pitch": "positive_nose_up",
+    "bank": "positive_right_wing_down",
+    "wind": "from_clockwise_grid_north"
+  },
+  "geometry": {
+    "asset": "research_aircraft.glb",
+    "forward": "+X",
+    "up": "+Z"
+  },
+  "interpolation": "linear_short_arc",
+  "camera": {
+    "projection": "orthographic",
+    "azimuth_deg": -24,
+    "elevation_deg": 18,
+    "zoom": 1
+  },
+  "lighting": {
+    "key_enu": [
+      -0.3,
+      -0.55,
+      0.8
+    ],
+    "ambient": 0.52,
+    "diffuse": 0.63
+  },
+  "title": "Coastal transect",
+  "frame": {
+    "id": "local_enu",
+    "origin": "Fictional coastal survey origin",
+    "vertical_reference": "height_above_local_origin"
+  },
+  "provenance": {
+    "kind": "synthetic",
+    "source": "viz-lang synthetic coastal profile, sampled every 14 s for this scene.",
+    "license": "CC0-1.0"
+  },
+  "rows": [
+    {
+      "t": 0,
+      "position": [
+        0.0,
+        0.0,
+        701.04
+      ],
+      "heading": 70.71,
+      "pitch": 8.74,
+      "bank": 1.0,
+      "airspeed": 69.96,
+      "wind_from": 248,
+      "wind_speed": 6.38
+    },
+    {
+      "t": 14,
+      "position": [
+        690.909,
+        241.655,
+        764.283
+      ],
+      "heading": 70.75,
+      "pitch": 9.63,
+      "bank": 6.07,
+      "airspeed": 70.9,
+      "wind_from": 248,
+      "wind_speed": 6.38
+    },
+    {
+      "t": 28,
+      "position": [
+        1381.818,
+        482.332,
+        825.72
+      ],
+      "heading": 70.85,
+      "pitch": 10.31,
+      "bank": 10.88,
+      "airspeed": 71.81,
+      "wind_from": 248,
+      "wind_speed": 6.38
+    },
+    {
+      "t": 42,
+      "position": [
+        2072.727,
+        721.056,
+        883.6
+      ],
+      "heading": 71.04,
+      "pitch": 10.76,
+      "bank": 15.13,
+      "airspeed": 72.67,
+      "wind_from": 248,
+      "wind_speed": 6.38
+    },
+    {
+      "t": 56,
+      "position": [
+        2763.636,
+        956.861,
+        936.282
+      ],
+      "heading": 71.29,
+      "pitch": 10.98,
+      "bank": 18.54,
+      "airspeed": 73.48,
+      "wind_from": 248,
+      "wind_speed": 6.38
+    },
+    {
+      "t": 70,
+      "position": [
+        3454.545,
+        1188.793,
+        982.285
+      ],
+      "heading": 71.61,
+      "pitch": 10.95,
+      "bank": 20.92,
+      "airspeed": 74.21,
+      "wind_from": 248,
+      "wind_speed": 6.38
+    },
+    {
+      "t": 84,
+      "position": [
+        4145.455,
+        1415.912,
+        1020.334
+      ],
+      "heading": 72.01,
+      "pitch": 10.68,
+      "bank": 22.13,
+      "airspeed": 74.83,
+      "wind_from": 248,
+      "wind_speed": 6.38
+    },
+    {
+      "t": 98,
+      "position": [
+        4836.364,
+        1637.299,
+        1049.399
+      ],
+      "heading": 72.47,
+      "pitch": 10.17,
+      "bank": 22.11,
+      "airspeed": 75.35,
+      "wind_from": 248,
+      "wind_speed": 6.38
+    },
+    {
+      "t": 112,
+      "position": [
+        5527.273,
+        1852.058,
+        1068.726
+      ],
+      "heading": 73.01,
+      "pitch": 9.44,
+      "bank": 20.87,
+      "airspeed": 75.74,
+      "wind_from": 248,
+      "wind_speed": 6.38
+    },
+    {
+      "t": 126,
+      "position": [
+        6218.182,
+        2059.319,
+        1077.863
+      ],
+      "heading": 73.61,
+      "pitch": 8.51,
+      "bank": 18.54,
+      "airspeed": 76.01,
+      "wind_from": 248,
+      "wind_speed": 6.38
+    },
+    {
+      "t": 140,
+      "position": [
+        6909.091,
+        2258.244,
+        1076.67
+      ],
+      "heading": 74.28,
+      "pitch": 7.41,
+      "bank": 15.27,
+      "airspeed": 76.13,
+      "wind_from": 248,
+      "wind_speed": 6.38
+    },
+    {
+      "t": 154,
+      "position": [
+        7600.0,
+        2448.027,
+        1065.327
+      ],
+      "heading": 75.01,
+      "pitch": 6.18,
+      "bank": 11.32,
+      "airspeed": 76.11,
+      "wind_from": 248,
+      "wind_speed": 6.38
+    },
+    {
+      "t": 168,
+      "position": [
+        8290.909,
+        2627.9,
+        1044.324
+      ],
+      "heading": 75.81,
+      "pitch": 4.84,
+      "bank": 6.97,
+      "airspeed": 75.95,
+      "wind_from": 248,
+      "wind_speed": 6.38
+    },
+    {
+      "t": 182,
+      "position": [
+        8981.818,
+        2797.135,
+        1014.452
+      ],
+      "heading": 76.67,
+      "pitch": 3.45,
+      "bank": 2.53,
+      "airspeed": 75.65,
+      "wind_from": 248,
+      "wind_speed": 6.38
+    },
+    {
+      "t": 196,
+      "position": [
+        9672.727,
+        2955.046,
+        976.773
+      ],
+      "heading": 77.59,
+      "pitch": 2.05,
+      "bank": -1.67,
+      "airspeed": 75.23,
+      "wind_from": 248,
+      "wind_speed": 6.38
+    },
+    {
+      "t": 210,
+      "position": [
+        10363.636,
+        3100.994,
+        932.591
+      ],
+      "heading": 78.56,
+      "pitch": 0.68,
+      "bank": -5.33,
+      "airspeed": 74.68,
+      "wind_from": 248,
+      "wind_speed": 6.38
+    },
+    {
+      "t": 224,
+      "position": [
+        11054.545,
+        3234.389,
+        883.408
+      ],
+      "heading": 79.59,
+      "pitch": -0.63,
+      "bank": -8.18,
+      "airspeed": 74.02,
+      "wind_from": 248,
+      "wind_speed": 6.38
+    },
+    {
+      "t": 238,
+      "position": [
+        11745.455,
+        3354.691,
+        830.884
+      ],
+      "heading": 80.66,
+      "pitch": -1.82,
+      "bank": -9.99,
+      "airspeed": 73.27,
+      "wind_from": 248,
+      "wind_speed": 6.38
+    },
+    {
+      "t": 252,
+      "position": [
+        12436.364,
+        3461.411,
+        776.777
+      ],
+      "heading": 81.78,
+      "pitch": -2.86,
+      "bank": -10.61,
+      "airspeed": 72.45,
+      "wind_from": 248,
+      "wind_speed": 6.38
+    },
+    {
+      "t": 266,
+      "position": [
+        13127.273,
+        3554.12,
+        722.898
+      ],
+      "heading": 82.94,
+      "pitch": -3.72,
+      "bank": -9.97,
+      "airspeed": 71.57,
+      "wind_from": 248,
+      "wind_speed": 6.38
+    },
+    {
+      "t": 280,
+      "position": [
+        13818.182,
+        3632.44,
+        671.05
+      ],
+      "heading": 84.13,
+      "pitch": -4.38,
+      "bank": -8.06,
+      "airspeed": 70.65,
+      "wind_from": 248,
+      "wind_speed": 6.38
+    },
+    {
+      "t": 294,
+      "position": [
+        14509.091,
+        3696.056,
+        622.971
+      ],
+      "heading": 85.35,
+      "pitch": -4.8,
+      "bank": -4.98,
+      "airspeed": 69.72,
+      "wind_from": 248,
+      "wind_speed": 6.38
+    },
+    {
+      "t": 308,
+      "position": [
+        15200.0,
+        3744.709,
+        580.285
+      ],
+      "heading": 86.6,
+      "pitch": -4.99,
+      "bank": -0.89,
+      "airspeed": 68.79,
+      "wind_from": 248,
+      "wind_speed": 6.38
+    },
+    {
+      "t": 322,
+      "position": [
+        15890.909,
+        3778.203,
+        544.451
+      ],
+      "heading": 87.86,
+      "pitch": -4.93,
+      "bank": 3.98,
+      "airspeed": 67.89,
+      "wind_from": 248,
+      "wind_speed": 6.38
+    },
+    {
+      "t": 336,
+      "position": [
+        16581.818,
+        3796.401,
+        516.714
+      ],
+      "heading": 89.13,
+      "pitch": -4.63,
+      "bank": 9.34,
+      "airspeed": 67.03,
+      "wind_from": 248,
+      "wind_speed": 6.38
+    },
+    {
+      "t": 350,
+      "position": [
+        17272.727,
+        3799.231,
+        498.072
+      ],
+      "heading": 90.4,
+      "pitch": -4.09,
+      "bank": 14.88,
+      "airspeed": 66.25,
+      "wind_from": 248,
+      "wind_speed": 6.38
+    },
+    {
+      "t": 364,
+      "position": [
+        17963.636,
+        3786.681,
+        489.24
+      ],
+      "heading": 91.68,
+      "pitch": -3.33,
+      "bank": 20.27,
+      "airspeed": 65.55,
+      "wind_from": 248,
+      "wind_speed": 6.38
+    },
+    {
+      "t": 378,
+      "position": [
+        18654.545,
+        3758.802,
+        490.634
+      ],
+      "heading": 92.94,
+      "pitch": -2.38,
+      "bank": 25.18,
+      "airspeed": 64.95,
+      "wind_from": 248,
+      "wind_speed": 6.38
+    },
+    {
+      "t": 392,
+      "position": [
+        19345.455,
+        3715.706,
+        502.353
+      ],
+      "heading": 94.19,
+      "pitch": -1.26,
+      "bank": 29.32,
+      "airspeed": 64.46,
+      "wind_from": 248,
+      "wind_speed": 6.38
+    },
+    {
+      "t": 406,
+      "position": [
+        20036.364,
+        3657.568,
+        524.178
+      ],
+      "heading": 95.42,
+      "pitch": -0.01,
+      "bank": 32.44,
+      "airspeed": 64.1,
+      "wind_from": 248,
+      "wind_speed": 6.38
+    },
+    {
+      "t": 420,
+      "position": [
+        20727.273,
+        3584.624,
+        555.578
+      ],
+      "heading": 96.63,
+      "pitch": 1.33,
+      "bank": 34.34,
+      "airspeed": 63.88,
+      "wind_from": 248,
+      "wind_speed": 6.38
+    },
+    {
+      "t": 434,
+      "position": [
+        21418.182,
+        3497.168,
+        595.729
+      ],
+      "heading": 97.8,
+      "pitch": 2.72,
+      "bank": 34.92,
+      "airspeed": 63.79,
+      "wind_from": 248,
+      "wind_speed": 6.38
+    },
+    {
+      "t": 448,
+      "position": [
+        22109.091,
+        3395.555,
+        643.536
+      ],
+      "heading": 98.93,
+      "pitch": 4.12,
+      "bank": 34.15,
+      "airspeed": 63.85,
+      "wind_from": 248,
+      "wind_speed": 6.38
+    },
+    {
+      "t": 462,
+      "position": [
+        22800.0,
+        3280.196,
+        697.668
+      ],
+      "heading": 100.02,
+      "pitch": 5.49,
+      "bank": 32.08,
+      "airspeed": 64.04,
+      "wind_from": 248,
+      "wind_speed": 6.38
+    }
+  ]
+}

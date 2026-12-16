@@ -31,3 +31,58 @@
 @media(max-width:420px){.field-top{gap:7px}.field-revision{font-size:9px}.field-revision input{width:43px}.field-top button{font-size:10px;padding:7px 6px}}
 #fieldEditor .field-row input,#fieldEditor .field-row select{color:var(--ink)}
 @media(max-width:420px){.field-title span{display:none}.field-title strong{white-space:nowrap}.field-revision{font-size:0}.field-revision input{font-size:12px}}
+.field-definition{padding-top:9px}
+.field-body{grid-template-columns:1fr;gap:5px}
+#fieldEditor .field-body textarea{box-sizing:border-box;width:100%;min-width:0;resize:vertical;padding:9px;background:var(--paper);color:var(--ink);font:12px/1.5 var(--mono);border:1px solid var(--light)}
+.field-body textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.field-signature,.field-affected{margin:0 0 6px;color:var(--light);font:11px/1.5 var(--mono);overflow-wrap:anywhere}
+#fixtureReview{padding:9px 0 12px;border-bottom:1px solid var(--light);font:12px/1.5 "Helvetica Neue",Helvetica,Arial,sans-serif;overflow-wrap:anywhere}
+#fixtureReview summary{cursor:pointer;padding:6px 0;font-weight:600}
+#fixtureReview>summary{font-size:13px}
+#fixtureReview p{margin:3px 0}
+#fixtureReview section{margin-top:10px;padding:8px 10px;border-left:2px solid var(--light);background:color-mix(in srgb,var(--light),transparent 90%)}
+#fixtureReview pre{font:11px/1.5 var(--mono);max-height:165px;overflow:auto;white-space:pre-wrap;margin:4px 0}
+#fixtureReview .fixture-statuses{display:flex;gap:4px 14px;flex-wrap:wrap;font:11px/1.5 var(--mono);margin:4px 0}
+#fixtureReview .fixture-scope,#fixtureReview [data-status=pending]{color:var(--light)}
+#fixtureReview .fixture-issue,#fixtureReview [data-status=failed],#fixtureReview.fixture-failed>summary{color:var(--accent)}
+#studioRevision{max-width:min(42rem,calc(100vw - 2rem));max-height:80dvh;overflow:auto}
+#studioRevision h2{margin:0 0 .5rem}
+#studioRevisionDetails{display:grid;grid-template-columns:minmax(7rem,1fr) minmax(0,2fr);gap:.3rem .75rem;font:12px/1.4 var(--mono)}
+#studioRevisionDetails dt{font-weight:600}
+#studioRevisionDetails dd{margin:0;overflow-wrap:anywhere}
+#studioRevisionDetails dd+dd{grid-column:2}
+#studioRevisionConfirmLabel{display:block;margin:1rem 0}
+.studio-revision-actions{display:flex;flex-wrap:wrap;gap:.5rem;margin:.75rem 0 0}
+#studioRevision :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#studioRevisionConfirmLabel[hidden]{display:none}
+#stationFixtureLesson{padding:9px 0 12px;border-bottom:1px solid var(--light);font:12px/1.5 "Helvetica Neue",Helvetica,Arial,sans-serif}
+#stationFixtureLesson p{margin:4px 0 8px}
+#stationFixtureLesson button{margin:0 6px 6px 0;font:11px var(--mono)}
+#fixtureReview .fixture-edit{min-height:40px;color:var(--light);text-decoration:underline;text-underline-offset:3px}
+#requirementEditor{width:min(655px,96vw);max-height:92dvh;padding:0;border:1px solid var(--grid);background:var(--paper);color:var(--ink);overscroll-behavior:contain;overflow-wrap:anywhere}
+#requirementEditor::backdrop{background:rgba(10,18,47,.58)}
+#requirementEditor>div{padding:0 clamp(14px,4vw,30px);font-size:14px}
+#requirementEditor .spread,#requirementEditor .requirement-actions{position:sticky;background:var(--paper);z-index:1;display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap}
+#requirementEditor .spread{top:0;border-bottom:1px solid var(--grid)}
+#requirementEditor .requirement-actions{bottom:0;padding:9px 0;border-top:1px solid var(--grid)}
+#requirementEditor button{min-height:44px;font-size:13px}
+#requirementEditor .action{margin-left:auto;padding:8px 12px}
+#requirementEditor h2{font-size:clamp(30px,4vw,43px);margin:20px 0 10px}
+#requirementEditor p{margin:8px 0}
+#requirementEditor label{display:block;font-size:14px;margin:12px 0 4px}
+#requirementEditor :is(input,textarea){background:var(--paper);color:var(--ink);width:100%;min-height:42px;padding:8px;border:1px solid var(--muted);font-size:16px;border-radius:0}
+#requirementEditor textarea{display:block;margin-top:5px;resize:vertical}
+#requirementEditor :is(input,textarea):focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+#requirementEditor .assertion-fields label{display:grid;align-items:center;gap:12px;grid-template-columns:1fr minmax(90px,35%);padding:8px 0;margin:0;border-top:1px solid var(--grid);scroll-margin:60px 0 122px}
+#requirementEditor small{display:block;color:var(--muted);font:12px/1.5 var(--mono);text-transform:none;letter-spacing:0}
+#requirementEditor .changed input{box-shadow:inset 3px 0 0 var(--primary)}
+#requirementOutcome{padding:12px 0;scroll-margin:60px 0 122px}
+#requirementOutcome[data-status=failed]{border-left:3px solid var(--accent);padding-left:10px}
+#requirementOutcome ul{margin:7px 0;padding-left:18px}
+#requirementOutcome pre{font-size:12px;max-height:156px;overflow:auto}
+#requirementEditor .requirement-pager{display:flex;align-items:center;flex-wrap:wrap;gap:0 14px}
+#requirementEditor .requirement-pager span{margin-right:auto}
+#requirementEditor :is(input,textarea){scroll-margin:64px 0 126px}
+#requirementEditor .requirement-actions button:not(.action){color:var(--ink)}
+#requirementEditor .requirement-actions button:not(.action):enabled:hover{text-decoration:underline}
+@media(max-height:390px){#requirementEditor .requirement-actions{position:static}}

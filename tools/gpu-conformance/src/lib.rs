@@ -25,7 +25,20 @@ impl Gpu {
             assert_ne!(info.device_type, wgpu::DeviceType::Cpu, "software adapter rejected: {info:?}");
             #[cfg(target_os = "macos")]
             assert_eq!(info.backend, wgpu::Backend::Metal, "expected native Metal: {info:?}");
-            let (device, queue) = adapter.request_device(&wgpu::DeviceDescriptor::default()).await.expect("request device");
+            let (device, queue) = adapter
+                .request_device(&wgpu::DeviceDescriptor {
+                    required_limits: wgpu::Limits {
+                        // These compute-only tests do not use textures or inter-stage variables.
+                        max_texture_dimension_1d: 1,
+                        max_texture_dimension_2d: 1,
+                        max_texture_dimension_3d: 1,
+                        max_inter_stage_shader_variables: 0,
+                        ..Default::default()
+                    },
+                    ..Default::default()
+                })
+                .await
+                .expect("request device");
             Self { device, queue, name: info.name, backend: info.backend }
         })
     }
@@ -148,4 +161,46 @@ fn integer_edges_short_circuit_and_contract_statuses() {
     let (_,k,_)=approved(FILTERED,"filtered"); let xs=[-1i64,0,1]; let bytes:Vec<_>=xs.iter().flat_map(|x|(*x as i32).to_ne_bytes()).collect();
     let got=gpu.run(&k.wgsl,&bytes,xs.len(),xs.len());
     assert_eq!(got.iter().map(|v|v.0[3]).collect::<Vec<_>>(),[0,0,1]);
+}
+
+#[test]
+fn bounded_integer_histogram_bin_matches_cpu_and_guards_invalid_rows() {
+    let source = r#"
+        use std::stats::histogram_bin_i64;
+        chart bins(x:i64, low:i64, high:i64, width:i64) {
+            missing reject;
+            line(to_float(x), to_float(histogram_bin_i64(x, low, high, width)));
+        }
+    "#;
+    let (program, kernel, _) = approved(source, "bins");
+    assert_eq!(kernel.precision, viz_lang_compiler::Precision::I32);
+    assert!(kernel.obligations.contains("histogram_bin_i64"));
+    let valid = [
+        [-10, -10, 10, 5],
+        [-6, -10, 10, 5],
+        [-5, -10, 10, 5],
+        [9, -10, 10, 5],
+        [10, -10, 10, 5],
+        [11, -10, 11, 5],
+        [7, 7, 7, 5],
+        [1_000_000_000, -1_000_000_000, 1_000_000_000, 1],
+    ];
+    let invalid = [[4, 0, 3, 1], [3, 0, 3, 0], [0, i32::MIN, i32::MAX, 1]];
+    let rows = valid.iter().map(|row| json!(row)).collect::<Vec<_>>();
+    let expected = project(&program, "bins", &rows).unwrap();
+    let input = valid
+        .iter()
+        .chain(&invalid)
+        .flatten()
+        .flat_map(|value| value.to_ne_bytes())
+        .collect::<Vec<_>>();
+    let row_count = valid.len() + invalid.len();
+    let actual = Gpu::new().run(&kernel.wgsl, &input, row_count, row_count);
+    for (lane, output) in actual[..valid.len()].iter().enumerate() {
+        assert_eq!(output.0[3], 1, "valid lane {lane}");
+        assert_eq!(f64::from(output.0[1]), expected[0][lane].unwrap()[1]);
+    }
+    for output in &actual[valid.len()..] {
+        assert_eq!(output.0[3], -1);
+    }
 }

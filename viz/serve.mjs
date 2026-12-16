@@ -1,5 +1,6 @@
 // Serve only the published chart pages and the small, public example assets.
 // Loopback is a secure context for the browser WebGPU API.
+import {decorateGallery} from "./gallery-index.mjs"
 import {createServer} from "node:http"
 import {readFile,stat} from "node:fs/promises"
 import {fileURLToPath} from "node:url"
@@ -11,13 +12,18 @@ const routes={
   "/":"docs/viz-lang-Studio.html","/studio":"docs/viz-lang-Studio.html",
   "/plan":"docs/viz-lang-Plan.html","/proof":"docs/viz-lang-Proved-GPU.html",
   "/lab":"docs/viz-lang-Studio.html","/atlas":"docs/viz-lang-Atlas.html",
+  "/volume":"docs/viz-lang-Volume.html","/stream":"docs/viz-lang-Stream.html","/flow":"docs/viz-lang-Flow.html",
+  "/signal":"docs/viz-lang-Signal.html",
   "/instruments":"docs/viz-lang-Instruments.html","/examples":"viz/web/examples.html",
-  "/index.html":"viz/web/examples.html","/guide":"docs/design.md", "/health":"health"
+  "/gallery-inspect.js":"viz/web/gallery-inspect.js","/dense.js":"viz/web/dense.js",
+  "/gallery-dense.js":"viz/web/gallery-dense.js","/gallery-dense-worker.js":"viz/web/gallery-dense-worker.js",
+  "/catalogue.js":"viz/web/catalogue.js","/index.html":"viz/web/examples.html","/guide":"docs/design.md", "/health":"health"
 }
 const types={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",
   ".css":"text/css; charset=utf-8",".wasm":"application/wasm",".json":"application/json",
+  ".geojson":"application/geo+json",".glb":"model/gltf-binary",
   ".arrows":"application/vnd.apache.arrow.stream",".arrow":"application/vnd.apache.arrow.file",
-  ".md":"text/plain; charset=utf-8",".viz":"text/plain; charset=utf-8",".png":"image/png"}
+  ".md":"text/plain; charset=utf-8",".viz":"text/plain; charset=utf-8",".png":"image/png",".webp":"image/webp"}
 const server=createServer(async(req,res)=>{
   try{
     let path=new URL(req.url,"http://127.0.0.1").pathname.replace(/\/+$/,"")||"/"
@@ -32,17 +38,29 @@ const server=createServer(async(req,res)=>{
     // prebuilt gallery, compiler and all examples without a Rust installation.
     if(file?.startsWith("docs/viz-lang-")&&existsSync(new URL(file.replace("docs/","target/viz/"),root)))
       file=file.replace("docs/","target/viz/")
-    if(/^\/(engine\.js|view\.js|palettes\.js|viz\.wasm)$/.test(path))file="target/viz"+path
-    if((path==="/engine.js"||path==="/viz.wasm")&&!existsSync(new URL(file,root)))file="docs"+path
-    if(/^\/preview\/[a-z0-9_-]+\.png$/.test(path))file="docs"+path
+    if(/^\/(engine\.js|stream\.js|compact\.js|view\.js|palettes\.js|viz\.wasm)$/.test(path))file="target/viz"+path
+    if((path==="/engine.js"||path==="/stream.js"||path==="/compact.js"||path==="/viz.wasm")&&!existsSync(new URL(file,root)))file="docs"+path
+    if(path==="/gallery.json"||/^\/gallery-data\/[a-z0-9_-]+\.(?:json|geojson|arrows|glb|viz)$/.test(path)){
+      const generated=existsSync(new URL("target/viz/gallery.json",root))
+      file=(generated?"target/viz":"docs")+path
+    }
+    if(/^\/preview\/[a-z0-9_-]+\.(png|webp)$/.test(path))file="docs"+path
     if(/^\/data\/[a-z0-9_-]+\.arrows?$/.test(path))file="arrow/fixtures/"+path.slice(6)
     if(/^\/data\/[a-z0-9_-]+\.(viz|json)$/.test(path))file="viz/examples/"+path.slice(6)
+    const sources={"/data/pricing.viz":"examples/migration/pricing.viz","/data/volume.viz":"examples/direct/volume.viz",
+      "/data/latency.viz":"examples/statistics/latency.viz","/data/orbits.viz":"viz/examples/atlas/orbits.viz"}
+    if(Object.hasOwn(sources,path))file=sources[path]
     if(!file){res.writeHead(404).end("Page unavailable");return}
     const url=new URL(file,root)
-    const size=(await stat(url)).size
-    const bytes=req.method==="HEAD"?undefined:await readFile(url)
+    let bytes
+    if(file==="viz/web/examples.html"){
+      const manifest=existsSync(new URL("target/viz/gallery.json",root))?"target/viz/gallery.json":"docs/gallery.json"
+      const [source,index]=await Promise.all([readFile(url,"utf8"),readFile(new URL(manifest,root),"utf8")])
+      bytes=Buffer.from(decorateGallery(source,JSON.parse(index)))
+    }else if(req.method!=="HEAD")bytes=await readFile(url)
+    const size=bytes?.length??(await stat(url)).size
     res.writeHead(200,{"Content-Type":types[extname(file)]||"application/octet-stream",
-      "Content-Length":bytes?.length??size,"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"})
+      "Content-Length":size,"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"})
     res.end(bytes)
   }catch{res.writeHead(404).end("Page unavailable")}
 })

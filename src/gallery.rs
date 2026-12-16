@@ -1,0 +1,1040 @@
+//! Read the generated gallery index without executing its example metadata.
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs::{self, File},
+    io::{self, Read},
+    path::Path,
+};
+use viz_lang_compiler::*;
+
+const INDEX_BYTES: u64 = 16 * 1024 * 1024;
+const ASSET_BYTES: u64 = 128 * 1024 * 1024;
+
+#[derive(Deserialize)]
+#[serde(tag = "format", deny_unknown_fields)]
+enum Document {
+    #[serde(rename = "viz-lang:gallery@1")]
+    Index {
+        checker: String,
+        examples: Vec<Example>,
+    },
+    #[serde(rename = "viz-lang:gallery-example@1")]
+    Record {
+        checker: String,
+        example: Box<Example>,
+    },
+}
+
+#[derive(Deserialize, Serialize)]
+struct Example {
+    id: String,
+    title: String,
+    route: String,
+    offline: String,
+    library: Vec<String>,
+    programs: Vec<ProgramRecord>,
+    assets: Vec<Asset>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    actions: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    input: Option<Value>,
+    #[serde(flatten)]
+    metadata: BTreeMap<String, Value>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct ProgramRecord {
+    name: String,
+    id: String,
+    kind: String,
+    source: String,
+    parameters: Vec<Parameter>,
+    fields: Vec<Field>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    mark: Option<Kind>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    missing: Option<Missing>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    units: Option<[String; 3]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    dependencies: Option<BTreeMap<String, Group>>,
+}
+
+#[derive(Deserialize, Serialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+struct Parameter {
+    name: String,
+    ty: Value,
+}
+
+#[derive(Deserialize, Serialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+struct Field {
+    id: String,
+    hash: String,
+    label: String,
+    control: String,
+}
+
+#[derive(Deserialize, Serialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+struct Group {
+    key: String,
+    definitions: BTreeMap<String, String>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Asset {
+    label: String,
+    href: String,
+    bytes: u64,
+    sha256: String,
+}
+
+#[derive(Default)]
+struct Options<'a> {
+    id: Option<&'a str>,
+    source: Option<&'a str>,
+    assets: bool,
+    mark: Option<Kind>,
+    unit: Option<&'a str>,
+    depends: Option<&'a str>,
+    module: Option<&'a str>,
+    param: Option<Parameter>,
+    capability: Option<Capability>,
+    action: Option<&'a str>,
+}
+
+#[derive(Clone, Copy, Deserialize, Serialize)]
+#[serde(rename_all = "kebab-case")]
+enum Capability {
+    Source,
+    ArrowIpc,
+    DenseInput,
+    TypedInput,
+    ComparisonInput,
+    SampledInput,
+    VolumeContours,
+    VolumeSurface,
+    ProjectionDensity,
+    HistogramChart,
+    DensityLine,
+    Kernel,
+}
+
+impl Capability {
+    fn matches(self, example: &Example) -> bool {
+        let input = example.input.as_ref();
+        let kind = input.and_then(|i| i.get("kind")).and_then(Value::as_str);
+        match self {
+            Self::Source => !example.programs.is_empty(),
+            Self::ArrowIpc => example
+                .assets
+                .iter()
+                .any(|asset| asset.href.ends_with(".arrows")),
+            Self::DenseInput => kind == Some("dense"),
+            Self::TypedInput => kind == Some("typed"),
+            Self::ComparisonInput => kind == Some("comparison"),
+            Self::SampledInput => input
+                .and_then(|i| i.get("sampling"))
+                .is_some_and(Value::is_object),
+            Self::VolumeContours => example.metadata.get("contour").is_some_and(|contour| {
+                contour["profile"] == "viz-lang:volume-contours@1"
+                    && contour["request"]["expected_grid"].is_string()
+                    && contour["request"]["expected_identity"].is_string()
+            }),
+            Self::VolumeSurface => example.metadata.get("surface").is_some_and(|surface| {
+                surface["profile"] == "viz-lang:volume-surface@1"
+                    && surface["grid"].is_string()
+                    && surface["request"]["style"] == "surface"
+                    && surface["request"]["expected_identity"].is_string()
+                    && surface["plan"]["surface"]["algorithm"] == "surface_nets"
+            }),
+            Self::ProjectionDensity => {
+                example
+                    .metadata
+                    .get("projection_density")
+                    .is_some_and(|map| {
+                        map["abi"] == "viz-lang:linked-density@1"
+                            && map["side"] == 32
+                            && map["shaderHash"].is_string()
+                            && map["bytes"].is_u64()
+                            && map["cellInspectionBytes"].is_u64()
+                            && map["automaticReadbackBytes"] == 0
+                            && map["cell"].as_array().is_some_and(|cell| {
+                                cell.len() == 2
+                                    && cell.iter().all(|v| v.as_u64().is_some_and(|n| n < 32))
+                            })
+                    })
+            }
+            Self::HistogramChart => Companion::Histogram.replay(example).is_some(),
+            Self::DensityLine => Companion::DensityLine.replay(example).is_some(),
+            Self::Kernel => example
+                .programs
+                .iter()
+                .any(|program| program.kind == "kernel"),
+        }
+    }
+}
+
+fn identifier(value: &str) -> bool {
+    let mut bytes = value.bytes();
+    bytes
+        .next()
+        .is_some_and(|b| b == b'_' || b.is_ascii_alphabetic())
+        && bytes.all(|b| b == b'_' || b.is_ascii_alphanumeric())
+}
+
+fn parameter_filter(value: &str) -> Option<Parameter> {
+    let (name, ty) = value.split_once(':')?;
+    if !identifier(name) {
+        return None;
+    }
+    let ty = match ty {
+        "f64" | "i64" | "bool" => ty,
+        "string" => "String",
+        _ => return None,
+    };
+    Some(Parameter {
+        name: name.to_owned(),
+        ty: json!(ty),
+    })
+}
+
+impl<'a> Options<'a> {
+    fn parse(mut args: &[&'a str]) -> VizResult<Self> {
+        let mut options = Self::default();
+        while let Some((&arg, rest)) = args.split_first() {
+            args = rest;
+            match arg {
+                "--assets" if !options.assets => options.assets = true,
+                "--source" | "--mark" | "--unit" | "--depends" | "--module" | "--param"
+                | "--capability" | "--action" => {
+                    let Some((&value, rest)) = args.split_first() else {
+                        return Err(malformed(format!("{arg} requires a value")));
+                    };
+                    args = rest;
+                    if value.is_empty() || value.starts_with("--") {
+                        return Err(malformed(format!("{arg} requires a nonempty value")));
+                    }
+                    match arg {
+                        "--source" if options.source.is_none() => options.source = Some(value),
+                        "--unit" if options.unit.is_none() => options.unit = Some(value),
+                        "--depends" if options.depends.is_none() => {
+                            let key = value
+                                .split_once("::")
+                                .filter(|(module, name)| identifier(module) && identifier(name));
+                            if key.is_none() {
+                                return Err(invalid_filter(
+                                    "depends",
+                                    value,
+                                    "expected MODULE::DEFINITION",
+                                ));
+                            }
+                            options.depends = Some(value);
+                        }
+                        "--module" if options.module.is_none() => {
+                            if !identifier(value) {
+                                return Err(invalid_filter(
+                                    "module",
+                                    value,
+                                    "expected a library module name",
+                                ));
+                            }
+                            options.module = Some(value);
+                        }
+                        "--param" if options.param.is_none() => {
+                            options.param = Some(parameter_filter(value).ok_or_else(|| {
+                                invalid_filter(
+                                    "param",
+                                    value,
+                                    "expected NAME:f64, NAME:i64, NAME:bool, or NAME:string",
+                                )
+                            })?);
+                        }
+                        "--action" if options.action.is_none() => {
+                            if !matches!(
+                                value,
+                                "brush"
+                                    | "orbit"
+                                    | "time"
+                                    | "slice"
+                                    | "local"
+                                    | "trace"
+                                    | "surface"
+                                    | "density"
+                                    | "fraction"
+                                    | "density-line"
+                                    | "follow"
+                                    | "review"
+                                    | "match"
+                            ) {
+                                return Err(invalid_filter(
+                                    "action",
+                                    value,
+                                    "unknown gallery action",
+                                ));
+                            }
+                            options.action = Some(value);
+                        }
+                        "--capability" if options.capability.is_none() => {
+                            options.capability =
+                                Some(serde_json::from_value(json!(value)).map_err(|_| {
+                                    invalid_filter(
+                                        "capability",
+                                        value,
+                                        "unknown gallery capability",
+                                    )
+                                })?);
+                        }
+                        "--mark" if options.mark.is_none() => {
+                            options.mark =
+                                Some(serde_json::from_value(json!(value)).map_err(|_| {
+                                    malformed("unknown chart mark")
+                                        .details(json!({"field":"mark","value":value}))
+                                })?);
+                        }
+                        _ => return Err(malformed(format!("{arg} appears more than once"))),
+                    }
+                }
+                id if options.id.is_none() && !id.starts_with('-') => options.id = Some(id),
+                _ => return Err(malformed("unexpected or repeated gallery argument")),
+            }
+        }
+        Ok(options)
+    }
+
+    fn program_filters(&self) -> bool {
+        self.mark.is_some() || self.unit.is_some() || self.param.is_some()
+    }
+
+    fn has_filters(&self) -> bool {
+        self.program_filters()
+            || self.depends.is_some()
+            || self.module.is_some()
+            || self.capability.is_some()
+            || self.action.is_some()
+    }
+
+    fn matches_program(&self, program: &ProgramRecord) -> bool {
+        self.mark.is_none_or(|mark| program.mark == Some(mark))
+            && self.unit.is_none_or(|unit| {
+                program.mark.is_some()
+                    && program
+                        .units
+                        .as_ref()
+                        .is_some_and(|units| units.iter().any(|item| item == unit))
+            })
+            && self
+                .param
+                .as_ref()
+                .is_none_or(|param| program.parameters.contains(param))
+    }
+
+    fn brief_match(&self, example: &Example) -> Option<Value> {
+        if self
+            .capability
+            .is_some_and(|capability| !capability.matches(example))
+        {
+            return None;
+        }
+        if self
+            .action
+            .is_some_and(|action| !example.actions.iter().any(|item| item == action))
+        {
+            return None;
+        }
+        let mut brief = brief(example);
+        if !example.actions.is_empty() {
+            brief["actions"] = json!(example.actions);
+        }
+        if matches!(self.capability, Some(Capability::ProjectionDensity)) {
+            let map = &example.metadata["projection_density"];
+            brief["projection_density"] = json!({
+                "side":map["side"],"cell":map["cell"],"counted":map["counted"],
+                "route":map["route"],"offline":map["offline"],"shader_hash":map["shaderHash"],
+                "resident_bytes":map["bytes"],"cell_inspection_bytes":map["cellInspectionBytes"],
+                "automatic_readback_bytes":map["automaticReadbackBytes"],
+                "command":map["command"]
+            });
+        }
+        for (port, requested) in [
+            (
+                Companion::Histogram,
+                self.action == Some("fraction")
+                    || matches!(self.capability, Some(Capability::HistogramChart)),
+            ),
+            (
+                Companion::DensityLine,
+                self.action == Some("density-line")
+                    || matches!(self.capability, Some(Capability::DensityLine)),
+            ),
+        ] {
+            if !requested {
+                continue;
+            }
+            let key = port.key();
+            let replay = port.replay(example)?;
+            brief[key] = json!({
+                "definition":replay["definition"],"id":replay["id"],
+                "producer_chart":replay["producer_chart"],"producer_counted":replay["producerCounted"],
+                "producer_rows":replay["producerRows"],"native_recipe_id":replay["native_recipe_id"],
+                "bins":replay["bins"],"bin":replay["bin"],"brush":replay["brush"],"slice":replay["slice"],
+                "resident_bytes":replay["storageBytes"],"automatic_readback_bytes":replay["automaticReadbackBytes"],
+                "route":replay["route"],"offline":replay["offline"],"asset":replay["asset"],
+                "command":replay["command"]
+            });
+            if port == Companion::DensityLine {
+                brief[key]["cell"] = replay["cell"].clone();
+                brief[key]["direction"] = replay["direction"].clone();
+                brief[key]["selector_bytes"] = replay["densityLine"]["selectorBytes"].clone();
+                brief[key]["shared_density_bytes"] = replay["densityLine"]["bytes"].clone();
+            }
+        }
+        if matches!(self.capability, Some(Capability::VolumeContours)) {
+            let contour = &example.metadata["contour"];
+            brief["contour"] = json!({
+                "request": contour["request"], "value_units": contour["value_units"],
+                "coordinate": contour["coordinate"], "spatial_units": contour["spatial_units"],
+                "segments": contour["segments"], "plane_identity": contour["plane_identity"]
+            });
+        }
+        if matches!(self.capability, Some(Capability::VolumeSurface)) {
+            let surface = &example.metadata["surface"];
+            let plan = &surface["plan"];
+            brief["surface"] = json!({
+                "grid":surface["grid"],"request":surface["request"],"scene":surface["scene"],
+                "value_units":surface["value_units"],"spatial_units":surface["spatial_units"],
+                "shader_hash":plan["shader_hash"],"precision":plan["precision"],
+                "point_bytes":plan["surface"]["point_bytes"],"edge_bytes":plan["surface"]["edge_bytes"],
+                "depth_bytes":plan["surface"]["depth_bytes"],"indirect_bytes":plan["surface"]["indirect_bytes"]
+            });
+        }
+        if self.program_filters() {
+            let programs = example
+                .programs
+                .iter()
+                .filter(|program| self.matches_program(program))
+                .map(|program| &program.name)
+                .collect::<Vec<_>>();
+            if programs.is_empty() {
+                return None;
+            }
+            brief["matched_programs"] = json!(programs);
+        }
+        if self.depends.is_some() || self.module.is_some() {
+            let dependencies = example
+                .library
+                .iter()
+                .filter(|key| self.depends.is_none_or(|dep| *key == dep))
+                .filter(|key| {
+                    self.module.is_none_or(|module| {
+                        key.split_once("::").is_some_and(|(name, _)| name == module)
+                    })
+                })
+                .collect::<Vec<_>>();
+            if dependencies.is_empty() {
+                return None;
+            }
+            brief["matched_dependencies"] = json!(dependencies);
+        }
+        Some(brief)
+    }
+}
+
+fn replay_route(route: &str, query: &str) -> String {
+    match route.split_once('#') {
+        Some((page, chart)) => format!("{page}?{query}#{chart}"),
+        None => format!("{route}?{query}"),
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Companion {
+    Histogram,
+    DensityLine,
+}
+
+impl Companion {
+    fn key(self) -> &'static str {
+        match self {
+            Self::Histogram => "histogram_chart",
+            Self::DensityLine => "density_line",
+        }
+    }
+
+    /// Derive all executable arguments independently of the supplied command.
+    /// The file and route come from the example's existing input contract.
+    fn parameters(self, example: &Example, replay: &Value, bin: u64) -> Option<(String, String)> {
+        match self {
+            Self::Histogram => {
+                if replay.get("port").is_some()
+                    || replay.get("densityLine").is_some()
+                    || replay["brush"] != json!([0, 0, 0.5, 1])
+                {
+                    return None;
+                }
+                Some((
+                    format!("fraction={bin}"),
+                    format!("--brush 0 0 0.5 1 --slice 0 1 --brush-fraction --fraction-bin {bin}"),
+                ))
+            }
+            Self::DensityLine => {
+                let map = example.metadata.get("projection_density")?;
+                let [column, row]: [u32; 2] =
+                    serde_json::from_value(replay["cell"].clone()).ok()?;
+                let direction = replay["direction"].as_str()?;
+                let (index, slot, brush, edges) = match direction {
+                    "row" => (row, column, json!([0, 0, 0.5, 1]), "0 0 0.5 1"),
+                    "column" => (column, row, json!([0, 0, 1, 0.5]), "0 0 1 0.5"),
+                    _ => return None,
+                };
+                let port = &replay["densityLine"];
+                if !Capability::ProjectionDensity.matches(example)
+                    || replay["port"] != "density-line"
+                    || port["abi"] != DensityLinePort::ABI
+                    || port["selectorBytes"] != DensityLine::SELECTOR_BYTES
+                    || port["side"] != DensityLine::SIDE
+                    || replay["bins"] != DensityLine::SIDE
+                    || replay["producerCounted"] != map["counted"]
+                    || replay["cell"] != map["cell"]
+                    || port["shaderHash"] != map["shaderHash"]
+                    || port["bytes"] != map["bytes"]
+                    || slot as u64 != bin
+                    || replay["brush"] != brush
+                {
+                    return None;
+                }
+                Some((
+                    format!("density={column},{row}&line={direction}"),
+                    format!(
+                        "--brush {edges} --slice 0 1 --density-line {direction} {index} --fraction-bin {bin} --fraction-counts"
+                    ),
+                ))
+            }
+        }
+    }
+
+    fn replay(self, example: &Example) -> Option<&Value> {
+        let replay = example.metadata.get(self.key())?;
+        let producer = replay["producer_chart"].as_str()?;
+        let rows = replay["producerRows"].as_u64()?;
+        let bins = replay["bins"].as_u64()?;
+        let bin = replay["bin"].as_u64()?;
+        let counted = replay["producerCounted"].as_bool()?;
+        let (query, options) = self.parameters(example, replay, bin)?;
+        if replay["abi"] != HistogramChart::ABI
+            || replay["chart"] != "brush_fraction"
+            || !identifier(producer)
+            || !example
+                .programs
+                .iter()
+                .any(|program| program.name == producer)
+            || !(1..=webgpu::MAX_GPU_PAIRS as u64).contains(&rows)
+            || !(4..=128).contains(&bins)
+            || bin >= bins
+            || replay["slice"] != json!([0, 1])
+            || replay["storageBytes"] != 32 * bins + 32
+            || replay["automaticReadbackBytes"] != 0
+            || replay["route"] != replay_route(&example.route, &query)
+            || replay["offline"] != replay_route(&example.offline, &query)
+            || ["id", "definition", "producerKernel", "native_recipe_id"]
+                .iter()
+                .any(|key| !replay[*key].as_str().is_some_and(sha256))
+        {
+            return None;
+        }
+        let asset = &replay["asset"];
+        let file = if counted {
+            let href = asset["href"].as_str()?;
+            let bytes_hash = asset["sha256"].as_str()?;
+            if asset["kind"] != "arrow-ipc"
+                || !sha256(bytes_hash)
+                || !example
+                    .assets
+                    .iter()
+                    .any(|a| a.href == href && a.sha256 == bytes_hash)
+            {
+                return None;
+            }
+            href.strip_prefix("./gallery-data/")?
+                .strip_suffix(".arrows")?
+        } else {
+            let input = example.input.as_ref()?;
+            let file = asset["file"].as_str()?.strip_suffix(".arrows")?;
+            if asset["kind"] != "dense"
+                || input["kind"] != "dense"
+                || asset["generator"] != input["generator"]
+                || input["rows"] != rows
+                || asset["generator"] != file
+            {
+                return None;
+            }
+            file
+        };
+        let command =
+            format!("viz stream-review {producer}.viz {producer} {file}.arrows {rows} {options}");
+        (slug(file) && replay["command"] == command).then_some(replay)
+    }
+
+    fn check(
+        self,
+        example: &Example,
+        record: &ProgramRecord,
+        producer: &Program,
+        replay: &Value,
+    ) -> VizResult<()> {
+        let compile_error = |error: Diagnostic| {
+            Diagnostic::new("E_GALLERY_PROGRAM", "cannot check gallery histogram chart")
+                .at(&record.name)
+                .details(json!({"example":example.id,"field":self.key(),"diagnostic":error}))
+        };
+        let report = verify(producer).map_err(compile_error)?;
+        let plan = gpu_kernel(producer, &report.facts, &record.name)
+            .and_then(|kernel| {
+                kernel.plan_linked_rows(
+                    &producer[&record.name],
+                    replay["producerRows"]
+                        .as_u64()
+                        .expect("validated row count") as usize,
+                )
+            })
+            .map_err(compile_error)?;
+        let chart = stdlib::linked("charts", "brush_fraction").map_err(compile_error)?;
+        let counted = replay["producerCounted"] == true;
+        let compile = |counted| {
+            match self {
+                Self::Histogram => {
+                    HistogramChart::compile(&plan, counted, &chart, "brush_fraction")
+                }
+                Self::DensityLine => {
+                    HistogramChart::compile_density_line(&plan, counted, &chart, "brush_fraction")
+                }
+            }
+            .map_err(compile_error)
+        };
+        let recipe = compile(counted)?.description();
+        for (key, value) in recipe.as_object().expect("histogram chart descriptor") {
+            if replay[key] != *value {
+                return Err(mismatch(example, record, &format!("{}.{key}", self.key())));
+            }
+        }
+        let native_id = if counted {
+            recipe["id"].clone()
+        } else {
+            json!(compile(true)?.id())
+        };
+        if replay["native_recipe_id"] != native_id {
+            return Err(mismatch(
+                example,
+                record,
+                &format!("{}.native_recipe_id", self.key()),
+            ));
+        }
+        Ok(())
+    }
+}
+
+fn invalid_filter(field: &str, value: &str, message: &str) -> Diagnostic {
+    malformed(message).details(json!({"field":field,"value":value}))
+}
+
+fn malformed(message: impl Into<String>) -> Diagnostic {
+    Diagnostic::new("E_GALLERY_FORMAT", message)
+}
+
+fn sha256(value: &str) -> bool {
+    value.len() == 64
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
+fn slug(value: &str) -> bool {
+    !value.is_empty()
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'_' | b'-'))
+}
+
+fn read_document(path: &Path) -> VizResult<Document> {
+    let io_error = |e: io::Error| Diagnostic::new("E_GALLERY_IO", e.to_string());
+    if !fs::metadata(path).map_err(io_error)?.is_file() {
+        return Err(Diagnostic::new(
+            "E_GALLERY_IO",
+            "expected a gallery JSON file",
+        ));
+    }
+    let file = File::open(path).map_err(io_error)?;
+    let mut contents = Vec::new();
+    file.take(INDEX_BYTES + 1)
+        .read_to_end(&mut contents)
+        .map_err(io_error)?;
+    if contents.len() as u64 > INDEX_BYTES {
+        return Err(malformed("gallery JSON exceeds 16 MiB"));
+    }
+    serde_json::from_slice(&contents).map_err(|e| malformed(e.to_string()))
+}
+
+fn check_header(checker: &str, examples: &[Example]) -> VizResult<()> {
+    if !sha256(checker) {
+        return Err(malformed("invalid compiler identity").details(json!({"field":"checker"})));
+    }
+    if examples.is_empty() {
+        return Err(malformed("gallery has no examples"));
+    }
+    let mut names = BTreeSet::new();
+    for example in examples {
+        if !slug(&example.id) || !names.insert(&example.id) {
+            return Err(
+                malformed("expected unique gallery IDs").details(json!({"field":"examples.id"}))
+            );
+        }
+        if example.title.trim().is_empty()
+            || (example.programs.is_empty() && example.assets.is_empty())
+        {
+            return Err(
+                malformed("expected a titled example with a program or asset").at(&example.id),
+            );
+        }
+    }
+    Ok(())
+}
+
+fn brief(example: &Example) -> Value {
+    let marks = example
+        .programs
+        .iter()
+        .filter_map(|program| program.mark.map(Kind::name))
+        .collect::<BTreeSet<_>>();
+    let input = example
+        .input
+        .as_ref()
+        .and_then(Value::as_object)
+        .map(|value| {
+            ["kind", "rows", "columns", "precision"]
+                .into_iter()
+                .filter_map(|key| value.get(key).map(|data| (key, data)))
+                .collect::<BTreeMap<_, _>>()
+        });
+    json!({
+        "id":example.id,"title":example.title,"marks":marks,"library":example.library,
+        "route":example.route,"offline":example.offline,
+        "data":{"input":input,"assets":example.assets.len()},
+    })
+}
+
+fn type_projection(ty: &Type) -> Value {
+    match ty {
+        Type::F64 => json!("f64"),
+        Type::I64 => json!("i64"),
+        Type::Bool => json!("bool"),
+        _ => json!(ty),
+    }
+}
+
+fn mismatch(example: &Example, record: &ProgramRecord, field: &str) -> Diagnostic {
+    Diagnostic::new(
+        "E_GALLERY_STALE",
+        format!("checked program differs from gallery field {field}"),
+    )
+    .at(&record.name)
+    .details(json!({"example":example.id,"field":field}))
+}
+
+fn check_program(example: &Example, record: &ProgramRecord) -> VizResult<Program> {
+    let compile_error = |error: Diagnostic| {
+        Diagnostic::new("E_GALLERY_PROGRAM", "cannot check gallery source")
+            .at(&record.name)
+            .details(json!({"example":example.id,"field":"source","diagnostic":error}))
+    };
+    let program = parse(&record.source).map_err(compile_error)?;
+    let Some(def) = program.get(&record.name) else {
+        return Err(mismatch(example, record, "name"));
+    };
+    if stdlib::closure(&program, &record.name).map_err(compile_error)? != program {
+        return Err(mismatch(example, record, "source.closure"));
+    }
+    let report = verify(&program).map_err(compile_error)?;
+    let expected_id = &report.facts[&record.name].id;
+    if expected_id != &record.id {
+        return Err(mismatch(example, record, "id").details(
+            json!({"example":example.id,"field":"id","checked":expected_id,"claimed":record.id}),
+        ));
+    }
+    if def.kind() != record.kind {
+        return Err(mismatch(example, record, "kind"));
+    }
+    let parameters = def
+        .params
+        .iter()
+        .map(|param| Parameter {
+            name: param.name.clone(),
+            ty: type_projection(&param.ty),
+        })
+        .collect::<Vec<_>>();
+    if parameters.len() != record.parameters.len() {
+        return Err(mismatch(example, record, "parameters.length"));
+    }
+    for (index, (checked, claimed)) in parameters.iter().zip(&record.parameters).enumerate() {
+        for (field, matches) in [
+            ("name", checked.name == claimed.name),
+            ("ty", checked.ty == claimed.ty),
+        ] {
+            if !matches {
+                return Err(mismatch(
+                    example,
+                    record,
+                    &format!("parameters[{index}].{field}"),
+                ));
+            }
+        }
+    }
+    let fields = editor::fields(&program, &report.facts, &record.name).map_err(compile_error)?;
+    if fields.len() != record.fields.len() {
+        return Err(mismatch(example, record, "fields.length"));
+    }
+    for (index, (checked, claimed)) in fields.iter().zip(&record.fields).enumerate() {
+        for (field, matches) in [
+            ("id", checked.id == claimed.id),
+            ("hash", checked.hash == claimed.hash),
+            ("label", checked.label == claimed.label),
+            ("control", checked.control == claimed.control),
+        ] {
+            if !matches {
+                return Err(mismatch(
+                    example,
+                    record,
+                    &format!("fields[{index}].{field}"),
+                ));
+            }
+        }
+    }
+    if let Body::Chart(plot) = &def.body {
+        for (field, matches) in [
+            ("mark", Some(plot.kind) == record.mark),
+            ("missing", Some(plot.missing) == record.missing),
+            ("units", plot.units == record.units),
+        ] {
+            if !matches {
+                return Err(mismatch(example, record, field));
+            }
+        }
+        let graph = visual_graph(&program, &report.facts, &record.name).map_err(compile_error)?;
+        let groups = graph
+            .dependency_groups
+            .expect("checked graph includes dependency groups");
+        let supplied = record
+            .dependencies
+            .as_ref()
+            .ok_or_else(|| mismatch(example, record, "dependencies"))?;
+        let groups = [
+            ("data", groups.data),
+            ("layout", groups.layout),
+            ("eligible_device", groups.eligible_device.dependencies),
+            ("presentation", groups.presentation),
+        ];
+        if supplied.len() != groups.len() {
+            return Err(mismatch(example, record, "dependencies.length"));
+        }
+        for (name, group) in groups {
+            let candidate = supplied
+                .get(name)
+                .ok_or_else(|| mismatch(example, record, &format!("dependencies.{name}")))?;
+            if group.key != candidate.key {
+                return Err(mismatch(
+                    example,
+                    record,
+                    &format!("dependencies.{name}.key"),
+                ));
+            }
+            if group.definitions != candidate.definitions {
+                return Err(mismatch(
+                    example,
+                    record,
+                    &format!("dependencies.{name}.definitions"),
+                ));
+            }
+        }
+    } else if record.mark.is_some()
+        || record.missing.is_some()
+        || record.units.is_some()
+        || record.dependencies.is_some()
+    {
+        return Err(mismatch(example, record, "chart_metadata"));
+    }
+    Ok(program)
+}
+
+fn asset_name(href: &str) -> Option<&str> {
+    let file = href.strip_prefix("./gallery-data/")?;
+    let (stem, extension) = file.split_once('.')?;
+    (slug(stem) && matches!(extension, "json" | "geojson" | "glb" | "arrows" | "viz"))
+        .then_some(file)
+}
+
+fn check_asset(root: &Path, example: &Example, asset: &Asset, index: usize) -> VizResult<()> {
+    let error = |message| {
+        Diagnostic::new("E_GALLERY_ASSET", message)
+            .at(&example.id)
+            .details(json!({"asset":index}))
+    };
+    let filename = asset_name(&asset.href)
+        .ok_or_else(|| error("expected a flat ./gallery-data/ asset path"))?;
+    if asset.bytes > ASSET_BYTES || !sha256(&asset.sha256) {
+        return Err(error("invalid asset byte count or SHA-256"));
+    }
+    let root_meta =
+        fs::symlink_metadata(root).map_err(|_| error("cannot inspect gallery-data directory"))?;
+    if !root_meta.is_dir() || root_meta.file_type().is_symlink() {
+        return Err(error("gallery-data must be a real directory"));
+    }
+    let path = root.join(filename);
+    let metadata =
+        fs::symlink_metadata(&path).map_err(|_| error("cannot inspect published asset"))?;
+    if !metadata.is_file() || metadata.file_type().is_symlink() {
+        return Err(error("published asset must be a regular file"));
+    }
+    let file = File::open(&path).map_err(|_| error("cannot open published asset"))?;
+    if file
+        .metadata()
+        .map_err(|_| error("cannot inspect open asset"))?
+        .len()
+        != asset.bytes
+    {
+        return Err(error("published asset length differs from gallery bytes"));
+    }
+    let mut hash = Sha256::new();
+    let read = io::copy(&mut file.take(asset.bytes + 1), &mut hash)
+        .map_err(|_| error("cannot read published asset"))?;
+    if read != asset.bytes {
+        return Err(error("published asset length differs from gallery bytes"));
+    }
+    if format!("{:x}", hash.finalize()) != asset.sha256 {
+        return Err(error("published asset SHA-256 differs from gallery digest"));
+    }
+    Ok(())
+}
+
+pub fn query(path: &Path, args: &[&str]) -> VizResult<String> {
+    let options = Options::parse(args)?;
+    let document = read_document(path)?;
+    let (checker, examples, record) = match &document {
+        Document::Index { checker, examples } => (checker, examples.as_slice(), false),
+        Document::Record { checker, example } => {
+            (checker, std::slice::from_ref(example.as_ref()), true)
+        }
+    };
+    check_header(checker, examples)?;
+    if !record && options.id.is_none() {
+        if options.assets || options.source.is_some() {
+            return Err(malformed(
+                "--assets and --source require an example ID or an inspector record",
+            ));
+        }
+        let mut result = json!({
+            "format":"viz-lang:gallery-list@1","checker":checker,
+            "verification":{"scope":"index_only","checker_matches":checker == &*CHECKER},
+            "examples":examples.iter().filter_map(|example| options.brief_match(example)).collect::<Vec<_>>(),
+        });
+        if options.has_filters() {
+            let mut filters = json!({"mark":options.mark,"unit":options.unit});
+            for (key, value) in [
+                ("depends", json!(options.depends)),
+                ("module", json!(options.module)),
+                ("param", json!(options.param)),
+                ("capability", json!(options.capability)),
+                ("action", json!(options.action)),
+            ] {
+                if !value.is_null() {
+                    filters[key] = value;
+                }
+            }
+            result["filters"] = filters;
+        }
+        return Ok(format!("{result}\n"));
+    }
+    if options.has_filters() {
+        return Err(malformed(
+            "gallery discovery filters require an index listing",
+        ));
+    }
+    let example = if let Some(id) = options.id {
+        examples
+            .iter()
+            .find(|example| example.id == id)
+            .ok_or_else(|| Diagnostic::new("E_GALLERY_UNKNOWN", "no such gallery example").at(id))?
+    } else {
+        &examples[0]
+    };
+    if checker != &*CHECKER {
+        return Err(Diagnostic::new(
+            "E_GALLERY_STALE",
+            "gallery was produced by a different compiler",
+        )
+        .at(&example.id)
+        .details(json!({"field":"checker","local":&*CHECKER,"claimed":checker})));
+    }
+    let mut companions = Vec::new();
+    for port in [Companion::Histogram, Companion::DensityLine] {
+        if example.metadata.contains_key(port.key()) {
+            let replay = port.replay(example).ok_or_else(|| {
+                malformed(format!("invalid {} replay", port.key())).at(&example.id)
+            })?;
+            companions.push((port, replay));
+        }
+    }
+    let mut programs = BTreeSet::new();
+    let mut selected = None;
+    for program in &example.programs {
+        if !programs.insert(&program.name) {
+            return Err(malformed("repeated program in gallery example").at(&example.id));
+        }
+        let checked = check_program(example, program)?;
+        for &(port, replay) in &companions {
+            if replay["producer_chart"] == program.name {
+                port.check(example, program, &checked, replay)?;
+            }
+        }
+        if options.source == Some(program.name.as_str()) {
+            selected = Some((program, checked));
+        }
+    }
+    if options.assets {
+        let directory = path
+            .parent()
+            .unwrap_or_else(|| Path::new("."))
+            .join("gallery-data");
+        for (index, asset) in example.assets.iter().enumerate() {
+            check_asset(&directory, example, asset, index)?;
+        }
+    }
+    if let Some(name) = options.source {
+        let (record, program) = selected.ok_or_else(|| {
+            Diagnostic::new("E_GALLERY_UNKNOWN", "no such embedded gallery definition")
+                .at(name)
+                .details(json!({"example":example.id,"field":"source"}))
+        })?;
+        let source = render(&program);
+        if parse(&source).ok().as_ref() != Some(&program) {
+            return Err(mismatch(example, record, "source.roundtrip"));
+        }
+        return Ok(format!("{source}\n"));
+    }
+    let result = json!({
+        "format":"viz-lang:gallery-query@1","checker":checker,"example":example,
+        "verification":{
+            "scope":if example.programs.is_empty() {"metadata_only"} else {"checked_source"},
+            "programs_checked":example.programs.len(),
+            "assets":if options.assets {"length_and_sha256"} else {"unchecked"},
+            "assets_checked":if options.assets {example.assets.len()} else {0},
+            "execution":"none",
+        },
+    });
+    Ok(format!("{result}\n"))
+}

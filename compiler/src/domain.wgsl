@@ -14,7 +14,15 @@ fn join(a: Domain, b: Domain) -> Domain {
 }
 fn finish(v: Domain) -> Domain {
   let delta=select(vec3f(0),max(vec3f(1),abs(v.low.xyz)*0.05),v.low.xyz==v.high.xyz);
-  return Domain(vec4f(v.low.xyz-delta,v.low.w),vec4f(v.high.xyz+delta,v.high.w));
+  let low=v.low.xyz-delta;
+  let high=v.high.xyz+delta;
+  let span=high-low;
+  let exponent=bitcast<vec3u>(span)&vec3u(0x7f800000u);
+  // Nonempty normalized ranges must survive f32 division, including on
+  // adapters that flush subnormal arithmetic. Preserve the empty sentinel.
+  let invalid=v.low.w>0.0 && (any(span<=vec3f(0.0))
+      || any(exponent==vec3u(0u)) || any(exponent==vec3u(0x7f800000u)));
+  return Domain(vec4f(low,v.low.w),vec4f(high,max(v.high.w,select(0.0,1.0,invalid))));
 }
 fn reduce(lane:u32, v:Domain) -> Domain {
   work[lane]=v;

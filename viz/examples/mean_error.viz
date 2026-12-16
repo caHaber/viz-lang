@@ -1,0 +1,11 @@
+// Each whisker is one sample standard deviation divided by sqrt(n).
+pub chart mean_error(species: String, petal: f64) {
+    missing reject;
+    title "Precision of the mean petal length";
+    axes "Species", "Length (cm)";
+    data rows
+        |> group_by(species)
+        |> summarize(center = mean(petal), error = se(petal))
+        |> arrange(center);
+    interval(group_index, center, error) as "Mean ± SE";
+}

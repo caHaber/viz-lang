@@ -1,11 +1,11 @@
+import {buildStandalone} from "./build.mjs"
 import assert from "node:assert/strict"
-import {execFileSync} from "node:child_process"
 import {fileURLToPath} from "node:url"
-import {chromium} from "playwright-core"
+import {launchChrome} from "./chrome.mjs"
 
 const root=new URL("../../",import.meta.url)
-execFileSync(process.execPath,["viz/build.mjs"],{cwd:fileURLToPath(root),stdio:"inherit"})
-const browser=await chromium.launch({channel:"chrome",headless:true})
+buildStandalone()
+const browser=await launchChrome()
 try{
  const page=await browser.newPage({viewport:{width:390,height:780}})
  const errors=[]
@@ -33,6 +33,29 @@ try{
  assert.equal(item.suggestedFilename(),"summary-edit.json")
  const patch=JSON.parse(await (await item.createReadStream()).toArray().then(parts=>Buffer.concat(parts).toString()))
  assert.equal(patch.base,7)
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+ await page.selectOption("#mobileMenu","normalize")
+ await page.waitForFunction(()=>document.querySelector("#statusText")?.textContent.startsWith("Checked terrain · "))
+ await page.click("#editTab")
+ const target=page.getByLabel("Edit definition")
+ await target.selectOption("normalize")
+ const body=page.getByRole("textbox",{name:"Expression",exact:true})
+ const original=await body.inputValue()
+ assert.match(original,/x.*max/)
+ await body.fill("unknown_name")
+ await page.getByRole("button",{name:"Preview changes"}).click()
+ assert.match(await page.textContent(".field-message"),/E_/)
+ assert.ok(await page.getByRole("button",{name:"Apply changes"}).isDisabled())
+ await body.fill("x / (max + 10.0)")
+ await page.getByRole("button",{name:"Preview changes"}).click()
+ await page.waitForSelector(".field-affected")
+ assert.match(await page.textContent(".field-affected"),/normalize, terrain/)
+ await page.getByRole("button",{name:"Apply changes"}).click()
+ await page.waitForFunction(()=>document.querySelector(".field-message").textContent.includes("Changes applied"))
+ assert.match(await body.inputValue(),/10.0/)
+ await page.getByRole("button",{name:"Undo",exact:true}).click()
+ await page.waitForFunction(value=>document.querySelector('[data-field=body]')?.value===value,original)
+ assert.equal(await target.inputValue(),"normalize")
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
  assert.deepEqual(errors,[])
  console.log("Studio field editor preview, apply, export and compact layout passed")

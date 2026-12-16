@@ -1,18 +1,20 @@
 // Browser-worker parity. No WebGPU adapter, DOM, network or native process
 // participates in compiling the edited program inside this worker.
+import {buildStandalone} from "./build.mjs"
 import assert from "node:assert/strict"
 import {execFileSync} from "node:child_process"
 import {createHash} from "node:crypto"
 import {readFileSync} from "node:fs"
 import {createServer} from "node:http"
 import {fileURLToPath} from "node:url"
-import {chromium} from "playwright-core"
+import {launchChrome} from "./chrome.mjs"
 
 const root=fileURLToPath(new URL("../../",import.meta.url))
 process.chdir(root)
-execFileSync(process.execPath,["viz/build.mjs"],{stdio:"inherit"})
+buildStandalone()
 const src=readFileSync("viz/examples/normalize.viz","utf8")
-const native=(...args)=>execFileSync("cargo",["run","--quiet","--locked","--offline","--",...args],{encoding:"utf8"})
+const native=(...args)=>process.env.VIZ_BIN?execFileSync(process.env.VIZ_BIN,args,{encoding:"utf8"}):
+  execFileSync("cargo",["run","--quiet","--locked","--offline","--",...args],{encoding:"utf8"})
 const bytes=path=>createHash("sha256").update(readFileSync(path)).digest("hex")
 native("gpu","viz/examples/normalize.viz","terrain","target/viz/native.wasm")
 native("wasm","viz/examples/normalize.viz","normalize","target/viz/scalar.wasm")
@@ -38,11 +40,15 @@ const files={
       let code
       try{compiler.check(source.replace("normalize(z","normalize(true"))}catch(e){code=e.code}
       const once=compiler.check(source).cache_hit
+      const linkNames=compiler.library().definitions.filter(d=>d.module==="links").map(d=>d.name).sort()
+      const diskSource="use std::links::linked_unit_disk_q10;"
+      const diskBoundary=compiler.evaluate(diskSource,"linked_unit_disk_q10","[-1024,0]").result
+      const diskCorner=compiler.evaluate(diskSource,"linked_unit_disk_q10","[1024,1024]").result
       const stats={value,proof:gpu.proof_required,root:graph.root,checker:info.checker,code,once,
         bindings:WebAssembly.Module.imports(gpu.module),k:gpu.abi.kernel,edited:edited.abi.kernel,
         shader:gpu.wgsl,scalar:await digest(scalar.bytes),gpu:await digest(gpu.bytes),
         cached:warm.cache,canonical:info.canonical,definitions:Object.keys(info.definitions),
-        bytes:compiler.memoryBytes(),identity:info.definitions.terrain.id}
+        bytes:compiler.memoryBytes(),identity:info.definitions.terrain.id,linkNames,diskBoundary,diskCorner}
       compiler.destroy()
       postMessage(stats)
     }catch(e){postMessage({error:String(e.stack||e)})}
@@ -56,7 +62,7 @@ const server=createServer((req,res)=>{
   res.writeHead(200,{"Content-Type":type}).end(body)
 })
 await new Promise(r=>server.listen(0,"127.0.0.1",r))
-const browser=await chromium.launch({channel:"chrome",headless:true})
+const browser=await launchChrome()
 try{
   const page=await browser.newPage()
   await page.goto("http://127.0.0.1:"+server.address().port)
@@ -77,6 +83,9 @@ try{
   assert.equal(result.shader,shader)
   assert.equal(result.value,0.375)
   assert.equal(result.root,result.identity)
+  assert.deepEqual(result.linkNames,["linked_bin","linked_decile_rank","linked_density_gain","linked_selected","linked_unit_disk_q10","linked_unit_fraction"])
+  assert.equal(result.diskBoundary,"true")
+  assert.equal(result.diskCorner,"false")
   assert.ok(result.code?.startsWith("E_"))
   assert.notEqual(result.k,result.edited)
   assert.deepEqual(result.cached,{module:true,program:true})

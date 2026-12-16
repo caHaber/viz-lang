@@ -160,11 +160,12 @@ pub fn reference(
         ));
     };
     let rows = words.len() / def.params.len();
-    if rows.saturating_mul(plot.marks.len()) > 50_000 {
+    let limit = viz_lang_compiler::reference_pair_limit(def);
+    if rows.saturating_mul(plot.marks.len()) > limit {
         return Err(error(
             def,
             "E_LIMIT",
-            "dense reference tables are limited to 50,000 row-series pairs",
+            format!("dense reference table exceeds {limit} row-series pairs"),
         )
         .hint("Use the GPU dense path for larger inputs."));
     }

@@ -4,6 +4,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
+use std::time::Instant;
 use viz_lang_compiler::*;
 
 pub struct Artifact {
@@ -11,6 +12,30 @@ pub struct Artifact {
     pub kernel: VizResult<GpuKernel>,
     pub wasm: Vec<u8>,
     pub reused: bool,
+}
+
+/// A selected target for a native review, with timing only for an actual build.
+pub struct ReviewArtifact {
+    pub artifact: Artifact,
+    pub source: &'static str,
+    pub cold_ms: Option<f64>,
+}
+
+impl ReviewArtifact {
+    pub(crate) fn build(
+        p: &Program,
+        facts: &BTreeMap<String, Fact>,
+        name: &str,
+        source: &'static str,
+    ) -> VizResult<Self> {
+        let started = Instant::now();
+        let artifact = Artifact::build(p, facts, name)?;
+        Ok(Self {
+            artifact,
+            source,
+            cold_ms: Some(started.elapsed().as_secs_f64() * 1000.0),
+        })
+    }
 }
 #[derive(Serialize, Debug, Default)]
 pub struct BuildEvidence {
@@ -92,6 +117,17 @@ impl Artifact {
         facts: &BTreeMap<String, Fact>,
         n: &str,
     ) -> VizResult<Self> {
+        if let Some(target) = Self::load_cached(conn, facts, n)? {
+            return Ok(target);
+        }
+        Self::build(p, facts, n)
+    }
+
+    pub(crate) fn load_cached(
+        conn: &Connection,
+        facts: &BTreeMap<String, Fact>,
+        n: &str,
+    ) -> VizResult<Option<Self>> {
         let key = key(facts, n)?;
         let row = conn
             .query_row(
@@ -108,7 +144,7 @@ impl Artifact {
             .optional()
             .map_err(err)?;
         let Some((descriptor, wasm, digest)) = row else {
-            return Self::build(p, facts, n);
+            return Ok(None);
         };
         if Self::digest(&key, &descriptor, &wasm) != digest {
             return Err(err("cached target checksum mismatch").at(n));
@@ -121,12 +157,12 @@ impl Artifact {
         {
             return Err(err("cached program, shader or checker identity mismatch").at(n));
         }
-        Ok(Self {
+        Ok(Some(Self {
             key,
             kernel,
             wasm,
             reused: true,
-        })
+        }))
     }
 }
 pub(crate) fn check_targets(
@@ -134,8 +170,10 @@ pub(crate) fn check_targets(
     p: &Program,
     facts: &BTreeMap<String, Fact>,
     publish: bool,
-) -> VizResult<BuildEvidence> {
+    capture: Option<&str>,
+) -> VizResult<(BuildEvidence, Option<ReviewArtifact>)> {
     let mut evidence = BuildEvidence::default();
+    let mut selected = None;
     let mut lookup = conn
         .prepare_cached("SELECT length(module)=0 FROM target_cache WHERE key=?")
         .map_err(err)?;
@@ -155,7 +193,16 @@ pub(crate) fn check_targets(
             }
             continue;
         }
-        let target = Artifact::build(p, facts, name)?;
+        let captured = (capture == Some(name.as_str()))
+            .then(|| ReviewArtifact::build(p, facts, name, "candidate_gate_build"))
+            .transpose()?;
+        let built;
+        let target = if let Some(captured) = &captured {
+            &captured.artifact
+        } else {
+            built = Artifact::build(p, facts, name)?;
+            &built
+        };
         if target.kernel.is_err() {
             evidence.reference.push(name.clone())
         }
@@ -163,6 +210,9 @@ pub(crate) fn check_targets(
         if publish {
             target.save(conn)?;
         }
+        if captured.is_some() {
+            selected = captured;
+        }
     }
-    Ok(evidence)
+    Ok((evidence, selected))
 }

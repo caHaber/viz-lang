@@ -1,0 +1,12 @@
+use std::viz::radius;
+use std::viz::radius3;
+
+// Orthographic projection onto the model's XY plane discards Z.
+pub chart orbit_depth(day: f64, x: f64, y: f64, z: f64) {
+    missing reject;
+    title "Distance hidden by a flat orbit map";
+    axes "Model time", "Distance difference";
+    units "days", "km";
+    rows |> mutate(distance = radius3(x, y, z))
+         |> line(day, distance - radius(x, y)) as "3D distance minus XY radius";
+}

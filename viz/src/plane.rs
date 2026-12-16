@@ -3,6 +3,19 @@
 use crate::{Chart, Kind, Scene};
 use std::f32::consts::{FRAC_PI_2, TAU};
 
+include!(concat!(env!("OUT_DIR"), "/layout.rs"));
+
+pub fn cartesian_tick_layout_id() -> &'static str {
+    compiled_layout_id(viz_lang_compiler::stdlib::LayoutOp::CartesianStep)
+}
+
+/// The reference layout entry points and their transitive definition IDs.
+pub fn reference_layout_helpers(kind: Kind) -> std::collections::BTreeMap<String, String> {
+    viz_lang_compiler::stdlib::LayoutOp::for_mark(kind)
+        .map(|op| (op.qualified(), compiled_layout_id(op).to_owned()))
+        .collect()
+}
+
 type Point = [f32; 3];
 const GRID: u8 = 5;
 const PAPER: u8 = 6;
@@ -71,28 +84,11 @@ fn slot(values: &[f64], v: f64) -> usize {
 }
 
 fn fraction(x: f64, [lo, hi]: [f64; 2]) -> f64 {
-    if lo == hi {
-        return 0.5;
-    }
-    let span = hi - lo;
-    let r = if span.is_finite() {
-        (x - lo) / span
-    } else {
-        (x * 0.5 - lo * 0.5) / (hi * 0.5 - lo * 0.5)
-    };
-    r.clamp(0., 1.)
+    axis_fraction(x, lo, hi)
 }
 
-fn nonempty([lo, hi]: [f64; 2]) -> [f64; 2] {
-    if lo != hi {
-        return [lo, hi];
-    }
-    let pad = if lo == 0. {
-        1.
-    } else {
-        (lo.abs() * 0.1).max(f64::from_bits(1))
-    };
-    [(lo - pad).max(f64::MIN), (hi + pad).min(f64::MAX)]
+pub(crate) fn nonempty([lo, hi]: [f64; 2]) -> [f64; 2] {
+    [false, true].map(|upper| cartesian_domain_endpoint(lo, hi, upper))
 }
 
 struct Scale {
@@ -119,14 +115,7 @@ impl Scale {
             hi / n - lo / n
         };
         let base = 10f64.powf(rough.log10().floor());
-        let mut step = [1., 2., 2.5, 5., 10.]
-            .into_iter()
-            .map(|m| m * base)
-            .find(|d| *d >= rough)
-            .unwrap_or(rough);
-        if whole {
-            step = step.ceil().max(1.);
-        }
+        let step = cartesian_tick_step(rough, base, whole);
         // Adjacent representable floats can have no useful intermediate ticks.
         // Falling back also handles subnormals and unrepresentable end ticks.
         let fallback = || Self {
@@ -325,9 +314,12 @@ fn steps(pixels: f32, spacing: f32) -> usize {
 }
 
 pub fn layout(chart: &Chart, width: f32, height: f32) -> Result<Scene, String> {
+    if !chart.facets.is_empty() {
+        return facets(chart, width, height);
+    }
     let mut scene = Scene::default();
     match chart.kind {
-        Kind::Line | Kind::Scatter | Kind::Area => curves(&mut scene, chart, width, height)?,
+        Kind::Line | Kind::Scatter | Kind::Area => curves(&mut scene, chart, width, height, None)?,
         Kind::Interval => intervals(&mut scene, chart, width, height)?,
         Kind::Bar => bars(&mut scene, chart, width, height)?,
         Kind::Histogram => histogram(&mut scene, chart, width, height)?,
@@ -411,12 +403,142 @@ fn fill_areas(scene: &mut Scene, chart: &Chart, project: impl Fn([f64; 3]) -> Po
     }
 }
 
-fn curves(scene: &mut Scene, chart: &Chart, w: f32, h: f32) -> Result<(), String> {
+pub(crate) fn layout_fixed_curves(
+    chart: &Chart,
+    w: f32,
+    h: f32,
+    domains: [[f64; 2]; 2],
+) -> Result<Scene, String> {
+    let mut scene = Scene::default();
+    curves(&mut scene, chart, w, h, Some(domains))?;
+    Ok(scene)
+}
+
+fn line_y_extent(chart: &Chart) -> Result<[f64; 2], String> {
+    if let Some(band) = &chart.uncertainty {
+        return limits(band.iter().flatten().flatten().copied());
+    }
+    extent(chart, 1)
+}
+
+fn facets(chart: &Chart, width: f32, height: f32) -> Result<Scene, String> {
+    let columns = if width >= 560.0 {
+        chart.facets.len().min(2)
+    } else {
+        1
+    };
+    let rows = chart.facets.len().div_ceil(columns);
+    let panel_width = width / columns as f32;
+    let panel_height = height / rows as f32;
+    if panel_height < 240.0 {
+        return Err(format!(
+            "line facets need at least {} CSS px height at this width",
+            rows * 240
+        ));
+    }
+    let domains = [nonempty(extent(chart, 0)?), nonempty(line_y_extent(chart)?)];
+    let mut scene = Scene {
+        ranges: [domains[0], domains[1], [0.0, 0.0]],
+        ..Scene::default()
+    };
+    let series = &chart.series[0];
+    for (index, panel) in chart.facets.iter().enumerate() {
+        let chart = Chart {
+            kind: Kind::Line,
+            title: String::new(),
+            axes: chart.axes.clone(),
+            series: vec![crate::Series {
+                name: series.name.clone(),
+                points: panel
+                    .slots
+                    .iter()
+                    .map(|&slot| series.points[slot])
+                    .collect(),
+                color: series.color,
+            }],
+            categories: Vec::new(),
+            bins: chart.bins,
+            facets: Vec::new(),
+            uncertainty: chart
+                .uncertainty
+                .as_ref()
+                .map(|bounds| panel.slots.iter().map(|&slot| bounds[slot]).collect()),
+        };
+        let mut layer = Scene::default();
+        const HEADER: f32 = 24.0;
+        curves(
+            &mut layer,
+            &chart,
+            panel_width,
+            panel_height - HEADER,
+            Some(domains),
+        )?;
+        let x = (index % columns) as f32 * panel_width;
+        let y = (index / columns) as f32 * panel_height;
+        scene.label(
+            pos(x + 17.0, y + 12.0),
+            shorten(&panel.label, panel_width - 34.0),
+            "left",
+            true,
+        );
+        translate(&mut layer.triangles, 4, x, y + HEADER);
+        translate(&mut layer.lines, 4, x, y + HEADER);
+        translate(&mut layer.dots, 5, x, y + HEADER);
+        scene.triangles.append(&mut layer.triangles);
+        scene.lines.append(&mut layer.lines);
+        scene.dots.append(&mut layer.dots);
+        for mut label in layer.labels {
+            label.pos[0] += x;
+            label.pos[1] += y + HEADER;
+            scene.labels.push(label);
+        }
+        for mut hit in layer.hits {
+            hit.pos[0] += x;
+            hit.pos[1] += y + HEADER;
+            hit.index = panel.slots[hit.index];
+            scene.hits.push(hit);
+        }
+    }
+    Ok(scene)
+}
+
+fn translate(vertices: &mut [f32], stride: usize, x: f32, y: f32) {
+    for vertex in vertices.chunks_exact_mut(stride) {
+        vertex[0] += x;
+        vertex[1] += y;
+    }
+}
+
+fn curves(
+    scene: &mut Scene,
+    chart: &Chart,
+    w: f32,
+    h: f32,
+    domains: Option<[[f64; 2]; 2]>,
+) -> Result<(), String> {
     let area = chart.kind == Kind::Area;
     let scatter = chart.kind == Kind::Scatter;
-    let y = Scale::new(extent(chart, 1)?, steps(h - 80., 48.), area, false);
+    let mut y = Scale::new(
+        match domains {
+            Some(d) => d[1],
+            None => line_y_extent(chart)?,
+        },
+        steps(h - 80., 48.),
+        area,
+        false,
+    );
+    if let Some(d) = domains {
+        y.range = d[1];
+        y.ticks.retain(|v| (d[1][0]..=d[1][1]).contains(v));
+        if y.ticks.len() < 2 {
+            y.ticks = d[1].to_vec();
+        }
+    }
     let plot = plot(scene, chart, w, h, &y);
-    let range = extent(chart, 0)?;
+    let range = match domains {
+        Some(d) => d[0],
+        None => extent(chart, 0)?,
+    };
     let whole = !scatter
         && range[1] - range[0] >= 1.
         && chart
@@ -459,6 +581,9 @@ fn curves(scene: &mut Scene, chart: &Chart, w: f32, h: f32) -> Result<(), String
     if area {
         fill_areas(scene, chart, project, plot.y(fraction(0., y.range)));
     }
+    if let Some(band) = &chart.uncertainty {
+        uncertainty_band(scene, &chart.series[0].points, band, project);
+    }
     // Draw all outlines after all fills. A paper-coloured stroke below each
     // contour keeps multiple solid areas distinguishable where they overlap.
     for (si, series) in chart.series.iter().enumerate() {
@@ -497,6 +622,33 @@ fn curves(scene: &mut Scene, chart: &Chart, w: f32, h: f32) -> Result<(), String
         }
     }
     Ok(())
+}
+
+fn uncertainty_band(
+    scene: &mut Scene,
+    points: &[Option<[f64; 3]>],
+    band: &[Option<[f64; 2]>],
+    project: impl Fn([f64; 3]) -> Point,
+) {
+    const FILL: u8 = 1;
+    let mut previous = None;
+    for (i, (point, bounds)) in points.iter().zip(band).enumerate() {
+        let (Some([x, _, _]), Some([lo, hi])) = (point, bounds) else {
+            previous = None;
+            continue;
+        };
+        let low = project([*x, *lo, 0.0]);
+        let high = project([*x, *hi, 0.0]);
+        if let Some((prior_low, prior_high)) = previous {
+            if prior_low != low || prior_high != high {
+                scene.triangle(prior_low, prior_high, high, FILL);
+                scene.triangle(high, low, prior_low, FILL);
+            }
+        } else if band.get(i + 1).is_none_or(Option::is_none) {
+            stroke(scene, low, high, 3.0, FILL);
+        }
+        previous = Some((low, high));
+    }
 }
 
 fn group_bounds(plot: &Plot, group: usize, groups: usize, series: usize, total: usize) -> [f32; 2] {
@@ -658,16 +810,8 @@ fn histogram(scene: &mut Scene, chart: &Chart, w: f32, h: f32) -> Result<(), Str
     let series = &chart.series[0];
     let mut bins = vec![0usize; count];
     for p in series.points.iter().flatten() {
-        let t = fraction(p[0], range) * n;
-        // Snap rounded decimal boundaries (e.g. 0.3 on a 0.1 grid) to
-        // their integer index before applying the half-open interval rule.
-        let boundary = t.round();
-        let index = if (boundary - t).abs() <= f64::EPSILON * n * 2. {
-            boundary
-        } else {
-            t.floor()
-        };
-        bins[(index as usize).min(count - 1)] += 1;
+        let index = histogram_slot(p[0], raw[0], raw[1], n) as usize;
+        bins[index] += 1;
     }
     let max_count = bins.iter().copied().max().unwrap();
     let y = Scale::new([0., max_count as f64], steps(h - 80., 48.), true, true);
@@ -894,6 +1038,8 @@ mod tests {
 
     fn chart(kind: Kind, rows: &[[f64; 3]]) -> Chart {
         Chart {
+            facets: Vec::new(),
+            uncertainty: None,
             kind,
             title: "Sample".into(),
             axes: ["Time".into(), "Amount".into(), "Level".into()],
@@ -1040,6 +1186,42 @@ mod tests {
         assert!(rect(2)[2] < rect(0)[0] && rect(0)[2] < rect(4)[0]);
         c.series[0].points.push(Some([100., 1., 0.]));
         assert!(layout(&c, 740., 400.).is_err());
+    }
+
+    #[test]
+    fn compiled_ticks_match_the_previous_ladder_over_decimal_and_float_boundaries() {
+        for exponent in -324..=308 {
+            let decade = 10.0f64.powf(exponent as f64);
+            for multiplier in [0.5, 1.0, 2.0, 2.5, 5.0, 10.0] {
+                let boundary = decade * multiplier;
+                if !boundary.is_finite() {
+                    continue;
+                }
+                for rough in [boundary.next_down().max(0.0), boundary, boundary.next_up()] {
+                    if !rough.is_finite() {
+                        continue;
+                    }
+                    for whole in [false, true] {
+                        let legacy = [1.0, 2.0, 2.5, 5.0, 10.0]
+                            .into_iter()
+                            .map(|multiplier| multiplier * decade)
+                            .find(|candidate| *candidate >= rough)
+                            .unwrap_or(rough);
+                        let legacy = if whole {
+                            legacy.ceil().max(1.0)
+                        } else {
+                            legacy
+                        };
+                        let expected = if legacy.is_finite() { legacy } else { 0.0 };
+                        assert_eq!(cartesian_tick_step(rough, decade, whole), expected);
+                    }
+                }
+            }
+        }
+        assert_eq!(
+            cartesian_tick_layout_id(),
+            viz_lang_compiler::stdlib::cartesian_tick_fact().unwrap().id,
+        );
     }
 
     #[test]

@@ -90,7 +90,7 @@ details pre{margin-block:20px}
 </head>
 <body>
 <header><div class="wrap spread">
-<div class="wordmark"><div class="brand"><!--MARK-->viz-lang</div><span>Language design plan</span></div>
+<div class="wordmark"><a id="plan-gallery" class="brand" href="/examples" aria-label="viz-lang gallery"><!--MARK-->viz-lang</a><span>Language design plan</span></div>
 <nav><a href="#syntax">Syntax</a> <a href="#visual">Preferences</a> <a href="#roadmap">Roadmap</a></nav>
 <button class="action" id="jump">Review choices <span aria-hidden="true">↓</span></button>
 </div></header>
@@ -140,15 +140,16 @@ details pre{margin-block:20px}
 <div class="section-title"><h2>What comes next</h2><span class="eyebrow">04 / 04 &nbsp; Build order</span></div>
 <div class="roadmap">
 <div><small>Now · Compiler</small><h3>Compile across targets</h3><p>The compiler generates scalar Wasm and WGSL, validates output with wasmparser and naga, and uses the versioned <code>viz-lang:webgpu@1</code> ABI. Rust Cargo remains the integration path.</p></div>
-<div><small>Next · Language semantics</small><h3>Prove useful transforms</h3><p>Shape the agent-focused core semantics around typed columns, pipes, verbs and explicit missing-data choices. The current proved i64 path is guarded through i32; opt-in compute GPU f64 uses approximate f32.</p></div>
-<div><small>Later · Statistics</small><h3>Build grouped charts</h3><p>Develop groups and statistical examples, then measure correctness and performance on realistic data. Keep 2D as the opening view while retaining 3D and a user switch between dimensions.</p></div>
+<div><small>Now · Language semantics</small><h3>Check useful transforms</h3><p>Typed columns, table verbs and an explicit missing policy describe the rows to draw. Integer proofs cover bounded transforms. The GPU checks i32 limits and uses approximate f32 for floating point.</p></div>
+<div><small>Next · Chart library</small><h3>Connect multiple views</h3><p>Compare two plots by specimen key and filter categories in Studio. Grouped summaries and linked 3D views are ready to try. The next step is to support more shared interactions directly in chart blocks.</p></div>
 </div>
-<details><summary>How will a coding agent work with a plot?</summary><p>The current compiler generates scalar Wasm and WGSL and validates them with wasmparser and naga. Agent-focused semantic edits for channels and graph review are planned work. The selected direction is to make data shape, transformations and chart behavior reviewable, then add statistical examples.</p><pre>viz show terrain
+<details><summary>How does an agent change a plot?</summary><p>Start with a checked project. Ask for the editable fields, propose a change using the current field hash and review the consequences on a named dataset. Publication checks the proposal again against the latest revision.</p><pre>viz show terrain
+viz callers terrain
 viz preview changes.json
-viz plot terrain.viz terrain rows.json
+viz review changes.json terrain rows.json
 viz apply changes.json</pre></details>
 <details><summary>What does Rust compatibility include?</summary><p>Cargo runs the viz-lang compiler as a build dependency. Rust can call the resulting functions, and viz-lang can call matching Rust functions or adapters. The compiler checks declared types and effects. Rust checks the actual imported crate signature. Native-only dependencies still need a Wasm alternative. R syntax here is inspiration and does not require an R runtime.</p></details>
-<details><summary>Why these four styles?</summary><p>We borrowed the left-to-right <a href="https://stat.ethz.viz/R-manual/R-devel/library/base/html/pipeOp.html">R pipe</a>, the <a href="https://ggplot2.tidyverse.org/reference/aes.html">ggplot2 mapping model</a>, <a href="https://dplyr.tidyverse.org/reference/summarise.html">dplyr’s grouped summaries</a> and <a href="https://doc.rust-lang.org/book/ch05-03-method-syntax.html">Rust methods</a>. <a href="https://www.unison-lang.org/docs/the-big-idea/">Unison</a> and <a href="https://blood-lang.org/">Blood</a> informed the graph and checking model. These are viz-lang designs, so examples are not R or Rust source files.</p></details>
+<details><summary>Why these four styles?</summary><p>We borrowed the left-to-right <a href="https://stat.ethz.ch/R-manual/R-devel/library/base/html/pipeOp.html">R pipe</a>, the <a href="https://ggplot2.tidyverse.org/reference/aes.html">ggplot2 mapping model</a>, <a href="https://dplyr.tidyverse.org/reference/summarise.html">dplyr’s grouped summaries</a> and <a href="https://doc.rust-lang.org/book/ch05-03-method-syntax.html">Rust methods</a>. <a href="https://www.unison-lang.org/docs/the-big-idea/">Unison</a> and <a href="https://blood-lang.org/">Blood</a> informed the graph and checking model. These are viz-lang designs, so examples are not R or Rust source files.</p></details>
 </div>
 </main>
 <footer><div class="wrap spread"><span>viz-lang · Visualization language plan</span><a href="#">Back to top ↑</a></div></footer>

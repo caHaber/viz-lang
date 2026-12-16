@@ -1,3 +1,4 @@
+import {flightClock} from "./timeline.js"
 import {orbitMath} from "./navigation.js"
 
 // Link time to the same checked definition used by the profile and the model.
@@ -6,7 +7,7 @@ export async function orbitalSeries(runtime,source) {
   const {mul,unit,cross,lonlat}=orbitMath
   const {invoke:height}=await runtime.std.wasm.compile(source,"ascent_height")
   const earth=6371,moon=1737.4,lunar=runtime.orbit(0,{path:513})
-  const ascent=9,period=92.4,end=ascent+period
+  const {ascent,period,end}=flightClock
   const elements={semi_major_axis_km:earth+height(1),eccentricity:0,inclination_deg:32,
     ascending_node_deg:-25,argument_of_periapsis_deg:0,mean_anomaly_at_epoch_deg:0,
     period_days:period/1440,epoch_day:0}

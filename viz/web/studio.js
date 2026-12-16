@@ -1,10 +1,24 @@
-import {createRuntime} from "./engine.js"
+import {irisSpecimenFromURL,isIrisStudy,setIrisSpecimen,studioIrisLinks} from "./studio-iris.js"
+import {studioFlowLinks} from "./studio-flow.js"
+import {studioRidgeLinks} from "./studio-ridge.js"
+import {studioVolumeLinks} from "./studio-volume.js"
+import {instrumentLinks} from "./studio-instruments.js"
+import {lunarStudyLinks} from "./studio-lunar.js"
+import {orbitalLinks} from "./studio-orbit.js"
+import {linkedTime} from "./timeline.js"
+import {createRuntime,decodeBase64Bytes} from "./engine.js"
+import {createFractionControls} from "./fraction.js"
+import {createProjectionControls} from "./projection-density.js"
 import {createView} from "./view.js"
 import {palettes,applyPalette} from "./palettes.js"
-import {samples,denseExamples} from "./samples.js"
-import {denseInput} from "./dense.js"
-import {createFieldEditor} from "./edit.js"
+import {createReferenceSample} from "./reference.js"
+import {createComparison} from "./compare.js"
+import {studioCatalogue,samples,denseExamples,standardExamples,projectExamples,comparisonDemo,stationDemo} from "./samples.js"
+import {denseInput,generatedArrowOptions} from "./dense.js"
+import {compareStudioRevision,createFieldEditor,readFixtureReview} from "./edit.js"
+import {clearAvailabilityPreview,showAvailabilityPreview} from "./availability.js"
 
+const stationFixtureLesson=/*FIXTURE_LESSON*/null
 const $ = id => document.getElementById(id)
 const editor = $("editor")
 const tabs = Array.from(document.querySelectorAll("[data-tab]"))
@@ -33,12 +47,15 @@ const node = (type, parent, text) => {
 const pressed = (button, yes) => button.setAttribute("aria-pressed", String(yes))
 
 function menu(){
-  for(const spatial of ["dense",false,true]){
-    const title=spatial==="dense"?"Large data":spatial?"3D plots":"2D charts"
+  for(const [title,include] of [
+    ["Large data",s=>s.dense||s.typed],["2D charts",s=>!s.dense&&!s.typed&&!s.spatial&&!s.standard&&!s.project],
+    ["3D plots",s=>!s.dense&&s.spatial&&!s.standard&&!s.project],
+    ["Projects",s=>s.project],["Standard library",s=>s.standard],
+  ]){
     node("h2",$("nav"),title)
     const group=node("optgroup",$("mobileMenu"))
     group.label=title
-    for(const item of samples.filter(s=>spatial==="dense"?s.dense:!s.dense&&!!s.spatial===spatial)){
+    for(const item of samples.filter(include)){
       const b=node("button",$("nav"))
       b.dataset.sample=item.name
       const ns="http://www.w3.org/2000/svg"
@@ -52,7 +69,15 @@ function menu(){
       node("option",group,item.label).value=item.name
     }
   }
-  $("mobileMenu").onchange=e=>navigate(samples.find(s=>s.name===e.target.value))
+  const tools=node("optgroup",$("mobileMenu"))
+  tools.label="Linked analysis"
+  node("option",tools,"Compare plots ↗").value="compare"
+  $("mobileMenu").onchange=e=>{
+    if(e.target.value==="compare"){
+      e.target.value=doc.sample.name
+      $("compare").click()
+    }else navigate(samples.find(s=>s.name===e.target.value))
+  }
   for(const [key,label] of Object.entries({coast:"Coastal",kiln:"Earth",grove:"Botanical",dusk:"Dusk"})){
     const b=node("button",$("palette"))
     b.dataset.theme=key
@@ -63,10 +88,70 @@ function menu(){
   }
 }
 
-function navigate(sample){
+const orbitLinks=orbitalLinks()
+const flightLinks=instrumentLinks()
+const volumeLinks=studioVolumeLinks()
+let lastLocation,flowLinks,comparisonReturn
+const ridgeLinks=studioRidgeLinks(()=>{lastLocation=location.href},(name,request)=>{
+  navigate(samples.find(s=>s.name===name),null,null,request)
+  $("chartTitle").focus({preventScroll:true})
+})
+const irisLinks=studioIrisLinks({
+  read:()=>irisSpecimenFromURL(new URL(location.href)),
+  write:writeIrisSpecimen,
+  jump:openIrisStudy,
+})
+function writeIrisSpecimen(key){
+  const url=new URL(location.href)
+  setIrisSpecimen(url,key)
+  if(url.href!==location.href)history.replaceState(history.state,"",url)
+  lastLocation=location.href
+}
+function openIrisStudy(name,key){
+  if(name==="compare")return openComparison("compare",key,true)
+  navigate(samples.find(sample=>sample.name===name),null,key)
+  comparison?.close()
+  $("chartTitle").focus({preventScroll:true})
+}
+function clearProfileRoute(){
+  const url=new URL(location.href)
+  if(!url.searchParams.has("view")&&!url.searchParams.has("track")&&!url.searchParams.has("ridge"))return
+  url.searchParams.delete("view")
+  url.searchParams.delete("track")
+  url.searchParams.delete("ridge")
+  history.replaceState(null,"",url)
+  lastLocation=location.href
+}
+function profileNotice(message){
+  const notice=$("routeNotice")
+  notice.hidden=false
+  notice.textContent=message
+}
+const lunarLinks=lunarStudyLinks(()=>{lastLocation=location.href})
+function navigate(sample,time,specimen=null,ridge=null){
   if(!sample)return
-  if(location.hash.slice(1)!==sample.name)history.replaceState(null,"","#"+sample.name)
-  openSample(sample)
+  $("routeNotice").hidden=true
+  const url=new URL(location.href)
+  url.searchParams.delete("density")
+  url.searchParams.delete("line")
+  url.searchParams.delete("fraction")
+  url.searchParams.delete("feature")
+  url.searchParams.delete("view")
+  url.searchParams.delete("track")
+  url.searchParams.delete("ridge")
+  if(ridge)url.searchParams.set("ridge",JSON.stringify(ridge))
+  if(time==null)url.searchParams.delete("t")
+  else url.searchParams.set("t",String(time))
+  url.hash=sample.snapshot&&!sample.lesson?"":sample.name
+  setIrisSpecimen(url,specimen)
+  if(sample.snapshot&&!sample.lesson)history.replaceState(null,"",url)
+  else if(url.href!==location.href)history.pushState(null,"",url)
+  lastLocation=location.href
+  openSample(orbitLinks.variant(sample,time))
+}
+$("orbitScope").onclick=$("orbitProjection").onclick=event=>{
+  const target=orbitLinks.target(event.currentTarget.id==="orbitProjection")
+  if(target)navigate(samples.find(s=>s.name===target[0]),target[1])
 }
 function setTheme(key){
   colors=applyPalette(key)
@@ -175,22 +260,63 @@ function setSize(n){
   doc.dense=n;doc.accepted=null;doc.undo=null
   run()
 }
+// Only the current view and accepted snapshots reachable from a draft or
+// its single Undo can keep a table layout alive.
+const tableLayouts=new Set()
+function releaseUnusedLayouts(){
+  const used=new Set([current?.tableLayout?.handle])
+  for(const draft of drafts.values()){
+    used.add(draft.accepted?.tableLayout?.handle)
+    used.add(draft.undo?.accepted?.tableLayout?.handle)
+  }
+  for(const handle of tableLayouts){
+    if(used.has(handle))continue
+    handle.destroy()
+    tableLayouts.delete(handle)
+  }
+}
+function prepareTableLayout(source,block){
+  if(!doc.typed||!runtime.retainTableLayout)return
+  // Edited sources may remove sampling or change the requested strategy.
+  // Consult checked fields so those drafts follow the normal prepare path.
+  if(source!==doc.sample.source){
+    const {definitions}=runtime.compiler.check(source)
+    const charts=Object.keys(definitions).filter(name=>definitions[name].kind==="chart")
+    if(charts.length!==1||!runtime.compiler.fields(source,charts[0])
+      .some(field=>field.id==="sampling/budget"&&field.value>0))return
+  }
+  const size=view.layoutSize
+  let handle
+  try{handle=runtime.retainTableLayout(source,null,block,...size)}
+  catch(error){
+    if(error.code==="E_LAYOUT_LIMIT"||error.code==="E_PERFORMANCE")return
+    throw error
+  }
+  const {descriptor,execution}=handle
+  if(descriptor.kind!=="line"||descriptor.facet_count||descriptor.series.length!==1||!execution.sampling||
+     (descriptor.has_uncertainty&&!descriptor.uncertainty)){
+    handle.destroy()
+    return
+  }
+  return {handle,size}
+}
 function prepareBlock(){
   if(doc.block)return doc.block
-  if(view.renderer!=="WebGPU")throw new Error("This example requires WebGPU. Open Studio in a browser with GPU acceleration or choose a smaller 2D chart.")
   const start=performance.now()
-  const {values,columns,recipe}=denseInput(doc.sample.name,doc.dense)
+  const {values,columns,recipe,fields}=doc.typed?doc.typed():denseInput(doc.sample.name,doc.dense)
   doc.block=runtime.table(columns,values)
-  doc.data=doc.originalData=JSON.stringify({format:"Float32Array",order:"row-major",columns,rows:doc.dense,bytes:values.byteLength,recipe,
+  doc.generated={recipe,fields}
+  doc.data=doc.originalData=JSON.stringify({format:"Float32Array",order:"row-major",columns,rows:doc.block.rows,bytes:values.byteLength,recipe,
     sample:Array.from({length:6},(_,i)=>Array.from(values.subarray(i*columns.length,(i+1)*columns.length)))},null,2)
   doc.inputMS=performance.now()-start
   if(doc.tab==="data")loadBuffer()
   return doc.block
 }
-function fresh(sample){
-  const data=dataText(sample.rows,sample.categories)
-  return {sample,source:sample.source,data,originalData:data,arrow:null,dense:sample.dense??null,
-    tab:"source",changed:false,positions:{},accepted:null,undo:null}
+function fresh(sample,route){
+  const data=sample.arrow?JSON.stringify(sample.arrow.metadata,null,2):sample.snapshotData??dataText(route?.profile.rows??sample.rows,sample.categories)
+  return {sample,source:sample.source,data,originalData:data,arrow:sample.arrow??null,dense:sample.dense??null,typed:sample.typed,
+    volume:sample.volume?route:undefined,flow:sample.flow?route:undefined,ridge:sample.ridge?route:undefined,
+    tab:sample.lesson?"edit":"source",changed:false,positions:{},accepted:null,undo:null}
 }
 function status(text,error=false){
   $("statusText").textContent=text
@@ -211,10 +337,18 @@ function cancel(){
 }
 function modified(){
   doc.changed=doc.source!==doc.sample.source || doc.data!==doc.originalData
+  if(doc.changed){lunarLinks.hide();orbitLinks.hide();flightLinks.hide()}
+  if((doc.changed||doc.arrow||doc.privateIrisInput)&&isIrisStudy(doc.sample.name))irisLinks.hide(true)
+  if((doc.volume||doc.flow||doc.ridge)&&(doc.changed||doc.arrow)){
+    ridgeLinks.hide()
+    volumeLinks.hide()
+    flowLinks.hide()
+    clearProfileRoute()
+  }
   document.querySelector(`[data-sample="${doc.sample.name}"]`).classList.toggle("draft",doc.changed)
 }
 function filename(){
-  if(doc.tab==="data"&&doc.dense)return doc.sample.name+"-recipe.json"
+  if(doc.tab==="data"&&(doc.dense||doc.typed))return doc.sample.name+"-recipe.json"
   const name=doc.accepted?.name||doc.sample.name
   return name+(doc.arrow&&doc.tab==="data"?"."+doc.arrow.name.split(".").pop():doc.tab==="source"?".viz":".json")
 }
@@ -233,8 +367,13 @@ function openInspector(){
   inspectSection(host,"Execution",{
     target:execution.target,reason:execution.reason,precision:execution.precision,
     proofs:execution.proved,timing:execution.timing,stages:execution.stages,plan:execution.plan,cache:execution.cache,
-    transfers:execution.transfers
+    transfers:execution.transfers,data_helpers:execution.data_helpers
   })
+  if(view.layoutReport)inspectSection(host,"Reference layout · Wasm transfers",view.layoutReport)
+  if(model.resident)inspectSection(host,"Interactive frame queue",view.framePacing)
+  if(model.resident?.interaction)inspectSection(host,"Linked view · uniforms and reductions",model.resident.interaction)
+  if(model.facets?.length)inspectSection(host,"Panels · original row indices start at 0",model.facets)
+  if(execution.sampling)inspectSection(host,"Sampling · original row indices start at 0",execution.sampling)
   if(execution.transfers){
     const t=execution.transfers
     inspectSection(host,"Transfers · bytes",
@@ -259,6 +398,7 @@ function legend(){
   const host=$("legend")
   host.replaceChildren()
   const {model,hidden}=current
+  const signs=view.scene.sign_bars
   const swatch=(el,i)=>node("i",el).style.background=colors[i]
   const key=(color,text)=>{
     const item=node("span",host)
@@ -266,7 +406,11 @@ function legend(){
     swatch(item,color)
     item.append(text)
   }
-  if(model.kind==="surface"){
+  if(signs){
+    key(signs.negative,"Negative")
+    key(signs.zero,"Zero baseline")
+    key(signs.positive,"Positive")
+  }else if(model.kind==="surface"){
     const [lo,hi]=view.scene.ranges?.[2]||[]
     const ramp=node("span",host)
     ramp.className="ramp"
@@ -291,6 +435,7 @@ function legend(){
   }else if(model.series.length===1){
     if(model.kind!=="heatmap")key(model.series[0].color,model.series[0].name)
     else node("span",host,model.axes[2]||model.series[0].name)
+    if(model.uncertainty||model.has_uncertainty)key(1,"Uncertainty")
   }else{
     for(const [i,s] of model.series.entries()){
       const b=node("button",host)
@@ -312,16 +457,74 @@ function legend(){
   }
 }
 
+function showUnavailable(sample,source){
+  runtime.compiler.check(source)
+  view.clear()
+  showAvailabilityPreview($("plot"),sample,samples,example=>{
+    navigate(example)
+    const menu=$("mobileMenu")
+    if(menu.getClientRects().length)menu.focus()
+    else document.querySelector(`[data-sample="${example.name}"]`)?.focus()
+  },()=>reference.open({name:sample.name,label:sample.label,source}))
+  delete $("plot").dataset.renderer
+  delete $("plot").dataset.linked
+  current=null
+  densityControls.attach(null)
+  fractionControls.attach(null,null,null)
+  if(["braid","spiral"].includes(sample.name))fractionControls.openFromURL()
+  clearMarkerInspection()
+  updateMarkerControls()
+  releaseUnusedLayouts()
+  $("chartTitle").textContent=sample.label
+  $("chartType").textContent="WebGPU example"
+  orbitLinks.hide()
+  lunarLinks.hide()
+  flightLinks.hide()
+  ridgeLinks.hide()
+  volumeLinks.hide()
+  flowLinks.hide()
+  irisLinks.hide()
+  $("about").textContent=sample.info
+  $("instructions").textContent=$("selection").textContent=$("counts").textContent=""
+  $("sceneTools").hidden=$("cameraTools").hidden=$("legend").hidden=true
+  $("backend").textContent="WebGPU unavailable"
+  $("backend").title=""
+  $("compute").textContent="Live execution unavailable"
+  $("compute").title=""
+  $("compute").disabled=$("png").disabled=true
+  $("filename").textContent=filename()
+  status("Source checked · WebGPU required for live rendering")
+}
+
 function show(result,keepView=false){
-  const {model,hidden,name,info}=result
-  const series=model.series.filter((s,i)=>!hidden.has(i))
-  view.update(model.resident?model:{...model,series},keepView)
+  const {model,hidden,name,info,tableLayout}=result
+  clearAvailabilityPreview($("plot"))
+  if(tableLayout){
+    view.updateTableLayout(model,tableLayout,keepView)
+    tableLayouts.add(tableLayout.handle)
+  }else{
+    const series=model.series.filter((s,i)=>!hidden.has(i))
+    view.update(model.resident?model:{...model,series},keepView)
+  }
   current=result
   if(!result.preview)doc.accepted=result
+  releaseUnusedLayouts()
   const spatial=view.scene.spatial
   const linked=!!model.resident?.links
   $("plot").dataset.linked=String(linked)
   $("sceneTools").hidden=!doc.dense&&!linked
+  $("distributionControl").hidden=$("inspectBins").hidden=!linked||!model.resident.distribution?.recipe
+  $("distributionMode").value=view.distribution
+  densityControls.attach(view)
+  densityControls.invalidate()
+  fractionControls.attach(runtime,view,linked?model:null)
+  if(linked&&!doc.changed&&!keepView){
+    densityControls.openFromURL()
+    void fractionControls.openFromURL()
+  }
+  clearMarkerInspection()
+  updateMarkerControls()
+  if(linked)$("inspectBins").title="Read "+format(model.resident.bins.size)+" bytes of GPU bin counters"
   $("density").parentElement.hidden=!doc.dense
   $("density").value=String(doc.dense)
   $("spin").hidden=!spatial
@@ -333,13 +536,27 @@ function show(result,keepView=false){
   $("chartType").textContent=(spatial?"3D":"2D")+" · "+mark
   $("chartTitle").textContent=model.title||name
   $("about").textContent=info
-  $("instructions").textContent=model.resident?.density?"Drag to pan · Scroll or pinch to zoom · Click a point to inspect":linked?"Drag to orbit · Shift + arrows to slice · Esc to clear":spatial?"Drag to rotate · Shift + arrows to inspect":"Hover, tap or use the arrow keys to inspect"
+  if(doc.sample.name==="std_brush_fraction"&&!doc.changed&&!result.preview){
+    const link=document.createElement("a")
+    link.textContent="Brush the ridge in Stream Lab"
+    link.href=(location.protocol==="file:"||location.pathname.endsWith(".html")?"./viz-lang-Stream.html":"/stream")+"?fraction=8"
+    link.className="fraction-link"
+    $("about").append(" ",link)
+  }
+  $("instructions").textContent=model.resident?.density?"Drag to pan · Scroll or pinch to zoom · Click a point to inspect":linked?"P projection · S slice · O orbit · Arrows move · Shift resizes · Esc clears":spatial?"Drag to rotate · Shift + arrows to inspect":"Hover, tap or use the arrow keys to inspect"
   $("selection").textContent=""
   const target=model.execution?.target||"Wasm"
   $("compute").textContent=(target==="Wasm"?"Compute · Wasm":target)+" · Inspect"
   $("compute").title=[model.execution?.precision,model.execution?.reason].filter(Boolean).join(" · ")
-  $("png").disabled=false
+  $("compute").disabled=$("png").disabled=false
   legend()
+  orbitLinks.show(doc,result,view)
+  lunarLinks.show(doc,result,view)
+  flightLinks.show(doc,result,view)
+  ridgeLinks.show(doc,result,view)
+  volumeLinks.show(doc,result,view)
+  flowLinks.show(doc,result,view)
+  irisLinks.show(doc,result,view)
 }
 
 async function run(proposal=null){
@@ -349,38 +566,63 @@ async function run(proposal=null){
   const source=proposal?.source??doc.source
   const dense=doc.dense
   status("Checking "+filename()+"…")
+  let tableLayout
   try{
-    const block=dense?prepareBlock():null
+    if(dense&&view.renderer!=="WebGPU"&&!proposal){
+      showUnavailable(sample,source)
+      return
+    }
+    const block=dense||doc.typed?prepareBlock():null
     const data=doc.data
-    const {rows,categories}=arrow||dense?{rows:[],categories:[]} : dataInput(data)
+    const snapshot=sample.snapshot
+    const pinned=snapshot?.inputJson!==undefined&&data===doc.originalData&&!arrow&&!block
     const start=performance.now()
     let model
     if(block){
-      model=await runtime.prepareTable(source,null,block)
+      tableLayout=prepareTableLayout(source,block)
+      model=tableLayout?{...tableLayout.handle.descriptor,execution:tableLayout.handle.execution}:
+        await runtime.prepareTable(source,null,block)
     }else if(arrow){
       model=await runtime.prepareArrow(source,null,arrow.file,[],{resident:view.renderer==="WebGPU"})
+    }else if(pinned){
+      model=await runtime.prepareSnapshot(source,null,snapshot.inputJson,snapshot.data_id,{resident:view.renderer==="WebGPU"})
     }else{
-      model=await runtime.prepare(source,null,rows,categories,{resident:view.renderer==="WebGPU"})
+      const {rows,categories}=dataInput(data)
+      // The grid sample explicitly asks for the bounded reference. The
+      // live histogram consumer always requires a device on either route.
+      const resident=view.renderer==="WebGPU"
+      if(sample.referenceDomains&&rows.length<=128&&!categories?.length){
+        const {chart,...ref}=runtime.referenceSample(source,sample.definition.name,rows)
+        if(ref.device_plan_executed!==false||ref.purpose!=="reference_inspection")throw Error("Expected a checked reference sample")
+        model=chart
+        if(ref.id===sample.definition.id&&!changed)model.domains=sample.referenceDomains
+        model.execution={...ref,name:sample.definition.name,target:"Wasm",
+          reason:"Bounded CPU reference. No device plan or residency guarantee was exercised.",
+          transfers:{upload:0,readback:0},stages:[{operation:"Reference inspection",backend:"Wasm",precision:ref.precision}]}
+      }else model=await runtime.prepare(source,null,rows,categories,{resident})
     }
     const submitted=performance.now()
     if(token!==version){model.resident?.destroy();return}
     const name=model.execution?.name||source.match(/\bchart\s+(\w+)/)?.[1]||sample.name
     const info=changed ? model.axes.filter(Boolean).join(" · ") : sample.info
-    model.title ||= name
+    model.title ||= sample.standard?sample.label:name
     const execution=model.execution
     const rowCount=execution?.rows??rows.length
     const message=[
       `Checked ${name} · ${format(rowCount)} input ${rowCount===1?"row":"rows"}`,
+      model.facets?.length ? format(model.facets.length)+" panels · shared scales" : "",
+      execution?.sampling ? format(execution.sampling.retained_slots)+" retained including "+format(execution.sampling.gap_slots)+" gaps" : "",
       execution?.dropped ? format(execution.dropped)+" dropped" : "",
       execution?.groups?.length ? format(execution.groups.length)+(execution.groups.length===1?" group":" groups") : "",
     ].filter(Boolean).join(" · ")
-    show({model,name,info,source,data,message,arrow,preview:!!proposal?.source,hidden:new Set()},current?.model.kind===model.kind && current?.name===name)
+    show({model,name,info,source,data,message,arrow,tableLayout,preview:!!proposal?.source,hidden:new Set()},current?.model.kind===model.kind && current?.name===name)
+    tableLayout=undefined
     await view.ready()
     if(token!==version)return
     const ready=performance.now()
     if(execution){
       execution.timing={prepare_ms:submitted-start,draw_to_ready_ms:ready-submitted,
-        sample_input_setup_ms:dense?doc.inputMS:undefined}
+        sample_input_setup_ms:block?doc.inputMS:undefined}
     }
     if(dense){
       $("sceneTime").textContent=(ready-submitted).toFixed(1)+" ms draw"
@@ -390,7 +632,7 @@ async function run(proposal=null){
     $("filename").textContent=filename()
     return current
   }catch(e){if(token===version){if(proposal?.source)throw e;diagnostic(e)}}
-
+  finally{tableLayout?.handle.destroy()}
 }
 function schedule(){
   cancel()
@@ -400,16 +642,47 @@ function schedule(){
   }else status("Draft changed. Run the plot to check it.")
 }
 
-function openSample(sample){
+function openSample(sample,keepProfile=false){
+  rememberFields()
   staged=null
   fieldEditor?.cancel()
   cancel()
   stopSpin()
-  if(doc?.block && doc.sample!==sample){doc.block.destroy();doc.block=null}
-  if(!drafts.has(sample.name))drafts.set(sample.name,fresh(sample))
-  doc=drafts.get(sample.name)
+  if(doc?.block&&doc!==drafts.get(sample)){doc.block.destroy();doc.block=null}
+  orbitLinks.hide()
+  lunarLinks.hide()
+  flightLinks.hide()
+  ridgeLinks.hide()
+  volumeLinks.hide()
+  flowLinks.hide()
+  irisLinks.hide()
+  const controller=sample.volume?volumeLinks:sample.flow?flowLinks:sample.ridge?ridgeLinks:null
+  if(controller&&!keepProfile){
+    const existing=drafts.get(sample)
+    if(existing?.changed||existing?.arrow){
+      if(new URL(location.href).searchParams.has(sample.volume?"view":sample.flow?"track":"ridge")){
+        clearProfileRoute()
+        profileNotice("Private profile draft kept. Restore the example to return to its checked values.")
+      }
+    }else{
+      const route=controller.resolve(sample)
+      if(route.error){
+        clearProfileRoute()
+        profileNotice(route.error+" Showing the default checked profile.")
+      }
+      if((existing?.volume??existing?.flow??existing?.ridge)?.key!==route.key)drafts.set(sample,fresh(sample,route))
+    }
+  }
+  if(!drafts.has(sample))drafts.set(sample,fresh(sample))
+  doc=drafts.get(sample)
+  if((doc.changed||doc.arrow||doc.privateIrisInput)&&isIrisStudy(sample.name))irisLinks.hide(true)
   for(const b of document.querySelectorAll("[data-sample]"))pressed(b,b.dataset.sample===sample.name)
   $("mobileMenu").value=sample.name
+  const active=$("nav").querySelector('[aria-pressed="true"]')
+  if(active&&$("nav").clientHeight){
+    const top=active.getBoundingClientRect().top-$("nav").getBoundingClientRect().top
+    if(top<0||top+active.offsetHeight>$("nav").clientHeight)$("nav").scrollTop+=top-$("nav").clientHeight/2
+  }
   loadBuffer()
   if(doc.accepted && !doc.accepted.model.resident){
     show(doc.accepted)
@@ -432,7 +705,7 @@ function highlight(){
     pre.textContent=text+"\n"
   }else{
     const fragment=document.createDocumentFragment()
-    const tokens=/"(?:[^"\\]|\\.)*"|\/\/[^\n]*|\b(?:pub|chart|fn|kernel|performance|link|projection|resident|max_readback|max_allocations|complexity|linear|law|spec|let|if|else|title|axes|data|rows|mutate|filter|as|when|bins|missing|gap|reject|drop|compute|gpu|f64|i64|String|bool|true|false|requires|ensures|line|area|bar|histogram|heatmap|donut|scatter|line3d|scatter3d|bar3d|surface|interval|group_by|summarize|arrange|mean|sd)\b|\|>/g
+    const tokens=/"(?:[^"\\]|\\.)*"|\/\/[^\n]*|\b(?:pub|chart|fn|kernel|performance|link|using|projection|resident|max_readback|max_allocations|complexity|linear|law|spec|let|if|else|title|axes|units|data|rows|mutate|filter|as|when|bins|sample|minmax|facet|by|uncertainty|missing|gap|reject|drop|compute|gpu|f64|i64|String|bool|true|false|requires|ensures|line|area|bar|histogram|heatmap|donut|scatter|line3d|scatter3d|bar3d|surface|interval|group_by|summarize|arrange|mean|sd|median|quantile|q1|q3)\b|\|>/g
     let start=0
     for(const match of text.matchAll(tokens)){
       fragment.append(text.slice(start,match.index))
@@ -449,13 +722,25 @@ function fieldDraft(){
   const checked=runtime.compiler.check(doc.source)
   const chartNames=Object.keys(checked.definitions).filter(n=>checked.definitions[n].kind==="chart")
   if(chartNames.length!==1)throw Error("Edit requires exactly one chart in this source file.")
-  return {name:chartNames[0],source:doc.source,canUndo:!!doc.beforeEdit}
+  const snapshot=doc.sample.snapshot
+  const compatible=!snapshot||(chartNames[0]===snapshot.name&&checked.definitions[chartNames[0]].id===snapshot.id&&
+    doc.arrow===(doc.sample.arrow??null)&&doc.data===doc.originalData)
+  const reachable=new Set(chartNames)
+  for(const name of reachable)for(const call of checked.definitions[name].calls)reachable.add(call)
+  const targets=[...reachable].filter(n=>["chart","fn","kernel"].includes(checked.definitions[n].kind))
+  const pending=doc.pendingFields?.source===doc.source?doc.pendingFields:null
+  return {name:chartNames[0],source:doc.source,canUndo:!!doc.beforeEdit,snapshot,compatible,targets,definitions:checked.definitions,pending,lesson:doc.sample.lesson}
+}
+function rememberFields(){
+  if(doc?.tab!=="edit"||!doc.sample.snapshot||!fieldEditor)return
+  const pending=fieldEditor.capture()
+  doc.pendingFields=pending?{...pending,source:doc.source}:null
 }
 function renderFields(){
   const host=$("fieldEditor")
   try{
     const draft=fieldDraft()
-    if(fieldEditor){fieldEditor.refresh();return}
+    if(fieldEditor){fieldEditor.refresh(draft.pending);return}
     host.replaceChildren()
     fieldEditor=createFieldEditor(host,{
       compiler:runtime.compiler,getDraft:fieldDraft,download,
@@ -472,11 +757,13 @@ function renderFields(){
           throw Error("The draft has changed. Preview the fields again.")
         }
         doc.beforeEdit=doc.source
+        doc.pendingFields=null
         doc.source=proposal.source
         doc.undo=null
         current.preview=false
         doc.accepted=current
-        current.proposal={fields:edits,before:proposal.before,after:proposal.after,changes:proposal.changes}
+        releaseUnusedLayouts()
+        current.proposal={name:proposal.name,affected:proposal.affected,fields:edits,before:proposal.before,after:proposal.after,changes:proposal.changes}
         doc.positions.source=[0,0,0,0]
         staged=null
         modified()
@@ -486,6 +773,12 @@ function renderFields(){
       async discard(){
         if(!staged||staged.target!==doc)return true
         staged=null
+        const accepted=doc.accepted
+        if(accepted?.tableLayout&&accepted.source===doc.source&&accepted.data===doc.data){
+          show(accepted,true)
+          status(accepted.message)
+          return true
+        }
         return !!await run()
       },
       async undo(){
@@ -512,6 +805,13 @@ function loadBuffer(){
     b.setAttribute("aria-selected",String(active))
     b.tabIndex=active?0:-1
   }
+  const generated=doc.tab==="data"&&!!(doc.dense||doc.typed)
+  $("saveArrow").hidden=!generated
+  // Dense GPU studies can still export their inputs on a Canvas-only host.
+  // Generate them there only when the visitor asks to see the data.
+  if(generated&&!doc.block){
+    try{return prepareBlock()}catch(error){diagnostic(error)}
+  }
   $("buffer").setAttribute("aria-labelledby",doc.tab+"Tab")
   $("filename").textContent=filename()
   const editing=doc.tab==="edit"
@@ -519,8 +819,10 @@ function loadBuffer(){
   $("fieldEditor").hidden=!editing
   if(editing)return renderFields()
   editor.setAttribute("aria-label",doc.arrow&&doc.tab==="data"?"Arrow input metadata, read only":doc.tab==="source"?"viz-lang source":"JSON data")
-  editor.readOnly=!!(doc.arrow||doc.dense)&&doc.tab==="data"
-  if(doc.dense&&doc.tab==="data")editor.setAttribute("aria-label","Generated samples and input recipe, read only")
+  if(doc.tab==="source")editor.setAttribute("aria-description","Tab indents. Escape moves to Open file. Shift and Tab move to Save file.")
+  else editor.removeAttribute("aria-description")
+  editor.readOnly=!!(doc.arrow||doc.dense||doc.typed)&&doc.tab==="data"
+  if((doc.dense||doc.typed)&&doc.tab==="data")editor.setAttribute("aria-label","Generated samples and input recipe, read only")
   editor.value=doc[doc.tab]
   const [start,end,top,left]=doc.positions[doc.tab]||[0,0,0,0]
   editor.setSelectionRange(start,end)
@@ -530,6 +832,7 @@ function loadBuffer(){
 function changeTab(tab){
   if(tab===doc.tab)return
   if(doc.tab==="edit"){
+    rememberFields()
     fieldEditor?.cancel()
     if(!staged && current?.preview)run()
   }
@@ -540,6 +843,7 @@ function changeTab(tab){
 for(const b of tabs){
   b.onclick=()=>changeTab(b.dataset.tab)
   b.onkeydown=e=>{
+    if(e.ctrlKey||e.metaKey||e.altKey)return
     if(!["ArrowLeft","ArrowRight","Home","End"].includes(e.key))return
     e.preventDefault()
     const target=e.key==="Home"?tabs[0]:e.key==="End"?tabs.at(-1):tabs[(tabs.indexOf(b)+(e.key==="ArrowLeft"?-1:1)+tabs.length)%tabs.length]
@@ -552,12 +856,18 @@ editor.oninput=()=>{
   doc[doc.tab]=editor.value
   doc.beforeEdit=null
   doc.undo=null
+  releaseUnusedLayouts()
   modified()
   highlight()
   schedule()
 }
 editor.onkeydown=e=>{
-  if(e.key==="Escape")$(doc.tab+"Tab").focus()
+  if(e.isComposing)return
+  if(e.key==="Escape"){
+    e.preventDefault()
+    $(doc.tab==="source"?"openFile":doc.tab+"Tab").focus()
+    return
+  }
   if(e.key==="Tab" && !e.shiftKey && doc.tab==="source"){
     e.preventDefault()
     const start=editor.selectionStart,end=editor.selectionEnd
@@ -571,7 +881,12 @@ editor.onkeydown=e=>{
   }
 }
 document.addEventListener("keydown",e=>{
-  if($("help").open || !(e.metaKey||e.ctrlKey)||doc?.tab==="edit")return
+  if(!(e.metaKey||e.ctrlKey))return
+  if(document.querySelector("dialog[open]")){
+    if(e.key==="Enter"||e.key.toLowerCase()==="s")e.preventDefault()
+    return
+  }
+  if(doc?.tab==="edit")return
   if(e.key==="Enter"){e.preventDefault();run()}
   if(e.key.toLowerCase()==="s" && doc){e.preventDefault();$("downloadSource").click()}
 })
@@ -582,19 +897,19 @@ $("live").onchange=()=>{
 if(!/Mac|iPhone|iPad/.test(navigator.platform))$("run").querySelector("kbd").textContent="Ctrl ↵"
 $("run").onclick=()=>run()
 $("reset").onclick=()=>{
-  const draft=fresh(doc.sample)
+  const draft=fresh(doc.sample,doc.volume??doc.flow??doc.ridge)
   const old=doc
   old.block?.destroy();old.block=null
   old.undo=null
   draft.undo=old
-  drafts.set(doc.sample.name,draft)
-  openSample(doc.sample)
+  drafts.set(doc.sample,draft)
+  openSample(doc.sample,true)
   modified()
 }
 $("undo").onclick=()=>{
   if(!doc.undo)return
-  drafts.set(doc.sample.name,doc.undo)
-  openSample(doc.sample)
+  drafts.set(doc.sample,doc.undo)
+  openSample(doc.sample,true)
   modified()
 }
 
@@ -605,6 +920,17 @@ function download(name,blob){
   a.download=name
   a.click()
   setTimeout(()=>URL.revokeObjectURL(url),5000)
+}
+$("saveArrow").onclick=()=>{
+  if(doc.tab!=="data"||!(doc.dense||doc.typed))return
+  try{
+    const table=prepareBlock()
+    const {name,source}=doc.sample
+    const id=doc.source===source?runtime.compiler.check(source).definitions[name]?.id:null
+    const {recipe,fields}=doc.generated
+    const bytes=runtime.exportArrow(table,generatedArrowOptions(name,id,recipe,fields))
+    download(name+".arrows",new Blob([bytes],{type:"application/vnd.apache.arrow.stream"}))
+  }catch(error){diagnostic(error)}
 }
 $("downloadSource").onclick=()=>{
   if(doc.arrow&&doc.tab==="data")return download(doc.arrow.name,new Blob([doc.arrow.bytes],{type:"application/vnd.apache.arrow.file"}))
@@ -618,12 +944,127 @@ $("png").onclick=async()=>{
     download(name+".png",await view.png())
   }catch(e){diagnostic(e)}
 }
+function offerStudioRevision(original,incoming,previousStatus){
+  const dialog=$("studioRevision")
+  const title=$("studioRevisionHeading")
+  const confirmation=$("studioRevisionConfirm")
+  const transfer=$("studioRevisionTransfer")
+  const pending=original.pendingFields?.source===original.source?original.pendingFields:null
+  let compatible=false
+  try{compatible=fieldDraft().compatible}catch{}
+  const {conflicts,details}=compareStudioRevision(runtime.compiler,original.sample,incoming,pending,compatible)
+  title.textContent="Review revision "+original.sample.snapshot.revision+" → "+incoming.snapshot.revision
+  $("studioRevisionStatus").textContent=conflicts.length?
+    "Keep the private draft or open the imported snapshot on its own.":
+    "The selected fields can transfer. Confirm the two snapshots are from the same project."
+  $("studioRevisionConflicts").replaceChildren()
+  for(const reason of conflicts)node("li",$("studioRevisionConflicts"),reason)
+  const container=$("studioRevisionDetails")
+  container.replaceChildren()
+  for(const {label,before,after,same} of details){
+    node("dt",container,label)
+    node("dd",container,same?before:"Original · "+before)
+    if(!same)node("dd",container,"Imported · "+after)
+  }
+  $("studioRevisionConfirmLabel").hidden=!!conflicts.length
+  confirmation.checked=false
+  transfer.disabled=true
+  confirmation.onchange=()=>{transfer.disabled=!!conflicts.length||!confirmation.checked}
+  dialog.oncancel=()=>{
+    status(previousStatus.message,previousStatus.error)
+  }
+  $("studioRevisionKeep").onclick=()=>{
+    dialog.close()
+    status(previousStatus.message,previousStatus.error)
+  }
+  $("studioRevisionOpen").onclick=()=>{
+    dialog.close()
+    navigate(incoming)
+  }
+  transfer.onclick=()=>{
+    if(transfer.disabled||doc!==original)return
+    const replacement=fresh(incoming)
+    replacement.tab="edit"
+    replacement.pendingFields={target:pending.target,edits:pending.edits,source:replacement.source,transferred:true}
+    drafts.set(incoming,replacement)
+    original.sample.snapshot.conflict="This draft uses revision "+original.sample.snapshot.revision+
+      ". Private edits were carried to revision "+incoming.snapshot.revision+"."
+    dialog.close()
+    navigate(incoming)
+  }
+  dialog.showModal()
+  title.focus()
+}
+
+// Snapshot imports stay private. Revision numbers do not identify a store.
+async function checkedStudioSnapshot(packet){
+  const {revision,name,id,source,checker,rules,json,ipc,data_id}=packet
+  const digest=value=>typeof value==="string"&&/^[a-f0-9]{64}$/.test(value)
+  if(!Number.isSafeInteger(revision)||revision<1||typeof name!=="string"||
+     typeof source!=="string"||![id,rules,checker,data_id].every(digest))
+    throw Error("Invalid Studio snapshot header.")
+  const checked=runtime.compiler.check(source)
+  if(checked.checker!==checker)throw Error("Compiler changed. Rebuild Studio and export a fresh snapshot.")
+  if(checked.definitions[name]?.kind!=="chart"||checked.definitions[name].id!==id||
+     Object.values(checked.definitions).filter(d=>d.kind==="chart").length!==1)
+    throw Error("The source differs from the checked chart in this snapshot.")
+  let arrow=null,snapshotData
+  if((typeof ipc==="string")===(typeof json==="string"))throw Error("Expected exactly one Studio dataset.")
+  const bytes=typeof ipc==="string"?decodeBase64Bytes(ipc).buffer:new TextEncoder().encode(json)
+  const datasetHash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),b=>b.toString(16).padStart(2,"0")).join("")
+  if(data_id!==datasetHash)throw Error("Snapshot data differs from its fingerprint. Export a fresh Studio snapshot.")
+  if(typeof ipc==="string"){
+    const file=new File([bytes],name+".ipc")
+    arrow={name:file.name,file,bytes,metadata:await runtime.inspectArrow(file)}
+  }else{
+    snapshotData=runtime.compiler.snapshotData(json,data_id)
+  }
+  const fixtureReview=readFixtureReview(runtime.compiler,packet)
+  const callerMetadata=Object.hasOwn(packet,"outside_callers")
+  const outside=callerMetadata?packet.outside_callers:{}
+  if(!outside||typeof outside!=="object"||Array.isArray(outside)||
+      Object.entries(outside).some(([target,count])=>!Object.hasOwn(checked.definitions,target)||!Number.isSafeInteger(count)||count<1))
+    throw Error("Invalid Studio project callers.")
+  const snapshot={name,revision,id,checker,rules,data_id,inputJson:json,fixtureReview,outside:Object.assign(Object.create(null),outside),callerMetadata}
+  return {name:"project_"+samples.length,label:name+" · r"+revision,source,snapshotData,arrow,snapshot,
+    info:"Private project draft · revision "+revision+". Preview changes in Edit, then export the inspected patch for viz preview."}
+}
+async function openSnapshot(packet,token,previousStatus){
+  const sample=await checkedStudioSnapshot(packet)
+  if(token!==version)return
+  const {snapshot}=sample
+  const {name,revision}=snapshot
+  for(const other of samples){
+    const previous=other.snapshot
+    if(other.lesson||!previous||previous.name!==name||previous.revision===revision)continue
+    const [older,newer]=previous.revision<revision?[previous,snapshot]:[snapshot,previous]
+    if(older.id!==newer.id||older.rules!==newer.rules||JSON.stringify(older.outside)!==JSON.stringify(newer.outside))
+      older.notice="Chart, callers or requirements differ in revision "+newer.revision+". Confirm that snapshot belongs to your project."
+  }
+  samples.push(sample)
+  const button=node("button",$("nav"),sample.label)
+  button.dataset.sample=sample.name
+  button.onclick=()=>navigate(sample)
+  node("option",$("mobileMenu"),sample.label).value=sample.name
+  const active=doc?.sample.snapshot
+  if(!doc?.sample.lesson&&active?.name===name&&revision>active.revision){
+    rememberFields()
+    offerStudioRevision(doc,sample,previousStatus)
+    return
+  }
+  // A local project is unavailable on reload, so do not make a public hash.
+  navigate(sample)
+}
 $("openFile").onclick=()=>$("file").click()
 $("file").onchange=async e=>{
   const files=Array.from(e.target.files)
   e.target.value=""
   if(!files.length) return
   const token=cancel()
+  const previous={message:$("statusText").textContent,error:$("runStatus").classList.contains("error")}
+  // Clear an earlier failure as soon as a new read starts. Navigation and
+  // private edits invalidate the token before any late read can update the UI.
+  status(files.length===1?"Opening "+files[0].name+"…":"Opening files…")
   try{
     const changes={}
     let arrowChange=null
@@ -639,16 +1080,35 @@ $("file").onchange=async e=>{
       const tab=ext==="viz"?"source":"data"
       if(tab in changes)throw new Error("Choose at most one source file and one data file.")
       const text=await file.text()
+      if(ext==="json"){
+        let packet
+        try{packet=JSON.parse(text)}catch{/* Let the normal data editor show invalid JSON. */}
+        if(packet?.format==="viz-project-comparison-1"){
+          if(files.length!==1)throw Error("Open a project comparison on its own.")
+          if(token!==version)return
+          if(!comparison)throw Error("Wait for Studio to finish starting before opening a comparison.")
+          stopSpin()
+          await comparison.open("local",packet)
+          if(token===version)status(previous.message,previous.error)
+          return
+        }
+        if(packet?.format==="viz-studio-1"){
+          if(files.length!==1)throw Error("Open a Studio snapshot on its own.")
+          return await openSnapshot(packet,token,previous)
+        }
+      }
       changes[tab]=ext==="csv"?csv(text):text
     }
     if(token!==version)return
-    if(arrowChange||"data" in changes){doc.dense=null;doc.block?.destroy();doc.block=null}
+    if(arrowChange||"data" in changes){doc.dense=null;doc.typed=null;doc.block?.destroy();doc.block=null}
     if(arrowChange){doc.arrow=arrowChange;doc.data=JSON.stringify(arrowChange.metadata,null,2);doc.originalData=doc.data}
     else if("data" in changes)doc.arrow=null
     Object.assign(doc,changes)
+    if(isIrisStudy(doc.sample.name))doc.privateIrisInput=true
     doc.tab="source" in changes?"source":"data"
     doc.positions={}
     doc.undo=null
+    releaseUnusedLayouts()
     modified()
     loadBuffer()
     run()
@@ -662,7 +1122,12 @@ $("saveReport").onclick=()=>{
   if(!current)return
   const execution=current.model.execution||{}
   const report={name:current.name,execution,graph:runtime.graph?.(current.source,execution.name||current.name)||null,
-    arrow:current.arrow?.metadata||null,proposal:current.proposal||null}
+    arrow:current.arrow?.metadata||null,proposal:current.proposal||null,
+    layout:view.layoutReport,interaction:current.model.resident?.interaction,
+    framePacing:current.model.resident?view.framePacing:undefined,
+    projection:current.model.resident?.links?view.projection:undefined,
+    histogramChart:fractionControls.report??undefined,
+    densityInspection:densityControls.inspection??undefined}
   download(current.name+"-performance.json",new Blob([JSON.stringify(report,null,2)],{type:"application/json"}))
 }
 $("zoomIn").onclick=()=>view.zoom(1.2)
@@ -671,12 +1136,93 @@ $("home").onclick=()=>{view.reset();$("selection").textContent=""}
 $("cameraTools").hidden=true
 $("density").onchange=e=>setSize(Number(e.target.value))
 $("spin").onclick=toggleSpin
+$("distributionMode").onchange=e=>{
+  try{view.setDistribution(e.target.value)}
+  catch(error){e.target.value=view.distribution;diagnostic(error)}
+}
+const fractionControls=createFractionControls()
+const densityControls=createProjectionControls({plot:$("plot"),onError:diagnostic,fractions:fractionControls})
+let markerRevision=0,markerPending=false
+function clearMarkerInspection(){
+  markerRevision++
+  markerPending=false
+  $("marker-report").hidden=true
+}
+function updateMarkerControls(){
+  const recipe=current?.model.resident?.distribution?.equalTailRecipe
+  $("equal-tail").hidden=$("inspect-markers").hidden=!recipe
+  $("equal-tail").setAttribute("aria-pressed",String(!!view?.equalTail))
+  $("inspect-markers").disabled=!recipe||!view?.equalTail||markerPending
+  if(recipe)$("inspect-markers").title="Read "+format(recipe.summaryBytes)+" bytes from the GPU"
+}
+$("equal-tail").onclick=()=>{
+  try{
+    view.setEqualTail(!view.equalTail)
+    clearMarkerInspection()
+    updateMarkerControls()
+  }catch(error){diagnostic(error)}
+}
+$("inspect-markers").onclick=async()=>{
+  const revision=markerRevision
+  const summaryBytes=current.model.resident.distribution.equalTailRecipe.summaryBytes
+  markerPending=true
+  updateMarkerControls()
+  try{
+    const data=await view.inspectEqualTail()
+    if(revision!==markerRevision||!data)return
+    for(const group of ["all","selected"]){
+      const result=data[group]
+      $("marker-"+group+"-count").textContent=format(result.count)
+      for(const rank of ["p10","p50","p90"])
+        $("marker-"+group+"-"+rank).textContent=result[rank]===null?"—":format(result[rank]+1)
+    }
+    $("marker-report").hidden=false
+    $("marker-status").textContent="Percentile bins · "+format(summaryBytes)+" bytes read."
+  }catch(error){if(revision===markerRevision)diagnostic(error)}
+  finally{
+    if(revision===markerRevision){
+      markerPending=false
+      updateMarkerControls()
+    }
+  }
+}
+$("closeBins").onclick=()=>$("binDetails").close()
+$("inspectBins").onclick=async()=>{
+  const snapshot=current
+  $("inspectBins").disabled=true
+  try{
+    const data=await view.inspectDistribution()
+    if(!data||snapshot!==current)return
+    const cumulative=data.mode==="cumulative"
+    $("binHeading").textContent=cumulative?"Cumulative counts":"Bin counts"
+    $("binUnit").textContent=cumulative?"Through bin":"Bin"
+    $("binCaption").textContent=format(data.selected)+" brushed of "+format(data.total)+
+      " points. "+(cumulative?"Both bars use the full sample as their scale.":"The tallest bin sets the scale.")+
+      " Read "+format(data.bytes)+" bytes from the device."
+    const rows=$("binRows")
+    rows.replaceChildren()
+    for(let i=0;i<data.all.length;i++){
+      const row=node("tr",rows)
+      node("th",row,String(i+1)).scope="row"
+      for(const series of ["all","brushed"]){
+        const cell=node("td",row,format(data[series][i]))
+        const track=node("span",cell)
+        track.className="binTrack"+(series==="brushed"?" binBrushed":"")
+        track.setAttribute("aria-hidden","true")
+        node("i",track).style.width=100*data[series][i]/Math.max(1,data.denominator)+"%"
+      }
+    }
+    $("binDetails").showModal()
+    $("binDetails").scrollTop=0
+  }catch(error){if(current===snapshot)diagnostic(error)}
+  finally{$("inspectBins").disabled=false}
+}
 $("clearBrush").onclick=()=>view.clearSelection()
 $("measureBrush").onclick=async()=>{
   const snapshot=current
   try{
     const result=await view.selection()
-    if(snapshot===current)$("selection").textContent=format(result.selected)+" / "+format(result.total)+" selected"
+    if(snapshot===current&&result)$("selection").textContent=format(result.selected)+" / "+format(result.total)+" selected"
   }catch(e){diagnostic(e)}
 }
 $("expand").onclick=()=>{
@@ -685,41 +1231,134 @@ $("expand").onclick=()=>{
   pressed($("expand"),big)
 }
 document.addEventListener("keydown",e=>{
-  if(e.key==="Escape"&&spinFrame)stopSpin()
+  if(e.key==="Escape"&&spinFrame&&!document.querySelector("dialog[open]"))stopSpin()
 })
 if(/^https?:$/.test(location.protocol)){
   const link=node("a",document.querySelector("header .actions"),"Examples")
   link.href=location.pathname.endsWith(".html")?"./index.html":"/examples"
+  $("galleryBack").href=link.href
+  $("galleryBack").setAttribute("aria-label","viz-lang gallery")
   link.className="secondary"
   link.style.cssText="display:inline-flex;align-items:center;padding:10px 14px"
 }
-const fromHash=()=>samples.find(s=>s.name===location.hash.slice(1))
-window.addEventListener("hashchange",()=>{const sample=fromHash();if(sample)openSample(sample)})
+function fromHash(){
+  const requested=location.hash.slice(1)
+  const item=samples.find(s=>(!s.snapshot||s.lesson)&&s.name===requested)
+  const notice=$("routeNotice")
+  notice.hidden=!requested||comparisonRoute()||!!item
+  if(!notice.hidden){
+    notice.textContent="That example is unavailable. Showing "+samples[0].label+"."
+    history.replaceState(null,"","#"+samples[0].name)
+  }
+  const url=new URL(location.href)
+  if(!["braid","spiral"].includes(item?.name)){
+    url.searchParams.delete("density")
+    url.searchParams.delete("line")
+    url.searchParams.delete("fraction")
+  }
+  if(!item?.catalogue)url.searchParams.delete("feature")
+  if(!item?.volume)url.searchParams.delete("view")
+  if(!item?.ridge)url.searchParams.delete("ridge")
+  if(!item?.flow)url.searchParams.delete("track")
+  if(!irisSpecimenFromURL(url))setIrisSpecimen(url,null)
+  if((!item?.flight&&!["altitude","lunar_range","orbit_path","orbit_depth"].includes(item?.name))||linkedTime()==null)
+    url.searchParams.delete("t")
+  if(url.href!==location.href)history.replaceState(null,"",url)
+  lastLocation=location.href
+  return orbitLinks.variant(item||samples[0],linkedTime())
+}
+let comparison,reference
+function comparisonRoute(){
+  return location.hash==="#compare"||location.hash==="#station_shift"
+}
+function setComparisonRoute(study,specimen=null,push=false){
+  const url=new URL(location.href)
+  url.searchParams.delete("density")
+  url.searchParams.delete("line")
+  url.searchParams.delete("fraction")
+  url.searchParams.delete("feature")
+  url.searchParams.delete("t")
+  url.searchParams.delete("view")
+  url.searchParams.delete("track")
+  url.searchParams.delete("ridge")
+  url.hash=study==="station_shift"?"station_shift":"compare"
+  setIrisSpecimen(url,study==="compare"?specimen:null)
+  if(url.href!==location.href)history[push?"pushState":"replaceState"](null,"",url)
+  lastLocation=location.href
+}
+function openComparison(study="compare",specimen=null,push=false){
+  if(!comparison)return
+  stopSpin()
+  if(!comparisonRoute())comparisonReturn=location.href
+  setComparisonRoute(study,specimen,push)
+  comparison.open(study,undefined,specimen).catch(diagnostic)
+}
+function restoreRoute(){
+  if(!view||lastLocation===location.href)return
+  for(const dialog of document.querySelectorAll("dialog[open]"))
+    if(dialog.id!=="compareDialog"||!comparisonRoute())dialog.close()
+  if(comparisonRoute())return openComparison(location.hash.slice(1),irisSpecimenFromURL(new URL(location.href)))
+  openSample(fromHash())
+}
+window.addEventListener("popstate",restoreRoute)
+window.addEventListener("hashchange",restoreRoute)
 try{
   runtime=await createRuntime(wasmBytes())
-  samples.push(...denseExamples(runtime.compiler.library()))
+  flowLinks=studioFlowLinks(runtime)
+  reference=createReferenceSample({runtime,viewFactory:createView,colors:()=>colors})
+  const library=studioCatalogue??runtime.compiler.library()
+  samples.push(...denseExamples(library),...standardExamples(library),...projectExamples(runtime))
+  if(stationFixtureLesson){
+    const lesson=await checkedStudioSnapshot(stationFixtureLesson.packet)
+    Object.assign(lesson,{name:stationFixtureLesson.name,label:"Station fixture",kind:"line",project:true,
+      lesson:stationFixtureLesson.choices,info:stationFixtureLesson.description})
+    samples.push(lesson)
+  }
   menu()
   setTheme("coast")
-  openSample(fromHash()||samples[0])
+  openSample(fromHash())
   view=await createView($("plot"),runtime,{
     colors,
-    onError:diagnostic,
+    onError(error){
+      if(doc?.dense&&view?.renderer==="Canvas 2D"){
+        try{showUnavailable(doc.sample,doc.source);return}
+        catch(checkError){diagnostic(checkError);return}
+      }
+      diagnostic(error)
+    },
     onFallback(model){
       if(!current)return
       current.model=model
+      densityControls.attach(null)
+      fractionControls.attach(null,null,null)
       $("compute").textContent="Compute · Wasm"
       $("compute").title=model.execution?.reason||""
       legend()
     },
+    onProjectionCell:densityControls.onProjectionCell,
+    onProjectionCellPicking:densityControls.onProjectionCellPicking,
     onBrush({brush,slice}){
+      densityControls.invalidate()
+      fractionControls.invalidate()
+      clearMarkerInspection()
+      updateMarkerControls()
       const changed=brush.join()!=="0,0,1,1"||slice.join()!=="0,1"
       $("selection").textContent=changed?"Selection active":""
       $("clearBrush").disabled=!changed
     },
     onPick(hit){
-      $("selection").textContent=hit?"Mark "+format(hit.index+1):""
+      orbitLinks.pick(hit)
+      lunarLinks.pick(hit)
+      flightLinks.pick(hit)
+      ridgeLinks.pick(hit)
+      volumeLinks.pick(hit)
+      flowLinks.pick(hit)
+      irisLinks.pick(hit)
+      const row=hit&&(hit.sourceRow??current?.model.execution?.sampling?.source_rows[hit.index])
+      $("selection").textContent=row!=null?(hit.facet?hit.facet+" · ":"")+"Source row "+format(row+1):hit?"Mark "+format(hit.index+1):""
     },
-    onChange({renderer,reason,points,triangles,density,view:camera}){
+    onChange({renderer,reason,points,triangles,density,sampling,view:camera}){
+      if($("plot").dataset.availability==="preview")return
       if(current?.model.resident && view?.scene?.resident===current.model.resident && view.scene.ranges &&
           current.lastRange!==view.scene.ranges){
         current.lastRange=view.scene.ranges
@@ -728,8 +1367,25 @@ try{
       $("plot").dataset.renderer=renderer
       $("backend").textContent="Draw · "+renderer
       $("backend").title=reason||""
-      $("counts").textContent=density?`${format(points)} points · ${camera.zoom.toFixed(2)}×`:view?.scene?.resident?.links?`${format(points)} points · 3 linked views`:`${format(points)} marks · ${format(triangles)} triangles`
+      $("counts").textContent=sampling?format(sampling.input_rows)+" rows · "+format(points)+" plotted":density?`${format(points)} points · ${camera.zoom.toFixed(2)}×`:view?.scene?.resident?.links?`${format(points)} points · 3 linked views`:`${format(points)} marks · ${format(triangles)} triangles`
     }
   })
   await run()
+  comparison=createComparison({runtime,viewFactory:createView,demo:comparisonDemo(),stations:stationDemo(),colors:()=>colors,download,onRoute:setComparisonRoute,onSpecimen:writeIrisSpecimen,onIrisStudy:openIrisStudy,
+    onClose:()=>{
+      $("mobileMenu").value=doc.sample.name
+      if(!comparisonRoute())return
+      const fallback=new URL(location.href)
+      fallback.search=""
+      fallback.hash=doc.sample.snapshot&&!doc.sample.lesson?"":doc.sample.name
+      history.replaceState(null,"",comparisonReturn??fallback)
+      comparisonReturn=undefined
+      lastLocation=location.href
+      const control=$("mobileMenu").getClientRects().length?$("mobileMenu"):$("compare")
+      control.focus({preventScroll:true})
+    }})
+  // The toolbar opens a dialog on this chart. Close restores the chart
+  // in place. Explicit cross-study links push a navigable comparison.
+  $("compare").onclick=()=>openComparison("compare")
+  if(comparisonRoute())openComparison(location.hash.slice(1),irisSpecimenFromURL(new URL(location.href)))
 }catch(e){diagnostic(e)}

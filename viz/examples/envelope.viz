@@ -1,0 +1,8 @@
+pub chart envelope(sample: f64, signal: f64) {
+    missing gap;
+    sample minmax(2048);
+    title "Sensor trace with extrema preserved";
+    axes "Sample", "Signal";
+    units "sample", "mV";
+    line(sample, signal) as "Signal" when (sample < 24500.0 || sample >= 26000.0) && (sample < 75000.0 || sample >= 76500.0);
+}
