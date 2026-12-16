@@ -277,9 +277,11 @@ export function createFieldEditor(host,{compiler,getDraft,preview,apply,discard,
     for(const name of names){const section=el("section",groups);section.className="field-group";const key="field-group-"+names.indexOf(name);const head=el("button",section,name);head.type="button";head.className="field-group-head";head.setAttribute("aria-expanded",String(groupsOpen.has(name)));head.setAttribute("aria-controls",key);el("span",head,"⌄");const body=el("div",section);body.id=key;body.hidden=!groupsOpen.has(name);head.onclick=()=>{groupsOpen.has(name)?groupsOpen.delete(name):groupsOpen.add(name);body.hidden=!body.hidden;head.setAttribute("aria-expanded",String(!body.hidden))}
       for(const f of fields.filter(x=>x.group===name)){const row=el("label",body);row.className="field-row";el("span",row,f.label);let c
         if(f.control==="select"){c=el("select",row);if(f.nullable){const op=el("option",c,"None");op.value=""}for(const choice of f.choices){const op=el("option",c,choice);op.value=choice}c.value=f.value??""}
-        else if(f.id==="body"){
+        else if(f.id==="body"||f.id==="interaction/declaration"){
           row.classList.add("field-body")
-          c=el("textarea",row);c.value=f.value;c.rows=4;c.spellcheck=false;c.autocapitalize="none"
+          const interaction=f.id==="interaction/declaration"
+          c=el("textarea",row);c.value=f.value??"";c.rows=interaction?6:4;c.spellcheck=false;c.autocapitalize="none"
+          if(interaction&&!c.value)c.placeholder='interact select;\ncallout "Selected" at selection;\nanimate selection 300 ms smoothstep;'
         }
         else{c=el("input",row);c.type=f.control==="number"?"number":"text";if(f.control==="number"){
           c.step=f.numeric?(f.numeric.step??"any"):"1"

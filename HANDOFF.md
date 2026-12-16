@@ -80,14 +80,17 @@ Open [localhost:4173/examples](http://127.0.0.1:4173/examples) on that computer.
 | [Ridge](http://127.0.0.1:4173/studio#surface) | Increase the grid, orbit and inspect the device plan. |
 | [Atlas](http://127.0.0.1:4173/atlas#moon) | Find Aristarchus or a landing, switch projection, drag across the date line, zoom and reset. |
 | [Orbit](http://127.0.0.1:4173/atlas#orbit) and [launch](http://127.0.0.1:4173/atlas?t=0.35#launch) | Follow a target, play or scrub the profile, switch scale and rotate the perspective view. |
+| [Coastal flight log](http://127.0.0.1:4173/motion) | Pin a sample in either chart, play or scrub elapsed time, then open the same observation in Studio or Instruments. |
 | [Coastal instruments](http://127.0.0.1:4173/instruments) and [Basin survey](http://127.0.0.1:4173/instruments#basin) | Scrub the linked synthetic flight and inspect the aircraft mesh. |
 | [Proved transform](http://127.0.0.1:4173/proof) | Review the capped latency example with a native proof receipt. |
 
 The [interactive graphics directive](ROADMAP.md#7-make-interaction-annotation-and-animation-part-of-the-language) covers first-class interaction, callout anchors and animation. Keep source identity, animation interruption, reduced motion, device transfers and guarded edit tests in scope.
 
+[Selection and annotation](docs/interactions.md) are checked in chart source. Preserve the semantic field, the qualified easing identity and the explicit limits on reference charts. Never infer that an ordinal in changed or reduced data retains its identity. Run both `interaction` Rust test targets and `VIZ_BIN=target/debug/viz node viz/tests/run.mjs interaction-view interaction-browser motion`. The [timing harness](bench/interaction.mjs) separates layout, selection and overlay work. The next test carries an explicit key through a data revision.
+
 ## What is in this checkout
 
-The [gallery index](viz/docs/gallery.md) covers 89 studies, with 104 checked program entries and 91 distinct asset paths. Together they reach all 68 standard definitions. The [query guide](docs/gallery-query.md) shows how to combine actions, library dependencies and typed signatures. Studio opens 62 individual examples and two linked comparisons. Another 25 entries cover specialist scenes and the proof demo. Together they exercise all 20 standard charts and 41 project chart definitions plus a native visual fixture. The 242 related-study links are reciprocal. Source coverage checks compare actual checked closures, mark kinds and dependencies. Generated files live in `docs` and the local build under `target/viz`. The public Pages deployment can lag a local checkout.
+The [gallery index](viz/docs/gallery.md) covers 92 studies, with 108 checked program entries and 94 distinct asset paths. Together they reach all 70 standard definitions. The [query guide](docs/gallery-query.md) shows how to combine actions, library dependencies and typed signatures. Studio opens 64 individual examples and two linked comparisons. Another 26 entries cover specialist scenes and the proof demo. Together they exercise all 20 standard charts and 43 project chart definitions plus a native visual fixture. The 252 related-study links are reciprocal. Source coverage checks compare actual checked closures, mark kinds and dependencies. Generated files live in `docs` and the local build under `target/viz`. The public Pages deployment can lag a local checkout.
 
 Open a gallery closure as a new private project after building native and Wasm from the same sources. The first query only filters metadata. The second checks the example, its dependencies and local asset bytes before writing source to stdout.
 

@@ -1,4 +1,4 @@
-import {publicFlightScenes,publicFlightStudies} from "./instruments-scene.js"
+import {publicFlightScenes,publicFlightStudies,flightObservations} from "./instruments-scene.js"
 // build.mjs embeds the same source files and measurements used by Cargo and viz.
 export const studioCatalogue=/*STUDIO_CATALOGUE*/null
 const examplePrograms=/*EXAMPLES*/{}
@@ -321,6 +321,15 @@ export function projectExamples(runtime){
     sample.flight={which,scene:flight}
     return sample
   }
+  let transect
+  function flightNote(field,title,info){
+    const flight=()=>transect??=runtime.flightScene(flights.coastal)
+    const sample=project("flight-notes","coastal_"+field,"line",title,info+
+      " Synthetic coastal flight · CC0. Select a point with a tap or press Enter after moving with the arrow keys.",
+      ()=>flightObservations(flight()).map(row=>[row.t,row[field]]))
+    sample.flight={which:"coastal",scene:flight,annotated:true}
+    return sample
+  }
   function flowStudy(){
     let base
     const defaultProfile=()=>base??=runtime.flowProfile({field:"gyre",phase:0,steps:400,
@@ -378,6 +387,8 @@ export function projectExamples(runtime){
       "USGS Gazetteer · IAU/LOLA 2011. Centre latitude in degrees and feature diameter in kilometres. Choose a record to locate its centre in Atlas.","gazetteer"),
     lunarStudy("apollo_sites","Apollo sites",
       "NASA NSSDC · Lunar Module positions in the Mean Earth/Polar Axis frame, DE421. East longitude and planetocentric latitude in degrees.","apollo"),
+    flightNote("height","Height above origin","Highest and lowest observations above the fictional ENU origin in metres. Smoothstep eases the selection."),
+    flightNote("airspeed","True airspeed","Fastest observation in metres per second. The selection moves linearly."),
     flightStudy("coastal","line",
       "Compare true airspeed and wind speed over elapsed time. The selected record gives height in metres above the fictional coastal ENU origin."),
     flightStudy("basin","line3d",

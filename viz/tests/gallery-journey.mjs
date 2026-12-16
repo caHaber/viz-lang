@@ -97,6 +97,13 @@ async function verifyDestination(page,href){
       await mounted(page,'#architectureStudy[data-ready="true"][data-study="architecture'+(key?"-"+key:"")+'"]')
       await mounted(page,'#architecturePlot svg [role=button] .arch-box')
       return "Wasm diagram"
+    case "/motion":
+      await mounted(page,'#motionStudy[data-ready="true"]')
+      await mounted(page,"#heightPlot canvas[role=img]")
+      await mounted(page,"#airspeedPlot canvas[role=img]")
+      await page.locator("#toHighest").click()
+      assert.equal(await page.inputValue("#motionTime"),"9")
+      return "Paired reference observations"
     case "/signal":
       await mounted(page,'#signalStudy[data-ready="true"]')
       await mounted(page,"#signalCurve canvas[role=img]")
@@ -128,7 +135,7 @@ async function verifyDestination(page,href){
 
 function returnSelector(pathname){
   return {"/studio":"#galleryBack","/atlas":"#gallery","/stream":"#stream-gallery","/flow":"#flowGallery",
-    "/volume":"#volumeGallery","/instruments":"#gallery","/signal":"#signalGallery","/architecture":"#architectureGallery","/proof":"header a[href]"}[pathname]
+    "/volume":"#volumeGallery","/instruments":"#gallery","/motion":"#motionGallery","/signal":"#signalGallery","/architecture":"#architectureGallery","/proof":"header a[href]"}[pathname]
 }
 async function verifiedReturn(page,href){
   const name=returnSelector(parse(href).pathname)

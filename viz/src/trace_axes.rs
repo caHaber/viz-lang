@@ -102,6 +102,7 @@ mod tests {
         Chart {
             facets: Vec::new(),
             uncertainty: None,
+            interaction: None,
             kind: Kind::Line,
             title: String::new(),
             axes: ["time".into(), "value".into(), String::new()],

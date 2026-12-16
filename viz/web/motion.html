@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%23202d85' d='M1 13 20 2l19 11-19 11z'/%3E%3Cpath fill='%23de4500' d='M1 18v7l19 11-19 11z'/%3E%3C/svg%3E">
+<title>Coastal flight log · viz-lang</title>
+<style>/*BASE*/</style><style>/*CSS*/</style>
+</head>
+<body>
+<header class="motion-header spread">
+  <div class="wordmark"><div class="brand"><!--MARK-->viz-lang</div><span>Flight log</span></div>
+  <nav class="actions" aria-label="Explore"><button data-related-studies type="button" aria-haspopup="dialog">Related studies</button><a id="motionGallery" href="/examples">Gallery</a></nav>
+</header>
+<main id="motionStudy" data-ready="false">
+  <section class="lead">
+    <div>
+      <p class="eyebrow">Coastal survey &nbsp; / &nbsp; Synthetic observations</p>
+      <h1>Coastal flight log</h1>
+    </div>
+    <p>Does the aircraft fly fastest at its highest point? Pin a reading in either chart to find it in both. Use the arrow keys and Enter, or tap the line.</p>
+  </section>
+  <p id="motionStatus" role="status">Checking the flight log…</p>
+  <section class="transport" aria-label="Timeline">
+    <button type="button" class="action" id="motionPlay">Play</button>
+    <button type="button" id="motionBack" aria-label="Previous observation">←</button>
+    <input id="motionTime" type="range" min="0" max="33" value="0" step="1" aria-label="Observation">
+    <button type="button" id="motionNext" aria-label="Next observation">→</button>
+    <div id="motionClock"><strong id="motionElapsed">—</strong><span id="motionOrdinal"></span></div>
+  </section>
+  <section id="motionPlots" aria-label="Linked observations">
+    <article>
+      <header><div><small>01 &nbsp; / &nbsp; Smoothstep</small><h2>Height above origin</h2></div><div class="reading"><strong id="motionHeight">—</strong> m</div></header>
+      <div id="heightPlot" class="plot"></div>
+      <div class="spread"><button id="toHighest" type="button">Highest point</button><button id="toLowest" type="button">Lowest point</button><a id="heightStudio">Edit in Studio ↗</a></div>
+    </article>
+    <article>
+      <header><div><small>02 &nbsp; / &nbsp; Linear</small><h2>True airspeed</h2></div><div class="reading"><strong id="motionAirspeed">—</strong> m/s</div></header>
+      <div id="airspeedPlot" class="plot"></div>
+      <div class="spread"><button id="toFastest" type="button">Fastest reading</button><a id="airspeedStudio">Edit in Studio ↗</a></div>
+    </article>
+  </section>
+  <div class="motion-summary">
+    <p id="motionFinding"></p>
+    <a id="motionInstruments">Open instruments ↗</a>
+  </div>
+  <div class="motion-notes">
+    <div><h2>Reading the log</h2>
+      <p>Each stop is a recorded sample. The moving rings connect selections visually. They do not estimate flight conditions between observations.</p>
+      <p id="motionSource"></p>
+    </div>
+    <div><h2>How it moves</h2>
+      <p>Each chart declares a fixed annotation and a label that follows the selected observation. Both use 420 ms. The height ring eases into place, while the airspeed ring moves at a constant rate.</p>
+      <p id="motionPolicy"></p>
+    </div>
+  </div>
+  <details id="motionProgram"><summary>Read the two .viz charts</summary><pre><code id="motionCode"></code></pre></details>
+</main>
+<script type="module">/*BUNDLE*/</script>
+</body>
+</html>

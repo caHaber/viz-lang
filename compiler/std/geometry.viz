@@ -101,3 +101,12 @@ pub fn level_crossing(a: f64, b: f64, level: f64) -> bool {
 pub fn surface_lighting(diffuse: f64, rim: f64, specular: f64) -> f64 {
     fmin(1.8, 0.34 + 0.74 * diffuse + 0.31 * rim + 0.56 * specular)
 }
+
+// The host supplies finite normalized progress in [0,1].
+pub kernel ease_linear(t: f64) -> f64 {
+    t
+}
+
+pub kernel ease_smoothstep(t: f64) -> f64 {
+    t * t * (3.0 - 2.0 * t)
+}

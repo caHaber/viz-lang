@@ -371,6 +371,14 @@ impl Exchange {
         if let Some(bounds) = &chart.uncertainty {
             bytes += size_of_val(bounds.as_slice());
         }
+        if let Some(interaction) = &chart.interaction {
+            bytes += size_of_val(interaction.callouts.as_slice())
+                + interaction
+                    .callouts
+                    .iter()
+                    .map(|callout| callout.label.len())
+                    .sum::<usize>();
+        }
         let charge = bytes.max(self.input.len());
         let used = self
             .layouts
@@ -1352,6 +1360,9 @@ fn compute(b: &mut Exchange, request: Request, packed: bool) -> VizResult<Value>
             let mut descriptor = json!({"kind":chart.kind,"title":chart.title,"axes":chart.axes,"bins":chart.bins,
                 "facet_count":chart.facets.len(),"has_uncertainty":chart.uncertainty.is_some(),
                 "series":chart.series.iter().map(|s|json!({"name":s.name,"color":s.color,"slots":s.points.len()})).collect::<Vec<_>>()});
+            if let Some(interaction) = &chart.interaction {
+                descriptor["interaction"] = json!(interaction);
+            }
             // A sampled reference line needs its exact interval at inspection
             // time. Send the aligned slots once. Gaps use a non-finite sentinel
             // outside the checked domain and reappear as null in the JS API.
@@ -1392,6 +1403,12 @@ fn compute(b: &mut Exchange, request: Request, packed: bool) -> VizResult<Value>
             width,
             height,
         } => {
+            if ranges.is_some() && chart.interaction.is_some() {
+                return Err(Diagnostic::new(
+                    "E_INTERACTION",
+                    "interactions require a materialized reference chart",
+                ));
+            }
             if retain && ranges.is_some() {
                 return Err(Diagnostic::new(
                     "E_LAYOUT",

@@ -30,6 +30,8 @@ pub struct Chart {
     pub facets: Vec<FacetPanel>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub uncertainty: Option<Vec<Option<[f64; 2]>>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub interaction: Option<viz_lang_compiler::Interaction>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -77,6 +79,8 @@ pub struct Scene {
     /// The same routed edges used for drawing, with projection slots for picking.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub diagram: Option<plane::diagram::Diagram>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub callouts: Vec<CalloutPlacement>,
 }
 impl Scene {
     pub fn triangle(&mut self, a: [f32; 3], b: [f32; 3], c: [f32; 3], color: u8) {
@@ -123,6 +127,8 @@ impl Scene {
         });
     }
 }
+mod interaction;
+pub use interaction::CalloutPlacement;
 pub mod plane;
 pub use plane::diagram::{GraphFlow, graph_flow, numeric_flow};
 pub use plane::{cartesian_tick_layout_id, reference_layout_helpers};
@@ -193,6 +199,7 @@ pub fn bind_table_with_sampling(
     let Body::Chart(plot) = &def.body else {
         return Err(Diagnostic::new("E_CHART", "expected a chart").at(name));
     };
+    plot.check_interaction().map_err(|error| error.at(name))?;
     if plot.sampling.is_some() && !categories.is_empty() {
         return Err(Diagnostic::new(
             "E_SAMPLE",
@@ -267,6 +274,7 @@ pub fn bind_table_with_sampling(
         series.points = points;
     }
     validate_line_layers(&chart).map_err(|error| error.at(name))?;
+    interaction::validate(&chart).map_err(|error| error.at(name))?;
     Ok((chart, sampling))
 }
 
@@ -427,6 +435,7 @@ fn chart_shell(
         bins: plot.bins,
         facets: Vec::new(),
         uncertainty: None,
+        interaction: plot.interaction.clone(),
     }
 }
 
@@ -472,8 +481,9 @@ impl Chart {
         if !(1..=200).contains(&self.bins) {
             return Err(error("expected 1–200 bins"));
         }
+        interaction::validate(self)?;
         validate_line_layers(self)?;
-        let scene = if let Some(domains) = domains {
+        let mut scene = if let Some(domains) = domains {
             let supported = match self.kind {
                 Kind::Scatter => self.series.len() == 1,
                 Kind::Line => self.facets.is_empty() && self.uncertainty.is_none(),
@@ -515,6 +525,7 @@ impl Chart {
         {
             return Err(error("coordinates cannot be represented at this scale"));
         }
+        scene.callouts = interaction::place(self, &scene, [width, height])?;
         Ok(scene)
     }
 }

@@ -727,6 +727,22 @@ export async function createRuntime(input = new URL("./viz.wasm", import.meta.ur
     memoryBytes:()=>api.memory.buffer.byteLength
   })
   let streamer,destroyed=false
+  // Compile each checked geometry function once per runtime. Frame paints
+  // call its scalar Wasm export directly, without a compiler or JSON request.
+  const easings=new Map()
+  function selectionEase(easing,t){
+    if(destroyed)throw new Error("Runtime closed")
+    if(!["linear","smoothstep"].includes(easing)||!Number.isFinite(t)||t<0||t>1)
+      throw new ChartError({code:"E_INTERACTION",message:"Use linear or smoothstep with progress from 0 through 1"})
+    let ease=easings.get(easing)
+    if(!ease){
+      const name="ease_"+easing
+      const {module}=compiler.compile("use std::geometry::"+name+";",name,"wasm")
+      ease=new WebAssembly.Instance(module).exports[name]
+      easings.set(easing,ease)
+    }
+    return ease(t)
+  }
   async function prepareArrowStream(...args){
     const factory=typeof createArrowStreamer==="function"
       ?createArrowStreamer
@@ -1071,7 +1087,7 @@ export async function createRuntime(input = new URL("./viz.wasm", import.meta.ur
     })
   }
   return {
-    flightPlan,flightScene,
+    flightPlan,flightScene,selectionEase,
     volumeGrid,admitVolumeTexture,contours,
     thermalVolume:()=>volumeRecipe({}),
     volumeProfile(scene,axis=2,voxel=null,expectedGrid=null,expectedIdentity=null){
@@ -1164,6 +1180,7 @@ export async function createRuntime(input = new URL("./viz.wasm", import.meta.ur
     },
     destroy() {
       destroyed=true
+      easings.clear()
       for(const held of layouts)held.destroy()
       for(const held of volumes)held.destroy()
       for(const held of flights)held.destroy()

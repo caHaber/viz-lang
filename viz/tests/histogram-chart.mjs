@@ -19,7 +19,7 @@ try{
     const path=new URL(route.request().url()).pathname.slice(1)
     if(!path)return route.fulfill({contentType:"text/html",body:"<!doctype html><body><div id='plot' style='width:850px;height:510px;position:relative'></div><canvas id='fraction' width='540' height='260'></canvas></body>"})
     if(path==="viz.wasm")return route.fulfill({contentType:"application/wasm",path:wasm})
-    if(["engine","view","palettes","stream","compact","histogram-chart"].some(name=>path===name+".js"))
+    if(["engine","view","interaction","palettes","stream","compact","histogram-chart"].some(name=>path===name+".js"))
       return route.fulfill({contentType:"text/javascript",body:readFileSync(new URL(path,web))})
     return route.abort()
   })

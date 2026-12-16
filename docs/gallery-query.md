@@ -4,6 +4,7 @@ Use a local gallery index to find studies before opening a checked project. Buil
 
 ```sh
 viz gallery target/viz/gallery.json --depends flow::gyre_u --param speed:f64
+viz gallery target/viz/gallery.json --depends geometry::ease_smoothstep
 viz gallery target/viz/gallery.json --mark flow
 viz gallery target/viz/gallery.json --mark sankey
 viz gallery target/viz/gallery.json --mark matrix

@@ -29,7 +29,7 @@ try{
     const path=new URL(route.request().url()).pathname.slice(1)
     if(!path)return route.fulfill({contentType:"text/html",body:"<!doctype html><body></body>"})
     if(path==="viz.wasm")return route.fulfill({contentType:"application/wasm",path:wasm})
-    if(["engine.js","view.js","palettes.js","stream.js","compact.js"].includes(path))
+    if(["engine.js","view.js","interaction.js","palettes.js","stream.js","compact.js"].includes(path))
       return route.fulfill({contentType:"text/javascript",body:readFileSync(new URL(path,web))})
     return route.abort()
   })

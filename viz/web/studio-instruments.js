@@ -6,12 +6,16 @@ export function instrumentLinks(){
   const summary=document.getElementById("flightRecordDetails")
   const link=document.getElementById("toInstruments")
   const base=location.protocol==="file:"||location.pathname.endsWith(".html")?"./viz-lang-Instruments.html":"/instruments"
+  const notes=document.getElementById("toMotion")
+  const motion=location.protocol==="file:"||location.pathname.endsWith(".html")?"./viz-lang-Motion.html":"/motion"
   const decimal=(value,digits)=>value.toLocaleString("en-US",{maximumFractionDigits:digits})
   let active
   function hide(){
     active=null
     container.hidden=true
     link.removeAttribute("href")
+    notes.hidden=true
+    notes.removeAttribute("href")
   }
   function select(index,fraction,inspect){
     const {flight,scene,view}=active
@@ -27,10 +31,12 @@ export function instrumentLinks(){
       decimal(sample.airspeed,2)+" m/s airspeed · "+decimal(sample.wind_speed,2)+" m/s wind · "+height:
       decimal(east,2)+" m E · "+decimal(north,2)+" m N · "+height)
     link.href=base+"?t="+fraction+(flight.which==="basin"?"#basin":"")
+    notes.hidden=flight.which!=="coastal"
+    if(!notes.hidden)notes.href=motion+"?t="+fraction
     link.textContent="Instruments · "+elapsed+" ↗"
     if(inspect){
       active.inspecting=true
-      try{view.inspectMark(index)}finally{active.inspecting=false}
+      try{if(flight.annotated)view.selectMark(index);else view.inspectMark(index)}finally{active.inspecting=false}
     }
   }
   function show(doc,result,view){
@@ -47,9 +53,10 @@ export function instrumentLinks(){
     active={flight,scene,view}
     time.max=String(rows.length-1)
     container.hidden=false
-    select(nearest,fraction,linkedTime()!=null)
+    select(nearest,flight.annotated?rows[nearest].t/scene.duration:fraction,linkedTime()!=null)
   }
-  function pick(hit){
+  function pick(hit,pinned=false){
+    if(active?.flight.annotated&&!pinned)return
     if(!active||active.inspecting||!hit)return
     const {index}=hit
     const row=active.scene.timeline[index]

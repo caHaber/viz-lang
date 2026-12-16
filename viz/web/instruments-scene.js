@@ -36,3 +36,12 @@ export function publicFlightScenes(){
   const [coastal,basin]=/*FLIGHT_SCENES*/[]
   return {coastal,basin}
 }
+
+// Both projections use the authored observation clock. Static annotation
+// anchors would be invalidated by sorting, filtering or resampling here.
+export function flightObservations(scene){
+  return scene.timeline.map(({t})=>{
+    const sample=scene.sample(t)
+    return {t,height:sample.position[2],airspeed:sample.airspeed}
+  })
+}

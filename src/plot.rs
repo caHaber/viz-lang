@@ -220,6 +220,10 @@ fn describe(
             "data_cached":false,
         }
     });
+    if let Some(interaction) = chart.interaction {
+        summary["interaction"] = json!(interaction);
+        summary["geometry"]["callouts"] = json!(scene.callouts);
+    }
     if let Some(diagram) = scene.diagram {
         summary["diagram"] = json!(diagram);
     }

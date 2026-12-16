@@ -1,5 +1,6 @@
 import {camera,webGPU,canvas2D} from "./engine.js"
 import {palettes} from "./palettes.js"
+import {createMarkInteraction} from "./interaction.js"
 
 const clamp = (n,lo,hi)=>Math.min(hi,Math.max(lo,n))
 const home = ()=>({yaw:0.72,pitch:0.53,zoom:1,x:.5,y:.5})
@@ -8,7 +9,7 @@ const font = '12px system-ui, sans-serif'
 
 /** Mount a plot in an element with explicit CSS dimensions. */
 export async function createView(root,runtime,options={}) {
-  const {renderer="auto",onPick=()=>{},onChange=()=>{},onError=console.error}=options
+  const {renderer="auto",onPick=()=>{},onSelect=()=>{},onChange=()=>{},onError=console.error}=options
   const colors=[...(options.colors||palettes.coast)]
   let view=home(), cam, scene, chart, frame, dead=false, active=-1, drag
   // Only event-driven redraws are paced. Explicit updates and inspections
@@ -70,7 +71,8 @@ export async function createView(root,runtime,options={}) {
   const announcement=document.createElement("span")
   announcement.setAttribute("role","status")
   announcement.style.cssText="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap"
-  root.replaceChildren(surface,overlay,tooltip,announcement)
+  const pinnedAnnouncement=announcement.cloneNode()
+  root.replaceChildren(surface,overlay,tooltip,announcement,pinnedAnnouncement)
   let engine, fallbackReason, pending, bounds, inspecting=0
   function fallback(reason){
     if(dead)return
@@ -92,6 +94,9 @@ export async function createView(root,runtime,options={}) {
       fallback(e.message)
     }
   }
+  const markInteraction=createMarkInteraction({runtime,pen,colors,paint:updateTooltip=>annotate(updateTooltip),onSelect,onError,announce(hit,label){
+    pinnedAnnouncement.textContent=hit?["Pinned observation",label,describeHit(hit)].filter(Boolean).join(" · "):"Pinned selection cleared."
+  }})
   function dimensions(){
     return [Math.max(280,root.clientWidth),Math.max(240,root.clientHeight)]
   }
@@ -121,6 +126,17 @@ export async function createView(root,runtime,options={}) {
     }
     if(isDense())scene.density={x:view.x,y:view.y,zoom:view.zoom}
     engine.draw(scene,cam)
+    if(staticAxes()){
+      // The reference Canvas surface already owns the full plot. Paint the
+      // axes there once per base draw so a moving pin never remeasures them.
+      const base=surface.getContext("2d")
+      base.save()
+      base.setTransform(surface.width/w,0,0,surface.height/h,0,0)
+      base.textAlign="left"
+      base.textBaseline="middle"
+      drawLabels(base,w,h)
+      base.restore()
+    }
     annotate()
     onChange({renderer:engine.name,reason:fallbackReason,points:count(),sampling:chart.execution?.sampling,
       capacityOnly:!!scene.resident?.compacted,density:isDense(),triangles:scene.resident?.grid.triangles??scene.triangles.length/12,spatial:scene.spatial,ranges:scene.ranges,view:{...view}})
@@ -165,12 +181,10 @@ export async function createView(root,runtime,options={}) {
       if(!dead&&state===pacing)onError(error)
     })
   }
-  function annotate() {
-    const {width:w,height:h}=cam
-    pen.setTransform(overlay.width/w,0,0,overlay.height/h,0,0)
-    pen.clearRect(0,0,w,h)
-    pen.textBaseline="middle"
-    if(scene.resident?.links){annotateLinks();return}
+  function staticAxes(){
+    return markInteraction.enabled&&engine.name==="Canvas 2D"
+  }
+  function drawLabels(pen,w,h){
     const occupied=[]
     for (const label of scene.labels) {
       let [x,y] = cam.project(label.pos)
@@ -184,7 +198,15 @@ export async function createView(root,runtime,options={}) {
       occupied.push([x,x+width,y])
       pen.fillText(label.text,x,y,w-8)
     }
-    tooltip.style.display="none"
+  }
+  function annotate(updateTooltip=true) {
+    const {width:w,height:h}=cam
+    pen.setTransform(overlay.width/w,0,0,overlay.height/h,0,0)
+    pen.clearRect(0,0,w,h)
+    pen.textBaseline="middle"
+    if(scene.resident?.links){annotateLinks();return}
+    if(!staticAxes())drawLabels(pen,w,h)
+    if(updateTooltip)tooltip.style.display="none"
     if(isDense()){
       pen.font="500 11px ui-monospace, monospace";pen.fillStyle=colors[1]
       pen.fillText("DENSITY   /   "+view.zoom.toFixed(2)+"×",14,18)
@@ -202,6 +224,7 @@ export async function createView(root,runtime,options={}) {
       pen.lineWidth=4;pen.strokeStyle=colors[6];pen.stroke()
       pen.lineWidth=2;pen.strokeStyle=colors[3];pen.stroke()
     }
+    markInteraction.draw(w,h)
     const hit=isDense()?inspectingDot:scene.hits[active]
     if(!hit)return
     const [x,y]=isDense()?screenAt(hit.normalized):cam.project(hit.pos)
@@ -213,6 +236,20 @@ export async function createView(root,runtime,options={}) {
       pen.beginPath();pen.arc(x,y,6,0,2*Math.PI)
       pen.fillStyle=colors[6];pen.fill();pen.stroke()
     }
+    if(!updateTooltip)return
+    tooltip.textContent=describeHit(hit)
+    Object.assign(tooltip.style,{display:"block",color:colors[6],background:colors[4]})
+    const tw=tooltip.offsetWidth,th=tooltip.offsetHeight
+    const right=x+14,above=y-th-8
+    const fit=([a,b])=>[clamp(a,2,w-tw-2),clamp(b,2,h-th-2)]
+    const pinned=markInteraction.calloutBounds
+    const [left,top]=pinned?[[right,above],[x-tw-14,above],[right,y+14],[x-tw-14,y+14]].map(fit)
+      .find(([a,b])=>a+tw<=pinned[0]||a>=pinned[2]||b+th<=pinned[1]||b>=pinned[3])??fit([right,above]):
+      fit([right,above])
+    tooltip.style.left=left+"px"
+    tooltip.style.top=top+"px"
+  }
+  function describeHit(hit){
     const {kind,axes,series,categories}=chart
     const panel=facetRows?.[hit.index]
     const diagram=scene.diagram
@@ -228,10 +265,8 @@ export async function createView(root,runtime,options={}) {
     if(band)detail.push("Bounds  "+number(band[0])+" to "+number(band[1]))
     const row=panel?.sourceRow??chart.execution?.sampling?.source_rows[hit.index]
     if(row!=null)detail.push("Source row "+(row+1).toLocaleString("en-US"))
-    tooltip.textContent=[header,...detail].filter((s,i,a)=>s && a.indexOf(s)===i).join("\n")
-    Object.assign(tooltip.style,{display:"block",color:colors[6],background:colors[4]})
-    tooltip.style.left=clamp(x+14,2,w-tooltip.offsetWidth-2)+"px"
-    tooltip.style.top=clamp(y-tooltip.offsetHeight-8,2,h-tooltip.offsetHeight-2)+"px"
+    for(const note of scene.callouts??[])if(note.index===hit.index&&note.series===hit.series)detail.push(note.label)
+    return [header,...detail].filter((s,i,a)=>s && a.indexOf(s)===i).join("\n")
   }
   function annotateLinks(){
     tooltip.style.display="none"
@@ -464,17 +499,15 @@ export async function createView(root,runtime,options={}) {
       annotate()
     }).catch(e=>{if(!dead&&id===inspecting)onError(e)})
   }
-  function pick(e){
-    if(!cam||!chart)return
-    const box=overlay.getBoundingClientRect()
-    const x=(e.clientX-box.left)*cam.width/box.width
-    const y=(e.clientY-box.top)*cam.height/box.height
+  function hitAt(e){
+    if(!cam||!chart)return -1
+    const [x,y]=pointerPosition(e)
     if(chart.kind==="donut"){
       const dx=x-cam.width/2,dy=y-cam.height/2
       const r=Math.min(.31*cam.width,.42*cam.height)
-      if(Math.hypot(dx,dy)<.6*r||Math.hypot(dx,dy)>r)return select(-1)
+      if(Math.hypot(dx,dy)<.6*r||Math.hypot(dx,dy)>r)return -1
       let v=(Math.atan2(dx,-dy)/(Math.PI*2)+1)%1*scene.hits.reduce((n,h)=>n+h.value[1],0)
-      return select(scene.hits.findIndex(h=>(v-=h.value[1])<=0))
+      return scene.hits.findIndex(h=>(v-=h.value[1])<=0)
     }
     let best=-1, dist=18**2
     scene.hits.forEach((p,i)=>{
@@ -488,8 +521,9 @@ export async function createView(root,runtime,options={}) {
       const d=(a-x)**2+(b-y)**2+z*.1
       if(d<dist){dist=d;best=i}
     })
-    select(best)
+    return best
   }
+  const pick=e=>select(hitAt(e))
   function rotate(dx,dy){
     if(!scene?.spatial)return
     view.yaw+=dx
@@ -531,6 +565,12 @@ export async function createView(root,runtime,options={}) {
   }
   overlay.onpointerdown=e=>{
     if(!scene||!cam)return
+    if(markInteraction.enabled){
+      const index=hitAt(e)
+      markInteraction.start(e,scene.hits[index])
+      if(e.isPrimary&&e.button===0&&e.pointerType!=="touch")select(index)
+      return
+    }
     if(isDense()){
       fingers.set(e.pointerId,pointerPosition(e))
       overlay.setPointerCapture(e.pointerId);overlay.style.cursor="grabbing"
@@ -566,6 +606,10 @@ export async function createView(root,runtime,options={}) {
     if(!scene.resident?.links)pick(e)
   }
   overlay.onpointermove=e=>{
+    if(markInteraction.enabled){
+      markInteraction.move(e)
+      if(e.pointerType==="touch")return
+    }
     if(isDense()){
       if(!fingers.has(e.pointerId)||!drag)return
       fingers.set(e.pointerId,pointerPosition(e))
@@ -585,6 +629,11 @@ export async function createView(root,runtime,options={}) {
     }else pick(e)
   }
   overlay.onpointerup=overlay.onpointercancel=overlay.onlostpointercapture=e=>{
+    if(markInteraction.enabled){
+      if(markInteraction.end(e,e.type==="pointerup"?scene.hits[hitAt(e)]:null))
+        overlay.focus({preventScroll:true})
+      return
+    }
     if(isDense()){
       if(!fingers.delete(e.pointerId))return
       if(drag&&!drag.moved&&e.type==="pointerup")inspectAt(pointerPosition(e))
@@ -607,6 +656,7 @@ export async function createView(root,runtime,options={}) {
     overlay.style.cursor=scene?.spatial?"grab":"crosshair"
   }
   overlay.onpointerleave=e=>{
+    markInteraction.leave(e)
     if(!scene||drag||brushDrag)return
     // Releasing a tap emits pointerleave even though the observation was selected.
     if(e.pointerType==="touch"&&scene.spatial&&!scene.resident)return
@@ -650,7 +700,14 @@ export async function createView(root,runtime,options={}) {
       setFilter(noFilter())
       announcement.textContent="Selection cleared."
     }
-    else if(k==="Escape")select(-1)
+    else if(k==="Escape"){
+      select(-1)
+      if(markInteraction.enabled)markInteraction.clear()
+    }
+    else if(markInteraction.enabled&&(k==="Enter"||k===" ")){
+      const hit=scene.hits[active]
+      if(hit)markInteraction.selectMark(hit.index,hit.series)
+    }
     else if(k==="+"||k==="=") zoom(1.12)
     else if(k==="-")zoom(1/1.12)
     else if(k.startsWith("Arrow")){
@@ -806,6 +863,7 @@ export async function createView(root,runtime,options={}) {
     }
     chart=next
     scene=built
+    const clearedMark=markInteraction.update(next,built)
     tableLayout=retained
     if(changed||live||active>=scene.hits.length)active=-1
     inspecting++
@@ -817,10 +875,22 @@ export async function createView(root,runtime,options={}) {
       overlay.setAttribute("aria-label",chart.title+" · linked 3D cloud with "+amount+". Drag to rotate or select. Press P for projection brush, S for histogram slice, O to orbit. Use arrows to move or rotate, Shift and arrows to resize, and Escape to clear.")
       overlay.setAttribute("aria-keyshortcuts","P S O Escape")
     }else overlay.removeAttribute("aria-keyshortcuts")
+    if(markInteraction.enabled){
+      overlay.setAttribute("aria-label",chart.title+". "+count()+" points. Arrow keys inspect values. Enter or Space pins the inspected point. Escape clears it.")
+      overlay.setAttribute("aria-keyshortcuts","Enter Space Escape")
+    }
+    if(scene.callouts?.length){
+      const notes=scene.callouts.map(c=>c.label+" at series "+(c.series+1)+", observation "+(c.index+1))
+      overlay.setAttribute("aria-description",notes.join(". "))
+    }else overlay.removeAttribute("aria-description")
     if(live?.density)overlay.setAttribute("aria-label",chart.title+" · "+count()+" samples. Drag to pan, scroll or pinch to zoom, click to inspect. Shift and arrows step through rows.")
     overlay.style.touchAction=scene.spatial||live?.density?"none":"pan-y"
     overlay.style.cursor=scene.spatial?"grab":"crosshair"
     draw()
+    if(clearedMark){
+      pinnedAnnouncement.textContent="Pinned selection cleared."
+      onSelect(null)
+    }
     // GPU layout and geometry draw have already been submitted. Only axis
     // labels need the reduced domain on the host. Bare views never map it.
     if(live && live.labels!==false && !pending && options.labels!==false){
@@ -883,6 +953,7 @@ export async function createView(root,runtime,options={}) {
     // The caller owns this checked table snapshot and may keep it for undo.
     updateTableLayout:(next,retained,keepView=false)=>update(next,keepView,false,retained),
     clear(){
+      const clearedMark=markInteraction.update()
       cancelScheduled()
       pacing=freshPacing()
       heldLayout?.destroy()
@@ -898,6 +969,8 @@ export async function createView(root,runtime,options={}) {
       root.style.minHeight=initialMinimum
       tooltip.style.display="none"
       announcement.textContent=""
+      pinnedAnnouncement.textContent=""
+      if(clearedMark)onSelect(null)
     },
     inspectMark(index,series=0){
       if(dead||!scene||scene.resident)throw Error("Mark inspection requires a materialized plot")
@@ -913,7 +986,10 @@ export async function createView(root,runtime,options={}) {
     },
     brush:rect=>setFilter({brush:rect},true),
     slice:range=>setFilter({slice:range},true),
-    clearSelection:()=>setFilter(noFilter(),true),
+    selectMark:(index,series=0)=>markInteraction.selectMark(index,series),
+    clearSelection:()=>markInteraction.enabled?markInteraction.clear():setFilter(noFilter(),true),
+    get selectedMark(){return markInteraction.selected},
+    get selectionAnimating(){return markInteraction.animating},
     get focus(){return structuredClone(focus)},
     get projection(){return projection},
     setProjection(mode){
@@ -976,6 +1052,7 @@ export async function createView(root,runtime,options={}) {
     async png(){
       if(!chart)throw new Error("No chart")
       await pending
+      markInteraction.settle()
       active=-1;draw()
       const out=document.createElement("canvas")
       const ctx=out.getContext("2d")
@@ -1005,6 +1082,6 @@ export async function createView(root,runtime,options={}) {
       }
       return new Promise((resolve,reject)=>out.toBlob(b=>b?resolve(b):reject(new Error("PNG encoding failed"))))
     },
-    destroy(){dead=true;heldLayout?.destroy();heldLayout=null;root.style.minHeight=initialMinimum;chart?.resident?.destroy();observer.disconnect();cancelScheduled();engine.destroy();root.replaceChildren()}
+    destroy(){dead=true;markInteraction.destroy();heldLayout?.destroy();heldLayout=null;root.style.minHeight=initialMinimum;chart?.resident?.destroy();observer.disconnect();cancelScheduled();engine.destroy();root.replaceChildren()}
   }
 }

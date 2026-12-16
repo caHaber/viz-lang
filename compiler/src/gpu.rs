@@ -71,6 +71,11 @@ fn generate(p: &Program, name: &str, integer: bool) -> VizResult<String> {
         .ok_or_else(|| Diagnostic::new("E_UNKNOWN", "unknown chart").at(name))?;
     let direct;
     let marks = match &d.body {
+        Body::Chart(plot) if plot.interaction.is_some() => {
+            return Err(
+                unsupported("interactive charts require materialized reference geometry").at(name),
+            );
+        }
         Body::Chart(plot) if plot.summary.is_some() => {
             return Err(unsupported("summaries require a CPU reduction stage").at(name));
         }

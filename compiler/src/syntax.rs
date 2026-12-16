@@ -936,6 +936,7 @@ fn chart_body(input: ParseStream) -> Result<crate::Plot> {
     let mut sampling = None;
     let mut facet = None;
     let mut uncertainty = None;
+    let mut interaction = None;
     let mut links = None;
     let mut kind = None;
     let mut marks = Vec::new();
@@ -965,6 +966,13 @@ fn chart_body(input: ParseStream) -> Result<crate::Plot> {
                 gpu = true;
             }
             "data" if summary.is_none() => summary = Some(summary_body(&content)?),
+            "interact" | "callout" | "animate" => {
+                interaction_clause(
+                    &content,
+                    &kw,
+                    interaction.get_or_insert_with(Default::default),
+                )?;
+            }
             "title" if title.is_none() => title = Some(chart_string(&content)?),
             "axes" if axes.is_none() => axes = Some(axis_strings(&content)?),
             "units" if units.is_none() => units = Some(axis_strings(&content)?),
@@ -1160,10 +1168,152 @@ fn chart_body(input: ParseStream) -> Result<crate::Plot> {
         sampling,
         facet,
         uncertainty,
+        interaction,
         marks,
         performance,
         links,
     })
+}
+
+fn interaction_integer<T: std::str::FromStr>(input: ParseStream) -> Result<T>
+where
+    T::Err: std::fmt::Display,
+{
+    let literal: LitInt = input.parse()?;
+    if !literal.suffix().is_empty() {
+        return Err(Error::new(literal.span(), "expected an unsuffixed integer"));
+    }
+    literal.base10_parse()
+}
+
+fn interaction_clause(
+    input: ParseStream,
+    keyword: &Ident,
+    interaction: &mut crate::Interaction,
+) -> Result<()> {
+    use crate::{Callout, CalloutAnchor, Easing, SelectionAnimation};
+    match keyword.to_string().as_str() {
+        "interact" => {
+            if interaction.select {
+                return Err(Error::new(
+                    keyword.span(),
+                    "duplicate interaction declaration",
+                ));
+            }
+            let kind: Ident = input.parse()?;
+            if kind != "select" {
+                return Err(Error::new(kind.span(), "expected interact select"));
+            }
+            interaction.select = true;
+        }
+        "callout" => {
+            let label = input.parse::<LitStr>()?.value();
+            let at: Ident = input.parse()?;
+            if at != "at" {
+                return Err(Error::new(at.span(), "expected at before callout anchor"));
+            }
+            let anchor: Ident = input.parse()?;
+            let anchor = match anchor.to_string().as_str() {
+                "mark" => {
+                    let args;
+                    parenthesized!(args in input);
+                    let series = interaction_integer(&args)?;
+                    args.parse::<Token![,]>()?;
+                    let index = interaction_integer(&args)?;
+                    if !args.is_empty() {
+                        return Err(args.error("mark expects a series and slot"));
+                    }
+                    CalloutAnchor::Mark { series, index }
+                }
+                "selection" => CalloutAnchor::Selection,
+                _ => {
+                    return Err(Error::new(
+                        anchor.span(),
+                        "expected mark(series, index) or selection",
+                    ));
+                }
+            };
+            interaction.callouts.push(Callout { label, anchor });
+        }
+        "animate" => {
+            if interaction.animation.is_some() {
+                return Err(Error::new(keyword.span(), "duplicate selection animation"));
+            }
+            let target: Ident = input.parse()?;
+            if target != "selection" {
+                return Err(Error::new(target.span(), "expected animate selection"));
+            }
+            let duration_ms = interaction_integer(input)?;
+            let unit: Ident = input.parse()?;
+            if unit != "ms" {
+                return Err(Error::new(unit.span(), "animation duration must use ms"));
+            }
+            let easing: Ident = input.parse()?;
+            let easing = match easing.to_string().as_str() {
+                "linear" => Easing::Linear,
+                "smoothstep" => Easing::Smoothstep,
+                _ => {
+                    return Err(Error::new(
+                        easing.span(),
+                        "choose linear or smoothstep easing",
+                    ));
+                }
+            };
+            interaction.animation = Some(SelectionAnimation {
+                duration_ms,
+                easing,
+            });
+        }
+        _ => {
+            return Err(Error::new(
+                keyword.span(),
+                "expected interact, callout or animate",
+            ));
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn parse_interaction(text: &str) -> VizResult<Option<crate::Interaction>> {
+    let parse = |input: ParseStream| {
+        let mut interaction = None;
+        while !input.is_empty() {
+            let keyword: Ident = input.parse()?;
+            interaction_clause(
+                input,
+                &keyword,
+                interaction.get_or_insert_with(Default::default),
+            )?;
+            input.parse::<Token![;]>()?;
+        }
+        Ok(interaction)
+    };
+    parse
+        .parse_str(text)
+        .map_err(|error| Diagnostic::new("E_PARSE", error.to_string()))
+}
+
+pub(crate) fn render_interaction(interaction: &crate::Interaction) -> String {
+    use crate::CalloutAnchor;
+    let mut source = String::new();
+    if interaction.select {
+        source.push_str("interact select;\n");
+    }
+    for callout in &interaction.callouts {
+        let anchor = match callout.anchor {
+            CalloutAnchor::Mark { series, index } => format!("mark({series}, {index})"),
+            CalloutAnchor::Selection => "selection".into(),
+        };
+        source.push_str(&format!("callout {:?} at {anchor};\n", callout.label));
+    }
+    if let Some(animation) = interaction.animation {
+        source.push_str(&format!(
+            "animate selection {} ms {};\n",
+            animation.duration_ms,
+            animation.easing.name(),
+        ));
+    }
+    source
 }
 
 pub(crate) fn parse_uncertainty_bounds(text: &str) -> VizResult<Option<[Expr; 2]>> {
@@ -1393,6 +1543,13 @@ fn render_chart(mut out: String, plot: &crate::Plot) -> String {
                 )
             }
         ));
+    }
+    if let Some(interaction) = &plot.interaction {
+        for clause in render_interaction(interaction).lines() {
+            out.push_str("    ");
+            out.push_str(clause);
+            out.push('\n');
+        }
     }
     if let Some(key) = &plot.facet {
         out.push_str(&format!("    facet by({key});\n"));

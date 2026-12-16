@@ -227,6 +227,12 @@ try {
   verifyData("viz/examples/aircraft", "Studio", flights)
   const coastal = JSON.parse(read("viz/examples/aircraft/coastal.json"))
   const basin = JSON.parse(read("viz/examples/aircraft/basin.json"))
+  assert.ok(bundle("Motion").includes(inline(read("viz/examples/flight-notes.viz"))))
+  assert.ok(bundle("Motion").includes(inline(read("viz/examples/aircraft/coastal.json"))))
+  assert.deepEqual(projects.find(sample => sample.name === "coastal_height").rows,
+    coastal.rows.map(row => [row.t, row.position[2]]))
+  assert.deepEqual(projects.find(sample => sample.name === "coastal_airspeed").rows,
+    coastal.rows.map(row => [row.t, row.airspeed]))
   assert.deepEqual(projects.find(sample => sample.name === "coastal_speed").rows,
     coastal.rows.map(row => [row.t, row.airspeed, row.wind_speed]))
   assert.deepEqual(projects.find(sample => sample.name === "basin_path").rows,
@@ -248,7 +254,7 @@ try {
 
   const standalone = new Map([
     ["architecture","/architecture"], ["atlas", "/atlas"], ["flow", "/flow"], ["instruments", "/instruments"], ["plan", "/plan"],
-    ["stream-lab", "/stream"], ["studio", "/studio"], ["volume", "/volume"], ["signal","/signal"],
+    ["motion", "/motion"], ["stream-lab", "/stream"], ["studio", "/studio"], ["volume", "/volume"], ["signal","/signal"],
   ])
   for (const page of files("viz/web").filter(path => path.endsWith(".html") && read(path).includes("/*BUNDLE*/"))) {
     const name = page.split("/").at(-1).slice(0, -5)

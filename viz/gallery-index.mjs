@@ -8,7 +8,7 @@ import {readFileSync,writeFileSync,mkdirSync} from "node:fs"
 const read=file=>readFileSync(file,"utf8")
 const plain=s=>s.replace(/<[^>]*>/g,"").replaceAll("&amp;","&").replaceAll("&lt;","<").replaceAll("&gt;",">").trim()
 const digest=bytes=>createHash("sha256").update(bytes).digest("hex")
-const pageNames={architecture:"Architecture",proof:"Proved-GPU",flow:"Flow",stream:"Stream",volume:"Volume",instruments:"Instruments",atlas:"Atlas",studio:"Studio",signal:"Signal"}
+const pageNames={motion:"Motion",architecture:"Architecture",proof:"Proved-GPU",flow:"Flow",stream:"Stream",volume:"Volume",instruments:"Instruments",atlas:"Atlas",studio:"Studio",signal:"Signal"}
 function cards(html){
   const options=html.match(/<select id="gallery-action">([\s\S]*?)<\/select>/)?.[1]
   if(!options)throw Error("Missing gallery interaction filter")
@@ -73,6 +73,7 @@ const sequences=[
   "atlas-local atlas-match atlas",
   "atlas-local atlas atlas-moon studio-lunar_features studio-apollo_sites atlas-moon",
   "atlas atlas-placement instruments studio-coastal_speed studio-basin_path instruments-basin instruments",
+  "instruments motion studio-coastal_height studio-coastal_airspeed motion studio-coastal_speed",
   "atlas-placement instruments-basin studio-basin_path studio-orbit_path",
   "atlas-moon atlas-orbit studio-lunar_range studio-orbit_depth studio-orbit_path atlas-launch studio-altitude atlas-launch atlas-orbit",
   "studio-latency studio-latency_classes proof studio-iris_summary",
@@ -275,6 +276,24 @@ export async function writeGallery(runtime,studioModules,output,fixtureLesson,ar
     }
     program(e,sample.programs[0].source)
     fixture(e,"Aircraft model · GLB","viz/examples/aircraft/research_aircraft.glb")
+  }
+  {
+    const e=card("motion")
+    e.context="Synthetic coastal flight · CC0. Each observation pairs height above a fictional east, north, up origin (m) and true airspeed (m/s) by elapsed seconds."
+    const source=read("viz/examples/flight-notes.viz")
+    const rows=[]
+    for(const name of ["coastal_height","coastal_airspeed"]){
+      const sample=studioSample(name)
+      const p=program(e,source,name)
+      if(sample.programs[0].id!==p.id)throw Error("Mismatched flight chart "+name)
+      e.assets.push({...sample.assets[0],label:p.name+" · JSON"})
+      rows.push(sample.input.rows)
+      e.command??=sample.command
+    }
+    if(rows[0]!==rows[1])throw Error("Flight charts have different observation counts")
+    e.input={kind:"rows",rows:rows[0]}
+    fixture(e,"Both charts · .viz","viz/examples/flight-notes.viz")
+    fixture(e,"Original flight · JSON","viz/examples/aircraft/coastal.json")
   }
   const {packet,fixture_sha256,description,choices}=fixtureLesson
   const station=studioSample(fixtureLesson.name)

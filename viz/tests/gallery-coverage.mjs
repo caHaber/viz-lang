@@ -104,7 +104,7 @@ try {
   assert.equal(new Set(studio).size, studio.length)
   const atlas = links.filter(href => href.startsWith("/atlas")).sort()
   assert.deepEqual(atlas, ["/atlas", "/atlas#launch", "/atlas#local", "/atlas#match", "/atlas#moon", "/atlas#orbit", "/atlas#placement"])
-  for (const destination of ["/atlas", "/volume", "/stream", "/flow", "/signal", "/studio", "/instruments", "/proof", "/plan", "/data/normalized.arrows"]) {
+  for (const destination of ["/atlas", "/volume", "/stream", "/flow", "/motion", "/signal", "/studio", "/instruments", "/proof", "/plan", "/data/normalized.arrows"]) {
     assert.ok(links.some(href => href.split("#")[0] === destination), destination)
     assert.ok((await page.request.head(origin + destination)).ok(), destination)
   }

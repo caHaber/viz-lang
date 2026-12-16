@@ -158,3 +158,25 @@ The [extrema workload](extrema.md) uses two synthetic shapes and matches the sou
 | Retained input through GPU queue completion, 64 × 256 | 0.457 / 0.514 | 0.411 / 0.417 |
 
 An initial implementation called the JSON interpreter for every pair. It took 20.689 ms at the median on 64 × 256 in an 11-sample trial. Decoding the exact checked pair operation once removed most of that cost. The larger decoded CPU table still shows a small median increase and a higher interpreter tail. This single set of paired runs cannot establish a general speedup. The GPU workgroup count scales with groups. Reducing more rows across fewer groups can therefore take less time on this device. See the [separate transfer accounting](extrema.md#what-the-checked-program-controls) before comparing against an interactive chart.
+
+## Moving a selection
+
+The [flight log](interactions.md) uses two materialized charts. To isolate one indicator, the [benchmark](../bench/interaction.mjs) binds a synthetic 34-point line, two fixed callouts and one selection label. It changes the selected observation using a 240 ms smoothstep transition. Headless Chromium 156.0.8078.129 on a Raspberry Pi 5 used a 640 × 420 Canvas at pixel ratio 1, Node 26.13.1 and the same Wasm module for both hosts (SHA-256 prefix `d5b1382f3f33`). Each run warmed twice, then measured 13 selections per lane. Both runs began and ended with the current thermal flags clear.
+
+| Browser work, milliseconds | Original median / p95 | Axes on the base Canvas, median / p95 |
+| --- | ---: | ---: |
+| Start a transition | 1.050 / 1.395 | 0.815 / 1.720 |
+| Frame callback during movement, 195 samples | 0.510 / 0.705 | 0.200 / 0.290 |
+| Frame callback with interruption, 221 samples | 0.515 / 0.710 | 0.205 / 0.280 |
+| Instant selection with reduced motion | 0.635 / 0.695 | 0.465 / 0.535 |
+| Replace the model, lay it out and select the destination | 2.255 / 2.380 | 2.035 / 2.255 |
+
+The first implementation measured and painted every axis label on the overlay. Painting axes during the existing base draw reduces the time in a typical callback. The start-time p95 increased in this small sample. The median interval between observed animation frames was 16.665 ms, with 250.2 ms median elapsed to the settled state. The callback time includes the Wasm easing call and Canvas commands. Neither the frame interval nor the callback measures GPU completion.
+
+The uninterrupted work issued 182 scalar easing calls, 13 final callbacks and 13 initial overlay paints. All 13 mid-flight changes interrupted a running transition. Normal, interrupted and reduced-motion selections made **zero new layouts and zero base draws**. The replacement lane made 13 of each. Reduced motion made zero easing calls. No resident WebGPU buffers were part of this reference workload.
+
+Five interleaved layout samples per variant used the same 20,000 observations. The medians to create a retained layout with zero, two and eight static annotations were 38.59, 39.29 and 39.58 ms. The corresponding resize calls took 10.33, 10.60 and 10.93 ms. The harness checks matching triangle, line and dot byte digests before timing subsequent layouts. Results include Wasm boundary work and hit materialization. The small spread is insufficient to establish a repeatable large-data speed difference.
+
+```sh
+node bench/interaction.mjs --wasm=target/viz/viz.wasm --samples=13 --layout-samples=5 > target/interaction.json
+```

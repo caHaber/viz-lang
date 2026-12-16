@@ -34,7 +34,9 @@ async function showExport(){
     label.append(dot,s.name)
     $out("legend").append(label)
   }
-  $out("feedback").textContent=view.scene.spatial?"Drag to rotate. Use Shift + arrows to inspect points.":"Hover, tap or use arrow keys to inspect points."
+  $out("feedback").textContent=chart.interaction?.select?
+    "Tap a mark or use the arrow keys and Enter to pin it. Escape clears the pin.":
+    view.scene.spatial?"Drag to rotate. Use Shift + arrows to inspect points.":"Hover, tap or use arrow keys to inspect points."
   $out("camera").hidden=!view.scene.spatial
   $out("home").onclick=view.reset
   $out("minus").onclick=()=>view.zoom(.86)

@@ -182,13 +182,13 @@ fn number(v: f64, step: f64) -> String {
     format!("{text}{suffix}")
 }
 
-fn width(text: &str) -> f32 {
+pub(crate) fn width(text: &str) -> f32 {
     text.chars()
         .map(|c| if c.is_ascii() { 7.3 } else { 12. })
         .sum()
 }
 
-fn shorten(text: &str, available: f32) -> String {
+pub(crate) fn shorten(text: &str, available: f32) -> String {
     if width(text) <= available {
         return text.into();
     }
@@ -468,6 +468,7 @@ fn facets(chart: &Chart, width: f32, height: f32) -> Result<Scene, String> {
                 .uncertainty
                 .as_ref()
                 .map(|bounds| panel.slots.iter().map(|&slot| bounds[slot]).collect()),
+            interaction: None,
         };
         let mut layer = Scene::default();
         const HEADER: f32 = 24.0;
@@ -1045,6 +1046,7 @@ mod tests {
         Chart {
             facets: Vec::new(),
             uncertainty: None,
+            interaction: None,
             kind,
             title: "Sample".into(),
             axes: ["Time".into(), "Amount".into(), "Level".into()],

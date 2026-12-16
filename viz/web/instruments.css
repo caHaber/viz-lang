@@ -81,4 +81,4 @@ header{gap:clamp(10px,3vw,30px)}
   .scene-label{left:clamp(246px,26%,380px);top:54px}
 }
 
-#flightStudy:not([hidden]){display:inline-flex;min-height:44px;align-items:center;color:#234c70;font-size:13px;font-weight:650;text-underline-offset:3px}
+:is(#flightStudy,#flightNotes):not([hidden]){display:inline-flex;min-height:44px;align-items:center;color:#234c70;margin-right:10px;font-size:13px;font-weight:650;text-underline-offset:3px}

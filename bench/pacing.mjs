@@ -1,7 +1,7 @@
 // Time an actual stream of input events on a resident chart. To compare two
 // schedulers, pass --baseline=PATH/TO/view.js with a compatible createView API.
 // Both lanes share the exact runtime, rendered size, data, device and shaders.
-import {readFileSync} from "node:fs"
+import {existsSync,readFileSync} from "node:fs"
 import {resolve} from "node:path"
 import {createHash} from "node:crypto"
 import assert from "node:assert/strict"
@@ -19,6 +19,7 @@ const rows=number("rows",65536,1048576)
 const baseline=getArg("baseline")
 const dir=resolve(getArg("bundle")??"target/viz")
 const files=Object.fromEntries(["engine.js","view.js","palettes.js","viz.wasm"].map(name=>[name,readFileSync(resolve(dir,name))]))
+if(existsSync(resolve(dir,"interaction.js")))files["interaction.js"]=readFileSync(resolve(dir,"interaction.js"))
 if(baseline)files["baseline.js"]=readFileSync(baseline)
 const hashes=Object.fromEntries(Object.entries(files).map(([k,b])=>[k,createHash("sha256").update(b).digest("hex")]))
 const browser=await launchChrome()

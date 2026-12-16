@@ -541,6 +541,7 @@ mod tests {
         Chart {
             facets: Vec::new(),
             uncertainty: None,
+            interaction: None,
             kind,
             title: "Test".into(),
             axes: ["x".into(), "y".into(), "z".into()],

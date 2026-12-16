@@ -68,6 +68,7 @@ try {
   for (const [route,ready] of [
     ["viz-lang-Studio.html#summary",()=>document.querySelector("#statusText")?.textContent.startsWith("Checked summary")],
     ["viz-lang-Architecture.html#dependencies",()=>document.querySelector("#architectureStudy")?.dataset.study==="architecture-dependencies"],
+    ["viz-lang-Motion.html",()=>document.querySelector("#motionStudy")?.dataset.ready==="true"],
     ["viz-lang-Signal.html",()=>document.querySelector("#signalStudy")?.dataset.ready==="true"],
     ["viz-lang-Atlas.html#orbit",()=>window.vizAtlas?.state.body==="orbit"],
     ["viz-lang-Atlas.html#launch",()=>window.vizAtlas?.sample?.craft?.altitude>0],

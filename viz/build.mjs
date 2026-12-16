@@ -47,7 +47,7 @@ const out="target/viz"
 mkdirSync(out,{recursive:true})
 const fixtureLesson=stationFixtureLesson({compiler,bundleOnly,cache:out+"/station-fixture-lesson.json"})
 if(!bundleOnly)writeFileSync(out+"/viz.wasm",wasm)
-for(const script of ["engine","stream","compact","histogram-chart","view","palettes"])copyFileSync("viz/web/"+script+".js",out+"/"+script+".js")
+for(const script of ["engine","stream","compact","histogram-chart","view","interaction","palettes"])copyFileSync("viz/web/"+script+".js",out+"/"+script+".js")
 // Escape embedded data so a title or record containing </script> cannot
 // prematurely close the offline document's module.
 const inline=value=>JSON.stringify(value).replaceAll("<","\\u003c")
@@ -74,13 +74,13 @@ function exampleSource(){
     .replace("/*EXAMPLES*/{}",()=>inline(programs))
 }
 let gallery
-for(const page of ["plan","studio","atlas","instruments","volume","stream-lab","flow","signal","architecture"]){
+for(const page of ["plan","studio","atlas","instruments","volume","stream-lab","flow","signal","architecture","motion"]){
   if(!existsSync("viz/web/"+page+".html") || !existsSync("viz/web/"+page+".js"))continue
-  const modules=["engine","stream","compact","histogram-chart","palettes","view"]
+  const modules=["engine","stream","compact","histogram-chart","palettes","interaction","view"]
   if(page==="studio"||page==="stream-lab")modules.push("projection-density","fraction","studio-ridge")
   if(page==="stream-lab")modules.push("stream-reference")
-  if(page==="instruments"||page==="studio")modules.push("instruments-scene")
-  if(page==="studio"||page==="atlas"||page==="instruments")modules.push("timeline")
+  if(page==="instruments"||page==="studio"||page==="motion")modules.push("instruments-scene")
+  if(page==="studio"||page==="atlas"||page==="instruments"||page==="motion")modules.push("timeline")
   if(page==="studio")modules.push("studio-orbit","studio-lunar","studio-instruments","samples","dense","studio-iris","requirements","edit","availability","compare-editor","compare","reference")
   if(page==="atlas")modules.push("navigation","planets","space","atlas-scene","atlas-placement","atlas-match")
   if(page==="volume"||page==="studio")modules.push("studio-volume")
@@ -92,6 +92,7 @@ for(const page of ["plan","studio","atlas","instruments","volume","stream-lab","
   const sources=modules.map(file=>{
     let source=file==="samples"?exampleSource():get(file+".js")
     if(file==="architecture")source=source.replace("/*ARCHITECTURE*/null",()=>inline(architecture))
+    if(file==="motion")source=source.replace('/*MOTION_SOURCE*/""',()=>inline(readFileSync("viz/examples/flight-notes.viz","utf8")))
     if(file==="signal"){
       const input=name=>inline(JSON.parse(readFileSync("viz/examples/signal/"+name+".json","utf8")))
       source=source.replace("/*SIGNAL_INPUT*/null",()=>input("delayed"))

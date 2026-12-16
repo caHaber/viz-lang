@@ -1,0 +1,72 @@
+.motion-header,main{width:min(1320px,92%);margin:auto}
+.motion-header{min-height:76px;border-bottom:1px solid var(--ink)}
+.motion-header nav{gap:24px;font-size:14px}
+.motion-header nav a,.motion-header button,#motionPlots button,#motionPlots a,.motion-summary a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:var(--primary)}
+.motion-header nav :hover,#motionPlots :is(button,a):hover,.motion-summary a:hover{color:var(--accent)}
+.lead{display:grid;grid-template-columns:1.45fr 1fr;gap:36px;align-items:end;margin:clamp(24px,4vh,56px) 0 28px}
+.lead .eyebrow{color:var(--primary);margin-bottom:10px}
+.lead h1{font-size:clamp(44px,5.2vw,74px)}
+.lead p:last-child{max-width:50ch;color:var(--muted);padding-bottom:4px}
+#motionStatus{color:var(--accent);margin:14px 0}
+.transport{background:var(--primary);padding:12px 18px;display:grid;grid-template-columns:90px 44px minmax(60px,1fr) 44px auto;align-items:center;gap:12px;color:var(--major)}
+#motionPlay{background:var(--light);color:var(--ink);height:44px}
+#motionPlay:hover{background:var(--major)}
+#motionBack,#motionNext{color:var(--major);font-size:24px;min-height:44px}
+#motionBack:enabled:hover,#motionNext:enabled:hover{background:var(--major);color:var(--ink)}
+#motionTime{width:100%;margin:0;min-height:44px;min-width:0;accent-color:var(--light);cursor:pointer}
+#motionTime:focus-visible{outline:2px solid var(--light)}
+#motionClock{display:flex;align-items:center;gap:16px;justify-content:end;white-space:nowrap;font:14px var(--mono);min-width:154px}
+#motionElapsed{font:600 20px var(--mono)}
+#motionOrdinal{color:var(--light)}
+#motionPlots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:24px 0 10px}
+#motionPlots article{min-width:0;padding-right:clamp(14px,2.2vw,36px)}
+#motionPlots article+article{border-left:1px solid var(--grid);padding:0 0 0 clamp(14px,2.2vw,36px)}
+#motionPlots header{display:flex;align-items:end;justify-content:space-between;gap:10px;flex-wrap:wrap;min-height:60px}
+#motionPlots small{color:var(--muted)}
+h2{font-size:clamp(25px,2.3vw,35px);margin-top:4px}
+.reading{font-size:16px;color:var(--primary);white-space:nowrap}
+.reading strong{font-size:clamp(25px,2.25vw,34px);font-variant-numeric:tabular-nums;letter-spacing:-.045em;font-weight:500}
+.plot{height:clamp(260px,33vh,400px);margin:12px 0 6px}
+#motionPlots .spread{font-size:14px;justify-content:flex-start;gap:0 18px}
+#motionPlots a{margin-left:auto}
+#motionPlots button{text-decoration:underline;text-underline-offset:4px}
+.motion-summary{display:flex;justify-content:space-between;align-items:center;gap:4px 24px;flex-wrap:wrap;background:var(--light);padding:10px 20px}
+.motion-summary a{font-size:14px}
+.motion-notes{display:grid;grid-template-columns:1fr 1fr;gap:5%;margin:36px 0;color:var(--muted)}
+.motion-notes h2{font-size:26px;color:var(--ink)}
+.motion-notes p{margin-top:12px;max-width:64ch;font-size:15px}
+#motionProgram{border-block:1px solid var(--grid);margin:0 0 50px}
+#motionProgram summary{padding:18px 0;cursor:pointer;font-weight:600}
+#motionCode{display:block;background:var(--major);padding:18px;margin-bottom:20px}
+@media(max-width:940px){
+  .lead{grid-template-columns:1fr;gap:12px;margin-bottom:16px}
+  .lead p:last-child{max-width:72ch}
+}
+@media(max-width:760px){
+  .motion-header{min-height:64px;gap:4px}
+  .motion-header nav{gap:12px;font-size:13px}
+  .motion-header .wordmark>span{display:none}
+  .motion-header .brand{font-size:21px;gap:6px}
+  .motion-header .brand svg{width:28px;height:28px}
+  .lead{margin-top:20px}
+  .lead h1{font-size:clamp(36px,9.8vw,54px)}
+  .lead p:last-child{font-size:14px}
+  .lead .eyebrow{font-size:10px}
+  .transport{padding:8px 10px;gap:2px;grid-template-columns:74px 44px minmax(50px,1fr) 44px}
+  #motionClock{grid-column:1/-1;grid-row:1;justify-content:space-between;min-width:0;padding:2px 2px 4px}
+  #motionElapsed{font-size:16px}
+  #motionPlots,.motion-notes{grid-template-columns:minmax(0,1fr);gap:24px}
+  #motionPlots article{padding:0}
+  #motionPlots article+article{border-top:1px solid var(--grid);padding:14px 0 0;border-left:0}
+  #motionPlots .spread{gap:0 12px;font-size:13px}
+  .motion-summary{padding:16px 14px 6px}
+  .plot{height:264px}
+}
+@media(max-width:420px),(min-width:761px) and (max-width:920px){
+  #motionPlots header{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;min-height:88px}
+}
+@media(max-width:385px){
+  .motion-header nav{gap:10px;font-size:12px}
+  .motion-header .brand{font-size:18px}
+  #motionPlots .spread{font-size:12px;gap:0 10px}
+}

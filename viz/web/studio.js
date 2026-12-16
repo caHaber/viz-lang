@@ -439,6 +439,8 @@ function legend(){
     if(model.uncertainty||model.has_uncertainty)key(1,"Uncertainty")
   }else{
     for(const [i,s] of model.series.entries()){
+      // Keep declared series ordinals intact for fixed and selected anchors.
+      if(model.interaction){key(s.color,s.name);continue}
       const b=node("button",host)
       b.dataset.series=i
       pressed(b,!hidden.has(i))
@@ -504,7 +506,7 @@ function show(result,keepView=false){
     view.updateTableLayout(model,tableLayout,keepView)
     tableLayouts.add(tableLayout.handle)
   }else{
-    const series=model.series.filter((s,i)=>!hidden.has(i))
+    const series=model.interaction?model.series:model.series.filter((s,i)=>!hidden.has(i))
     view.update(model.resident?model:{...model,series},keepView)
   }
   current=result
@@ -1355,6 +1357,7 @@ try{
       $("selection").textContent=changed?"Selection active":""
       $("clearBrush").disabled=!changed
     },
+    onSelect(hit){flightLinks.pick(hit,true)},
     onPick(hit){
       orbitLinks.pick(hit)
       lunarLinks.pick(hit)

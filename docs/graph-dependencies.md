@@ -7,7 +7,7 @@ Query a checked definition with `viz graph FILE NAME` or `compiler.graph(source,
 | `data` | Typed input schema, declared ranges and missing-value policy, mark expressions and filters, summary operations, facets, uncertainty, sampling and linked selection and histogram logic. For a function or kernel this covers the checked source body and declaration. |
 | `layout` | Mark kind, reference histogram bin count and the checked bundled operations used for reference scaling, tick spacing and histogram assignment. It names the geometry nodes consumed by reference layout. |
 | `eligible_device` | Compute request, performance requirements and eligible lowering: stage, precision, workgroup, shader and linked logic, plus relevant typed source inputs. An ineligible lowering reports `eligible: false` with a diagnostic code. |
-| `presentation` | Title, axis text, declared units and series names. Units carry display meaning here and do not convert input values. |
+| `presentation` | Title, axis text, declared units, series names and [interaction declarations](interactions.md), including annotation anchors and checked easing definitions. Units carry display meaning here and do not convert input values. |
 
 Each group has a versioned SHA-256 `key`, a list of `nodes`, a list of `upstream_nodes` and a map of `definitions` from names to checked semantic IDs. Layout names its bundled definitions with `std::` qualification, so a same-named project function cannot masquerade as a layout implementation. A definition ID carries changes to transitive callees. A rename can change the displayed names while leaving the semantic key stable.
 

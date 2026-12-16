@@ -20,7 +20,7 @@ writeFileSync(resolve(docs, ".nojekyll"), "")
 
 // Copy current standalone pages from the last viz build. This intentionally
 // does not build the main application or overwrite the committed proof demo.
-for (const page of ["Atlas", "Studio", "Instruments", "Plan", "Volume", "Stream", "Flow", "Signal", "Architecture"]) {
+for (const page of ["Atlas", "Studio", "Instruments", "Plan", "Volume", "Stream", "Flow", "Signal", "Architecture", "Motion"]) {
   let html = readFileSync(resolve(target, `viz-lang-${page}.html`), "utf8")
   html = html.replaceAll(' href="/examples"', ' href="./index.html"')
   html = html.replaceAll(' href="/studio"', ' href="./viz-lang-Studio.html"')
@@ -35,7 +35,7 @@ let gallery = readFileSync(resolve(root, "viz/web/examples.html"), "utf8")
 for (const [from, to] of [
   ["/studio", "./viz-lang-Studio.html"], ["/atlas", "./viz-lang-Atlas.html"],
   ["/instruments", "./viz-lang-Instruments.html"], ["/plan", "./viz-lang-Plan.html"],
-  ["/signal","./viz-lang-Signal.html"], ["/architecture","./viz-lang-Architecture.html"],
+  ["/motion","./viz-lang-Motion.html"], ["/signal","./viz-lang-Signal.html"], ["/architecture","./viz-lang-Architecture.html"],
   ["/flow", "./viz-lang-Flow.html"], ["/stream", "./viz-lang-Stream.html"], ["/volume", "./viz-lang-Volume.html"], ["/proof", "./viz-lang-Proved-GPU.html"],
 ]) gallery = gallery.replace(new RegExp(`href="${from}(?=["#])`, "g"), `href="${to}`)
 gallery = gallery.replaceAll('href="/guide"', 'href="https://github.com/caHaber/viz-lang/blob/main/docs/design.md"')

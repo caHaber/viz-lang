@@ -156,7 +156,61 @@ pub struct Plot {
     pub performance: Option<Performance>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub links: Option<LinkedViews>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub interaction: Option<Interaction>,
 }
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Interaction {
+    pub select: bool,
+    pub callouts: Vec<Callout>,
+    pub animation: Option<SelectionAnimation>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Callout {
+    pub label: String,
+    pub anchor: CalloutAnchor,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum CalloutAnchor {
+    Mark { series: usize, index: usize },
+    Selection,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct SelectionAnimation {
+    pub duration_ms: u32,
+    pub easing: Easing,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Easing {
+    Linear,
+    Smoothstep,
+}
+
+impl Easing {
+    pub fn symbol(self) -> &'static str {
+        match self {
+            Self::Linear => "ease_linear",
+            Self::Smoothstep => "ease_smoothstep",
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Linear => "linear",
+            Self::Smoothstep => "smoothstep",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Sampling {
@@ -167,7 +221,97 @@ pub const MAX_FACETS: usize = 4;
 
 pub const MAX_SAMPLING_INPUT: usize = 1_048_576;
 
+impl Interaction {
+    pub fn supports_kind(kind: Kind) -> bool {
+        matches!(
+            kind,
+            Kind::Scatter | Kind::Line | Kind::Area | Kind::Interval | Kind::Bar
+        )
+    }
+
+    /// Shared by the checker and materialized chart deserialization. Static
+    /// anchors must be reachable under the unsampled row-series pair budget.
+    pub fn validate(&self, kind: Kind, series_count: usize) -> VizResult<()> {
+        let fail = |message| Diagnostic::new("E_INTERACTION", message);
+        if !Self::supports_kind(kind) || series_count == 0 {
+            return Err(fail(
+                "interactions require a reference scatter, line, area, interval or bar",
+            ));
+        }
+        let max_rows = webgpu::MAX_PAIRS / series_count;
+        if !self.select && self.callouts.is_empty() && self.animation.is_none() {
+            return Err(fail("an interaction must declare selection or a callout"));
+        }
+        if self.callouts.len() > 8 {
+            return Err(fail("a chart may declare up to eight callouts"));
+        }
+        let mut anchors = std::collections::BTreeSet::new();
+        for callout in &self.callouts {
+            if !(1..=96).contains(&callout.label.chars().take(97).count())
+                || callout.label.trim().is_empty()
+                || callout.label.chars().any(char::is_control)
+            {
+                return Err(fail(
+                    "callout labels need 1 through 96 non-control characters",
+                ));
+            }
+            if !anchors.insert(callout.anchor) {
+                return Err(fail("callout anchors must be unique"));
+            }
+            match callout.anchor {
+                CalloutAnchor::Selection if !self.select => {
+                    return Err(fail("a selection callout requires interact select"));
+                }
+                CalloutAnchor::Mark { series, index }
+                    if series >= series_count || index >= max_rows =>
+                {
+                    return Err(Diagnostic::new("E_INTERACTION",
+                        format!("mark({series}, {index}) must name one of {series_count} series and a zero-based slot below {max_rows}"))
+                        .details(serde_json::json!({"series":series,"index":index,"max_rows":max_rows})));
+                }
+                _ => {}
+            }
+        }
+        if let Some(animation) = self.animation {
+            if !self.select {
+                return Err(fail("selection animation requires interact select"));
+            }
+            if !(1..=10_000).contains(&animation.duration_ms) {
+                return Err(fail(
+                    "selection animation duration must be 1 through 10000 ms",
+                ));
+            }
+        }
+        Ok(())
+    }
+}
+
 impl Plot {
+    pub(crate) fn supports_interaction(&self) -> bool {
+        Interaction::supports_kind(self.kind)
+            && !self.gpu
+            && self.performance.is_none()
+            && self.links.is_none()
+            && self.facet.is_none()
+            && self.sampling.is_none()
+            && self.uncertainty.is_none()
+            && self.summary.is_none()
+            && self.missing != Missing::Drop
+    }
+
+    pub fn check_interaction(&self) -> VizResult<()> {
+        let Some(interaction) = &self.interaction else {
+            return Ok(());
+        };
+        let fail = |message| Diagnostic::new("E_INTERACTION", message);
+        if !self.supports_interaction() {
+            return Err(fail(
+                "interactions require a materialized reference scatter, line, area, interval or bar with missing reject or gap and no table or layout layers",
+            ));
+        }
+        interaction.validate(self.kind, self.marks.len())
+    }
+
     pub(crate) fn reference_line_layer_allowed(&self, params: &[Param]) -> bool {
         self.kind == Kind::Line
             && self.marks.len() == 1

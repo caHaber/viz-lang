@@ -70,6 +70,7 @@ fn bundle(payload: &Value, wasm: &[u8]) -> VizResult<String> {
         include_str!("../viz/web/compact.js"),
         include_str!("../viz/web/histogram-chart.js"),
         include_str!("../viz/web/palettes.js"),
+        include_str!("../viz/web/interaction.js"),
         include_str!("../viz/web/view.js"),
         include_str!("../viz/web/export.js"),
     ] {

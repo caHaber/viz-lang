@@ -13,7 +13,7 @@ try{
   await page.route("https://viz.test/**",route=>{
     const file=new URL(route.request().url()).pathname.slice(1)
     if(!file)return route.fulfill({contentType:"text/html",body:'<!doctype html><main style="position:relative;width:640px;height:400px"></main>'})
-    if(!["engine.js","view.js","palettes.js","viz.wasm"].includes(file))return route.abort()
+    if(!["engine.js","view.js","interaction.js","palettes.js","viz.wasm"].includes(file))return route.abort()
     return route.fulfill({contentType:file.endsWith(".wasm")?"application/wasm":"text/javascript",
       body:readFileSync(new URL(file,site))})
   })

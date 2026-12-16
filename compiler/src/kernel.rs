@@ -56,6 +56,13 @@ pub fn gpu_kernel(p: &Program, facts: &BTreeMap<String, Fact>, name: &str) -> Vi
     let Some(d) = p.get(name) else {
         return Err(Diagnostic::new("E_UNKNOWN", "no such chart").at(name));
     };
+    if matches!(&d.body, Body::Chart(plot) if plot.interaction.is_some()) {
+        return Err(Diagnostic::new(
+            "E_GPU_PRECISION",
+            "Interactive charts use the materialized reference path",
+        )
+        .at(name));
+    }
     let (stage, marks, columns, precision, wgsl) = match &d.body {
         Body::Chart(plot) if plot.gpu && plot.summary.is_some() => {
             let summary = plot.summary.as_ref().unwrap();

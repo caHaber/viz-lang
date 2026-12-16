@@ -35,6 +35,8 @@ import {linkedTime} from "./timeline.js"
   }
 
   const gallery=$("gallery"),placement=$("placedMesh"),study=$("flightStudy")
+  const notes=$("flightNotes")
+  const motionPath=location.protocol==="file:"||location.pathname.endsWith(".html")?"./viz-lang-Motion.html":"/motion"
   const studioPath=location.protocol==="file:"||location.pathname.endsWith(".html")?"./viz-lang-Studio.html":"/studio"
   if(location.protocol==="file:"){
     gallery.href="./viz-lang-Studio.html"
@@ -165,6 +167,9 @@ import {linkedTime} from "./timeline.js"
     $("elapsed").textContent=[Math.floor(elapsed/60),elapsed%60].map(n=>String(n).padStart(2,"0")).join(":")
     time.setAttribute("aria-valuetext",$("elapsed").textContent+" elapsed, "+altitudeFt+" feet above local origin")
     const publicStudy=publicFlightStudies[workspace.dataset.scene]
+    notes.hidden=workspace.dataset.scene!=="coastal"
+    if(notes.hidden)notes.removeAttribute("href")
+    else notes.href=motionPath+"?t="+progress
     study.hidden=!publicStudy
     if(publicStudy){
       study.href=studioPath+"?t="+progress+"#"+publicStudy.chart

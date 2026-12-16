@@ -322,6 +322,25 @@ fn dependency_groups(
         layout_definitions,
         (),
     );
+    let animation_definitions = nodes
+        .get("interaction/animation")
+        .and_then(|node| {
+            Some((
+                node.metadata["symbol"].as_str()?,
+                node.metadata["definition_id"].as_str()?,
+            ))
+        })
+        .into_iter()
+        .map(|(symbol, id)| (symbol.to_owned(), id.to_owned()))
+        .collect();
+    let callout_inputs = nodes
+        .values()
+        .filter(|node| node.id.starts_with("interaction/"))
+        .flat_map(|node| node.input_nodes.iter().cloned())
+        .filter(|id| !id.starts_with("interaction/"))
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
     let presentation = group(
         "presentation",
         nodes,
@@ -329,10 +348,10 @@ fn dependency_groups(
             matches!(
                 n.id.as_str(),
                 "presentation/title" | "presentation/axes" | "presentation/units"
-            )
+            ) || n.id.starts_with("interaction/")
         }),
-        vec![],
-        BTreeMap::new(),
+        callout_inputs,
+        animation_definitions,
         chart.map(|plot| plot.marks.iter().map(|mark| &mark.name).collect::<Vec<_>>()),
     );
     let device_nodes = collect(|n| {
@@ -1004,6 +1023,55 @@ pub fn visual_graph(
                     }),
                 ),
             );
+        }
+        if let Some(interaction) = &plot.interaction {
+            if interaction.select {
+                let id = "interaction/selection";
+                let marks = (0..plot.marks.len())
+                    .map(|i| format!("marks/{i}/geometry"))
+                    .collect::<Vec<_>>();
+                nodes.insert(
+                    id.into(),
+                    node(
+                        id,
+                        "interaction",
+                        "Select a mark",
+                        &marks,
+                        marks.clone(),
+                        marks.clone(),
+                        vec![],
+                        None,
+                        serde_json::json!({"mode":"select"}),
+                    ),
+                );
+            }
+            for (order, callout) in interaction.callouts.iter().enumerate() {
+                let (id, anchor) = match callout.anchor {
+                    CalloutAnchor::Mark { series, index } => (
+                        format!("interaction/callout/mark/{series}/{index}"),
+                        format!("marks/{series}/geometry"),
+                    ),
+                    CalloutAnchor::Selection => (
+                        "interaction/callout/selection".into(),
+                        "interaction/selection".into(),
+                    ),
+                };
+                nodes.insert(id.clone(), node(&id, "callout", &callout.label, (callout, order),
+                    vec![anchor.clone()], vec![anchor], vec![], None,
+                    serde_json::json!({"label":callout.label,"anchor":callout.anchor,"order":order})));
+            }
+            if let Some(animation) = interaction.animation {
+                let name = animation.easing.symbol();
+                let easing = stdlib::linked("geometry", name)?;
+                let checked = verify(&easing)?;
+                let definition = &checked.facts[name].id;
+                let id = "interaction/animation";
+                let input = "interaction/selection".to_owned();
+                nodes.insert(id.into(), node(id, "animation", "Animate selection",
+                    (animation, definition), vec![input.clone()], vec![input], vec![], None,
+                    serde_json::json!({"duration_ms":animation.duration_ms, "easing":animation.easing,
+                        "symbol":format!("std::geometry::{name}"), "definition_id":definition})));
+            }
         }
         let id = "presentation/title".to_string();
         nodes.insert(

@@ -28,6 +28,9 @@ try{
    await p.waitForSelector('#architectureStudy[data-ready="true"][data-study="'+id+'"]')
    await capture(id,"#architecturePlot")
  }
+ await p.goto(path("Motion"))
+ await p.waitForSelector('#motionStudy[data-ready="true"]')
+ await capture("motion","#motionPlots")
  await p.goto(path("Signal"))
  await p.waitForSelector('#signalStudy[data-ready="true"]')
  await p.waitForSelector("#signalAligned canvas[role=img]")

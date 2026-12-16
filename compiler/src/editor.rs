@@ -108,6 +108,7 @@ pub fn fields(p: &Program, facts: &BTreeMap<String, Fact>, name: &str) -> VizRes
             plot.marks
                 .iter()
                 .all(|m| m.coordinates.len() == k.dimensions())
+                && (plot.interaction.is_none() || Interaction::supports_kind(*k))
                 && (!k.single() || plot.marks.len() == 1)
                 && (!k.diagram()
                     || (!plot.gpu && plot.performance.is_none() && plot.summary.is_none()))
@@ -130,7 +131,11 @@ pub fn fields(p: &Program, facts: &BTreeMap<String, Fact>, name: &str) -> VizRes
             "Missing values",
             "select",
             s(&format!("{:?}", plot.missing).to_lowercase()),
-            vec!["reject".into(), "gap".into(), "drop".into()],
+            if plot.interaction.is_some() {
+                vec!["reject".into(), "gap".into()]
+            } else {
+                vec!["reject".into(), "gap".into(), "drop".into()]
+            },
             "Choose how rows with missing values are handled.",
         ),
         field(
@@ -139,7 +144,7 @@ pub fn fields(p: &Program, facts: &BTreeMap<String, Fact>, name: &str) -> VizRes
             "Compute target",
             "select",
             s(if plot.gpu { "gpu" } else { "reference" }),
-            if plot.kind.diagram() {
+            if plot.kind.diagram() || plot.interaction.is_some() {
                 vec!["reference".into()]
             } else {
                 vec!["gpu".into(), "reference".into()]
@@ -156,6 +161,22 @@ pub fn fields(p: &Program, facts: &BTreeMap<String, Fact>, name: &str) -> VizRes
             "Choose a chart kind supported by the current coordinate dimensions.",
         ),
     ];
+    if plot.supports_interaction() {
+        let declaration = plot
+            .interaction
+            .as_ref()
+            .map(crate::syntax::render_interaction)
+            .unwrap_or_default();
+        out.push(field(
+            "interaction/declaration",
+            "Interaction",
+            "Selection, callouts and animation",
+            "expression",
+            s(declaration.trim_end()),
+            vec![],
+            "Edit the interact, callout and animate clauses together. Clear this field to remove them.",
+        ));
+    }
     if let Some(l) = &plot.links {
         for (id, label, axis) in [
             ("links/horizontal", "Projection horizontal", l.projection[0]),
@@ -250,7 +271,7 @@ pub fn fields(p: &Program, facts: &BTreeMap<String, Fact>, name: &str) -> VizRes
             "Enter quoted units in axis order, such as \"cm\", \"cm\". An empty field clears the declaration.",
         ));
     }
-    if plot.reference_line_layer_allowed(&d.params) {
+    if plot.interaction.is_none() && plot.reference_line_layer_allowed(&d.params) {
         let facet_columns = d
             .params
             .iter()
@@ -282,7 +303,7 @@ pub fn fields(p: &Program, facts: &BTreeMap<String, Fact>, name: &str) -> VizRes
             "Enter lower and upper expressions separated by a comma. Clear to remove the band.",
         ));
     }
-    if plot.sampling_allowed(&d.params) {
+    if plot.interaction.is_none() && plot.sampling_allowed(&d.params) {
         out.push(
             field(
                 "sampling/budget",
@@ -495,6 +516,8 @@ pub fn edit(
                 }
             }
             "presentation/title" => plot.title = val.into(),
+            "interaction/declaration" => plot.interaction = crate::syntax::parse_interaction(val)?,
+
             "missing" => {
                 plot.missing = match val {
                     "reject" => Missing::Reject,
@@ -638,6 +661,7 @@ pub fn edit(
     plot.check_units()?;
     plot.check_sampling(&d.params)?;
     plot.check_line_layers(&d.params)?;
+    plot.check_interaction()?;
     // Check the edited projection too. AST updates must satisfy syntax-only
     // constraints (unique labels and bin ranges) and be exportable as text.
     if parse(&render(&candidate))? != candidate {

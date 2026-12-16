@@ -1,0 +1,26 @@
+// Synthetic coastal transect, sorted by elapsed seconds. Fixed anchors refer to
+// series zero and zero-based slots in the authored observations.
+pub chart coastal_height(elapsed: f64, height: f64) {
+    missing reject;
+    title "Height above origin";
+    axes "Elapsed time", "Height";
+    units "s", "m";
+    interact select;
+    callout "Highest" at mark(0, 9);
+    callout "Lowest" at mark(0, 26);
+    callout "Height" at selection;
+    animate selection 420 ms smoothstep;
+    line(elapsed, height) as "Height";
+}
+
+pub chart coastal_airspeed(elapsed: f64, airspeed: f64) {
+    missing reject;
+    title "True airspeed";
+    axes "Elapsed time", "Airspeed";
+    units "s", "m/s";
+    interact select;
+    callout "Fastest" at mark(0, 10);
+    callout "Airspeed" at selection;
+    animate selection 420 ms linear;
+    line(elapsed, airspeed) as "True airspeed";
+}
