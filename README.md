@@ -12,7 +12,7 @@ The [braided field](https://cahaber.github.io/viz-lang/viz-lang-Studio.html#brai
 | --- | --- | --- |
 | [![Earth and Moon on a modeled orbit](docs/preview/orbit.png)](https://cahaber.github.io/viz-lang/viz-lang-Atlas.html#orbit) | [![A spacecraft above Earth's limb](docs/preview/launch.png)](https://cahaber.github.io/viz-lang/viz-lang-Atlas.html#launch) | [![Density of an iterated map](docs/preview/attractor.png)](https://cahaber.github.io/viz-lang/viz-lang-Studio.html#scatter) |
 
-The [compiler roadmap](ROADMAP.md#6-direct-compilation-and-compiler-independence) keeps Rust and Cargo integration optional for authors. It targets a standalone edit and run cycle, direct native code on ARM64 and x86-64, and a compiler written progressively in viz-lang.
+The [compiler roadmap](ROADMAP.md#6-direct-compilation-and-compiler-independence) keeps Rust and Cargo integration optional for authors. It targets a standalone edit and run cycle, direct native code on ARM64 and x86-64, and a compiler written progressively in viz-lang. The separate [native experiment](tools/cpu-lab/README.md) has [ARM64 results](docs/local-performance.md#direct-cpu-experiment-on-arm64) for Cranelift and LLVM.
 
 **Browser requirement**  Live plots require WebGPU. Open the gallery over HTTPS or localhost in a browser with WebGPU enabled. The page displays a warning if it cannot use a device. You can still check programs, inspect plans and run portable CPU computations without a GPU.
 

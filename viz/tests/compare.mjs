@@ -81,7 +81,38 @@ async function load(page,value){
   })
 }
 
+// Force a navigation after both panes have checked their first inputs and
+// before their initial draw has completed.
+async function switchWhileDrawing(){
+  const page=await browser.newPage({viewport:{width:950,height:800}})
+  page.on("pageerror",e=>errors.push(e.message))
+  await page.addInitScript(()=>{
+    const complete=GPUQueue.prototype.onSubmittedWorkDone
+    const pending=new Promise(resolve=>{window.finishCompare=resolve})
+    GPUQueue.prototype.onSubmittedWorkDone=function(){
+      const submitted=complete.call(this)
+      if(document.querySelector('#compareDialog[open][aria-busy="true"]')&&
+         document.querySelector("#compareCounts").textContent.includes("150 matched keys")){
+        window.compareQueued=true
+        return submitted.then(()=>pending)
+      }
+      return submitted
+    }
+  })
+  await page.goto(url+"#compare")
+  await page.waitForFunction(()=>window.compareQueued)
+  await page.evaluate(()=>new Promise(done=>{
+    addEventListener("hashchange",()=>done(),{once:true})
+    location.hash="station_shift"
+  }))
+  await page.evaluate(()=>window.finishCompare())
+  await page.locator('#compareDialog[open][aria-busy="false"]').waitFor()
+  assert.match(await page.textContent("#compareCounts"),/24 matched keys/)
+  assert.equal(await page.inputValue("#compareStudy"),"station_shift")
+  await page.close()
+}
 try{
+  await switchWhileDrawing()
   const page=await open()
   // Document shortcuts must never operate on an obscured private draft.
   const modalKeys=await page.evaluate(()=>{

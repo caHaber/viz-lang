@@ -58,6 +58,7 @@ const architectureStudies=/*ARCHITECTURE*/null
     host.setAttribute("aria-busy","false")
     by("Kind").textContent="WebGPU unavailable"
     by("Status").textContent="Drawing stopped"
+    by("Results").hidden=true
     for(const el of study.querySelectorAll("button,input,select"))el.disabled=true
     showWebGPUError(host,reason)
   }
@@ -79,6 +80,7 @@ const architectureStudies=/*ARCHITECTURE*/null
     const current=choice<n?nodes[choice]:null
     const item=edges[choice-n]
     const names=by("Neighbors"),counts=by("Counts")
+    by("Results").dataset.generator=String(choice)
     names.replaceChildren()
     counts.replaceChildren()
     by("Number").textContent=(current?"Node ":"Edge ")+(current?choice+1:choice-n+1)+" / "+(current?n:edges.length)
@@ -117,6 +119,20 @@ const architectureStudies=/*ARCHITECTURE*/null
       }else if(node){
         stat("Dependencies shown",from.length)
         stat("Consumers shown",to.length)
+      }else if(state.stock&&example.measurement&&(choice===1||choice===2)){
+        const data=example.measurement
+        const kernel=by("Kernel").value,metric=by("Percentile").value
+        const result=data.kernels[kernel][choice===1?"cranelift":"llvm"]
+        for(const [key,value] of [
+          [kernel+" · "+metric,"ARM64"],
+          ["First JIT call",fmt(result.jit_first_call_ns[metric])+" ns"],
+          ["ARM64 object",fmt(result.objects[data.target])+" B"],
+          ["x86-64 object",fmt(result.objects["x86_64-unknown-linux-gnu"])+" B"],
+          ["Process peak",(result.jit_peak_bytes/1048576).toFixed(1)+" MiB"],
+        ]){
+          native("dt",counts,key)
+          native("dd",counts,value)
+        }
       }else if(diagram.kind!=="flow"){
         stat(diagram.kind==="matrix"?"Calls received":"Incoming",current.incoming)
         stat(diagram.kind==="matrix"?"Calls made":"Outgoing",current.outgoing)
@@ -174,6 +190,30 @@ const architectureStudies=/*ARCHITECTURE*/null
           line.setAttribute("stroke",active?orange:line.dataset.color)
           line.setAttribute("opacity",active||related?"1":".68")
         }
+      }
+    }
+  }
+  function costs(){
+    const data=state?.stock&&example.measurement
+    by("Results").hidden=!data
+    if(!data)return
+    const kernel=by("Kernel").value,metric=by("Percentile").value
+    const body=by("Costs")
+    body.replaceChildren()
+    by("ResultsCaption").textContent=kernel+" · "+(metric==="p50"?"median":"95th percentile")
+    by("Expression").textContent=example.kernels[kernel]
+    by("ResultScope").textContent=data.rounds+" first builds, "+data.compiles*data.rounds+
+      " repeat builds per generator. Each method ran "+data.samples*data.rounds+" timed batches. These measurements come from the Pi."
+    for(const [label,field,unit] of [
+      ["First JIT","jit_first_ns","ms"],["Repeat JIT","jit_repeat_ns","ms"],
+      ["Re-emit object","object_repeat_ns","ms"],["Link object","link_ns","ms"],
+      ["JIT batch","jit_batch_ns","µs"],["Linked batch","aot_batch_ns","µs"],
+    ]){
+      const row=native("tr",body)
+      native("th",row,label+" · "+unit).scope="row"
+      for(const backend of ["cranelift","llvm","c"]){
+        const ns=data.kernels[kernel][backend][field]?.[metric]
+        native("td",row,ns==null?"—":(ns/(unit==="ms"?1e6:1e3)).toFixed(3))
       }
     }
   }
@@ -379,9 +419,10 @@ const architectureStudies=/*ARCHITECTURE*/null
       diagram.edges.forEach((e,i)=>graphEdge(interactive(svg,count+i),e))
       diagram.nodes.forEach(node=>graphNode(interactive(svg,node.id),node))
     }
+    costs()
     select(current.choice??example.start)
     const def=state.definition
-    by("Kind").textContent=state.ir?"f64 · "+state.ir.plan.steps.length+" instructions":(state.stock&&example.planned?"Planned · ":"")+kinds[diagram.kind]+" · "+diagram.edges.length+" edges"
+    by("Kind").textContent=state.ir?"f64 · "+state.ir.plan.steps.length+" instructions":(state.stock&&example.measurement?"CPU experiment · ":"")+kinds[diagram.kind]+" · "+diagram.edges.length+" edges"
     by("Title").textContent=title
     by("Context").textContent=(trace||state.stock?example.context:"Private diagram · The displayed geometry comes from your last successful check.")+
       (width>available?" Scroll across the diagram or use the arrow keys to reach all nodes.":"")
@@ -534,6 +575,15 @@ const architectureStudies=/*ARCHITECTURE*/null
       return true
     }})
     const definitions=runtime.compiler.library().definitions
+    for(const id of ["Kernel","Percentile"])by(id).onchange=()=>{
+      if(!state?.stock||!example.measurement)return
+      costs()
+      display()
+    }
+    by("SaveResults").onclick=()=>{
+      if(state?.stock&&example.measurement)
+        save(JSON.stringify(example.measurement,null,2)+"\n","cpu-arm64.json","application/json")
+    }
     by("Library").textContent=definitions.length+" definitions · "+definitions.filter(d=>d.kind==="chart").length+" charts"
     await open()
     addEventListener("hashchange",()=>{

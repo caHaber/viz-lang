@@ -51,6 +51,12 @@ Key compiled artifacts by transitive semantic identity, representation version, 
 3. Measure initial setup, frontend, lowering, optimization, machine-code generation, relocation, first call and steady execution separately. Include JIT lookup and executable memory. For AOT include object size, link time, startup and execution as distinct measurements. Use an equivalent optimized native implementation as the throughput reference. Alternate candidate order. Report all raw samples, p50, p95 and peak RSS. Compare both throughput and interactive latency.
 4. Accept a path only when its outputs and failures match the declared semantics. Record unsupported operations, drift, compile-time regressions and fallback costs. Reject a faster implementation that changes a required result. Select a default only after publishing comparable ARM64 and x86-64 results.
 
+## Native evidence
+
+Both generators in the [isolated lab](../../tools/cpu-lab/README.md) consume checked `NumericPlan` instructions. The [ARM64 results](../local-performance.md#direct-cpu-experiment-on-arm64) include six independent first compilations and 42 subsequent compilations of each kernel. The candidates met the same frozen arithmetic and failure oracle. JIT compilation favored Cranelift on the Pi. AOT execution favored LLVM over Cranelift in all four small workloads. Each x86-64 object passed format, symbol and repeatability checks. Selecting a default remains open pending physical execution on x86-64 and tests beyond the scalar subset.
+
+The [Architecture page](https://cahaber.github.io/viz-lang/viz-lang-Architecture.html#targets) embeds a reviewed [summary](cpu-arm64.json). The build checks its measured source digest. The [extractor](../../bench/cpu_summary.py) checks run coverage, frozen inputs, checksums, target identity, compiler agreement and repeated objects before calculating percentile values from the raw samples.
+
 ## Bootstrap sequence
 
 Move small deterministic compiler passes into checked `.viz` with an independent reference, differential tests and explicit input bounds. Progress from numerical helpers to lowering decisions, typed transforms and code emission. Keep allocation, validation, executable memory and device access small and auditable. A self-hosting claim requires a bootstrapped compiler that can rebuild itself, reproduce checked identities or explain reproducible differences, and pass the same acceptance matrix in the next generation.

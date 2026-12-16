@@ -1,4 +1,7 @@
-// Workflow diagrams describe the implementation and the native plan. The other datasets
+import {createHash} from "node:crypto"
+import {readFileSync} from "node:fs"
+
+// Workflow diagrams describe the implementation and the native experiment. The other datasets
 // come directly from this compiler build and its checked ridge fixture.
 export function architectureStudies(library,bins,query,ridgeSource,numericSource){
   const {definitions}=library
@@ -27,17 +30,23 @@ export function architectureStudies(library,bins,query,ridgeSource,numericSource
       "Rust callers can opt into Cargo builds and Rust crate interop. Building the bootstrap compiler is work for the distributor."
     ],[[0,1],[1,2],[1,3],[1,4],[1,5],[2,6],[3,7],[4,8],[5,9]],1)
   const targets=workflow("architecture-targets","Direct native compilation",
-    "Roadmap · The CPU backends shown here are candidates. The project will compare them on the same checked input before choosing a default.",
+    "Two experimental generators compile the same checked scalar operations. Select a generator for its costs. The installed viz CLI still uses the interpreter for native scalar calls.",
     ["Typed IR","Cranelift","LLVM","CPU code","ARM64","x86-64"],
     [
-      "The numeric IR carries operand order, types and guards into direct Wasm and eligible WGSL. The full chart and its buffer placement still have separate plans.",
-      "Measure the cost to lower one verified function, compile it and make it callable. Record first and repeated execution, object size and peak memory.",
-      "Use the same operation order, numeric rules, target features and inputs. Measure interactive JIT and ahead-of-time emission separately.",
-      "JIT compilation prepares code for immediate use in the current process. AOT compilation creates an artifact for later use. Both paths need explicit target and ABI identities.",
-      "Run the ARM64 code on real hardware, including the Pi. Test diagnostics, guards and results against the interpreter and direct Wasm before reporting speed.",
-      "Repeat the protocol on a physical x86-64 system. An object generated on another architecture can establish its format, while execution requires a separate test."
-    ],[[0,1],[0,2],[1,3],[2,3],[3,4],[3,5]],0)
-  targets.planned=true
+      "A checked numeric plan preserves operand order, types, guards and the first error. The experiment feeds this plan to both generators. Charts have a separate layout and buffer plan.",
+      "Cranelift uses its speed setting. The first measurement includes code generation, finalization and entry lookup. Recompilation builds new code inside the same process.",
+      "LLVM validates and optimizes the module at O2. LLJIT links its object in memory. A separate measurement covers emitting a relocatable object.",
+      "JIT makes code callable in the running process. Ahead-of-time compilation emits an object. The comparison links that object with the same C runner used for a hand-written control.",
+      "A Raspberry Pi 5 ran the ARM64 code. Both generators matched the frozen results and error statuses for the four numeric kernels, including signed zero and rejected inputs.",
+      "Both generators emitted x86-64 objects. The check covered ELF format, symbols and repeatable bytes. Execution on a physical x86-64 machine is still open."
+    ],[[0,1],[0,2],[1,3],[2,3],[3,4],[3,5]],1)
+  const measurement=JSON.parse(readFileSync("docs/research/cpu-arm64.json","utf8"))
+  if(measurement.schema!=="viz-lang:cpu-summary@1"||measurement.target!=="aarch64-unknown-linux-gnu"||
+     measurement.hashes.source!==createHash("sha256").update(numericSource).digest("hex"))
+    throw Error("The ARM64 results must name the exact measured numeric source")
+  targets.measurement=measurement
+  targets.kernels=Object.fromEntries(Object.keys(measurement.kernels).map(name=>
+    [name,query.ir(numericSource,name).source.trim()]))
   const review=workflow("architecture-review","From draft to revision",
     "A conceptual review of one checked project. Both routes use the same store. A failed review leaves the published revision unchanged.",
     ["Snapshot","Private draft","Edit logic","Edit rules","Review","Revise","Publish"],

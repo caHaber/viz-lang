@@ -319,6 +319,7 @@ export async function writeGallery(runtime,studioModules,output,fixtureLesson,ar
     json(e,"Directed edges and node labels · JSON",study.id,study.data)
     e.input={kind:"rows",rows:plan.edges.length}
     e.command="viz plot "+p.name+".viz "+p.name+" "+study.id+".json"
+    if(study.measurement)fixture(e,"ARM64 measurements · JSON","docs/research/cpu-arm64.json")
     if(study.numeric){
       const {name,source,root,args}=study.numeric
       const producer=program(e,source,name)

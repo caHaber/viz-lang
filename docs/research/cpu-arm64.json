@@ -1,0 +1,418 @@
+{
+  "schema": "viz-lang:cpu-summary@1",
+  "target": "aarch64-unknown-linux-gnu",
+  "hashes": {
+    "source": "43af55932b43b6ea681a26187738bbe4158878e3454006eb2f18516e179cef8e",
+    "cases": "aa2b12099ee6be10e63abd1a08e4b0a160c6ae5f7eab52670e00df2a105b56f5",
+    "artifacts_manifest": "23370e603c238bfb16ac9edf28e23dd5feaef937165b7d72e88197204ec1e0b5",
+    "cpu_lab": "8e3da0de22b775335bef171ef10c58ec8bbe829fa2dc852b2e3f430f17b0fc9e",
+    "cargo_lock": "0ebd1edb94eec6eacd06058192f09ebf875d7e8d148e050b4f14cb1a72b05c56",
+    "harness": "5182649466a3ba642da74d41c7ad426eb031f62d849f86e7a5706fb0da3c1a93",
+    "control": "83f8e361027082ad66381a080bd772996d3d89c022f955aefdb61328d25ef44d",
+    "runner": "41125c47009ef73d883a116430965b7c25f7492e1db3e2a54eed7e3b41a82b1c"
+  },
+  "rounds": 6,
+  "batch": 4096,
+  "warmups": 8,
+  "compiles": 7,
+  "samples": 31,
+  "kernels": {
+    "affine": {
+      "cranelift": {
+        "jit_batch_ns": {
+          "p50": 20981.0,
+          "p95": 21444
+        },
+        "jit_first_call_ns": {
+          "p50": 268.5,
+          "p95": 500
+        },
+        "aot_batch_ns": {
+          "p50": 20537.0,
+          "p95": 20555
+        },
+        "aot_first_call_ns": {
+          "p50": 166.5,
+          "p95": 203
+        },
+        "link_ns": {
+          "p50": 19697589.0,
+          "p95": 25982732
+        },
+        "jit_peak_bytes": 51888128,
+        "objects": {
+          "aarch64-unknown-linux-gnu": 744,
+          "x86_64-unknown-linux-gnu": 904
+        },
+        "jit_first_ns": {
+          "p50": 464217.5,
+          "p95": 482736
+        },
+        "jit_repeat_ns": {
+          "p50": 271821.5,
+          "p95": 350366
+        },
+        "object_first_ns": {
+          "p50": 450495.0,
+          "p95": 569086
+        },
+        "object_repeat_ns": {
+          "p50": 211710.5,
+          "p95": 264405
+        }
+      },
+      "definition": "a62549f50329806c7552f0defabe6782ffd79df53ecfc27f4ad8b39a5df8c75e",
+      "llvm": {
+        "jit_batch_ns": {
+          "p50": 27352.0,
+          "p95": 38629
+        },
+        "jit_first_call_ns": {
+          "p50": 361.0,
+          "p95": 685
+        },
+        "aot_batch_ns": {
+          "p50": 19685.0,
+          "p95": 20352
+        },
+        "aot_first_call_ns": {
+          "p50": 185.0,
+          "p95": 204
+        },
+        "link_ns": {
+          "p50": 20061187.5,
+          "p95": 24423324
+        },
+        "jit_peak_bytes": 64389120,
+        "objects": {
+          "aarch64-unknown-linux-gnu": 712,
+          "x86_64-unknown-linux-gnu": 672
+        },
+        "jit_first_ns": {
+          "p50": 6335143.0,
+          "p95": 6845684
+        },
+        "jit_repeat_ns": {
+          "p50": 5325210.5,
+          "p95": 6956220
+        },
+        "object_first_ns": {
+          "p50": 5752621.5,
+          "p95": 7319235
+        },
+        "object_repeat_ns": {
+          "p50": 4730188.5,
+          "p95": 6555502
+        }
+      },
+      "c": {
+        "aot_batch_ns": {
+          "p50": 18815.0,
+          "p95": 18945
+        },
+        "aot_first_call_ns": {
+          "p50": 130.0,
+          "p95": 204
+        }
+      }
+    },
+    "window": {
+      "cranelift": {
+        "jit_batch_ns": {
+          "p50": 20074.0,
+          "p95": 21833
+        },
+        "jit_first_call_ns": {
+          "p50": 212.5,
+          "p95": 240
+        },
+        "aot_batch_ns": {
+          "p50": 17130.0,
+          "p95": 17148
+        },
+        "aot_first_call_ns": {
+          "p50": 139.0,
+          "p95": 185
+        },
+        "link_ns": {
+          "p50": 19789745.5,
+          "p95": 22300236
+        },
+        "jit_peak_bytes": 51888128,
+        "objects": {
+          "aarch64-unknown-linux-gnu": 712,
+          "x86_64-unknown-linux-gnu": 816
+        },
+        "jit_first_ns": {
+          "p50": 421847.0,
+          "p95": 446050
+        },
+        "jit_repeat_ns": {
+          "p50": 258867.5,
+          "p95": 349570
+        },
+        "object_first_ns": {
+          "p50": 419449.0,
+          "p95": 437921
+        },
+        "object_repeat_ns": {
+          "p50": 172035.0,
+          "p95": 200423
+        }
+      },
+      "definition": "f3619d978db5bda06101182a349b0c3767df9ed1daa8973a62216761f7cbb10e",
+      "llvm": {
+        "jit_batch_ns": {
+          "p50": 20537.0,
+          "p95": 20555
+        },
+        "jit_first_call_ns": {
+          "p50": 296.0,
+          "p95": 334
+        },
+        "aot_batch_ns": {
+          "p50": 15408.0,
+          "p95": 15648
+        },
+        "aot_first_call_ns": {
+          "p50": 138.5,
+          "p95": 204
+        },
+        "link_ns": {
+          "p50": 19768320.0,
+          "p95": 20868993
+        },
+        "jit_peak_bytes": 64569344,
+        "objects": {
+          "aarch64-unknown-linux-gnu": 664,
+          "x86_64-unknown-linux-gnu": 672
+        },
+        "jit_first_ns": {
+          "p50": 5923805.0,
+          "p95": 6426411
+        },
+        "jit_repeat_ns": {
+          "p50": 4949899.0,
+          "p95": 5391997
+        },
+        "object_first_ns": {
+          "p50": 5554355.5,
+          "p95": 5872010
+        },
+        "object_repeat_ns": {
+          "p50": 4523830.0,
+          "p95": 5028260
+        }
+      },
+      "c": {
+        "aot_batch_ns": {
+          "p50": 16277.0,
+          "p95": 16296
+        },
+        "aot_first_call_ns": {
+          "p50": 83.5,
+          "p95": 185
+        }
+      }
+    },
+    "contrast": {
+      "cranelift": {
+        "jit_batch_ns": {
+          "p50": 31370.0,
+          "p95": 31537
+        },
+        "jit_first_call_ns": {
+          "p50": 213.5,
+          "p95": 296
+        },
+        "aot_batch_ns": {
+          "p50": 30546.0,
+          "p95": 30778
+        },
+        "aot_first_call_ns": {
+          "p50": 101.5,
+          "p95": 185
+        },
+        "link_ns": {
+          "p50": 20107297.0,
+          "p95": 25646792
+        },
+        "jit_peak_bytes": 52002816,
+        "objects": {
+          "aarch64-unknown-linux-gnu": 808,
+          "x86_64-unknown-linux-gnu": 1072
+        },
+        "jit_first_ns": {
+          "p50": 540355.5,
+          "p95": 620549
+        },
+        "jit_repeat_ns": {
+          "p50": 377875.0,
+          "p95": 484902
+        },
+        "object_first_ns": {
+          "p50": 529976.0,
+          "p95": 591808
+        },
+        "object_repeat_ns": {
+          "p50": 288895.0,
+          "p95": 344366
+        }
+      },
+      "definition": "2db13a771c5ea269b5380cb6d06bed2ec7a638b76148b508d2a1c35a3094e153",
+      "llvm": {
+        "jit_batch_ns": {
+          "p50": 30777.0,
+          "p95": 30925
+        },
+        "jit_first_call_ns": {
+          "p50": 361.0,
+          "p95": 648
+        },
+        "aot_batch_ns": {
+          "p50": 27407.0,
+          "p95": 27425
+        },
+        "aot_first_call_ns": {
+          "p50": 231.0,
+          "p95": 648
+        },
+        "link_ns": {
+          "p50": 19197640.5,
+          "p95": 19886911
+        },
+        "jit_peak_bytes": 64389120,
+        "objects": {
+          "aarch64-unknown-linux-gnu": 784,
+          "x86_64-unknown-linux-gnu": 744
+        },
+        "jit_first_ns": {
+          "p50": 7217309.0,
+          "p95": 8018560
+        },
+        "jit_repeat_ns": {
+          "p50": 5880083.5,
+          "p95": 6429411
+        },
+        "object_first_ns": {
+          "p50": 6590326.0,
+          "p95": 6923702
+        },
+        "object_repeat_ns": {
+          "p50": 5480116.0,
+          "p95": 5919121
+        }
+      },
+      "c": {
+        "aot_batch_ns": {
+          "p50": 28407.0,
+          "p95": 28481
+        },
+        "aot_first_call_ns": {
+          "p50": 194.5,
+          "p95": 204
+        }
+      }
+    },
+    "guarded": {
+      "cranelift": {
+        "jit_batch_ns": {
+          "p50": 29388.0,
+          "p95": 29463
+        },
+        "jit_first_call_ns": {
+          "p50": 250.0,
+          "p95": 296
+        },
+        "aot_batch_ns": {
+          "p50": 27453.5,
+          "p95": 27667
+        },
+        "aot_first_call_ns": {
+          "p50": 138.5,
+          "p95": 222
+        },
+        "link_ns": {
+          "p50": 19618803.0,
+          "p95": 21998351
+        },
+        "jit_peak_bytes": 51920896,
+        "objects": {
+          "aarch64-unknown-linux-gnu": 792,
+          "x86_64-unknown-linux-gnu": 1024
+        },
+        "jit_first_ns": {
+          "p50": 526559.5,
+          "p95": 591789
+        },
+        "jit_repeat_ns": {
+          "p50": 347404.0,
+          "p95": 460106
+        },
+        "object_first_ns": {
+          "p50": 519809.0,
+          "p95": 532605
+        },
+        "object_repeat_ns": {
+          "p50": 262210.0,
+          "p95": 286645
+        }
+      },
+      "definition": "bda38b952ffbbdf94b7b3c97b0b5b239892a917527351a6e47184d0e71e14773",
+      "llvm": {
+        "jit_batch_ns": {
+          "p50": 27352.0,
+          "p95": 27741
+        },
+        "jit_first_call_ns": {
+          "p50": 333.0,
+          "p95": 352
+        },
+        "aot_batch_ns": {
+          "p50": 22296.0,
+          "p95": 23148
+        },
+        "aot_first_call_ns": {
+          "p50": 212.5,
+          "p95": 241
+        },
+        "link_ns": {
+          "p50": 20193435.5,
+          "p95": 21478930
+        },
+        "jit_peak_bytes": 64372736,
+        "objects": {
+          "aarch64-unknown-linux-gnu": 744,
+          "x86_64-unknown-linux-gnu": 704
+        },
+        "jit_first_ns": {
+          "p50": 6593834.5,
+          "p95": 6905146
+        },
+        "jit_repeat_ns": {
+          "p50": 5626022.0,
+          "p95": 6259876
+        },
+        "object_first_ns": {
+          "p50": 6120608.5,
+          "p95": 6854906
+        },
+        "object_repeat_ns": {
+          "p50": 5240506.5,
+          "p95": 5968249
+        }
+      },
+      "c": {
+        "aot_batch_ns": {
+          "p50": 23333.0,
+          "p95": 23481
+        },
+        "aot_first_call_ns": {
+          "p50": 185.0,
+          "p95": 537
+        }
+      }
+    }
+  },
+  "checker": "d66acf483c0353bac16d987fdd04e9e39a1a66ceece1085387db626590bbe898"
+}

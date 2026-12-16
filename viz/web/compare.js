@@ -400,9 +400,7 @@ export function createComparison({runtime,viewFactory,demo,stations,colors,downl
     else install(key,undefined,specimen)
   }
   find("Study").onchange=()=>{
-    request++
-    try{install(find("Study").value)}
-    catch(e){find("Study").value=study;error(e.message)}
+    open(find("Study").value).catch(e=>{find("Study").value=study;error(e.message)})
   }
   switches.forEach(input=>input.onchange=()=>{
     if(comparison.evidence)return
@@ -469,18 +467,20 @@ export function createComparison({runtime,viewFactory,demo,stations,colors,downl
   dialog.addEventListener("close",()=>{
     if(dialog.open)return
     generation++
+    pending=undefined
     editor.dismiss()
     dispose()
     onClose?.()
   })
   async function open(key="compare",input,specimen){
     const packet=input?checkedPair(runtime,input):undefined
-    pending={key,packet,specimen}
     request++
-    if(dialog.open){
-      if(dialog.getAttribute("aria-busy")!=="true")openRequested(key,packet,specimen)
+    if(dialog.open&&dialog.getAttribute("aria-busy")!=="true"){
+      openRequested(key,packet,specimen)
       return
     }
+    pending={key,packet,specimen}
+    if(dialog.open)return
     const opened=++generation
     dispose()
     delete dialog.dataset.webgpuUnavailable
@@ -526,9 +526,14 @@ export function createComparison({runtime,viewFactory,demo,stations,colors,downl
       const failed=settled.find(entry=>entry.status==="rejected")
       if(failed&&failed.reason?.code!=="E_WEBGPU")throw failed.reason
       if(failed)unavailable(failed.reason.message)
-      openRequested(pending.key,pending.packet,pending.specimen)
-      pending=undefined
-      await Promise.all(panes.map(pane=>pane.view?.ready()))
+      // A later route can arrive while the previous GPU frame completes.
+      // Keep just the latest request, scoped to this opening of the dialog.
+      while(pending&&dialog.open&&opened===generation){
+        const next=pending
+        pending=undefined
+        openRequested(next.key,next.packet,next.specimen)
+        await Promise.all(panes.map(pane=>pane.view?.ready()))
+      }
     }catch(e){
       if(dialog.open&&opened===generation){
         if(e.code==="E_WEBGPU")unavailable(e.message)

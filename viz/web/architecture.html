@@ -30,7 +30,7 @@
       <a href="#dependencies" data-arch="architecture-dependencies"><span>04</span> Dependencies</a>
       <a href="#trace" data-arch="architecture-trace"><span>05</span> Trace a chart</a>
       <a href="#ir" data-arch="architecture-ir"><span>06</span> Trace a kernel</a>
-      <a href="#targets" data-arch="architecture-targets"><span>07</span> CPU roadmap</a>
+      <a href="#targets" data-arch="architecture-targets"><span>07</span> CPU targets</a>
     </nav>
     <button type="button" data-related-studies aria-haspopup="dialog">Related studies</button>
   </div>
@@ -117,6 +117,40 @@
       <div id="architectureNeighbors"></div>
     </aside>
   </figure>
+  <section id="architectureResults" hidden aria-labelledby="architectureResultsTitle">
+    <div>
+      <small>ARM64 &nbsp; / &nbsp; Raspberry Pi 5</small>
+      <h3 id="architectureResultsTitle">Cost of one kernel</h3>
+      <div class="arch-result-controls">
+        <label>Kernel
+          <select id="architectureKernel">
+            <option value="affine">Affine</option>
+            <option value="window">Window</option>
+            <option value="contrast" selected>Contrast</option>
+            <option value="guarded">Guarded</option>
+          </select>
+        </label>
+        <label>Statistic
+          <select id="architecturePercentile">
+            <option value="p50">Median</option>
+            <option value="p95">95th percentile</option>
+          </select>
+        </label>
+      </div>
+      <code id="architectureExpression"></code>
+      <p id="architectureResultScope"></p>
+      <button id="architectureSaveResults" type="button">Save measurements ↓</button>
+    </div>
+    <div>
+      <table>
+        <caption id="architectureResultsCaption" aria-live="polite"></caption>
+        <thead><tr><th scope="col">Work</th><th scope="col">Cranelift</th><th scope="col">LLVM</th><th scope="col">C</th></tr></thead>
+        <tbody id="architectureCosts"></tbody>
+      </table>
+      <p>Each batch makes 4,096 calls. Compare across each row. JIT calls go through a function pointer. Linked objects and the C control use the same direct calls. A dash means the experiment has no equivalent measurement.</p>
+      <a href="https://github.com/caHaber/viz-lang/blob/main/tools/cpu-lab/README.md">Reproduce the experiment ↗</a>
+    </div>
+  </section>
   <div class="arch-tools spread">
     <div class="arch-receipt"><span id="architectureStatus" role="status">Loading the local compiler</span><code id="architectureId"></code></div>
     <div class="arch-controls">

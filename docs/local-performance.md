@@ -182,3 +182,37 @@ Five interleaved layout samples per variant used the same 20,000 observations. T
 ```sh
 node bench/interaction.mjs --wasm=target/viz/viz.wasm --samples=13 --layout-samples=5 > target/interaction.json
 ```
+
+## Direct CPU experiment on ARM64
+
+The [CPU lab](../tools/cpu-lab/README.md) compares Cranelift 0.138.1 and LLVM 19.1.7 on the [four frozen functions](research/direct-compilation.md#frozen-numeric-comparison). The [architecture diagram](https://cahaber.github.io/viz-lang/viz-lang-Architecture.html#targets) reads the [checked summary](research/cpu-arm64.json). This is a separate experimental executable. The installed `viz` tool still interprets native scalar calls.
+
+A Raspberry Pi 5 ran six rounds on Linux AArch64. Each generator used generic target features and received the same checked plan. Per generator and function, six first compilations took place in fresh processes. Each process then repeated compilation seven times. First compilation starts with the plan available, excludes process startup and parsing, and ends with a callable address for JIT or object bytes for AOT. The repeat path constructs fresh generator state. The driver alternates generator order and rotates the C control. The first-call times are separate from these measurements.
+
+| Time in ms, median / p95 | First JIT | Repeat JIT | Repeat ARM64 object |
+| --- | ---: | ---: | ---: |
+| Affine · Cranelift | 0.464 / 0.483 | 0.272 / 0.350 | 0.212 / 0.264 |
+| Affine · LLVM | 6.335 / 6.846 | 5.325 / 6.956 | 4.730 / 6.556 |
+| Window · Cranelift | 0.422 / 0.446 | 0.259 / 0.350 | 0.172 / 0.200 |
+| Window · LLVM | 5.924 / 6.426 | 4.950 / 5.392 | 4.524 / 5.028 |
+| Contrast · Cranelift | 0.540 / 0.621 | 0.378 / 0.485 | 0.289 / 0.344 |
+| Contrast · LLVM | 7.217 / 8.019 | 5.880 / 6.429 | 5.480 / 5.919 |
+| Guarded · Cranelift | 0.527 / 0.592 | 0.347 / 0.460 | 0.262 / 0.287 |
+| Guarded · LLVM | 6.594 / 6.905 | 5.626 / 6.260 | 5.241 / 5.968 |
+
+The link step dominated AOT setup for these small functions. Running the system C driver and linker on the prebuilt runner and one generated object took 19.20–20.19 ms across medians. The Pi executed the ARM64 artifacts. Both generators emitted deterministic ARM64 and x86-64 objects over the measured rounds. The foreign objects passed ELF architecture and symbol inspection. Physical x86-64 execution is still open.
+
+Each batch below includes 4,096 scalar invocations, status accumulation and checksum work. Each of the six processes warmed up eight times and recorded 31 batches, giving 186 samples per cell. Compare JIT columns together and the three linked columns together. The Rust JIT harness calls through an entry pointer. The linked objects use direct calls in a shared C runner. The [handwritten control](../tools/cpu-lab/baseline.c) includes finite checks, contract statuses and ordered ties. GCC 14.2 compiled that control separately at O2, with fast math and floating-point contraction disabled.
+
+| Batch in µs, median / p95 | JIT Cranelift | JIT LLVM | Linked Cranelift | Linked LLVM | Linked C |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Affine | 20.981 / 21.444 | 27.352 / 38.629 | 20.537 / 20.555 | 19.685 / 20.352 | 18.815 / 18.945 |
+| Window | 20.074 / 21.833 | 20.537 / 20.555 | 17.130 / 17.148 | 15.408 / 15.648 | 16.277 / 16.296 |
+| Contrast | 31.370 / 31.537 | 30.777 / 30.925 | 30.546 / 30.778 | 27.407 / 27.425 | 28.407 / 28.481 |
+| Guarded | 29.388 / 29.463 | 27.352 / 27.741 | 27.453 / 27.667 | 22.296 / 23.148 | 23.333 / 23.481 |
+
+Cranelift had lower JIT setup cost on all four. The faster JIT execution varied with the arithmetic. Linked LLVM was within 6% of the C control by median in all four, including a slower result on affine. These small, hot functions provide little evidence about vector work, whole programs or rendering.
+
+The JIT process read its own Linux VmHWM after compilation and execution. Peak observations ranged from 49.5 to 49.6 MiB with Cranelift and 61.4 to 61.6 MiB with LLVM. Both libraries were available in the same lab executable. The linked runner observed 1.47–1.52 MiB. The parent process's wait4 peak can also include the launcher before exec. It is kept separately in raw reports. No browser test or background build ran during timing. The driver sampled 77.65 and 81.5 °C and flagged this as a warm run. The Pi's current throttling flags were clear at the start and end. These snapshots cannot exclude brief clock changes.
+
+The experiment verified all 25 frozen inputs, 36 additional non-finite inputs and the 4,096-row batch for each applicable method. Failure paths leave the output untouched. There is no default CPU generator yet. Reproduce on both physical architectures, extend the admitted IR and retest rejected source and diagnostics before making that decision.
