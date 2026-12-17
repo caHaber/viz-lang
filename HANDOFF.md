@@ -348,7 +348,7 @@ VIZ_PAGES_URL=https://cahaber.github.io/viz-lang/ node viz/tests/pages.mjs
 VIZ_ATLAS_URL=https://cahaber.github.io/viz-lang/viz-lang-Atlas.html node viz/tests/atlas.mjs
 ```
 
-The overview, tutorial, playground, examples and architecture pages are rendered from [viz/site](viz/site). The page list in [shell.mjs](viz/site/shell.mjs) drives the shared header and footer, the generated files and the loopback routes, so a new page is one entry and one template in `viz/site/pages`. The tutorial's programs, commands and expected output live in [viz/site/tutorial](viz/site/tutorial). The following commands regenerate the pages from the last build's gallery index, or from `docs/gallery.json` without a Rust build, and check them. Set `VIZ_BIN` to a CLI built from the same commit to also run every printed command. The site check needs Chrome but no GPU.
+The overview, tutorial, playground, examples, architecture and performance pages are rendered from [viz/site](viz/site). The page list in [shell.mjs](viz/site/shell.mjs) drives the shared header and footer, the generated files and the loopback routes, so a new page is one entry and one template in `viz/site/pages`. The tutorial's programs, commands and expected output live in [viz/site/tutorial](viz/site/tutorial). The following commands regenerate the pages from the last build's gallery index, or from `docs/gallery.json` without a Rust build, and check them. Set `VIZ_BIN` to a CLI built from the same commit to also run every printed command. The site check needs Chrome but no GPU.
 
 ```sh
 npm --prefix viz run site:pages
@@ -357,6 +357,13 @@ node viz/tests/site.mjs
 ```
 
 The overview forwards links to the former gallery address, such as `?action=interval`, `?q=` and `#library`, to `examples.html`, and `#compiler` to the same program in the playground.
+
+The performance page is rendered from the committed reports in [bench/reference/performance](bench/reference/performance) by [bench/site-performance.mjs](bench/site-performance.mjs) and [viz/site/performance.mjs](viz/site/performance.mjs), and its charts are drawn by viz-lang from [performance.viz](viz/site/performance.viz). `language-pi5.json` comes from `bench/headless.mjs` and `sizes.json` from `bench/sizes.mjs`, both run on the Raspberry Pi 5 from the same build. Each `scatter-<rows>.json` from `bench/browser/compare.mjs` on a computer with a hardware WebGPU adapter adds that size to the chart speed section; without one the section is absent. The page build fails on a report that was not quiet, overrode a gate, timed a software adapter or whose summary disagrees with its raw samples. The page's [method](https://cahaber.github.io/viz-lang/performance.html#method) lists the commands. [bench/fixtures/scatter-swiftshader.json](bench/fixtures/scatter-swiftshader.json) is a real comparison on a busy Raspberry Pi with Chrome's software adapter: the report check requires the page to refuse it, and both checks render a copy with its gates marked passed to show how a speed report appears, never as a speed result. The comparison stops at 50,000 points because the reference layout path refuses more row-series pairs (`viz/src/dense.rs`). The first check needs no browser; the second needs WebGPU.
+
+```sh
+node viz/tests/performance-reports.mjs
+VIZ_ALLOW_SOFTWARE_GPU=1 node viz/tests/performance.mjs
+```
 
 ## Where work continues
 
