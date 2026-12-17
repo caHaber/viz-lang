@@ -21,6 +21,8 @@ export const pages=[
   {id:"examples",file:"examples.html",label:"Examples"},
   {id:"architecture",file:"architecture.html",label:"Architecture",title:"Architecture · viz-lang",
     description:"How the viz-lang compiler parses, checks, plans and emits WebAssembly, WebGPU and Rust."},
+  {id:"performance",file:"performance.html",label:"Performance",title:"Performance · viz-lang",
+    description:"How long viz-lang takes to check and preview programs, how much a page downloads, and how its charts compare with other chart libraries."},
 ]
 
 const mark='<svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#202d85" d="M1 13 20 2l19 11-19 11z"/><path fill="#de4500" d="M1 18v7l19 11v-7z"/><path fill="#d99e73" d="M39 18v7L20 36v-7z"/></svg>'
