@@ -36,9 +36,9 @@ assert.ok(entry?.programs.length>=2,"expected the paired station comparison")
 const hostOnly=packet.examples.find(example=>example.id==="atlas")
 assert.ok(hostOnly?.programs.length===0,"Earth atlas uses a host scene")
 const sourceHTML=readFileSync(gallery,"utf8")
-const hosted="https://viz.test/examples",pages="https://viz.test/project/index.html"
+const hosted="https://viz.test/examples",pages="https://viz.test/project/examples.html"
 const pagesHTML=synthetic?sourceHTML.replaceAll('href="/studio','href="./viz-lang-Studio.html')
-  .replaceAll('href="/atlas','href="./viz-lang-Atlas.html'):readFileSync(new URL("index.html",published),"utf8")
+  .replaceAll('href="/atlas','href="./viz-lang-Atlas.html'):readFileSync(new URL("examples.html",published),"utf8")
 const browser=await launchChrome()
 const workerFiles=new Set(["gallery-dense.js","gallery-dense-worker.js","dense.js","engine.js","viz.wasm"])
 const relevant=pathname=>workerFiles.has(pathname.split("/").at(-1))||/\/(gallery-inspect\.js|gallery\.json|catalogue\.js|normalize\.viz)$/.test(pathname)
@@ -59,7 +59,7 @@ async function open({mobile=false,fail=false,denseGate,realWorker=false}={}){
   await network.route("https://viz.test/**",async route=>{
     const url=new URL(route.request().url())
     const file=url.pathname.split("/").at(-1)
-    if(url.pathname==="/examples"||url.pathname==="/project/index.html")
+    if(url.pathname==="/examples"||url.pathname==="/project/examples.html")
       return route.fulfill({contentType:"text/html",body:url.pathname==="/examples"?sourceHTML:pagesHTML})
     if(file==="gallery-inspect.js"){
       if(failModule){failModule=false;return route.fulfill({status:503,body:"Try again"})}

@@ -162,7 +162,7 @@ async function verifiedReturn(page,href){
   const anchor=page.locator(name).first()
   assert.equal(await anchor.count(),1,"missing its Gallery return link")
   const path=await anchor.evaluate(link=>new URL(link.href).pathname)
-  assert.ok(["/examples","/index.html","/"].includes(path),"return link points to "+path)
+  assert.ok(["/examples","/examples.html"].includes(path),"return link points to "+path)
   return anchor
 }
 
@@ -341,26 +341,26 @@ async function physicalJourney(page,origin,mobile){
 async function publishedAndOffline(page){
   await page.route("https://viz.test/project/**",route=>{
     const name=parse(route.request().url()).pathname.split("/").at(-1)
-    if(!["index.html","viz-lang-Flow.html","viz-lang-Instruments.html","viz-lang-Atlas.html","viz-lang-Proved-GPU.html"].includes(name))
+    if(!["examples.html","viz-lang-Flow.html","viz-lang-Instruments.html","viz-lang-Atlas.html","viz-lang-Proved-GPU.html"].includes(name))
       return route.abort()
     return route.fulfill({body:readFileSync(new URL("docs/"+name,root)),contentType:"text/html"})
   })
   const site="https://viz.test/project/"
-  await page.goto(site+"index.html")
+  await page.goto(site+"examples.html")
   const link=page.locator('a[href="./viz-lang-Flow.html#cell"]')
   await link.press("Enter")
   await mounted(page,'#flowStage[data-backend="webgpu"][data-ready="true"]')
   assert.equal(page.url(),site+"viz-lang-Flow.html#cell")
   await page.locator("#flowGallery").press("Enter")
-  await page.waitForURL(site+"index.html")
+  await page.waitForURL(site+"examples.html")
   await page.locator('a[href="./viz-lang-Proved-GPU.html"]').press("Enter")
   await mounted(page,"#stage canvas[role=img]")
   const proofGallery=page.getByRole("link",{name:"Gallery",exact:true})
-  assert.equal(await proofGallery.evaluate(a=>a.href),site+"index.html")
+  assert.equal(await proofGallery.evaluate(a=>a.href),site+"examples.html")
   await proofGallery.press("Enter")
-  await page.waitForURL(site+"index.html")
+  await page.waitForURL(site+"examples.html")
   // Finish the networked visit before listening for any file: page traffic.
-  // Otherwise lazy local preview requests from the previous index can race
+  // Otherwise lazy local preview requests from the previous gallery can race
   // the first standalone navigation.
   await page.goto("about:blank")
   const requests=[]

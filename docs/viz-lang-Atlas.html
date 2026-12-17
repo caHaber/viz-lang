@@ -281,7 +281,7 @@ body.full .stage{position:fixed;inset:0;z-index:2;background:var(--paper)}
     <button data-body="local" aria-pressed="false">Local data</button>
     <button data-body="match" aria-pressed="false">Match</button>
   </nav>
-  <a id="gallery" href="./index.html">All examples ↗</a>
+  <a id="gallery" href="./examples.html">All examples ↗</a>
 </header>
 <main>
 <section class="stage" aria-label="Planetary view">
@@ -6274,7 +6274,7 @@ const coords=(lon,lat)=>angle(lat,"NS")+"   "+angle(lon,"EW")
 const node=(tag,content,cls="")=>{const n=document.createElement(tag);n.textContent=content;n.className=cls;return n}
 const isHttp=location.protocol.startsWith("http")
 if(isHttp&&!location.pathname.endsWith(".html"))$("gallery").href="/examples"
-if(isHttp&&location.pathname.endsWith(".html"))$("gallery").href="./index.html"
+if(isHttp&&location.pathname.endsWith(".html"))$("gallery").href="./examples.html"
 if(!isHttp)$("gallery").href="viz-lang-Studio.html"
 if(!isHttp)$("gallery").textContent="Studio ↗"
 if(!isHttp||location.pathname.endsWith(".html"))$("flight-instruments").href="./viz-lang-Instruments.html"
@@ -7348,7 +7348,7 @@ const {page,studies,routes,filters}={"page":"atlas","studies":{"":["Earth atlas"
 const filePage=location.protocol==="file:"
 const offline=filePage||location.pathname.endsWith(".html")
 const adjacent=new URL("./",location.href).pathname
-const galleryPaths=offline?[adjacent,adjacent+"index.html"]:["/examples","/index.html"]
+const galleryPaths=offline?[adjacent+"examples.html"]:["/examples","/examples.html"]
 const hosts=/^viz-lang-(?:Architecture|Motion|Signal|Atlas|Flow|Instruments|Plan|Proved-GPU|Stream|Studio|Volume)\.html$/
 const localHosts=new Set(["/architecture","/motion","/signal","/atlas","/flow","/instruments","/plan","/proof","/stream","/studio","/volume"])
 const element=(tag,text)=>{

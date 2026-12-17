@@ -644,7 +644,7 @@ try{
     })
     await phone.goto("https://viz.test/project/viz-lang-Stream.html")
     await ready(phone,"gpu")
-    for(const id of ["wordmark","gallery"])assert.equal(await phone.getAttribute("#stream-"+id,"href"),"./index.html")
+    for(const id of ["wordmark","gallery"])assert.equal(await phone.getAttribute("#stream-"+id,"href"),"./examples.html")
     assert.deepEqual(phoneErrors,[])
     await phone.close()
     console.log("Streamed ridge WebGPU counts, desktop keyboard and phone touch passed",{adapter,desktopReadyMs:Math.round(loadMs)})

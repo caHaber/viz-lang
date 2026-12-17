@@ -15,7 +15,7 @@ async function buoyWatch(){
   const text=(id,value)=>{el(id).textContent=value}
   const gallery=el("Gallery")
   if(location.protocol==="file:"){gallery.href="./viz-lang-Studio.html";gallery.textContent="Studio"}
-  else if(location.pathname.endsWith(".html"))gallery.href="./index.html"
+  else if(location.pathname.endsWith(".html"))gallery.href="./examples.html"
   let runtime,view,models,stations,current=0,version=0,closed=false,changing=false,animate=true
 
   function dispose(){

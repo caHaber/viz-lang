@@ -223,7 +223,7 @@ pre{font-size:14px;line-height:1.75;tab-size:2;white-space:pre-wrap;overflow-wra
 <body>
 <header class="volume-header spread">
   <div class="wordmark"><div class="brand"><svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><path fill="var(--primary)" d="M1 13 20 2l19 11-19 11z"/><path fill="var(--accent)" d="M1 18v7l19 11v-7z"/><path fill="var(--middle)" d="M39 18v7L20 36v-7z"/></svg>viz-lang</div><span>Volume explorer</span></div>
-  <a id="volumeGallery" href="./index.html">All examples</a>
+  <a id="volumeGallery" href="./examples.html">All examples</a>
 </header>
 <main id="volumeApp">
   <div class="volume-intro">
@@ -6328,7 +6328,7 @@ function createVolumeSlice(canvas){
 
   const gallery=$("Gallery")
   if(location.protocol==="file:"){gallery.href="./viz-lang-Studio.html";gallery.textContent="Studio"}
-  else if(location.pathname.endsWith(".html"))gallery.href="./index.html"
+  else if(location.pathname.endsWith(".html"))gallery.href="./examples.html"
 
   let volume,localInput,strataInput,gpu,frame,rendering=false,sliceDirty=false,gpuDirty=false,closed=false
   let sliceStats,frameStats,uploadStats,lastPreview,settleTimer
@@ -7120,7 +7120,7 @@ const {page,studies,routes,filters}={"page":"volume","studies":{"":["Thermal plu
 const filePage=location.protocol==="file:"
 const offline=filePage||location.pathname.endsWith(".html")
 const adjacent=new URL("./",location.href).pathname
-const galleryPaths=offline?[adjacent,adjacent+"index.html"]:["/examples","/index.html"]
+const galleryPaths=offline?[adjacent+"examples.html"]:["/examples","/examples.html"]
 const hosts=/^viz-lang-(?:Architecture|Motion|Signal|Atlas|Flow|Instruments|Plan|Proved-GPU|Stream|Studio|Volume)\.html$/
 const localHosts=new Set(["/architecture","/motion","/signal","/atlas","/flow","/instruments","/plan","/proof","/stream","/studio","/volume"])
 const element=(tag,text)=>{

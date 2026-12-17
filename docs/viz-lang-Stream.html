@@ -286,8 +286,8 @@ body{min-width:0}
 <a class="stream-skip" href="#stream-main">Skip to chart</a>
 <header class="stream-header">
   <div class="stream-wrap spread">
-    <a class="brand" id="stream-wordmark" href="./index.html" aria-label="viz-lang gallery"><svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><path fill="var(--primary)" d="M1 13 20 2l19 11-19 11z"/><path fill="var(--accent)" d="M1 18v7l19 11v-7z"/><path fill="var(--middle)" d="M39 18v7L20 36v-7z"/></svg>viz-lang</a>
-    <nav aria-label="Gallery"><a id="stream-gallery" href="./index.html">All examples</a></nav>
+    <a class="brand" id="stream-wordmark" href="./examples.html" aria-label="viz-lang gallery"><svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><path fill="var(--primary)" d="M1 13 20 2l19 11-19 11z"/><path fill="var(--accent)" d="M1 18v7l19 11v-7z"/><path fill="var(--middle)" d="M39 18v7L20 36v-7z"/></svg>viz-lang</a>
+    <nav aria-label="Gallery"><a id="stream-gallery" href="./examples.html">All examples</a></nav>
   </div>
 </header>
 <main class="stream-wrap" id="stream-main">
@@ -6464,7 +6464,7 @@ function studioRidgeLinks(onLocation,changeAxis){
   for(const [kind,index] of [["filtered",6],["retained",0],["brushed",3]])
     sourceWrapper.style.setProperty("--source-"+kind,colors[index])
   const loopback=["localhost","127.0.0.1","[::1]"].includes(location.hostname)
-  const galleryUrl=filePage?"./viz-lang-Studio.html":loopback?"/examples":"./index.html"
+  const galleryUrl=filePage?"./viz-lang-Studio.html":loopback?"/examples":"./examples.html"
   for(const id of ["wordmark","gallery"])$(id).href=galleryUrl
   $("download-arrow").href=filePage&&embedded?"data:application/vnd.apache.arrow.stream;base64,"+embedded:dataUrl.href
   $("code").textContent=source
@@ -7236,7 +7236,7 @@ const {page,studies,routes,filters}={"page":"stream","studies":{"":["Streamed ri
 const filePage=location.protocol==="file:"
 const offline=filePage||location.pathname.endsWith(".html")
 const adjacent=new URL("./",location.href).pathname
-const galleryPaths=offline?[adjacent,adjacent+"index.html"]:["/examples","/index.html"]
+const galleryPaths=offline?[adjacent+"examples.html"]:["/examples","/examples.html"]
 const hosts=/^viz-lang-(?:Architecture|Motion|Signal|Atlas|Flow|Instruments|Plan|Proved-GPU|Stream|Studio|Volume)\.html$/
 const localHosts=new Set(["/architecture","/motion","/signal","/atlas","/flow","/instruments","/plan","/proof","/stream","/studio","/volume"])
 const element=(tag,text)=>{

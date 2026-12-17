@@ -1,0 +1,7 @@
+// Hourly readings from a tide gauge. The gauge missed one reading.
+pub chart tide(hour: f64, level: f64) {
+    missing gap;
+    title "Harbour tide";
+    axes "Hour", "Level (m)";
+    line(hour, level) as "Level";
+}

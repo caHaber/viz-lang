@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns=%22http%3A//www.w3.org/2000/svg%22%20viewBox=%220%200%2040%2040%22%3E%3Cpath%20fill=%22%23202d85%22%20d=%22M1%2013%2020%202l19%2011-19%2011z%22/%3E%3Cpath%20fill=%22%23de4500%22%20d=%22M1%2018v7l19%2011v-7z%22/%3E%3Cpath%20fill=%22%23d99e73%22%20d=%22M39%2018v7L20%2036v-7z%22/%3E%3C/svg%3E">
+<title>Architecture · viz-lang</title>
+<meta name="description" content="How the viz-lang compiler parses, checks, plans and emits WebAssembly, WebGPU and Rust.">
+<style>/* Header, navigation and footer shared by every site page and the examples gallery. */
+:root{--blue:#202d85;--ink:#161e4a;--orange:#de4500;--sea:#a6e6db;--line:#c6ccc9;--muted:#4d5870;--paper:#f7f6f1;--mono:ui-monospace,"SFMono-Regular",Menlo,monospace}
+.skip{position:absolute;top:8px;left:8px;padding:12px;background:var(--sea);color:var(--ink);z-index:3}
+.skip:not(:focus){clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.site-header{max-width:1500px;margin:auto;padding:0 clamp(18px,5vw,88px);min-height:80px;display:flex;align-items:center;justify-content:space-between;gap:12px 28px;border-bottom:1px solid var(--line);position:relative}
+.site-header .brand{flex:none;white-space:nowrap;letter-spacing:-.055em;font-size:27px;font-weight:600;display:flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none}
+.site-header .brand svg{width:32px;height:32px}
+.site-nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:4px clamp(14px,2.6vw,38px);font:15px "Helvetica Neue",Arial,sans-serif}
+.site-nav a{color:var(--ink);padding-block:10px;text-decoration:underline;text-decoration-color:transparent;text-underline-offset:6px;text-decoration-thickness:2px}
+.site-nav a:hover{color:var(--orange)}
+.site-nav a[aria-current=page]{font-weight:600;text-decoration-color:var(--orange)}
+.site-nav .external::after{content:" ↗";color:var(--orange)}
+.site-header a:focus-visible,.site-footer a:focus-visible{outline:3px solid var(--orange);outline-offset:4px}
+.site-footer{max-width:1500px;margin:58px auto 0;padding:25px clamp(18px,5vw,88px) 45px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;justify-content:space-between;gap:14px 28px;font:14px/1.5 "Helvetica Neue",Arial,sans-serif;color:var(--muted)}
+.site-footer nav{display:flex;flex-wrap:wrap;gap:6px 22px}
+.site-footer a{color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+.site-footer a:hover{color:var(--orange)}
+@media(max-width:760px){
+  .site-header{flex-direction:column;align-items:stretch;padding-block:10px 4px;min-height:0;gap:2px}
+  .site-header .brand{font-size:23px;gap:6px;min-height:40px}
+  .site-header .brand svg{width:24px;height:24px}
+  .site-nav{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:0 10px;font-size:16px}
+  .site-nav a{padding-block:9px;min-height:44px;display:flex;align-items:center}
+}
+@media(max-width:340px){.site-nav{grid-template-columns:repeat(2,auto)}}
+/* Content styles for the overview, tutorial, playground and architecture pages. */
+*{box-sizing:border-box}
+html{scroll-padding-top:16px}
+body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.55 "Helvetica Neue",Arial,sans-serif}
+a{color:inherit}
+a:hover{color:var(--orange)}
+:is(a,button,textarea,select,pre,summary):focus-visible{outline:3px solid var(--orange);outline-offset:4px}
+main{display:block;max-width:1500px;margin:auto;padding:0 clamp(18px,5vw,88px)}
+main:focus{outline:none}
+h1,h2,h3{font-family:Georgia,serif;font-weight:400;letter-spacing:-.05em;line-height:1.04;margin:0}
+h1{font-size:clamp(46px,6vw,96px)}
+h2{font-size:clamp(34px,4vw,60px)}
+h3{font-size:clamp(25px,2.4vw,34px);letter-spacing:-.035em}
+p{margin:12px 0}
+code,kbd{font:.9em var(--mono)}
+small,.tag{font:500 11px/1.4 var(--mono);letter-spacing:.085em;text-transform:uppercase}
+.muted{color:var(--muted)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:44px;font:600 14px Arial,sans-serif;padding:12px 20px;border:none;background:var(--sea);color:var(--ink);cursor:pointer;border-radius:0;text-decoration:none}
+.btn:hover{background:var(--ink);color:#fff}
+.btn.quiet{background:transparent;box-shadow:inset 0 0 0 1px var(--ink)}
+.btn.quiet:hover{background:var(--ink)}
+button:disabled{opacity:.45;cursor:default}
+.actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
+.lede{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(24px,4vw,64px);align-items:end;padding:clamp(30px,5vw,64px) 0 clamp(22px,3vw,40px)}
+.lede p.lead,.lead{font:clamp(18px,1.6vw,21px)/1.55 Georgia,serif;color:var(--ink);max-width:640px}
+.lede h1+p{margin-top:20px}
+.band{margin-top:clamp(48px,6vw,88px)}
+.band>header{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 40px;align-items:end;margin-bottom:26px}
+.band>header p{color:var(--muted);max-width:520px;margin:0}
+.prose{max-width:720px}
+.prose p,.prose li{line-height:1.65}
+.prose h2{margin:56px 0 14px}
+.prose h3{margin:34px 0 10px}
+.prose :is(ul,ol){padding-left:1.3em}
+.prose li{margin:6px 0}
+.prose code{background:#e8e9e3;padding:1px 4px}
+.prose pre code{background:none;padding:0}
+/* Source and command panels share the deep blue of the gallery's compiler. */
+.code{background:var(--ink);color:#fff;margin:14px 0 18px;min-width:0}
+.code>.label{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid #3a4270;color:var(--sea);font:500 11px/1.4 var(--mono);letter-spacing:.06em}
+.code>.label a{color:var(--sea);text-transform:none;letter-spacing:0;font:12px var(--mono)}
+.code pre{margin:0;padding:14px 16px;overflow:auto;font:13px/1.6 var(--mono);tab-size:4;white-space:pre}
+.code.shell{background:var(--blue)}
+.code.shell pre .out{color:var(--sea)}
+.code.shell pre .prompt{color:#9ca5bc;user-select:none}
+.code+.note,.note{font-size:14px;color:var(--muted)}
+.steps{list-style:none;counter-reset:step;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 28px}
+.steps li{counter-increment:step;border-top:1px solid var(--line);padding:16px 0 8px}
+.steps li::before{content:counter(step,decimal-leading-zero);font:500 11px var(--mono);color:var(--orange);letter-spacing:.08em}
+.steps h3{margin:8px 0 6px}
+.steps p{font-size:15px;color:var(--muted);margin:0}
+.features{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 30px}
+.features>div{border-top:1px solid var(--line);padding:16px 0 26px;min-width:0}
+.features h3{font-size:clamp(23px,2vw,30px);margin:6px 0 8px}
+.features p{font-size:15px;color:var(--muted);margin:0 0 10px}
+.features>div>pre{margin:0;font:12.5px/1.55 var(--mono);color:var(--blue);white-space:pre-wrap;overflow-wrap:anywhere}
+.destinations{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line)}
+.destinations a{display:flex;flex-direction:column;gap:8px;background:var(--paper);padding:22px 20px 24px;text-decoration:none;min-width:0}
+.destinations a:hover{background:#fff}
+.destinations h3{font-size:clamp(26px,2.4vw,36px)}
+.destinations p{font-size:15px;color:var(--muted);margin:0}
+.destinations .go{margin-top:auto;font:600 14px Arial,sans-serif;color:var(--blue)}
+.showcase{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr);background:var(--ink);color:#fff;text-decoration:none;align-items:center}
+.showcase:hover{color:var(--sea)}
+.showcase img{width:100%;height:auto;display:block}
+.showcase>div{padding:clamp(20px,3vw,48px);border-left:1px solid var(--muted)}
+.showcase h2{margin:14px 0}
+.showcase p{font:16px/1.6 Georgia,serif;max-width:340px}
+.showcase .btn{margin-top:10px}
+.showcase:hover .btn{background:#fff;color:var(--ink)}
+table.facts{border-collapse:collapse;width:100%;font-size:15px;margin:14px 0 22px}
+table.facts th,table.facts td{text-align:left;vertical-align:top;padding:10px 14px 10px 0;border-top:1px solid var(--line)}
+table.facts th{font-weight:600;white-space:nowrap}
+table.facts thead th{font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border-top:0}
+table.facts code{background:none;padding:0}
+.table-scroll{overflow-x:auto;max-width:100%}
+/* Tutorial and architecture: a contents column beside the article. */
+.with-toc{display:grid;grid-template-columns:220px minmax(0,1fr);gap:clamp(28px,4vw,72px);align-items:start}
+.toc{position:sticky;top:20px;font-size:14px;border-top:1px solid var(--line);padding-top:14px}
+.toc ol{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:2px}
+.toc a{display:block;padding:6px 0;text-decoration:none;color:var(--muted)}
+.toc a:hover{color:var(--orange)}
+.step{border-top:1px solid var(--line);padding-top:8px;margin-top:48px}
+.step:first-of-type{margin-top:8px}
+.step>h2{margin:10px 0 14px}
+.step .tag{color:var(--orange)}
+.try{display:inline-flex;margin:2px 0 8px;font:600 14px Arial,sans-serif;color:var(--blue)}
+figure.diagram{margin:20px 0 26px}
+figure.diagram svg{display:block;width:100%;height:auto}
+figure.diagram figcaption{font-size:14px;color:var(--muted);margin-top:8px}
+.callout{border-left:3px solid var(--orange);padding:4px 0 4px 16px;margin:20px 0}
+/* The compiler pipeline reads left to right and stacks on narrow screens. */
+.pipeline{margin:0 0 clamp(30px,4vw,56px)}
+.pipeline ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.pipeline li{position:relative;background:var(--blue);color:#fff;padding:16px 16px 18px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.pipeline li:first-child{background:var(--ink)}
+.pipeline li.fan{background:var(--sea);color:var(--ink)}
+.pipeline li:not(:last-child)::after{content:"";position:absolute;right:-10px;top:50%;width:10px;height:2px;background:var(--orange)}
+.pipeline small{color:var(--sea)}
+.pipeline li.fan small{color:var(--blue)}
+.pipeline strong{font:400 22px/1.1 Georgia,serif;letter-spacing:-.03em}
+.pipeline span{font-size:13px;line-height:1.45;opacity:.9;overflow-wrap:anywhere}
+.pipeline code{font-size:12px}
+.pipeline figcaption{font-size:14px;color:var(--muted);margin-top:10px}
+@media(max-width:1100px){
+  .steps{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .destinations{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .features{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:900px){
+  .pipeline ol{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .pipeline li:nth-child(3)::after{display:none}
+  .lede,.band>header,.showcase{grid-template-columns:minmax(0,1fr)}
+  .showcase>div{border-left:0}
+  .with-toc{grid-template-columns:minmax(0,1fr)}
+  .toc{position:static}
+  .toc ol{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}
+}
+@media(max-width:600px){
+  .pipeline ol{grid-template-columns:minmax(0,1fr);gap:8px}
+  .pipeline li{flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:12px 14px}
+  .pipeline li small{flex:0 0 100%}
+  .pipeline li::after{display:none}
+  .pipeline li:not(:last-child)::after{display:block;left:24px;right:auto;top:auto;bottom:-8px;width:2px;height:8px}
+  .pipeline li:nth-child(3)::after{display:block}
+  .steps,.features,.destinations{grid-template-columns:minmax(0,1fr)}
+  .code pre{font-size:12px;padding:12px}
+  .code>.label{padding:8px 12px}
+  .actions .btn{flex:1 1 auto}
+  table.facts{font-size:14px}
+  table.facts th{white-space:normal}
+  .toc ol{grid-template-columns:minmax(0,1fr)}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header"><a class="brand" href="./index.html" aria-label="viz-lang overview"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#202d85" d="M1 13 20 2l19 11-19 11z"/><path fill="#de4500" d="M1 18v7l19 11v-7z"/><path fill="#d99e73" d="M39 18v7L20 36v-7z"/></svg>viz-lang</a>
+<nav class="site-nav" aria-label="Site"><a href="./index.html">Overview</a><a href="./tutorial.html">Tutorial</a><a href="./playground.html">Playground</a><a href="./examples.html">Examples</a><a href="./architecture.html" aria-current="page">Architecture</a><a class="external" href="https://github.com/caHaber/viz-lang">GitHub</a></nav></header>
+<main id="main" tabindex="-1">
+<section class="lede">
+<div><small class="tag">Architecture</small><h1>How viz-lang works</h1></div>
+<div><p class="lead">A program passes through one parser, one checker and one planner before any backend sees it. This page describes the compiler and runtimes in the repository today. Planned work lives in the <a href="https://github.com/caHaber/viz-lang/blob/main/ROADMAP.md">roadmap</a>.</p>
+<div class="actions"><a class="btn" href="./viz-lang-Architecture.html">Open the interactive tour ↗</a></div></div>
+</section>
+
+<figure class="pipeline" aria-labelledby="pipeline-caption">
+<ol>
+<li><small>Source</small><strong>.viz file</strong><span>Functions, kernels, charts, laws</span></li>
+<li><small>Parse</small><strong>Syntax</strong><span><code>syntax.rs</code></span></li>
+<li><small>Resolve</small><strong>Graph</strong><span><code>graph.rs</code> · content hashes</span></li>
+<li><small>Check</small><strong>Types and laws</strong><span><code>check.rs</code> · <code>eval.rs</code></span></li>
+<li><small>Plan</small><strong>Placement</strong><span><code>plan.rs</code> · <code>gpu.rs</code></span></li>
+<li class="fan"><small>Emit and run</small><strong>Targets</strong><span>Interpreter · Wasm · WGSL · Rust</span></li>
+</ol>
+<figcaption id="pipeline-caption">Every target starts from the same checked graph. File names refer to <code>compiler/src</code>.</figcaption>
+</figure>
+
+<div class="with-toc">
+<nav class="toc" aria-label="On this page"><small>On this page</small><ol>
+<li><a href="#parse">Parse</a></li>
+<li><a href="#resolve">Resolve and identify</a></li>
+<li><a href="#check">Check</a></li>
+<li><a href="#charts">Charts and tables</a></li>
+<li><a href="#plan">Plan</a></li>
+<li><a href="#targets">Targets</a></li>
+<li><a href="#runtimes">Runtimes</a></li>
+<li><a href="#cli">The viz command</a></li>
+<li><a href="#library">Standard library</a></li>
+<li><a href="#evidence">Evidence</a></li>
+<li><a href="#repository">Repository map</a></li>
+</ol></nav>
+<article class="prose">
+<section id="parse" aria-labelledby="parse-title">
+<h2 id="parse-title">Parse</h2>
+<p>The parser reads viz-lang declarations and a deliberately small subset of Rust expressions with the <code>syn</code> crate. Declarations are <code>fn</code>, <code>kernel</code>, <code>chart</code>, <code>law</code>, <code>spec fn</code>, <code>rust fn</code> and <code>use</code>. Formatting regenerates canonical source in name order. The same name checks apply to identifiers that agents supply through edits.</p>
+</section>
+
+<section id="resolve" aria-labelledby="resolve-title">
+<h2 id="resolve-title">Resolve and identify</h2>
+<p>The graph resolves every named call before checking, so the order of definitions in a file does not matter. Recursion fails with <code>E_CYCLE</code>. Each resolved definition gets a SHA-256 identity computed from its body and the identities of everything it calls, not from its name or formatting. Caches for type checks, laws, shaders and WebAssembly combine these identities with the checker's own fingerprint, so a cached result is reused only while everything it depends on is unchanged.</p>
+<p>A <code>use std::…</code> import links one library definition and everything it calls. Imported code goes through the same parser, checker and target compiler as your own.</p>
+</section>
+
+<section id="check" aria-labelledby="check-title">
+<h2 id="check-title">Check</h2>
+<p>The checker is bidirectional. It knows <code>i64</code>, <code>f64</code>, <code>bool</code>, <code>String</code> and <code>Result</code>, with no implicit conversions. A function that calls Rust must declare the capabilities it <code>needs</code>, and every caller inherits them.</p>
+<p>The interpreter evaluates the pure, checked fragment without running any Rust code. The checker uses it to run every law over its finite domain. Contracts are runtime guards: <code>requires</code> runs before the body and <code>ensures</code> after it.</p>
+</section>
+
+<section id="charts" aria-labelledby="charts-title">
+<h2 id="charts-title">Charts and tables</h2>
+<p>Marks belong to the checked graph. A chart turns each typed row into at most one position per series, independent of any renderer. Table verbs such as <code>group_by</code> and <code>summarize</code> become parallel reductions over contiguous partitions, and statistics on the same column share one set of partial moments.</p>
+<p>The visual graph exposes each operation with a hash of the inputs that can change it. <code>viz graph</code> and <code>viz fields</code> return it as JSON, and the editor uses those hashes to reject an edit made against an outdated view.</p>
+</section>
+
+<section id="plan" aria-labelledby="plan-title">
+<h2 id="plan-title">Plan</h2>
+<p>The planner produces one concrete execution plan for the browser, native wgpu and agents. It lists passes, buffers, workgroups and the bytes uploaded, read back or kept for inspection. By default a chart computes with 64-bit reference arithmetic on the CPU. A chart that asks for <code>compute gpu</code> projects rows in 32-bit floats or range-guarded 32-bit integers on the device. When a row fails a guard, the device reports it and the CPU computes it instead. A plan that cannot use the device, for example because of a missing value, says why.</p>
+<p>The policy that decides when a chart may use the GPU is itself a checked viz-lang definition, <code>gpu_lowering</code> in the standard library's <code>compiler</code> module.</p>
+</section>
+
+<section id="targets" aria-labelledby="targets-title">
+<h2 id="targets-title">Targets</h2>
+<div class="table-scroll"><table class="facts">
+<thead><tr><th scope="col">Target</th><th scope="col">What it produces</th><th scope="col">Source</th></tr></thead>
+<tbody>
+<tr><th scope="row">Interpreter</th><td>Values and full diagnostics for any pure definition</td><td><code>eval.rs</code></td></tr>
+<tr><th scope="row">Scalar WebAssembly</th><td>A module with no imports, written directly with <code>wasm-encoder</code>. Checked failures trap.</td><td><code>wasm.rs</code></td></tr>
+<tr><th scope="row">WebGPU</th><td>WGSL compute shaders and a fixed buffer layout. Native builds validate the WGSL with Naga.</td><td><code>webgpu.rs</code> · <code>gpu.rs</code></td></tr>
+<tr><th scope="row">Rust source</th><td>A safe Rust module, including laws as tests, for Cargo build scripts</td><td><code>rust.rs</code></td></tr>
+<tr><th scope="row">Numeric IR</th><td>The first shared scalar representation. <code>viz ir</code> shows and traces it.</td><td><code>numeric_ir.rs</code></td></tr>
+<tr><th scope="row">Native code</th><td>Experimental. Optional Cranelift and LLVM generators run checked scalar functions in memory or emit Linux objects.</td><td><code>tools/cpu-lab</code></td></tr>
+</tbody></table></div>
+</section>
+
+<section id="runtimes" aria-labelledby="runtimes-title">
+<h2 id="runtimes-title">Runtimes</h2>
+<p>In the browser, the compiler and chart runtime are one WebAssembly binary, <code>viz.wasm</code>, built from the <code>viz</code> crate. A small JavaScript host passes rows through linear memory and drives WebGPU. That is how the <a href="./playground.html">playground</a> checks programs and how every <a href="./examples.html">example</a> draws.</p>
+<p>WebGPU is the only renderer. If the browser has no WebGPU adapter or device, or the device is lost, the plot area shows an accessible error. Source, diagnostics and CPU computation stay available. There is no software drawing path.</p>
+<p>On the command line, <code>runtime/</code> drives the same shaders through wgpu for <code>viz compute</code> and <code>viz render</code>, and <code>arrow/</code> reads uncompressed Arrow IPC.</p>
+</section>
+
+<section id="cli" aria-labelledby="cli-title">
+<h2 id="cli-title">The viz command</h2>
+<p>The <code>viz</code> executable bundles the compiler, the standard library and the browser runtime. It checks, runs and compiles programs without a source checkout, Rust or Cargo. Run <code>viz capabilities</code> to see which targets a build includes.</p>
+<ul>
+<li><code>check</code>, <code>run</code>, <code>plot</code>, <code>plan</code>, <code>wasm</code>, <code>wgsl</code> and <code>web</code> work on a file.</li>
+<li><code>session</code> keeps checked programs open over JSON Lines, so repeated edits reuse earlier work.</li>
+<li><code>init</code>, <code>apply</code>, <code>preview</code> and <code>diff</code> keep checked revisions in a local SQLite store. Independent changes to the same revision can both land. A conflicting edit fails and leaves the shared head intact.</li>
+<li><code>test --std</code> checks the bundled library, chart graphs and generated modules on the installed executable.</li>
+</ul>
+</section>
+
+<section id="library" aria-labelledby="library-title">
+<h2 id="library-title">Standard library</h2>
+<p>The standard library in <code>compiler/std</code> is ordinary viz-lang. It holds 73 checked definitions in seven modules.</p>
+<div class="table-scroll"><table class="facts">
+<thead><tr><th scope="col">Module</th><th scope="col">Contents</th><th scope="col">Definitions</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>charts</code></th><td>Named charts such as scatter, profile, area, bars, histogram, heatmap, interval, surface, flow map and dependency matrix</td><td>20 charts</td></tr>
+<tr><th scope="row"><code>geometry</code></th><td>Waves, spirals, easing, polar coordinates, level crossings and surface lighting</td><td>12 kernels · 5 functions</td></tr>
+<tr><th scope="row"><code>stats</code></th><td>Histogram bins, axis ticks, standard scores, sample spread and quantile interpolation</td><td>6 kernels · 8 functions</td></tr>
+<tr><th scope="row"><code>viz</code></th><td>Scalar helpers such as <code>unit_interval</code>, <code>lerp</code> and axis domains</td><td>5 kernels · 4 functions</td></tr>
+<tr><th scope="row"><code>links</code></th><td>Linked bins, brush selection and density</td><td>1 kernel · 5 functions</td></tr>
+<tr><th scope="row"><code>flow</code></th><td>Velocity fields and particle advection</td><td>4 kernels · 1 function</td></tr>
+<tr><th scope="row"><code>compiler</code></th><td>Policies the Rust compiler calls: <code>gpu_lowering</code> and <code>numeric_guard</code></td><td>2 functions</td></tr>
+</tbody></table></div>
+<p>Browse every definition, its callers and its source in the <a href="./examples.html#library">examples library</a>.</p>
+</section>
+
+<section id="evidence" aria-labelledby="evidence-title">
+<h2 id="evidence-title">What each kind of evidence shows</h2>
+<p>viz-lang reports which check supports a claim, because each one shows something different.</p>
+<div class="table-scroll"><table class="facts">
+<thead><tr><th scope="col">Evidence</th><th scope="col">What it establishes</th></tr></thead>
+<tbody>
+<tr><th scope="row">Type check</th><td>Every name resolves, types match and capabilities propagate.</td></tr>
+<tr><th scope="row">Law</th><td>The predicate holds for every input in its declared finite domain.</td></tr>
+<tr><th scope="row">Contract</th><td>A guard ran on the inputs actually supplied.</td></tr>
+<tr><th scope="row">Proof</th><td>The Z3 solver found no counterexample for a supported <code>i64</code> and <code>bool</code> contract. Proofs come from the native toolchain only.</td></tr>
+<tr><th scope="row">Plan</th><td>Where each stage would run, at what precision and how many bytes it would move.</td></tr>
+<tr><th scope="row">Benchmark</th><td>Time and memory for a named workload on a named machine.</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="repository" aria-labelledby="repository-title">
+<h2 id="repository-title">Repository map</h2>
+<div class="table-scroll"><table class="facts">
+<thead><tr><th scope="col">Folder</th><th scope="col">Crate or role</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>compiler/</code></th><td><code>viz-lang-compiler</code>: parser, checker, planner and code generators</td></tr>
+<tr><th scope="row"><code>compiler/std/</code></th><td>The standard library source</td></tr>
+<tr><th scope="row"><code>src/</code></th><td>The <code>viz</code> command, the SQLite store and sessions</td></tr>
+<tr><th scope="row"><code>viz/</code></th><td><code>viz-runtime</code> for the browser, plus the web host, examples and this site</td></tr>
+<tr><th scope="row"><code>runtime/</code></th><td><code>viz-gpu</code>: native wgpu compute and rendering</td></tr>
+<tr><th scope="row"><code>arrow/</code></th><td><code>viz-lang-arrow</code>: Arrow IPC input</td></tr>
+<tr><th scope="row"><code>tools/</code></th><td>The native code experiment and GPU conformance checks</td></tr>
+<tr><th scope="row"><code>examples/</code></th><td>Cargo projects that call viz-lang from Rust</td></tr>
+</tbody></table></div>
+<p>See it working in the <a href="./viz-lang-Architecture.html">interactive tour</a>: <a href="./viz-lang-Architecture.html#trace">trace a chart's graph</a>, <a href="./viz-lang-Architecture.html#ir">step through a kernel</a>, <a href="./viz-lang-Architecture.html#targets">compare native generators</a>, <a href="./viz-lang-Architecture.html#dependencies">map library calls</a> and <a href="./viz-lang-Architecture.html#review">follow a guarded change</a>.</p>
+</section>
+</article>
+</div>
+</main>
+<footer class="site-footer"><span>viz-lang · a typed, agent-first visualization language</span>
+<nav aria-label="More"><a href="./index.html">Overview</a><a href="./tutorial.html">Tutorial</a><a href="./playground.html">Playground</a><a href="./examples.html">Examples</a><a href="./architecture.html">Architecture</a><a href="./viz-lang-Studio.html">Plot Studio</a><a href="https://github.com/caHaber/viz-lang/blob/main/docs/syntax.md">Language reference</a><a href="https://github.com/caHaber/viz-lang/blob/main/ROADMAP.md">Roadmap</a></nav></footer>
+</body>
+</html>

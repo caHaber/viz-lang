@@ -46,7 +46,7 @@ import {createView} from "./view.js"
   for(const [kind,index] of [["filtered",6],["retained",0],["brushed",3]])
     sourceWrapper.style.setProperty("--source-"+kind,colors[index])
   const loopback=["localhost","127.0.0.1","[::1]"].includes(location.hostname)
-  const galleryUrl=filePage?"./viz-lang-Studio.html":loopback?"/examples":"./index.html"
+  const galleryUrl=filePage?"./viz-lang-Studio.html":loopback?"/examples":"./examples.html"
   for(const id of ["wordmark","gallery"])$(id).href=galleryUrl
   $("download-arrow").href=filePage&&embedded?"data:application/vnd.apache.arrow.stream;base64,"+embedded:dataUrl.href
   $("code").textContent=source

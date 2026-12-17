@@ -202,7 +202,7 @@ try{
   await mobileGpu.close()
 
   const mobile=await open({mobile:true,hosted:true,hash:"#basin"})
-  assert.equal(await mobile.getByRole("link",{name:"Gallery"}).getAttribute("href"),"./index.html")
+  assert.equal(await mobile.getByRole("link",{name:"Gallery"}).getAttribute("href"),"./examples.html")
   assert.equal(await mobile.locator("#placedMesh").getAttribute("href"),"./viz-lang-Atlas.html#placement")
   assert.equal(await mobile.textContent("#flightTitle"),"Basin survey")
   const mobileStart=await shot(mobile)

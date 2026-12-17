@@ -47,8 +47,8 @@ async function open(mobile=false){
   await page.route(publicOrigin+"/**",async handler=>{
     const url=new URL(handler.request().url())
     const path=url.pathname.replace(/^\/project(?=\/)/,"")
-    if(path==="/examples"||path==="/index.html"){
-      await handler.fulfill({contentType:"text/html",body:decorateGallery(path==="/index.html"?pagesHTML:source,manifest)})
+    if(path==="/examples"||path==="/examples.html"){
+      await handler.fulfill({contentType:"text/html",body:decorateGallery(path==="/examples.html"?pagesHTML:source,manifest)})
     }else if(path==="/studio"||path==="/viz-lang-Studio.html"){
       await handler.fulfill({contentType:"text/html",body:readFileSync(new URL("viz-lang-Studio.html",build))})
     }else if(path==="/viz-lang-Stream.html"){
@@ -162,7 +162,7 @@ try{
 
   const mobile=await open(true)
   const phone=mobile.page
-  const direct=publicOrigin+"/project/index.html?q=plume&topic=spatial&action=slice"
+  const direct=publicOrigin+"/project/examples.html?q=plume&topic=spatial&action=slice"
   await phone.goto(direct)
   await checkFit(phone)
   assert.equal(await action(phone).inputValue(),"slice")
@@ -197,7 +197,7 @@ try{
   await phone.goBack()
   assert.equal(await action(phone).inputValue(),"slice")
   await checkFit(phone)
-  const densityUrl=publicOrigin+"/project/index.html?action=density"
+  const densityUrl=publicOrigin+"/project/examples.html?action=density"
   await phone.goto(densityUrl)
   assert.deepEqual(await cards(phone).evaluateAll(anchors=>anchors.map(a=>a.dataset.example)),
     ["studio-braid","studio-spiral","stream"])
@@ -233,7 +233,7 @@ try{
   assert.equal(params(phone).get("density"),"16,16")
   assert.equal(params(phone).get("gallery"),"action=density")
   await phone.locator('#projection-density[aria-pressed="true"]').waitFor()
-  await phone.goto(publicOrigin+"/project/index.html?action=density-line")
+  await phone.goto(publicOrigin+"/project/examples.html?action=density-line")
   assert.deepEqual(await cards(phone).evaluateAll(anchors=>anchors.map(a=>a.dataset.example)),
     ["studio-braid","studio-spiral","stream"])
   await card(phone,"studio-spiral").tap()
@@ -244,7 +244,7 @@ try{
   await phone.locator("#fraction-line-controls").waitFor()
   await phone.locator("#fraction-inspect:enabled").waitFor()
   assert.equal(await phone.inputValue("#fraction-direction"),"column")
-  await phone.goto(publicOrigin+"/project/index.html?action=compare-lines")
+  await phone.goto(publicOrigin+"/project/examples.html?action=compare-lines")
   await card(phone,"studio-spiral").tap()
   await phone.locator('#plot[data-renderer="WebGPU"]').waitFor()
   assert.equal(params(phone).get("line"),"column")
@@ -253,7 +253,7 @@ try{
   await waitForPeer(phone)
   assert.equal(await phone.inputValue("#fraction-peer-direction"),"row")
   assert.equal(await phone.inputValue("#fraction-peer-line"),"16")
-  await phone.goto(publicOrigin+"/project/index.html?action=compare-histogram")
+  await phone.goto(publicOrigin+"/project/examples.html?action=compare-histogram")
   assert.deepEqual(await cards(phone).evaluateAll(anchors=>anchors.map(a=>a.dataset.example)),
     ["studio-braid","studio-spiral","stream"])
   await card(phone,"studio-braid").tap()
@@ -266,7 +266,7 @@ try{
   assert.ok(await phone.locator("#fraction-line-controls").isHidden())
   assert.equal(await phone.inputValue("#fraction-bin"),"24")
   assert.equal(await phone.inputValue("#fraction-peer-bin"),"24")
-  const fractionUrl=publicOrigin+"/project/index.html?action=fraction"
+  const fractionUrl=publicOrigin+"/project/examples.html?action=fraction"
   await phone.goto(fractionUrl)
   assert.deepEqual(await cards(phone).evaluateAll(anchors=>anchors.map(a=>a.dataset.example)),
     ["studio-braid","studio-spiral","stream"])
@@ -292,7 +292,7 @@ try{
   assert.equal(params(phone).get("gallery"),"action=fraction")
   assert.equal(params(phone).has("density"),false)
   assert.equal(params(phone).has("study"),false)
-  const surfaceUrl=publicOrigin+"/project/index.html?action=surface"
+  const surfaceUrl=publicOrigin+"/project/examples.html?action=surface"
   await phone.goto(surfaceUrl)
   assert.deepEqual(await cards(phone).evaluateAll(anchors=>anchors.map(a=>a.dataset.example)),
     ["volume-plume-surface","volume-strata-surface"])
@@ -317,7 +317,7 @@ try{
     await phone.goto(surfaceUrl)
   }
   for(const [route,id] of [["swap","stream"],["interval","studio-tide_watch"],["interval","gauges"],["arrow-review","studio-envelope"]]){
-    await phone.goto(publicOrigin+"/project/index.html?action="+route)
+    await phone.goto(publicOrigin+"/project/examples.html?action="+route)
     assert.equal(await cards(phone).count(),route==="interval"?2:1)
     if(id==="gauges"){
       await phone.getByRole("button",{name:"Details for Two gauges, one clock",exact:true}).tap()
@@ -358,7 +358,7 @@ try{
     }
     assert.equal(params(phone).get("gallery"),"action="+route)
   }
-  await phone.goto(publicOrigin+"/project/index.html?action=slice&action=local&topic=invalid")
+  await phone.goto(publicOrigin+"/project/examples.html?action=slice&action=local&topic=invalid")
   assert.equal(params(phone).has("action"),false)
   assert.equal(params(phone).has("topic"),false)
   assert.equal(await cards(phone).count(),total)

@@ -13,7 +13,7 @@ const architectureStudies=/*ARCHITECTURE*/null
   const tabs=[...document.querySelectorAll("[data-arch]")]
   const neighboring=location.protocol==="file:"||location.pathname.endsWith(".html")
   if(neighboring){
-    for(const id of ["Gallery","Home"])by(id).href="./index.html"
+    for(const id of ["Gallery","Home"])by(id).href="./examples.html"
     by("Braid").href="./viz-lang-Studio.html#braid"
   }
   const fmt=n=>n.toLocaleString("en-US",{maximumSignificantDigits:6})
