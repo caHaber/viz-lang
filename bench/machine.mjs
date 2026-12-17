@@ -54,12 +54,33 @@ function throttled(){
   }catch{return null}
 }
 
+// Processor use of everything outside this benchmark's own process tree, in
+// percent of one processor. The load average cannot separate the two: it
+// still carries the benchmark's own browser for a minute after it closes.
+function otherCpuPercent(){
+  const rows=execFileSync("ps",["-Ao","pid=,ppid=,pcpu="],{encoding:"utf8"}).trim().split("\n")
+    .map(line=>line.trim().split(/\s+/).map(Number))
+  const children=new Map()
+  for(const [pid,ppid] of rows)children.set(ppid,[...(children.get(ppid)??[]),pid])
+  const own=new Set([process.pid])
+  for(const pid of own)for(const child of children.get(pid)??[])own.add(child)
+  return Math.round(rows.filter(([pid])=>!own.has(pid)).reduce((sum,[,,cpu])=>sum+(cpu||0),0))
+}
+
+// The last wake from sleep, so a run that spans a sleep is caught: its
+// timings would include time the computer was not running.
+function wakeTime(){
+  if(platform()!=="darwin")return null
+  const text=execFileSync("sysctl",["-n","kern.waketime"],{encoding:"utf8"})
+  return text.match(/sec = (\d+)/)?.[1]??null
+}
+
 export function machineState(){
   const [load1,load5,load15]=loadavg()
   return {
     at:new Date().toISOString(),load1,load5,load15,logicalCpus:cpus().length,
-    freeMemoryPercent:freeMemoryPercent(),swapUsedBytes:swapUsedBytes(),
-    temperatureC:temperatureC(),throttled:throttled(),
+    otherCpuPercent:otherCpuPercent(),freeMemoryPercent:freeMemoryPercent(),swapUsedBytes:swapUsedBytes(),
+    wakeTime:wakeTime(),temperatureC:temperatureC(),throttled:throttled(),
   }
 }
 
@@ -75,23 +96,24 @@ export function hostDescription(){
     logicalCpuCount:cpus().length,hostMemoryBytes:totalmem(),node:process.version}
 }
 
-// Quiet means the one-minute load average uses at most a quarter of the
-// logical processors and at least 40% of memory is free when timing starts.
-// Samples between browser launches allow half the processors, because the
-// load average still carries the benchmark's own previous launch. Where the
-// firmware reports it, nothing may be limiting the processor clock. A run
-// that leaves any limit is marked quiet: false and must not be published.
+// Quiet means at most a quarter of the logical processors are in use by
+// other programs and at least 40% of memory is free. At the start nothing of
+// the benchmark runs yet, so the one-minute load average must also be under
+// a quarter of the processors. Where the firmware reports it, nothing may be
+// limiting the processor clock. A run that leaves a limit or spans a sleep is
+// marked quiet: false and must not be published.
 export const quietLimits={
   loadPerCpu:Number(process.env.VIZ_BENCH_QUIET_LOAD??0.25),
-  runLoadPerCpu:Number(process.env.VIZ_BENCH_RUN_LOAD??0.5),
   freeMemoryPercent:Number(process.env.VIZ_BENCH_QUIET_FREE??40),
 }
 
 export function quietProblems(state,limits=quietLimits,during=false){
   const problems=[]
-  const loadLimit=state.logicalCpus*(during?limits.runLoadPerCpu:limits.loadPerCpu)
-  if(state.load1>loadLimit)
+  const loadLimit=state.logicalCpus*limits.loadPerCpu
+  if(!during&&state.load1>loadLimit)
     problems.push(`one-minute load ${state.load1.toFixed(2)} exceeds ${loadLimit.toFixed(2)}`)
+  if(state.otherCpuPercent>loadLimit*100)
+    problems.push(`other programs use ${state.otherCpuPercent}% of a processor, above ${Math.round(loadLimit*100)}%`)
   if(state.freeMemoryPercent!==null&&state.freeMemoryPercent<limits.freeMemoryPercent)
     problems.push(`free memory ${state.freeMemoryPercent}% is below ${limits.freeMemoryPercent}%`)
   if(state.throttled!==null&&state.throttled!==undefined&&(state.throttled&0xf))
@@ -106,23 +128,26 @@ export function requireQuiet(label){
   const problems=quietProblems(state)
   if(problems.length&&process.env.VIZ_BENCH_ALLOW_BUSY!=="1")
     throw Error(`${label}: the machine is busy (${problems.join("; ")}). Wait for other work to finish, or set VIZ_BENCH_ALLOW_BUSY=1 for a run that will not be published.`)
-  return {limits:quietLimits,quietAtStart:!problems.length,problems,start:state,samples:[state]}
+  return {limits:quietLimits,quietAtStart:!problems.length,problems:problems.map(problem=>state.at+" "+problem),
+    start:state,samples:[state]}
 }
 
 export function sampleMachine(record){
   const state=machineState()
   record.samples.push(state)
   const problems=quietProblems(state,quietLimits,true)
+  if(state.wakeTime!==record.start.wakeTime)problems.push("the computer slept and woke during the run")
   if(problems.length)record.problems.push(...problems.map(problem=>state.at+" "+problem))
   return state
 }
 
 export function finishMachine(record){
   const end=sampleMachine(record)
-  const loads=record.samples.map(sample=>sample.load1)
   const free=record.samples.map(sample=>sample.freeMemoryPercent).filter(value=>value!==null)
   const temperatures=record.samples.map(sample=>sample.temperatureC).filter(Number.isFinite)
   return {...record,end,quiet:record.problems.length===0,
-    maxLoad1:Math.max(...loads),minFreeMemoryPercent:free.length?Math.min(...free):null,
+    maxLoad1:Math.max(...record.samples.map(sample=>sample.load1)),
+    maxOtherCpuPercent:Math.max(...record.samples.map(sample=>sample.otherCpuPercent)),
+    minFreeMemoryPercent:free.length?Math.min(...free):null,
     maxTemperatureC:temperatures.length?Math.max(...temperatures):null}
 }
