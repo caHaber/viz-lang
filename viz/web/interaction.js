@@ -6,6 +6,21 @@ const referenceMarks=new Set(["scatter","line","area","interval","bar"])
 const sameMark=(a,b)=>a&&b&&a.series===b.series&&a.index===b.index
 const sameValues=(a,b)=>a.length===b.length&&a.every((value,i)=>Object.is(value,b[i]))
 const clampCallout=(v,lo,hi)=>Math.min(Math.max(v,lo),Math.max(lo,hi))
+const sameData=(a,b)=>Object.is(a,b)||Array.isArray(a)&&Array.isArray(b)&&
+  a.length===b.length&&a.every((value,i)=>sameData(value,b[i]))
+// A replacement model that a host keeps in view, such as one bound after a
+// guide or brush edit, shows the same observations when every slot, gap,
+// category, series name and key matches exactly. A pinned index then still
+// names the same observation, so the pin is kept.
+function sameObservations(a,b){
+  if(!a||!b||a.kind!==b.kind||!Array.isArray(a.series)||!Array.isArray(b.series)||
+    a.series.length!==b.series.length)return false
+  const keys=[a.selection_keys,b.selection_keys]
+  return a.series.every((series,i)=>series?.name===b.series[i]?.name&&Array.isArray(series?.points)&&
+      sameData(series.points,b.series[i].points))&&
+    sameData(a.categories??[],b.categories??[])&&sameData(a.frame_times,b.frame_times)&&
+    keys[0]?.column===keys[1]?.column&&keys[0]?.kind===keys[1]?.kind&&sameData(keys[0]?.values,keys[1]?.values)
+}
 
 function referenceInteraction(chart,scene){
   if(!chart?.interaction||!scene||chart.resident||scene.resident||scene.spatial||
@@ -176,10 +191,10 @@ export function createMarkInteraction({runtime,pen,colors,paint,onSelect,announc
     notify()
     return true
   }
-  function update(next,built,resize=false){
+  function update(next,built,resize=false,keepView=false){
     gesture=null
     const token=++revision
-    const previous=pinned,previousKey=pinnedKey,from=position
+    const previous=pinned,previousKey=pinnedKey,from=position,previousChart=chart
     const keep=chart===next
     const sameDefinition=chart?.execution?.name===next?.execution?.name&&
       chart?.execution?.id===next?.execution?.id
@@ -190,11 +205,14 @@ export function createMarkInteraction({runtime,pen,colors,paint,onSelect,announc
     if(!resize||!keep)keys=checked?.key===undefined?null:selectionKeyIndex(chart,checked.key)
     pinned=pinnedKey=null
     if(previous&&enabled()){
-      if(previousKey&&sameDefinition&&pinnedKind===chart.kind&&pinnedSeries===chart.series[previous.series]?.name){
+      // A source edit changes the definition id. Keeping the view over the
+      // same observations is a presentation change, not a new table.
+      const sameTable=keep||keepView&&sameObservations(previousChart,next)
+      if(previousKey&&(sameDefinition||sameTable)&&pinnedKind===chart.kind&&pinnedSeries===chart.series[previous.series]?.name){
         const index=keySlot(previousKey)
         const hit=index===undefined?null:mark(index,previous.series)
         if(validHit(hit)){pinned=hit;pinnedKey=keyAt(index)}
-      }else if(!previousKey&&!keys&&keep){
+      }else if(!previousKey&&!keys&&sameTable){
         const hit=mark(previous.index,previous.series)
         if(hit&&sameValues(previous.value,hit.value))pinned=hit
       }
@@ -419,9 +437,9 @@ export function createGuideBrush({root,runtime,colors,commit,onError}){
     if(slider.hasPointerCapture(id))slider.releasePointerCapture(id)
     place(i,receipt.range[i])
   }
-  function submit(i,value){
+  function submit(i,propose){
     try{
-      const {range,changed}=runtime.brushEndpoint(receipt,ends[i],value)
+      const {range,changed}=propose(receipt,ends[i])
       if(changed)commit({range,endpoint:ends[i],label:receipt.label})
     }catch(error){onError(error)}
   }
@@ -459,9 +477,14 @@ export function createGuideBrush({root,runtime,colors,commit,onError}){
       cancel()
       if(!receipt.limits[i])return
       const [min,max]=receipt.limits[i]
-      const value=jump?(e.key==="Home"?min:max):
-        receipt.range[i]+receipt.step*keys[e.key]*(e.shiftKey&&e.key.startsWith("Arrow")?10:1)
-      submit(i,clampCallout(value,min,max))
+      // A key moves by whole lattice ticks in the direction pressed. A target
+      // tick held by a sibling guide is passed in that direction rather than
+      // snapped back to the endpoint the key started from.
+      if(jump)submit(i,(brush,endpoint)=>runtime.brushEndpoint(brush,endpoint,e.key==="Home"?min:max))
+      else{
+        const steps=keys[e.key]*(e.shiftKey&&e.key.startsWith("Arrow")?10:1)
+        submit(i,(brush,endpoint)=>runtime.brushStep(brush,endpoint,steps))
+      }
     }
     slider.onpointerdown=e=>{
       if(drag||e.button!==0||!e.isPrimary||!receipt.limits[i])return
@@ -492,7 +515,7 @@ export function createGuideBrush({root,runtime,colors,commit,onError}){
       const moved=e.clientX!==drag.x
       const value=candidate(e.clientX)
       cancel()
-      if(moved)submit(i,value)
+      if(moved)submit(i,(brush,endpoint)=>runtime.brushEndpoint(brush,endpoint,value))
     }
     slider.onpointercancel=slider.onlostpointercapture=e=>{
       if(drag?.id===e.pointerId)cancel()

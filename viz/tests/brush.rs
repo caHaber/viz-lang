@@ -1,7 +1,7 @@
 use serde_json::{Value, json, to_value};
 use viz_runtime::{
     BrushEndpoint::{End, Start},
-    BrushPlacement, Chart, GuideVisibility, bind, brush_endpoint,
+    BrushPlacement, Chart, GuideVisibility, bind, brush_endpoint, brush_step,
 };
 
 fn chart(region: &str, step: &str, rows: &[Value]) -> Chart {
@@ -303,4 +303,56 @@ fn accepted_wire_proposals_recheck_over_a_precision_and_clipping_corpus() {
             }
         }
     }
+}
+
+// Arrow and page keys stalled beside a sibling region: the keyboard reused
+// nearest-tick snapping, whose lower-value tie rule returned the endpoint it
+// started from when the next tick was a sibling's position. Each vector is
+// worked out from the regions: a sibling that shares the fixed endpoint holds
+// one position, and a key moves past it in the direction pressed.
+#[test]
+fn keyboard_steps_pass_sibling_positions_in_the_direction_pressed() {
+    let one = r#"
+        region "Occupied start" at x(1.0, 3.0);
+        region "Occupied end" at x(0.0, 2.0);
+    "#;
+    let receipt = checked_replay([0., 3.], 1., [0., 3.], one);
+    let right = brush_step(&receipt, Start, 1).unwrap();
+    assert_eq!(right.range, [2., 3.]);
+    assert!(right.changed);
+    checked_replay(right.range, 1., [0., 3.], one);
+    assert_eq!(brush_step(&receipt, End, -1).unwrap().range, [0., 1.]);
+    // A pointer release halfway between keeps the lower tick, as before.
+    assert_eq!(brush_endpoint(&receipt, Start, 1.).unwrap().range, [0., 3.]);
+
+    let two = r#"
+        region "First" at x(1.0, 4.0);
+        region "Second" at x(2.0, 4.0);
+    "#;
+    let receipt = checked_replay([0., 4.], 1., [0., 4.], two);
+    assert_eq!(brush_step(&receipt, Start, 1).unwrap().range, [3., 4.]);
+    let back = checked_replay([3., 4.], 1., [0., 4.], two);
+    assert_eq!(brush_step(&back, Start, -1).unwrap().range, [0., 4.]);
+    // Page Up stops at the last admissible tick below the fixed end.
+    assert_eq!(brush_step(&receipt, Start, 10).unwrap().range, [3., 4.]);
+    let still = brush_step(&receipt, Start, -10).unwrap();
+    assert_eq!((still.range, still.changed), ([0., 4.], false));
+
+    // A start clipped by the plot domain moves inward to the first visible
+    // tick and has no tick further outward.
+    let clipped = checked_replay([20., 60.], 1., [35., 80.], "");
+    assert_eq!(brush_step(&clipped, Start, 1).unwrap().range, [35., 60.]);
+    let outward = brush_step(&clipped, Start, -1).unwrap();
+    assert_eq!((outward.range, outward.changed), ([20., 60.], false));
+
+    assert_eq!(
+        brush_step(&receipt, Start, 0).unwrap_err().code,
+        "E_INTERACTION"
+    );
+    let mut forged = receipt;
+    forged.limits[0] = Some([0., 4.]);
+    assert_eq!(
+        brush_step(&forged, Start, 1).unwrap_err().code,
+        "E_INTERACTION"
+    );
 }

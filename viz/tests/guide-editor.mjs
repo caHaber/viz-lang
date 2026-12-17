@@ -17,6 +17,17 @@ const source=`pub chart guide_entry(x: f64, y: f64) {
     scatter(x, y) as "Reading";
 }
 `
+const brushSource=`pub chart brush_entry(x: f64, y: f64) {
+    missing gap;
+    title "Brush field check";
+    axes "Distance", "Depth";
+    units "km", "m";
+    region "Window" at x(-1.0, 2.0);
+    region "Survey" at x(0.0, 3.0);
+    interact brush "Window" step 0.5;
+    scatter(x, y) as "Reading";
+}
+`
 const data=[[-2,-3],[-1,2],[0,1],[1,3],[2,4],[3,5]]
 const packet=(name,text)=>({name,mimeType:"text/plain",buffer:Buffer.from(text)})
 const browser=await launchChrome()
@@ -112,6 +123,32 @@ try{
 
   await page.locator("#sourceTab").tap()
   assert.match(await page.locator("#editor").inputValue(),/rule "Datum" at x\(-0(?:\.0)?\);/)
+
+  // Brush fields skipped these guide checks: an empty or zero step stayed
+  // exportable without a compiler check, and a preview listed only hashes.
+  await page.locator("#file").setInputFiles([packet("brush.viz",brushSource),packet("rows.json",JSON.stringify(data))])
+  await page.waitForFunction(()=>document.querySelector("#statusText").textContent.startsWith("Checked brush_entry ·"))
+  await page.locator("#editTab").tap()
+  if(await group.getAttribute("aria-expanded")==="false")await group.tap()
+  const step=field("interaction/brush/step")
+  const region=field("interaction/brush/label")
+  assert.equal(await step.inputValue(),"0.5")
+  for(const text of ["","0"]){
+    await step.fill(text)
+    assert.equal(await step.getAttribute("aria-invalid"),"true")
+    assert.ok(await exportPatch.isDisabled())
+  }
+  await step.fill("0.25")
+  assert.equal(await step.getAttribute("aria-invalid"),null)
+  await preview.tap()
+  await waitMessage(/Preview ready/)
+  assert.match(await page.locator(".field-preview-info").textContent(),/Brush step0\.5 → 0\.25/)
+  await page.getByRole("button",{name:"Discard",exact:true}).tap()
+  await waitMessage(/Preview discarded/)
+  await region.selectOption("Survey")
+  await preview.tap()
+  await waitMessage(/Preview ready/)
+  assert.match(await page.locator(".field-preview-info").textContent(),/Brush regionWindow → Survey/)
   assert.deepEqual(errors,[])
-  console.log("Studio guide fields passed checked preview, signed-zero patch, apply and region diagnostics")
+  console.log("Studio guide and brush fields passed checked preview, signed-zero patch, apply, region diagnostics and brush validation")
 }finally{await browser.close()}
