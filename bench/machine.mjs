@@ -54,18 +54,21 @@ export function hostDescription(){
 }
 
 // Quiet means the one-minute load average uses at most a quarter of the
-// logical processors and at least 40% of memory is free. The limits can be
-// tightened, never skipped silently: a busy run is marked and refused for
-// publication by bench/site-performance.mjs.
+// logical processors and at least 40% of memory is free when timing starts.
+// Samples between browser launches allow half the processors, because the
+// load average still carries the benchmark's own previous launch. A run
+// that leaves either limit is marked quiet: false and must not be published.
 export const quietLimits={
   loadPerCpu:Number(process.env.VIZ_BENCH_QUIET_LOAD??0.25),
+  runLoadPerCpu:Number(process.env.VIZ_BENCH_RUN_LOAD??0.5),
   freeMemoryPercent:Number(process.env.VIZ_BENCH_QUIET_FREE??40),
 }
 
-export function quietProblems(state,limits=quietLimits){
+export function quietProblems(state,limits=quietLimits,during=false){
   const problems=[]
-  if(state.load1>state.logicalCpus*limits.loadPerCpu)
-    problems.push(`one-minute load ${state.load1.toFixed(2)} exceeds ${(state.logicalCpus*limits.loadPerCpu).toFixed(2)}`)
+  const loadLimit=state.logicalCpus*(during?limits.runLoadPerCpu:limits.loadPerCpu)
+  if(state.load1>loadLimit)
+    problems.push(`one-minute load ${state.load1.toFixed(2)} exceeds ${loadLimit.toFixed(2)}`)
   if(state.freeMemoryPercent!==null&&state.freeMemoryPercent<limits.freeMemoryPercent)
     problems.push(`free memory ${state.freeMemoryPercent}% is below ${limits.freeMemoryPercent}%`)
   return problems
@@ -84,7 +87,7 @@ export function requireQuiet(label){
 export function sampleMachine(record){
   const state=machineState()
   record.samples.push(state)
-  const problems=quietProblems(state)
+  const problems=quietProblems(state,quietLimits,true)
   if(problems.length)record.problems.push(...problems.map(problem=>state.at+" "+problem))
   return state
 }
