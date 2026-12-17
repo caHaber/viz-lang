@@ -1,8 +1,10 @@
 use serde_json::{Value, json};
 use viz_lang_compiler::{
-    Def, Program, Table, parse, prepare_table, reduction_word, verify, visual_graph,
+    Def, Program, Table, gpu_lowering_policy_id, parse, prepare_table, reduction_word, verify,
+    visual_graph,
 };
 
+const POLICY: &str = "std::compiler::gpu_lowering";
 const MIN_PAIR: &str = "std::stats::minimum_pair";
 const MAX_PAIR: &str = "std::stats::maximum_pair";
 const TYPE7: &str = "std::stats::type7_interpolate";
@@ -113,6 +115,7 @@ fn grouped_extrema_preserve_first_occurrence_order_and_drop_missing_rows() {
 
 #[test]
 fn only_required_extrema_helpers_appear_in_data_and_eligible_device_groups() {
+    let policy = gpu_lowering_policy_id().unwrap();
     for (reducers, expected_data, expected_device, eligible, diagnostic) in [
         ("bound=mean(x)", vec![], vec![], true, None),
         ("bound=min(x)", vec![MIN_PAIR], vec![MIN_PAIR], true, None),
@@ -146,9 +149,19 @@ fn only_required_extrema_helpers_appear_in_data_and_eligible_device_groups() {
             .collect();
 
         assert_eq!(data_defs, expected_data, "data definitions for {reducers}");
+        // Every chart's device group names the bundled GPU routing policy, even
+        // when the device path is ineligible (docs/graph-dependencies.md), so
+        // only the extrema helpers beside it depend on the reducers.
+        let mut expected_definitions = expected_device.clone();
+        expected_definitions.push(POLICY);
+        expected_definitions.sort_unstable();
         assert_eq!(
-            device_defs, expected_device,
+            device_defs, expected_definitions,
             "eligible_device definitions for {reducers}"
+        );
+        assert_eq!(
+            groups.eligible_device.dependencies.definitions[POLICY], policy,
+            "routing policy definition id for {reducers}"
         );
         assert_eq!(
             groups.eligible_device.eligible, eligible,
