@@ -252,7 +252,9 @@ export function createFieldEditor(host,{compiler,getDraft,preview,apply,discard,
     if(!JSON.rawJSON)throw Error("This host cannot export an exact negative zero.")
     return JSON.rawJSON("-0.0")
   },space)
-  const guideField=id=>id.startsWith("interaction/guide/")
+  // A brush field moves a checked guide, so it takes the same validation,
+  // preview rows and compiler check before a patch export as the guide fields.
+  const guideField=id=>id.startsWith("interaction/guide/")||id.startsWith("interaction/brush/")
   function val(f){
     const c=controls.get(f.id)
     if(!c)return f.value

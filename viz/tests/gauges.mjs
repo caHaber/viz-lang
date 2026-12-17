@@ -219,6 +219,17 @@ async function exercise(width){
     await checkBrush(1,90)
     assert.ok(await control("Error").isHidden())
     assert.equal(await page.inputValue("#gaugesStart"),"06:31")
+    assert.ok(await control("Apply").isDisabled())
+    // A typed time stays pending, even across a plot limit redraw, until
+    // Enter or Apply submits the pair.
+    await control("Start").fill("06:40")
+    assert.ok(await control("Apply").isEnabled())
+    await page.locator("#jettyBudget").selectOption("48")
+    await checkBrush(1,90)
+    assert.equal(await page.inputValue("#gaugesStart"),"06:40")
+    await (phone?control("Apply").tap():control("Start").press("Enter"))
+    await checkBrush(10,90)
+    assert.ok(await control("Apply").isDisabled())
     assert.ok(await noScroll())
     await press(page.locator('[data-window="40,44"]'))
     await ready()

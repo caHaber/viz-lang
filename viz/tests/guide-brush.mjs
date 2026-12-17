@@ -178,6 +178,42 @@ try{
     await expectRange(desktop,70,80)
     assert.equal(await desktop.evaluate(()=>brushTest.view.guideBrush.label),"Survey")
     assert.deepEqual(await desktop.evaluate(()=>brushTest.view.selectedMark),pin)
+    // A kept view over changed observations is a new table, so the pin
+    // clears even though the pinned row itself is unchanged.
+    assert.equal(await desktop.evaluate(async({source,rows})=>{
+      const {view,runtime}=brushTest
+      view.update(runtime.bind(source,"trace",rows.map(([x,y],i)=>[x,i===3?4:y])),true)
+      await view.ready()
+      return view.selectedMark
+    },{source,rows}),null)
+    // A keyed pin survives the same promotion although the definition id changes.
+    const keyed=await desktop.evaluate(async({source,rows})=>{
+      const {view,runtime}=brushTest
+      const code=source.replace("trace(x:f64,y:f64)","trace(id:i64,x:f64,y:f64)")
+        .replace("interact select;","interact select by id;")
+      const table=rows.map((row,i)=>[i+11,...row])
+      const before=runtime.bind(code,"trace",table)
+      view.update(before,true)
+      await view.ready()
+      view.selectMark(1,0)
+      const field=runtime.compiler.fields(code,"trace").find(d=>d.id==="interaction/brush/label")
+      const proposal=runtime.compiler.preview(code,"trace",[{id:field.id,hash:field.hash,value:"Survey"}])
+      const after=runtime.bind(proposal.source,"trace",table)
+      view.update(after,true)
+      await view.ready()
+      return {definitionChanged:before.execution.id!==after.execution.id,
+        selected:view.selectedMark,range:view.guideBrush.range}
+    },{source,rows})
+    assert.deepEqual(keyed,{definitionChanged:true,range:[70,80],
+      selected:{...pin,key:{column:"id",kind:"i64",value:"12"}}})
+    // Arrow keys stalled beside a sibling region that holds the next tick.
+    // Survey shares the fixed end 60, so start 25 is taken and is passed.
+    await desktop.evaluate(source=>brushTest.load(source.replace("x(70.0,80.0)","x(25.0,60.0)")),source)
+    await expectRange(desktop,20,60)
+    await start.press("ArrowRight")
+    await expectRange(desktop,30,60)
+    await start.press("ArrowLeft")
+    await expectRange(desktop,20,60)
     await desktop.evaluate(()=>brushTest.view.clear())
     assert.equal(await desktop.locator("[data-guide-brush]").count(),0)
     assert.ok(await desktop.evaluate(()=>brushTest.view.guideBrush==null))
