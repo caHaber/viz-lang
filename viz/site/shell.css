@@ -1,0 +1,26 @@
+/* Header, navigation and footer shared by every site page and the examples gallery. */
+:root{--blue:#202d85;--ink:#161e4a;--orange:#de4500;--sea:#a6e6db;--line:#c6ccc9;--muted:#4d5870;--paper:#f7f6f1;--mono:ui-monospace,"SFMono-Regular",Menlo,monospace}
+.skip{position:absolute;top:8px;left:8px;padding:12px;background:var(--sea);color:var(--ink);z-index:3}
+.skip:not(:focus){clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.site-header{max-width:1500px;margin:auto;padding:0 clamp(18px,5vw,88px);min-height:80px;display:flex;align-items:center;justify-content:space-between;gap:12px 28px;border-bottom:1px solid var(--line);position:relative}
+.site-header .brand{flex:none;white-space:nowrap;letter-spacing:-.055em;font-size:27px;font-weight:600;display:flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none}
+.site-header .brand svg{width:32px;height:32px}
+.site-nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:4px clamp(14px,2.6vw,38px);font:15px "Helvetica Neue",Arial,sans-serif}
+.site-nav a{color:var(--ink);padding-block:10px;text-decoration:underline;text-decoration-color:transparent;text-underline-offset:6px;text-decoration-thickness:2px}
+.site-nav a:hover{color:var(--orange)}
+.site-nav a[aria-current=page]{font-weight:600;text-decoration-color:var(--orange)}
+.site-nav .external::after{content:" ↗";color:var(--orange)}
+.site-header a:focus-visible,.site-footer a:focus-visible{outline:3px solid var(--orange);outline-offset:4px}
+.site-footer{max-width:1500px;margin:58px auto 0;padding:25px clamp(18px,5vw,88px) 45px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;justify-content:space-between;gap:14px 28px;font:14px/1.5 "Helvetica Neue",Arial,sans-serif;color:var(--muted)}
+.site-footer nav{display:flex;flex-wrap:wrap;gap:6px 22px}
+.site-footer a{color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+.site-footer a:hover{color:var(--orange)}
+@media(max-width:760px){
+  .site-header{flex-direction:column;align-items:stretch;padding-block:10px 4px;min-height:0;gap:2px}
+  .site-header .brand{font-size:23px;gap:6px;min-height:40px}
+  .site-header .brand svg{width:24px;height:24px}
+  .site-nav{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:0 10px;font-size:16px}
+  .site-nav a{padding-block:9px;min-height:44px;display:flex;align-items:center}
+}
+/* Three columns of the six links need 310px, measured with the current page's link in bold. */
+@media(max-width:309px){.site-nav{grid-template-columns:repeat(2,auto)}}

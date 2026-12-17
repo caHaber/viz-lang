@@ -184,7 +184,7 @@ header{gap:clamp(10px,3vw,30px)}
 .studies-announcement{position:absolute!important;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 </style></head>
 <body>
-<header><a class="brand" href="#top"><svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><path fill="var(--primary)" d="M1 13 20 2l19 11-19 11z"/><path fill="var(--accent)" d="M1 18v7l19 11v-7z"/><path fill="var(--middle)" d="M39 18v7L20 36v-7z"/></svg><span>viz-lang</span></a><p class="status">Synthetic research flight</p><a id="gallery" href="./index.html">Gallery</a><button id="reset" class="reset" type="button">Reset workspace</button></header>
+<header><a class="brand" href="#top"><svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><path fill="var(--primary)" d="M1 13 20 2l19 11-19 11z"/><path fill="var(--accent)" d="M1 18v7l19 11v-7z"/><path fill="var(--middle)" d="M39 18v7L20 36v-7z"/></svg><span>viz-lang</span></a><p class="status">Synthetic research flight</p><a id="gallery" href="./examples.html">Gallery</a><button id="reset" class="reset" type="button">Reset workspace</button></header>
 <main id="top">
  <section class="intro"><div><p class="eyebrow">Flight dynamics</p><h1 id="flightTitle">Coastal transect</h1><p class="dek" id="flightProvenance"></p><a id="flightStudy" hidden></a> <a id="flightNotes" hidden>Flight log ↗</a> <button data-related-studies type="button" aria-haspopup="dialog">Related studies</button></div><label class="flight-picker" for="flightScenario">Flight scene<select id="flightScenario"><option value="coastal">Coastal transect</option><option value="basin">Basin survey</option><option value="local" hidden>Local flight</option></select></label></section>
  <section class="workspace" aria-label="Interactive research flight workspace">
@@ -5110,7 +5110,7 @@ function linkedTime(){
   if(location.protocol==="file:"){
     gallery.href="./viz-lang-Studio.html"
     gallery.textContent="Studio"
-  }else if(location.pathname.endsWith(".html"))gallery.href="./index.html"
+  }else if(location.pathname.endsWith(".html"))gallery.href="./examples.html"
   if(location.protocol==="file:"||location.pathname.endsWith(".html"))
     placement.href="./viz-lang-Atlas.html#placement"
 
@@ -5645,7 +5645,7 @@ const {page,studies,routes,filters}={"page":"instruments","studies":{"":["Coasta
 const filePage=location.protocol==="file:"
 const offline=filePage||location.pathname.endsWith(".html")
 const adjacent=new URL("./",location.href).pathname
-const galleryPaths=offline?[adjacent,adjacent+"index.html"]:["/examples","/index.html"]
+const galleryPaths=offline?[adjacent+"examples.html"]:["/examples","/examples.html"]
 const hosts=/^viz-lang-(?:Architecture|Motion|Signal|Atlas|Flow|Instruments|Plan|Proved-GPU|Stream|Studio|Volume)\.html$/
 const localHosts=new Set(["/architecture","/motion","/signal","/atlas","/flow","/instruments","/plan","/proof","/stream","/studio","/volume"])
 const element=(tag,text)=>{

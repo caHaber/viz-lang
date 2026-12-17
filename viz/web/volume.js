@@ -23,7 +23,7 @@ import {createVolumeColumnControls} from "./volume-column.js"
 
   const gallery=$("Gallery")
   if(location.protocol==="file:"){gallery.href="./viz-lang-Studio.html";gallery.textContent="Studio"}
-  else if(location.pathname.endsWith(".html"))gallery.href="./index.html"
+  else if(location.pathname.endsWith(".html"))gallery.href="./examples.html"
 
   let volume,localInput,strataInput,gpu,frame,rendering=false,sliceDirty=false,gpuDirty=false,closed=false
   let sliceStats,frameStats,uploadStats,lastPreview,settleTimer

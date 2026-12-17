@@ -147,7 +147,7 @@ one host. They include rendering and do not isolate the individual kernels.
 
 ## Compare two lines
 
-[Compare two density lines](https://cahaber.github.io/viz-lang/viz-lang-Stream.html?density=14,10&line=row&compareLine=column,14) on the synthetic folded ridge or choose **Compare two density lines** in the [gallery](https://cahaber.github.io/viz-lang/?action=compare-lines). Each view has an independent fixed-coordinate selector. Both start from the same retained 32 × 32 density map and share the normalized brush, slice and sample index. For opposite orientations the same index refers to different physical axes. A cell without observations has no plotted mark.
+[Compare two density lines](https://cahaber.github.io/viz-lang/viz-lang-Stream.html?density=14,10&line=row&compareLine=column,14) on the synthetic folded ridge or choose **Compare two density lines** in the [gallery](https://cahaber.github.io/viz-lang/examples.html?action=compare-lines). Each view has an independent fixed-coordinate selector. Both start from the same retained 32 × 32 density map and share the normalized brush, slice and sample index. For opposite orientations the same index refers to different physical axes. A cell without observations has no plotted mark.
 
 ```sh
 viz stream-review viz/examples/stream-lab.viz streamed_ridge \

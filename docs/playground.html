@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns=%22http%3A//www.w3.org/2000/svg%22%20viewBox=%220%200%2040%2040%22%3E%3Cpath%20fill=%22%23202d85%22%20d=%22M1%2013%2020%202l19%2011-19%2011z%22/%3E%3Cpath%20fill=%22%23de4500%22%20d=%22M1%2018v7l19%2011v-7z%22/%3E%3Cpath%20fill=%22%23d99e73%22%20d=%22M39%2018v7L20%2036v-7z%22/%3E%3C/svg%3E">
+<title>Playground · viz-lang</title>
+<meta name="description" content="Check, run and compile viz-lang programs in your browser with the compiler running as WebAssembly.">
+<style>/* Header, navigation and footer shared by every site page and the examples gallery. */
+:root{--blue:#202d85;--ink:#161e4a;--orange:#de4500;--sea:#a6e6db;--line:#c6ccc9;--muted:#4d5870;--paper:#f7f6f1;--mono:ui-monospace,"SFMono-Regular",Menlo,monospace}
+.skip{position:absolute;top:8px;left:8px;padding:12px;background:var(--sea);color:var(--ink);z-index:3}
+.skip:not(:focus){clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.site-header{max-width:1500px;margin:auto;padding:0 clamp(18px,5vw,88px);min-height:80px;display:flex;align-items:center;justify-content:space-between;gap:12px 28px;border-bottom:1px solid var(--line);position:relative}
+.site-header .brand{flex:none;white-space:nowrap;letter-spacing:-.055em;font-size:27px;font-weight:600;display:flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none}
+.site-header .brand svg{width:32px;height:32px}
+.site-nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:4px clamp(14px,2.6vw,38px);font:15px "Helvetica Neue",Arial,sans-serif}
+.site-nav a{color:var(--ink);padding-block:10px;text-decoration:underline;text-decoration-color:transparent;text-underline-offset:6px;text-decoration-thickness:2px}
+.site-nav a:hover{color:var(--orange)}
+.site-nav a[aria-current=page]{font-weight:600;text-decoration-color:var(--orange)}
+.site-nav .external::after{content:" ↗";color:var(--orange)}
+.site-header a:focus-visible,.site-footer a:focus-visible{outline:3px solid var(--orange);outline-offset:4px}
+.site-footer{max-width:1500px;margin:58px auto 0;padding:25px clamp(18px,5vw,88px) 45px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;justify-content:space-between;gap:14px 28px;font:14px/1.5 "Helvetica Neue",Arial,sans-serif;color:var(--muted)}
+.site-footer nav{display:flex;flex-wrap:wrap;gap:6px 22px}
+.site-footer a{color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+.site-footer a:hover{color:var(--orange)}
+@media(max-width:760px){
+  .site-header{flex-direction:column;align-items:stretch;padding-block:10px 4px;min-height:0;gap:2px}
+  .site-header .brand{font-size:23px;gap:6px;min-height:40px}
+  .site-header .brand svg{width:24px;height:24px}
+  .site-nav{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:0 10px;font-size:16px}
+  .site-nav a{padding-block:9px;min-height:44px;display:flex;align-items:center}
+}
+/* Three columns of the six links need 310px, measured with the current page's link in bold. */
+@media(max-width:309px){.site-nav{grid-template-columns:repeat(2,auto)}}
+/* Content styles for the overview, tutorial, playground and architecture pages. */
+*{box-sizing:border-box}
+html{scroll-padding-top:16px}
+body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.55 "Helvetica Neue",Arial,sans-serif}
+a{color:inherit}
+a:hover{color:var(--orange)}
+:is(a,button,textarea,select,pre,summary):focus-visible{outline:3px solid var(--orange);outline-offset:4px}
+main{display:block;max-width:1500px;margin:auto;padding:0 clamp(18px,5vw,88px)}
+main:focus{outline:none}
+h1,h2,h3{font-family:Georgia,serif;font-weight:400;letter-spacing:-.05em;line-height:1.04;margin:0}
+h1{font-size:clamp(46px,6vw,96px)}
+h2{font-size:clamp(34px,4vw,60px)}
+h3{font-size:clamp(25px,2.4vw,34px);letter-spacing:-.035em}
+p{margin:12px 0}
+code,kbd{font:.9em var(--mono)}
+small,.tag{font:500 11px/1.4 var(--mono);letter-spacing:.085em;text-transform:uppercase}
+.muted{color:var(--muted)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:44px;font:600 14px Arial,sans-serif;padding:12px 20px;border:none;background:var(--sea);color:var(--ink);cursor:pointer;border-radius:0;text-decoration:none}
+.btn:hover{background:var(--ink);color:#fff}
+.btn.quiet{background:transparent;box-shadow:inset 0 0 0 1px var(--ink)}
+.btn.quiet:hover{background:var(--ink)}
+button:disabled{opacity:.45;cursor:default}
+.actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
+.lede{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(24px,4vw,64px);align-items:end;padding:clamp(30px,5vw,64px) 0 clamp(22px,3vw,40px)}
+.lede p.lead,.lead{font:clamp(18px,1.6vw,21px)/1.55 Georgia,serif;color:var(--ink);max-width:640px}
+.lede h1+p{margin-top:20px}
+.band{margin-top:clamp(48px,6vw,88px)}
+.band>header{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 40px;align-items:end;margin-bottom:26px}
+.band>header p{color:var(--muted);max-width:520px;margin:0}
+.prose{max-width:720px}
+.prose p,.prose li{line-height:1.65}
+.prose h2{margin:56px 0 14px}
+.prose h3{margin:34px 0 10px}
+.prose :is(ul,ol){padding-left:1.3em}
+.prose li{margin:6px 0}
+.prose code{background:#e8e9e3;padding:1px 4px}
+.prose pre code{background:none;padding:0}
+/* Source and command panels share the deep blue of the gallery's compiler. */
+.code{background:var(--ink);color:#fff;margin:14px 0 18px;min-width:0}
+.code>.label{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid #3a4270;color:var(--sea);font:500 11px/1.4 var(--mono);letter-spacing:.06em}
+.code>.label a{color:var(--sea);text-transform:none;letter-spacing:0;font:12px var(--mono)}
+.code pre{margin:0;padding:14px 16px;overflow:auto;font:13px/1.6 var(--mono);tab-size:4;white-space:pre}
+.code.shell{background:var(--blue)}
+.code.shell pre .out{color:var(--sea)}
+.code.shell pre .prompt{color:#9ca5bc;user-select:none}
+.code+.note,.note{font-size:14px;color:var(--muted)}
+.steps{list-style:none;counter-reset:step;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 28px}
+.steps li{counter-increment:step;border-top:1px solid var(--line);padding:16px 0 8px}
+.steps li::before{content:counter(step,decimal-leading-zero);font:500 11px var(--mono);color:var(--orange);letter-spacing:.08em}
+.steps h3{margin:8px 0 6px}
+.steps p{font-size:15px;color:var(--muted);margin:0}
+.features{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 30px}
+.features>div{border-top:1px solid var(--line);padding:16px 0 26px;min-width:0}
+.features h3{font-size:clamp(23px,2vw,30px);margin:6px 0 8px}
+.features p{font-size:15px;color:var(--muted);margin:0 0 10px}
+.features>div>pre{margin:0;font:12.5px/1.55 var(--mono);color:var(--blue);white-space:pre-wrap;overflow-wrap:anywhere}
+.destinations{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line)}
+.destinations a{display:flex;flex-direction:column;gap:8px;background:var(--paper);padding:22px 20px 24px;text-decoration:none;min-width:0}
+.destinations a:hover{background:#fff}
+.destinations h3{font-size:clamp(26px,2.4vw,36px)}
+.destinations p{font-size:15px;color:var(--muted);margin:0}
+.destinations .go{margin-top:auto;font:600 14px Arial,sans-serif;color:var(--blue)}
+.showcase{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr);background:var(--ink);color:#fff;text-decoration:none;align-items:center}
+.showcase:hover{color:var(--sea)}
+.showcase img{width:100%;height:auto;display:block}
+.showcase>div{padding:clamp(20px,3vw,48px);border-left:1px solid var(--muted)}
+.showcase h2{margin:14px 0}
+.showcase p{font:16px/1.6 Georgia,serif;max-width:340px}
+.showcase .btn{margin-top:10px}
+.showcase:hover .btn{background:#fff;color:var(--ink)}
+table.facts{border-collapse:collapse;width:100%;font-size:15px;margin:14px 0 22px}
+table.facts th,table.facts td{text-align:left;vertical-align:top;padding:10px 14px 10px 0;border-top:1px solid var(--line)}
+table.facts th{font-weight:600;white-space:nowrap}
+table.facts thead th{font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border-top:0}
+table.facts code{background:none;padding:0}
+.table-scroll{overflow-x:auto;max-width:100%}
+/* Tutorial and architecture: a contents column beside the article. */
+.with-toc{display:grid;grid-template-columns:220px minmax(0,1fr);gap:clamp(28px,4vw,72px);align-items:start}
+.toc{position:sticky;top:20px;font-size:14px;border-top:1px solid var(--line);padding-top:14px}
+.toc ol{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:2px}
+.toc a{display:block;padding:6px 0;text-decoration:none;color:var(--muted)}
+.toc a:hover{color:var(--orange)}
+.step{border-top:1px solid var(--line);padding-top:8px;margin-top:48px}
+.step:first-of-type{margin-top:8px}
+.step>h2{margin:10px 0 14px}
+.step .tag{color:var(--orange)}
+.try{display:inline-flex;margin:2px 0 8px;font:600 14px Arial,sans-serif;color:var(--blue)}
+figure.diagram{margin:20px 0 26px}
+figure.diagram svg{display:block;width:100%;height:auto}
+figure.diagram figcaption{font-size:14px;color:var(--muted);margin-top:8px}
+.callout{border-left:3px solid var(--orange);padding:4px 0 4px 16px;margin:20px 0}
+/* The compiler pipeline reads left to right and stacks on narrow screens. */
+.pipeline{margin:0 0 clamp(30px,4vw,56px)}
+.pipeline ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.pipeline li{position:relative;background:var(--blue);color:#fff;padding:16px 16px 18px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.pipeline li:first-child{background:var(--ink)}
+.pipeline li.fan{background:var(--sea);color:var(--ink)}
+.pipeline li:not(:last-child)::after{content:"";position:absolute;right:-10px;top:50%;width:10px;height:2px;background:var(--orange)}
+.pipeline small{color:var(--sea)}
+.pipeline li.fan small{color:var(--blue)}
+.pipeline strong{font:400 22px/1.1 Georgia,serif;letter-spacing:-.03em}
+.pipeline span{font-size:13px;line-height:1.45;opacity:.9;overflow-wrap:anywhere}
+.pipeline code{font-size:12px}
+.pipeline figcaption{font-size:14px;color:var(--muted);margin-top:10px}
+@media(max-width:1100px){
+  .steps{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .destinations{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .features{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:900px){
+  .pipeline ol{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .pipeline li:nth-child(3)::after{display:none}
+  .lede,.band>header,.showcase{grid-template-columns:minmax(0,1fr)}
+  .showcase>div{border-left:0}
+  .with-toc{grid-template-columns:minmax(0,1fr)}
+  .toc{position:static}
+  .toc ol{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}
+}
+@media(max-width:600px){
+  .pipeline ol{grid-template-columns:minmax(0,1fr);gap:8px}
+  .pipeline li{flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:12px 14px}
+  .pipeline li small{flex:0 0 100%}
+  .pipeline li::after{display:none}
+  .pipeline li:not(:last-child)::after{display:block;left:24px;right:auto;top:auto;bottom:-8px;width:2px;height:8px}
+  .pipeline li:nth-child(3)::after{display:block}
+  .steps,.features,.destinations{grid-template-columns:minmax(0,1fr)}
+  .code pre{font-size:12px;padding:12px}
+  .code>.label{padding:8px 12px}
+  .actions .btn{flex:1 1 auto}
+  table.facts{font-size:14px}
+  table.facts th{white-space:normal}
+  .toc ol{grid-template-columns:minmax(0,1fr)}
+}
+</style>
+<style>
+[hidden]{display:none!important}
+.play-head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 40px;align-items:end;padding:clamp(28px,4vw,52px) 0 22px}
+.play-head p{color:var(--muted);margin:0;max-width:560px}
+.bar{display:flex;flex-wrap:wrap;align-items:end;gap:10px 12px;margin-bottom:12px}
+.bar label{display:grid;gap:6px;font-size:14px;font-weight:600;min-width:0}
+.bar select,.run-form select,.run-form input,.run-form textarea{min-height:44px;background:transparent;color:inherit;border:1px solid #768096;padding:9px 11px;font:15px var(--mono);border-radius:0;min-width:0;max-width:100%}
+.bar .actions{margin:0}
+.play{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:1px;background:var(--muted)}
+.play>section{min-width:0;padding:20px;display:flex;flex-direction:column;gap:12px}
+.editor{background:var(--blue);color:#fff}
+.output{background:var(--ink);color:#fff}
+.editor .row,.output .row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.play small{color:var(--sea)}
+#source{font:13px/1.6 var(--mono);tab-size:4;color:inherit;background:none;border:none;width:100%;min-height:420px;resize:vertical;padding:6px 0;margin:0;white-space:pre;overflow:auto}
+#status{font:13px/1.6 var(--mono);color:var(--sea);overflow-wrap:anywhere;margin:0}
+#status[data-error=true]{color:#ffbea5}
+.play h2{font-size:24px;letter-spacing:-.03em;margin:6px 0 0}
+#definitions{list-style:none;margin:0;padding:0;display:grid;gap:4px;font:13px/1.5 var(--mono)}
+#definitions span{color:#9ca5bc}
+.run-form{display:grid;gap:10px}
+.run-form label{display:grid;gap:5px;font:13px var(--mono);color:var(--sea)}
+.run-form :is(select,input,textarea){color:#fff;background:var(--ink);border-color:#9ca5bc}
+.run-form textarea{min-height:96px;resize:vertical;font-size:13px;line-height:1.5}
+.output pre{margin:0;font:13px/1.55 var(--mono);white-space:pre;overflow:auto;max-height:340px;background:#0e1436;padding:12px}
+.output .btn{min-height:40px;padding:8px 14px}
+.output table{border-collapse:collapse;font:13px var(--mono);width:100%}
+.output th,.output td{text-align:right;padding:4px 8px;border-bottom:1px solid #2c3463}
+.output th:first-child,.output td:first-child{text-align:left}
+.output caption{text-align:left;padding:4px 8px;font-size:12px;color:var(--sea)}
+.output .note{color:#c5cbe0;font-size:13px;margin:0}
+.table-wrap{overflow:auto;max-height:280px}
+.step-link{color:var(--sea);font-size:13px}
+.hint{color:#c5cbe0;font-size:13px;margin:0}
+#stages{margin:6px 0 0;padding-left:2.4em;font:13px/1.6 var(--mono);color:#c5cbe0}
+@media(max-width:900px){.play-head,.play{grid-template-columns:minmax(0,1fr)}#source{min-height:300px}}
+@media(max-width:600px){.play>section{padding:14px}.bar{display:grid;grid-template-columns:minmax(0,1fr)}.bar .actions{display:grid;grid-template-columns:repeat(3,1fr)}#source{font-size:12px}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header"><a class="brand" href="./index.html" aria-label="viz-lang overview"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#202d85" d="M1 13 20 2l19 11-19 11z"/><path fill="#de4500" d="M1 18v7l19 11v-7z"/><path fill="#d99e73" d="M39 18v7L20 36v-7z"/></svg>viz-lang</a>
+<nav class="site-nav" aria-label="Site"><a href="./index.html">Overview</a><a href="./tutorial.html">Tutorial</a><a href="./playground.html" aria-current="page">Playground</a><a href="./examples.html">Examples</a><a href="./architecture.html">Architecture</a><a class="external" href="https://github.com/caHaber/viz-lang">GitHub</a></nav></header>
+<main id="main" tabindex="-1">
+<section class="play-head">
+<div><small class="tag">Playground</small><h1>Try viz-lang</h1></div>
+<p>The compiler runs in this page as WebAssembly. Check a program, run a function or compute a chart's rows, and compile a kernel to WebAssembly and WGSL. Nothing is sent to a server, and nothing is drawn here. Open the <a href="./examples.html">examples</a> to see charts drawn with WebGPU.</p>
+</section>
+<div class="bar">
+<label for="program">Program<select id="program"></select></label>
+<div class="actions"><button class="btn" id="check" type="button" aria-keyshortcuts="Control+Enter Meta+Enter">Check</button><button class="btn quiet" id="run" type="button" disabled>Run</button><button class="btn quiet" id="compile" type="button" disabled>Compile</button></div>
+</div>
+<div class="play">
+<section class="editor" aria-labelledby="source-label">
+<div class="row"><label for="source" id="source-label"><small id="file-name">program.viz</small></label><a id="tutorial-link" class="step-link" href="./tutorial.html">Tutorial step</a></div>
+<textarea id="source" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="status" aria-keyshortcuts="Control+Enter Meta+Enter"></textarea>
+<p class="hint">Press <kbd>Ctrl</kbd>+<kbd>Enter</kbd> or <kbd>⌘</kbd>+<kbd>Enter</kbd> to check.</p>
+</section>
+<section class="output" aria-label="Results">
+<p id="status" role="status" aria-live="polite">Loading the compiler…</p>
+<div id="checked" hidden>
+<h2>Definitions</h2>
+<ul id="definitions"></ul>
+</div>
+<form class="run-form" id="run-form" hidden>
+<label for="definition">Definition<select id="definition"></select></label>
+<label for="arguments" id="arguments-label">Arguments as a JSON array<input id="arguments" spellcheck="false" autocomplete="off"></label>
+<label for="rows" id="rows-label" hidden>Rows as a JSON array, one array per row<textarea id="rows" spellcheck="false"></textarea></label>
+</form>
+<div id="result-panel" hidden>
+<h2 id="result-title">Result</h2>
+<pre id="result" tabindex="0" aria-labelledby="result-title"></pre>
+<div id="series" hidden></div>
+<ol id="stages" hidden aria-label="Execution stages"></ol>
+</div>
+<div id="compile-panel" hidden>
+<div class="row"><h2 id="compile-title">Compiled</h2><button class="btn" id="save" type="button" disabled>Save Wasm ↓</button></div>
+<p class="note" id="stats"></p>
+<pre id="shader" tabindex="0" aria-labelledby="compile-title" hidden></pre>
+</div>
+</section>
+</div>
+</main>
+<footer class="site-footer"><span>viz-lang · a typed, agent-first visualization language</span>
+<nav aria-label="More"><a href="./index.html">Overview</a><a href="./tutorial.html">Tutorial</a><a href="./playground.html">Playground</a><a href="./examples.html">Examples</a><a href="./architecture.html">Architecture</a><a href="./viz-lang-Studio.html">Plot Studio</a><a href="https://github.com/caHaber/viz-lang/blob/main/docs/syntax.md">Language reference</a><a href="https://github.com/caHaber/viz-lang/blob/main/ROADMAP.md">Roadmap</a></nav></footer>
+<script type="application/json" id="programs">[{"id":"first","label":"1 · A function","file":"first.viz","step":"functions","select":"metres","args":"[250]","source":"// Convert a tide gauge reading from centimetres to metres.\npub fn metres(cm: f64) -> f64 {\n    cm / 100.0\n}\n"},{"id":"halves","label":"2 · A contract and a law","file":"halves.viz","step":"contracts","select":"half","args":"[17]","source":"// Split an amount in cents. The contract states what callers must supply\n// and what the result promises. The law checks every amount from 0 to 100.\npub fn half(cents: i64) -> i64\n    requires cents >= 0\n    ensures result >= 0\n    ensures result \u003c= cents\n{\n    cents / 2\n}\n\nlaw rounds_down(cents: i64 in 0..=100) {\n    let paid = half(cents);\n    paid * 2 \u003c= cents && cents \u003c (paid + 1) * 2\n}\n"},{"id":"tide","label":"3 · A line chart","file":"tide.viz","data":"[[0, 1.2], [1, 1.6], [2, 2.0], [3, null], [4, 2.1], [5, 1.7], [6, 1.1]]","step":"charts","select":"tide","source":"// Hourly readings from a tide gauge. The gauge missed one reading.\npub chart tide(hour: f64, level: f64) {\n    missing gap;\n    title \"Harbour tide\";\n    axes \"Hour\", \"Level (m)\";\n    line(hour, level) as \"Level\";\n}\n"},{"id":"gauge","label":"4 · A kernel in a chart","file":"gauge.viz","data":"[[0, 120], [1, 160], [2, 200], [3, null], [4, 210], [5, 170], [6, 110]]","step":"kernels","select":"metres","args":"[250]","source":"// A kernel is a scalar function that can also run on the GPU.\npub kernel metres(cm: f64) -> f64 {\n    cm / 100.0\n}\n\n// The gauge reports centimetres. The chart plots metres.\npub chart gauge(hour: f64, cm: f64) {\n    missing gap;\n    title \"Harbour tide\";\n    axes \"Hour\", \"Level (m)\";\n    line(hour, metres(cm)) as \"Level\";\n}\n"},{"id":"gpu","label":"5 · GPU placement","file":"gpu.viz","data":"[[0, 120], [1, 160], [2, 200], [3, 230], [4, 210], [5, 170], [6, 110]]","step":"placement","select":"gauge","source":"// A kernel is a scalar function that can also run on the GPU.\npub kernel metres(cm: f64) -> f64 {\n    cm / 100.0\n}\n\n// The gauge reports centimetres. The chart plots metres.\npub chart gauge(hour: f64, cm: f64) {\n    missing gap;\n    compute gpu;\n    title \"Harbour tide\";\n    axes \"Hour\", \"Level (m)\";\n    line(hour, metres(cm)) as \"Level\";\n}\n"},{"id":"filtered","label":"6 · Filter and mutate","file":"filtered.viz","data":"[[0, 120, true], [1, 160, true], [2, 200, false], [3, 230, true], [4, 210, true]]","step":"rows","select":"filtered","source":"// Each rows pipeline draws one series. filter and mutate prepare its columns.\npub chart filtered(hour: f64, cm: f64, calibrated: bool) {\n    missing gap;\n    title \"Calibrated readings\";\n    axes \"Hour\", \"Level (m)\";\n    rows |> filter(calibrated)\n         |> mutate(level = cm / 100.0)\n         |> line(hour, level) as \"Calibrated\";\n}\n"},{"id":"stations","label":"7 · Grouped statistics","file":"stations.viz","data":"[[\"North Jetty\", 1.9], [\"North Jetty\", 2.3], [\"North Jetty\", 2.1],\n [\"Harbor Outer\", 1.2], [\"Harbor Outer\", 1.6], [\"Harbor Outer\", null],\n [\"Lagoon\", 0.8], [\"Lagoon\", 1.0], [\"Lagoon\", 0.9]]","step":"groups","select":"stations","source":"// One row per reading. Group the readings by station and summarize each group.\npub chart stations(station: String, level: f64) {\n    missing drop;\n    title \"Tide level by station\";\n    axes \"Station\", \"Level (m)\";\n    data rows\n        |> group_by(station)\n        |> summarize(center = mean(level), spread = sd(level))\n        |> arrange(center);\n    interval(group_index, center, spread) as \"Mean ± SD\";\n}\n"},{"id":"library","label":"8 · The standard library","file":"library.viz","data":"[[0, 1.2], [1, 1.6], [2, 2.0], [3, null], [4, 2.1], [5, 1.7], [6, 1.1]]","step":"library","select":"unit_interval","args":"[1.6, 1.1, 2.1]","source":"// Import a checked definition from the standard library.\nuse std::viz::unit_interval;\n\npub chart scaled(hour: f64, level: f64) {\n    missing gap;\n    title \"Tide within its daily range\";\n    axes \"Hour\", \"Share of range\";\n    line(hour, unit_interval(level, 1.1, 2.1)) as \"Level\";\n}\n"},{"id":"normalize","label":"Normalized terrain surface","file":"normalize.viz","select":"normalize","args":"[37.5, 100.0]","source":"pub kernel normalize(x: f64, max: f64) -> f64 {\n    x / max\n}\n\npub chart terrain(x: f64, y: f64, z: f64) {\n    compute gpu;\n    missing reject;\n    title \"Normalized terrain\";\n\n    rows\n        |> mutate(height = normalize(z, 100.0))\n        |> surface(x, y, height);\n}\n"}]</script>
+<script type="module" src="./playground.js"></script>
+</body>
+</html>

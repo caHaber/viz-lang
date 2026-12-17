@@ -1,0 +1,14 @@
+// Split an amount in cents. The contract states what callers must supply
+// and what the result promises. The law checks every amount from 0 to 100.
+pub fn half(cents: i64) -> i64
+    requires cents >= 0
+    ensures result >= 0
+    ensures result <= cents
+{
+    cents / 2
+}
+
+law rounds_down(cents: i64 in 0..=100) {
+    let paid = half(cents);
+    paid * 2 <= cents && cents < (paid + 1) * 2
+}

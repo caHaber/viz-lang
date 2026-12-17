@@ -37,9 +37,9 @@ try {
   const compilerFiles=[]
   page.on("request",r=>{if(/\/(?:viz\.wasm|engine\.js|catalogue\.js|normalize\.viz)$/.test(new URL(r.url()).pathname))compilerFiles.push(r.url())})
   await page.goto(address)
-  assert.deepEqual(compilerFiles,[],"gallery browsing must not fetch the compiler")
-  await page.click('nav a[href="#compiler"]')
-  await page.waitForFunction(() => document.querySelector("#status")?.textContent.includes("0.375"), null, {timeout:30000})
+  await page.getByRole("navigation",{name:"Site"}).getByRole("link",{name:"Examples",exact:true}).click()
+  await page.waitForURL(new URL("examples.html",address).href)
+  assert.deepEqual(compilerFiles,[],"the overview and gallery browsing must not fetch the compiler")
   await page.evaluate(()=>{for(const image of document.images)image.loading="eager"})
   await page.waitForFunction(()=>[...document.images].every(image=>image.complete))
   assert.equal(await page.evaluate(() => [...document.images].every(image => image.complete && image.naturalWidth > 0)), true)
@@ -59,8 +59,13 @@ try {
   await page.waitForFunction(()=>document.getElementById("definition-result").textContent.includes("interpreter and Wasm agree"))
   assert.equal(await page.inputValue("#definition"),"migration::discount")
   await page.goto(new URL("#compiler",address).href)
+  await page.waitForURL(new URL("playground.html?program=normalize",address).href)
+  await page.waitForFunction(()=>document.getElementById("status").textContent.startsWith("Checked"),null,{timeout:30000})
+  await page.click("#run")
+  assert.equal(await page.textContent("#result"),"Interpreter  0.375\nWebAssembly  0.375")
+  await page.click("#compile")
   await page.waitForFunction(()=>!document.getElementById("save").disabled)
-  const routes = ["viz-lang-Studio.html#scatter", "viz-lang-Stream.html", "preview/stream.webp", "preview/basin.webp", "viz-lang-Flow.html", "preview/gyre.webp", "preview/cell.webp", "viz-lang-Atlas.html", "viz-lang-Instruments.html", "viz-lang-Plan.html", "viz-lang-Proved-GPU.html", "preview/linked.webp", "preview/pacific.webp", "preview/paired.webp", "preview/placement.webp", "viz-lang-Buoys.html", "preview/buoys.webp", "gallery-data/buoys.json", "gallery-data/buoy-watch-0600.json", "viz-lang-Gauges.html", "preview/gauges.webp", "gallery-data/gauges.viz", "gallery-data/gauges.json",
+  const routes = ["index.html", "tutorial.html", "playground.html", "playground.js", "examples.html", "architecture.html", "viz-lang-Architecture.html", "viz-lang-Studio.html#scatter", "viz-lang-Stream.html", "preview/stream.webp", "preview/basin.webp", "viz-lang-Flow.html", "preview/gyre.webp", "preview/cell.webp", "viz-lang-Atlas.html", "viz-lang-Instruments.html", "viz-lang-Plan.html", "viz-lang-Proved-GPU.html", "preview/linked.webp", "preview/pacific.webp", "preview/paired.webp", "preview/placement.webp", "viz-lang-Buoys.html", "preview/buoys.webp", "gallery-data/buoys.json", "gallery-data/buoy-watch-0600.json", "viz-lang-Gauges.html", "preview/gauges.webp", "gallery-data/gauges.viz", "gallery-data/gauges.json",
     "data/pricing.viz", "data/volume.viz", "data/latency.viz", "data/orbits.viz", "engine.js", "stream.js", "compact.js", "catalogue.js", "viz.wasm", "data/normalize.viz", "data/normalized.arrows"]
   for (const path of routes) assert.equal((await page.request.get(new URL(path, address).href)).status(), 200, path)
   const [download] = await Promise.all([page.waitForEvent("download"), page.click("#save")])
@@ -90,18 +95,18 @@ try {
   ]){
     await page.goto(new URL(route,address).href)
     await page.waitForFunction(ready,null,{timeout:process.env.VIZ_ALLOW_SOFTWARE_GPU==="1"?90_000:30_000})
-    if(route==="viz-lang-Proved-GPU.html")assert.equal(await page.getByRole("link",{name:"Gallery",exact:true}).getAttribute("href"),"./index.html")
+    if(route==="viz-lang-Proved-GPU.html")assert.equal(await page.getByRole("link",{name:"Gallery",exact:true}).getAttribute("href"),"./examples.html")
     assert.ok((await page.locator('link[rel="icon"]').getAttribute("href")).startsWith("data:image/"))
     if(route==="viz-lang-Gauges.html"){
-      assert.equal(await page.locator("#gaugesGallery").getAttribute("href"),"./index.html")
+      assert.equal(await page.locator("#gaugesGallery").getAttribute("href"),"./examples.html")
       for(const sample of ["tide_window","tide_watch"]){
         const expected=new URL("viz-lang-Studio.html#"+sample,address).href
         await page.waitForFunction(expected=>[...document.links].some(link=>link.href===expected),expected)
       }
     }
-    if(route==="viz-lang-Buoys.html")assert.equal(await page.locator("#buoyGallery").getAttribute("href"),"./index.html")
-    if(route.startsWith("viz-lang-Atlas"))assert.equal(await page.locator("#gallery").getAttribute("href"),"./index.html")
-    if(route.startsWith("viz-lang-Studio"))assert.equal(await page.getByRole("link",{name:"Examples"}).getAttribute("href"),"./index.html")
+    if(route==="viz-lang-Buoys.html")assert.equal(await page.locator("#buoyGallery").getAttribute("href"),"./examples.html")
+    if(route.startsWith("viz-lang-Atlas"))assert.equal(await page.locator("#gallery").getAttribute("href"),"./examples.html")
+    if(route.startsWith("viz-lang-Studio"))assert.equal(await page.getByRole("link",{name:"Examples"}).getAttribute("href"),"./examples.html")
   }
   assert.deepEqual(errors, [])
   console.log(`GitHub Pages subpath checks passed at ${address}`)

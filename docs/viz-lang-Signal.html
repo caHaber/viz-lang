@@ -141,7 +141,7 @@ pre{font-size:14px;line-height:1.75;tab-size:2;white-space:pre-wrap;overflow-wra
 <body>
 <header class="signal-header spread">
   <div class="wordmark"><div class="brand"><svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><path fill="var(--primary)" d="M1 13 20 2l19 11-19 11z"/><path fill="var(--accent)" d="M1 18v7l19 11v-7z"/><path fill="var(--middle)" d="M39 18v7L20 36v-7z"/></svg>viz-lang</div><span>Signal delay</span></div>
-  <a id="signalGallery" href="./index.html">Gallery</a>
+  <a id="signalGallery" href="./examples.html">Gallery</a>
 </header>
 <main id="signalStudy" class="signal-app" data-ready="false">
   <section class="signal-intro">
@@ -4995,7 +4995,7 @@ const signalDefaults={"max_lag":25,"min_pairs":64}
   const amplitude=n=>n.toLocaleString("en-US",{maximumSignificantDigits:6})+" mV"
   const gallery=el("Gallery")
   const adjacent=location.protocol==="file:"||location.pathname.endsWith(".html")
-  if(adjacent)gallery.href="./index.html"
+  if(adjacent)gallery.href="./examples.html"
   let runtime,curveView,traceView,receipt,pairIndex,curveHit=null,traceHit=null,queued,frame,stopped=false
 
   function announce(message){
@@ -5223,7 +5223,7 @@ const {page,studies,routes,filters}={"page":"signal","studies":{"":["A delayed s
 const filePage=location.protocol==="file:"
 const offline=filePage||location.pathname.endsWith(".html")
 const adjacent=new URL("./",location.href).pathname
-const galleryPaths=offline?[adjacent,adjacent+"index.html"]:["/examples","/index.html"]
+const galleryPaths=offline?[adjacent+"examples.html"]:["/examples","/examples.html"]
 const hosts=/^viz-lang-(?:Architecture|Motion|Signal|Atlas|Flow|Instruments|Plan|Proved-GPU|Stream|Studio|Volume)\.html$/
 const localHosts=new Set(["/architecture","/motion","/signal","/atlas","/flow","/instruments","/plan","/proof","/stream","/studio","/volume"])
 const element=(tag,text)=>{

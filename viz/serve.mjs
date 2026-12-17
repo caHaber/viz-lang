@@ -1,6 +1,7 @@
 // Serve only the published chart pages and the small, public example assets.
 // Loopback is a secure context for the browser WebGPU API.
-import {decorateGallery} from "./gallery-index.mjs"
+import {renderExamples,renderSite} from "./site/render.mjs"
+import {pages as sitePages} from "./site/shell.mjs"
 import {createServer} from "node:http"
 import {readFile,stat} from "node:fs/promises"
 import {fileURLToPath} from "node:url"
@@ -9,7 +10,7 @@ import {extname} from "node:path"
 const root=new URL("../",import.meta.url)
 const port=Number(process.env.PORT||4173)
 const routes={
-  "/":"docs/viz-lang-Studio.html","/studio":"docs/viz-lang-Studio.html",
+  "/studio":"docs/viz-lang-Studio.html",
   "/plan":"docs/viz-lang-Plan.html","/proof":"docs/viz-lang-Proved-GPU.html",
   "/lab":"docs/viz-lang-Studio.html","/atlas":"docs/viz-lang-Atlas.html",
   "/volume":"docs/viz-lang-Volume.html","/stream":"docs/viz-lang-Stream.html","/flow":"docs/viz-lang-Flow.html",
@@ -18,10 +19,19 @@ const routes={
   "/buoys":"docs/viz-lang-Buoys.html",
   "/gauges":"docs/viz-lang-Gauges.html",
   "/signal":"docs/viz-lang-Signal.html",
-  "/instruments":"docs/viz-lang-Instruments.html","/examples":"viz/web/examples.html",
+  "/instruments":"docs/viz-lang-Instruments.html","/playground.js":"viz/site/playground.js",
   "/gallery-inspect.js":"viz/web/gallery-inspect.js","/dense.js":"viz/web/dense.js",
   "/gallery-dense.js":"viz/web/gallery-dense.js","/gallery-dense-worker.js":"viz/web/gallery-dense-worker.js",
-  "/catalogue.js":"viz/web/catalogue.js","/index.html":"viz/web/examples.html","/guide":"docs/design.md", "/health":"health"
+  "/catalogue.js":"viz/web/catalogue.js","/guide":"docs/design.md", "/health":"health"
+}
+// The language pages and the examples are rendered from source on each request.
+// A page also answers without .html unless an app already owns that path, as
+// the interactive tour owns /architecture.
+const pages={"/":"index.html"}
+for(const {file} of sitePages){
+  pages["/"+file]=file
+  const short="/"+file.replace(/\.html$/,"")
+  if(short!=="/index"&&!Object.hasOwn(routes,short))pages[short]=file
 }
 const types={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",
   ".css":"text/css; charset=utf-8",".wasm":"application/wasm",".json":"application/json",
@@ -38,6 +48,9 @@ const server=createServer(async(req,res)=>{
       return
     }
     let file=Object.hasOwn(routes,path)?routes[path]:null
+    if(Object.hasOwn(pages,path))file="site:"+pages[path]
+    // Pages link to the published bundles by file name, as on GitHub Pages.
+    if(/^\/viz-lang-[A-Za-z-]+\.html$/.test(path))file="docs"+path
     // Prefer freshly rebuilt bundles. A source-only clone can still serve the
     // prebuilt gallery, compiler and all examples without a Rust installation.
     if(file?.startsWith("docs/viz-lang-")&&existsSync(new URL(file.replace("docs/","target/viz/"),root)))
@@ -57,10 +70,12 @@ const server=createServer(async(req,res)=>{
     if(!file){res.writeHead(404).end("Page unavailable");return}
     const url=new URL(file,root)
     let bytes
-    if(file==="viz/web/examples.html"){
+    if(file.startsWith("site:")){
       const manifest=existsSync(new URL("target/viz/gallery.json",root))?"target/viz/gallery.json":"docs/gallery.json"
-      const [source,index]=await Promise.all([readFile(url,"utf8"),readFile(new URL(manifest,root),"utf8")])
-      bytes=Buffer.from(decorateGallery(source,JSON.parse(index)))
+      const index=JSON.parse(await readFile(new URL(manifest,root),"utf8"))
+      const name=file.slice(5)
+      bytes=Buffer.from(name==="examples.html"?renderExamples(index).html:renderSite(index)[name])
+      file=name
     }else if(req.method!=="HEAD")bytes=await readFile(url)
     const size=bytes?.length??(await stat(url)).size
     res.writeHead(200,{"Content-Type":types[extname(file)]||"application/octet-stream",
@@ -70,6 +85,6 @@ const server=createServer(async(req,res)=>{
 })
 server.on("error",e=>{console.error(e.message);process.exitCode=1})
 server.listen(port,"127.0.0.1",()=>{
-  console.log("viz-lang Studio at http://127.0.0.1:"+server.address().port+"/")
+  console.log("viz-lang site at http://127.0.0.1:"+server.address().port+"/")
   console.log(fileURLToPath(root))
 })

@@ -1,0 +1,4 @@
+// Convert a tide gauge reading from centimetres to metres.
+pub fn metres(cm: f64) -> f64 {
+    cm / 100.0
+}

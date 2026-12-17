@@ -2,7 +2,7 @@
 
 **An independent, agent-first visualization language with a Rust bootstrap compiler.** Write a chart in a `.viz` file, call real Rust crates through Cargo, and inspect the checked computation before it runs. The compiler emits scalar WebAssembly and WGSL directly. Rust source generation is available for integration. The native GPU runtime uses wgpu.
 
-[Open the gallery](https://cahaber.github.io/viz-lang/) · [Architecture and goals](https://cahaber.github.io/viz-lang/viz-lang-Architecture.html) · [Edit a chart](https://cahaber.github.io/viz-lang/viz-lang-Studio.html#summary) · [Project handoff](HANDOFF.md) · [Roadmap](ROADMAP.md)
+[Website](https://cahaber.github.io/viz-lang/) · [Tutorial](https://cahaber.github.io/viz-lang/tutorial.html) · [Playground](https://cahaber.github.io/viz-lang/playground.html) · [Examples](https://cahaber.github.io/viz-lang/examples.html) · [Architecture](https://cahaber.github.io/viz-lang/architecture.html) · [Edit a chart](https://cahaber.github.io/viz-lang/viz-lang-Studio.html#summary) · [Project handoff](HANDOFF.md) · [Roadmap](ROADMAP.md)
 
 [![A million points in three linked views](docs/preview/linked.png)](https://cahaber.github.io/viz-lang/viz-lang-Studio.html#braid)
 
@@ -26,10 +26,12 @@ A checkout includes the prebuilt examples. Search the [gallery](viz/docs/gallery
 node viz/serve.mjs
 ```
 
+The server's front page is the language overview. The [tutorial](http://127.0.0.1:4173/tutorial) runs eight checked programs, the [playground](http://127.0.0.1:4173/playground) checks, runs and compiles them in the browser, and the [architecture description](http://127.0.0.1:4173/architecture.html) explains the compiler stages.
+
 From [localhost:4173/examples](http://127.0.0.1:4173/examples), try these connected studies.
 
 - Follow a [single specimen](viz/docs/iris.md) across four Iris charts and a reordered comparison.
-- [Measure a gap](https://cahaber.github.io/viz-lang/?action=interval) in a one-second tide record, [compare two Arrow inputs](https://cahaber.github.io/viz-lang/viz-lang-Studio.html?reviewArrow=sample#envelope), or [replace a histogram calculation](https://cahaber.github.io/viz-lang/?action=swap) while another chart follows the same brush.
+- [Measure a gap](https://cahaber.github.io/viz-lang/examples.html?action=interval) in a one-second tide record, [compare two Arrow inputs](https://cahaber.github.io/viz-lang/viz-lang-Studio.html?reviewArrow=sample#envelope), or [replace a histogram calculation](https://cahaber.github.io/viz-lang/examples.html?action=swap) while another chart follows the same brush.
 - Brush the [streamed ridge](viz/docs/stream-grid.md) and see each retained sample at its input ordinal. Request one point or inspect the upload and readback counters.
 - [Align two voltage traces](https://cahaber.github.io/viz-lang/viz-lang-Signal.html) across a known synthetic delay. Compare the correlation to the observed pairs and inspect the original timestamps.
 - [Compare two density lines](https://cahaber.github.io/viz-lang/viz-lang-Stream.html?density=14,10&line=row&compareLine=column,14) in Stream with WebGPU. Pin one line, move the other and read the selected count for a single cell. The charts share one density grid.
