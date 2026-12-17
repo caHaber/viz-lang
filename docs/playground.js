@@ -91,10 +91,37 @@ function choose(fresh){
   chosen=name
 }
 
-function scalarArgument(value,type){
-  if(type==="I64")return BigInt(value)
+// JSON.parse rounds integers past 2^53, so an i64 argument is read from its
+// own text. Arguments are scalars, one top-level token each.
+function argumentTokens(text){
+  const tokens=[]
+  let depth=0
+  for(const [token] of text.matchAll(/"(?:[^"\\]|\\.)*"|[-+.\w]+|[[\]{}]/g)){
+    if(token==="["||token==="{")depth++
+    else if(token==="]"||token==="}")depth--
+    else if(depth===1)tokens.push(token)
+  }
+  return tokens
+}
+
+function scalarArgument(value,token,type){
+  if(type==="I64")return BigInt(token)
   if(type==="Bool")return value?1:0
   return value
+}
+
+// The interpreter prints its result as JSON text, so the WebAssembly line uses
+// the same form: true for a nonzero bool, -0.0 kept, and exponents outside
+// 1e-5 to 1e16.
+function resultText(value,type){
+  if(type==="Bool")return String(value!==0)
+  if(type!=="F64")return String(value)
+  if(!Number.isFinite(value))return "null"
+  if(value===0)return Object.is(value,-0)?"-0.0":"0.0"
+  const size=Math.abs(value)
+  if(size<1e-5||size>=1e16)return value.toExponential()
+  const text=String(value)
+  return text.includes(".")?text:text+".0"
 }
 
 async function run(){
@@ -115,9 +142,9 @@ async function run(){
     let line="Interpreter  "+value
     try{
       const {module}=runtime.compiler.compile(source,name,"wasm")
-      const parsed=JSON.parse(args)
-      const typed=definition.parameters.map((p,i)=>scalarArgument(parsed[i],p.ty))
-      try{line+="\nWebAssembly  "+String(new WebAssembly.Instance(module).exports[name](...typed))}
+      const parsed=JSON.parse(args),tokens=argumentTokens(args)
+      const typed=definition.parameters.map((p,i)=>scalarArgument(parsed[i],tokens[i],p.ty))
+      try{line+="\nWebAssembly  "+resultText(new WebAssembly.Instance(module).exports[name](...typed),definition.returns)}
       catch{line+="\nWebAssembly  trapped"}
     }catch{}
     $("result").textContent=line

@@ -7,8 +7,36 @@ import {readFileSync,statSync} from "node:fs"
 import {extname,resolve,sep} from "node:path"
 import {fileURLToPath} from "node:url"
 import {launchChrome} from "./chrome.mjs"
-import {commandLine,manifest} from "../site/render.mjs"
+import {manifest} from "../site/render.mjs"
 import {pages as sitePages} from "../site/shell.mjs"
+
+// Split a command as a POSIX shell does with single quotes and backslashes,
+// and keep the characters left outside quotes, which a shell would interpret.
+function shellWords(line){
+  const words=[]
+  let word,bare=""
+  for(let i=0;i<line.length;i++){
+    const c=line[i]
+    if(c===" "){
+      if(word!==undefined)words.push(word)
+      word=undefined
+      continue
+    }
+    word??=""
+    if(c==="'"){
+      const end=line.indexOf("'",i+1)
+      assert.ok(end>i,"unclosed quote in "+line)
+      word+=line.slice(i+1,end)
+      i=end
+    }else if(c==="\\")word+=line[++i]
+    else{
+      word+=c
+      bare+=c
+    }
+  }
+  if(word!==undefined)words.push(word)
+  return {words,bare}
+}
 
 const docs=fileURLToPath(new URL("../../docs/",import.meta.url))
 const base="/viz-lang/"
@@ -75,11 +103,18 @@ try{
   await page.waitForURL(site+"examples.html?example=studio-summary")
   await page.getByRole("dialog",{name:"Flower measurements"}).waitFor()
 
-  // Every command printed in the tutorial is the one its manifest runs.
+  // Every command printed in the tutorial, typed into a POSIX shell, runs the
+  // arguments its manifest runs: no word splits and nothing expands.
   await page.goto(site+"tutorial.html")
   const shown=await page.locator("[data-command]").evaluateAll(panels=>
-    panels.map(panel=>[panel.dataset.command,panel.querySelector("pre").textContent.split("\n")[0].slice(2)]))
-  assert.deepEqual(shown,Object.entries(manifest.commands).map(([id,command])=>[id,commandLine(command)]))
+    panels.map(panel=>[panel.dataset.command,panel.querySelector("pre").textContent.split("\n")[0]]))
+  assert.deepEqual(shown.map(([id])=>id),Object.keys(manifest.commands))
+  for(const [id,line] of shown){
+    assert.ok(line.startsWith("$ "),id)
+    const {words,bare}=shellWords(line.slice(2))
+    assert.deepEqual(words,["viz",...manifest.commands[id].args],id)
+    assert.doesNotMatch(bare,/[|&;<>()$`"*?[\]{}#~!\\]/,id+" leaves a shell character unquoted")
+  }
 
   await page.goto(site+"playground.html?program=gauge")
   await page.waitForFunction(()=>document.getElementById("status").textContent.startsWith("Checked 2 definitions"))
@@ -114,6 +149,10 @@ try{
   assert.equal(await page.inputValue("#arguments"),"[17]")
   await page.click("#run")
   assert.equal(await page.textContent("#result"),"Interpreter  8\nWebAssembly  8")
+  // An i64 past 2^53 reaches WebAssembly exactly; a rounded 9007199254740996 would give ...498.
+  await page.fill("#arguments","[9007199254740995]")
+  await page.click("#run")
+  assert.equal(await page.textContent("#result"),"Interpreter  4503599627370497\nWebAssembly  4503599627370497")
   await page.fill("#arguments","[-1]")
   await page.click("#run")
   assert.equal(await page.textContent("#result"),"E_REQUIRES · requires clause 1 failed in half")
@@ -126,6 +165,16 @@ try{
   assert.equal(await page.isDisabled("#run"),true)
   assert.equal(await page.isDisabled("#save"),true,"a module from earlier source must not be saved")
   assert.equal(await page.isHidden("#result-panel"),true)
+
+  // Both lines print a bool, a whole float and a negative zero the same way.
+  await page.fill("#source","pub fn flooded(level: f64, limit: f64) -> bool { level > limit }\npub fn depth(level: f64) -> f64 { level * -1.0 }")
+  await page.press("#source","Control+Enter")
+  for(const [definition,args,result] of [["flooded","[2.4, 2.0]","true"],["depth","[2]","-2.0"],["depth","[0]","-0.0"]]){
+    await page.selectOption("#definition",definition)
+    await page.fill("#arguments",args)
+    await page.click("#run")
+    assert.equal(await page.textContent("#result"),`Interpreter  ${result}\nWebAssembly  ${result}`)
+  }
 
   // The program behind the gallery's old compiler link gives the same result here.
   await page.goto(site+"playground.html?program=normalize")

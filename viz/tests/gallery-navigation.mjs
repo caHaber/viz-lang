@@ -2,21 +2,15 @@ import assert from "node:assert/strict"
 import {readFileSync} from "node:fs"
 import {resolve} from "node:path"
 import {pathToFileURL} from "node:url"
-import {decorateGallery} from "../gallery-index.mjs"
+import {renderExamples} from "../site/render.mjs"
 import {launchChrome,webGpuAdapter} from "./chrome.mjs"
 
 const web=new URL("../web/",import.meta.url)
 const build=process.env.VIZ_GALLERY_NAV_DIR?pathToFileURL(resolve(process.env.VIZ_GALLERY_NAV_DIR)+"/"):
   new URL("../../target/viz/",import.meta.url)
-const source=readFileSync(new URL("examples.html",web),"utf8")
 const manifest=JSON.parse(readFileSync(new URL("gallery.json",build),"utf8"))
-const pagesHTML=source.replaceAll('href="/studio','href="./viz-lang-Studio.html')
-  .replaceAll('href="/stream','href="./viz-lang-Stream.html')
-  .replaceAll('href="/volume','href="./viz-lang-Volume.html')
-  .replaceAll('href="/gauges','href="./viz-lang-Gauges.html')
-  .replaceAll('href="/signal','href="./viz-lang-Signal.html')
-  .replaceAll('href="/architecture','href="./viz-lang-Architecture.html')
-  .replaceAll('src="/preview/','src="./preview/')
+const source=renderExamples(manifest).html
+const pagesHTML=renderExamples(manifest,{pages:true}).html
 const publicOrigin="https://gallery.test"
 const browser=await launchChrome()
 const preview=new URL("../../docs/preview/",import.meta.url)
@@ -48,7 +42,7 @@ async function open(mobile=false){
     const url=new URL(handler.request().url())
     const path=url.pathname.replace(/^\/project(?=\/)/,"")
     if(path==="/examples"||path==="/examples.html"){
-      await handler.fulfill({contentType:"text/html",body:decorateGallery(path==="/examples.html"?pagesHTML:source,manifest)})
+      await handler.fulfill({contentType:"text/html",body:path==="/examples.html"?pagesHTML:source})
     }else if(path==="/studio"||path==="/viz-lang-Studio.html"){
       await handler.fulfill({contentType:"text/html",body:readFileSync(new URL("viz-lang-Studio.html",build))})
     }else if(path==="/viz-lang-Stream.html"){

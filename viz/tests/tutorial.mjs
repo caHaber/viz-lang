@@ -11,7 +11,8 @@ import {commandLine,manifest,tutorialFile} from "../site/render.mjs"
 const site=new URL("../site/",import.meta.url)
 const docs=new URL("../../docs/",import.meta.url)
 const {createRuntime}=await import(new URL("engine.js",docs))
-const runtime=await createRuntime(readFileSync(new URL("viz.wasm",docs)),{compute:"wasm"})
+const wasm=readFileSync(new URL("viz.wasm",docs))
+const runtime=await createRuntime(wasm,{compute:"wasm"})
 const compiler=runtime.compiler
 const files=readdirSync(new URL("tutorial/",site)).filter(name=>/\.(viz|json)$/.test(name)&&name!=="tutorial.json")
 
@@ -46,7 +47,10 @@ for(const [id,command] of Object.entries(manifest.commands)){
   const source=tutorialFile(file)
   const expected=command.stdout??command.contains?.join("\n")
   if(verb==="check"){
-    const report=compiler.check(source)
+    // A cached check lists nothing as checked, while the command in a fresh
+    // folder checks every definition, so each check starts a new compiler.
+    const report=(await createRuntime(wasm,{compute:"wasm"})).compiler.check(source)
+    assert.equal(report.cache_hit,false,id)
     assert.ok(expected.includes('"checked":'+JSON.stringify(report.checked)),id+" lists "+report.checked)
     for(const [law,{cases}] of Object.entries(report.laws??{}))
       assert.ok(expected.includes(`"${law}":{"cases":${cases}`),id+" law "+law)

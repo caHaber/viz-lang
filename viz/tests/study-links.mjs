@@ -5,7 +5,7 @@ import {existsSync,readFileSync} from "node:fs"
 import {resolve} from "node:path"
 import {pathToFileURL} from "node:url"
 import {studyGuide} from "../study-links.mjs"
-import {decorateGallery} from "../gallery-index.mjs"
+import {renderExamples} from "../site/render.mjs"
 import {launchChrome,webGpuAdapter} from "./chrome.mjs"
 
 const directory=resolve(process.env.VIZ_STUDY_LINKS_DIR||"target/viz")
@@ -116,10 +116,7 @@ try{
 
   const mobile=await browser.newContext({viewport:{width:320,height:730},isMobile:true,hasTouch:true})
   const site="https://viz.test/project/"
-  let gallery=decorateGallery(readFileSync(new URL("../web/examples.html",import.meta.url),"utf8"),index)
-  for(const {route,offline} of index.examples){
-    gallery=gallery.replace('href="'+route+'" data-example=','href="'+offline+'" data-example=')
-  }
+  const gallery=renderExamples(index,{pages:true}).html
   await mobile.route(site+"**",route=>{
     const path=new URL(route.request().url()).pathname.split("/").at(-1)
     if(path==="examples.html")return route.fulfill({body:gallery,contentType:"text/html"})

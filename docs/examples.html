@@ -81,6 +81,8 @@ a[data-example]{scroll-margin-block:14px}
 @media(max-width:740px){.find{grid-template-columns:repeat(2,minmax(0,1fr))}.find-search{grid-column:1/-1}}
 @media(max-width:345px){.find{grid-template-columns:1fr}}
 @media(max-width:470px){
+  /* Its section links lead to groups a filter may hide, and on a phone they push the first result out of view. */
+  #main[data-filtered=true] .gallery-nav{display:none}
   #main[data-filtered=true] .lede{padding-block:17px 12px;gap:6px}
   #main[data-filtered=true] .lede h1{font-size:44px}
   #main[data-filtered=true] .lede p{font-size:14px;line-height:1.4}
