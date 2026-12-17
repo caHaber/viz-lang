@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-17T22:09:24.323Z",
+  "generatedAt": "2026-12-17T22:40:45.427Z",
   "reproduction": {
     "protocol": "matched-scatter@2",
     "transport": "rows",
@@ -75,188 +75,213 @@
   "machine": {
     "limits": {
       "loadPerCpu": 0.25,
-      "runLoadPerCpu": 0.5,
       "freeMemoryPercent": 40
     },
     "quietAtStart": false,
     "problems": [
-      "one-minute load 6.84 exceeds 1.00",
-      "the firmware is limiting the clock now (throttled=0xe0008)",
-      "2026-12-17T22:07:53.688Z one-minute load 6.84 exceeds 2.00",
-      "2026-12-17T22:07:53.688Z the firmware is limiting the clock now (throttled=0xe0006)",
-      "2026-12-17T22:07:57.937Z one-minute load 7.09 exceeds 2.00",
-      "2026-12-17T22:08:31.392Z one-minute load 7.89 exceeds 2.00",
-      "2026-12-17T22:08:34.220Z one-minute load 7.89 exceeds 2.00",
-      "2026-12-17T22:08:37.634Z one-minute load 7.42 exceeds 2.00",
-      "2026-12-17T22:08:37.634Z the firmware is limiting the clock now (throttled=0xe0008)",
-      "2026-12-17T22:08:40.483Z one-minute load 7.06 exceeds 2.00",
-      "2026-12-17T22:08:40.483Z the firmware is limiting the clock now (throttled=0xe0008)",
-      "2026-12-17T22:08:56.127Z one-minute load 7.29 exceeds 2.00",
-      "2026-12-17T22:09:10.526Z one-minute load 7.31 exceeds 2.00",
-      "2026-12-17T22:09:13.537Z one-minute load 7.31 exceeds 2.00",
-      "2026-12-17T22:09:21.459Z one-minute load 7.27 exceeds 2.00",
-      "2026-12-17T22:09:24.325Z one-minute load 7.27 exceeds 2.00"
+      "2026-12-17T22:40:16.934Z one-minute load 5.61 exceeds 1.00",
+      "2026-12-17T22:40:16.934Z the firmware is limiting the clock now (throttled=0xe0006)",
+      "2026-12-17T22:40:18.056Z the firmware is limiting the clock now (throttled=0xe0006)",
+      "2026-12-17T22:40:20.382Z the firmware is limiting the clock now (throttled=0xe0006)",
+      "2026-12-17T22:40:22.562Z the firmware is limiting the clock now (throttled=0xe0006)",
+      "2026-12-17T22:40:24.904Z the firmware is limiting the clock now (throttled=0xe0006)",
+      "2026-12-17T22:40:28.034Z the firmware is limiting the clock now (throttled=0xe0006)",
+      "2026-12-17T22:40:32.070Z the firmware is limiting the clock now (throttled=0xe0006)",
+      "2026-12-17T22:40:33.980Z the firmware is limiting the clock now (throttled=0xe0006)",
+      "2026-12-17T22:40:36.413Z the firmware is limiting the clock now (throttled=0xe0006)",
+      "2026-12-17T22:40:39.817Z the firmware is limiting the clock now (throttled=0xe0006)",
+      "2026-12-17T22:40:41.851Z the firmware is limiting the clock now (throttled=0xe0006)",
+      "2026-12-17T22:40:45.430Z the firmware is limiting the clock now (throttled=0xe0006)"
     ],
     "start": {
-      "at": "2026-12-17T22:07:49.421Z",
-      "load1": 6.84,
-      "load5": 7.55,
-      "load15": 7,
+      "at": "2026-12-17T22:40:16.934Z",
+      "load1": 5.61,
+      "load5": 6.71,
+      "load15": 7.19,
       "logicalCpus": 4,
-      "freeMemoryPercent": 51,
-      "swapUsedBytes": 1683750912,
-      "temperatureC": 84.25,
-      "throttled": 917512
+      "otherCpuPercent": 31,
+      "freeMemoryPercent": 69,
+      "swapUsedBytes": 1821818880,
+      "wakeTime": null,
+      "temperatureC": 84.8,
+      "throttled": 917510
     },
     "samples": [
       {
-        "at": "2026-12-17T22:07:49.421Z",
-        "load1": 6.84,
-        "load5": 7.55,
-        "load15": 7,
+        "at": "2026-12-17T22:40:16.934Z",
+        "load1": 5.61,
+        "load5": 6.71,
+        "load15": 7.19,
         "logicalCpus": 4,
-        "freeMemoryPercent": 51,
-        "swapUsedBytes": 1683750912,
-        "temperatureC": 84.25,
-        "throttled": 917512
+        "otherCpuPercent": 31,
+        "freeMemoryPercent": 69,
+        "swapUsedBytes": 1821818880,
+        "wakeTime": null,
+        "temperatureC": 84.8,
+        "throttled": 917510
       },
       {
-        "at": "2026-12-17T22:07:53.688Z",
-        "load1": 6.84,
-        "load5": 7.55,
-        "load15": 7,
+        "at": "2026-12-17T22:40:18.056Z",
+        "load1": 5.61,
+        "load5": 6.71,
+        "load15": 7.19,
         "logicalCpus": 4,
-        "freeMemoryPercent": 53,
-        "swapUsedBytes": 1683292160,
+        "otherCpuPercent": 30,
+        "freeMemoryPercent": 68,
+        "swapUsedBytes": 1821769728,
+        "wakeTime": null,
+        "temperatureC": 85.9,
+        "throttled": 917510
+      },
+      {
+        "at": "2026-12-17T22:40:20.382Z",
+        "load1": 5.61,
+        "load5": 6.71,
+        "load15": 7.19,
+        "logicalCpus": 4,
+        "otherCpuPercent": 88,
+        "freeMemoryPercent": 66,
+        "swapUsedBytes": 1821753344,
+        "wakeTime": null,
+        "temperatureC": 85.35,
+        "throttled": 917510
+      },
+      {
+        "at": "2026-12-17T22:40:22.562Z",
+        "load1": 5.73,
+        "load5": 6.71,
+        "load15": 7.19,
+        "logicalCpus": 4,
+        "otherCpuPercent": 62,
+        "freeMemoryPercent": 65,
+        "swapUsedBytes": 1821753344,
+        "wakeTime": null,
+        "temperatureC": 85.35,
+        "throttled": 917510
+      },
+      {
+        "at": "2026-12-17T22:40:24.904Z",
+        "load1": 5.73,
+        "load5": 6.71,
+        "load15": 7.19,
+        "logicalCpus": 4,
+        "otherCpuPercent": 55,
+        "freeMemoryPercent": 62,
+        "swapUsedBytes": 1821720576,
+        "wakeTime": null,
+        "temperatureC": 84.8,
+        "throttled": 917510
+      },
+      {
+        "at": "2026-12-17T22:40:28.034Z",
+        "load1": 5.99,
+        "load5": 6.75,
+        "load15": 7.2,
+        "logicalCpus": 4,
+        "otherCpuPercent": 49,
+        "freeMemoryPercent": 59,
+        "swapUsedBytes": 1821704192,
+        "wakeTime": null,
+        "temperatureC": 85.9,
+        "throttled": 917510
+      },
+      {
+        "at": "2026-12-17T22:40:32.070Z",
+        "load1": 5.99,
+        "load5": 6.74,
+        "load15": 7.19,
+        "logicalCpus": 4,
+        "otherCpuPercent": 57,
+        "freeMemoryPercent": 57,
+        "swapUsedBytes": 1821278208,
+        "wakeTime": null,
+        "temperatureC": 85.9,
+        "throttled": 917510
+      },
+      {
+        "at": "2026-12-17T22:40:33.980Z",
+        "load1": 5.99,
+        "load5": 6.74,
+        "load15": 7.19,
+        "logicalCpus": 4,
+        "otherCpuPercent": 53,
+        "freeMemoryPercent": 54,
+        "swapUsedBytes": 1821245440,
+        "wakeTime": null,
+        "temperatureC": 85.9,
+        "throttled": 917510
+      },
+      {
+        "at": "2026-12-17T22:40:36.413Z",
+        "load1": 5.83,
+        "load5": 6.69,
+        "load15": 7.18,
+        "logicalCpus": 4,
+        "otherCpuPercent": 56,
+        "freeMemoryPercent": 51,
+        "swapUsedBytes": 1821245440,
+        "wakeTime": null,
         "temperatureC": 84.25,
         "throttled": 917510
       },
       {
-        "at": "2026-12-17T22:07:57.937Z",
-        "load1": 7.09,
-        "load5": 7.59,
-        "load15": 7.02,
+        "at": "2026-12-17T22:40:39.817Z",
+        "load1": 5.83,
+        "load5": 6.69,
+        "load15": 7.18,
         "logicalCpus": 4,
-        "freeMemoryPercent": 58,
-        "swapUsedBytes": 1683292160,
-        "temperatureC": 80.95,
-        "throttled": 917504
+        "otherCpuPercent": 62,
+        "freeMemoryPercent": 51,
+        "swapUsedBytes": 1821245440,
+        "wakeTime": null,
+        "temperatureC": 86.45,
+        "throttled": 917510
       },
       {
-        "at": "2026-12-17T22:08:31.392Z",
-        "load1": 7.89,
-        "load5": 7.71,
-        "load15": 7.07,
+        "at": "2026-12-17T22:40:41.851Z",
+        "load1": 6,
+        "load5": 6.71,
+        "load15": 7.18,
         "logicalCpus": 4,
-        "freeMemoryPercent": 70,
-        "swapUsedBytes": 1682898944,
-        "temperatureC": 78.2,
-        "throttled": 917504
+        "otherCpuPercent": 63,
+        "freeMemoryPercent": 50,
+        "swapUsedBytes": 1821229056,
+        "wakeTime": null,
+        "temperatureC": 85.9,
+        "throttled": 917510
       },
       {
-        "at": "2026-12-17T22:08:34.220Z",
-        "load1": 7.89,
-        "load5": 7.71,
-        "load15": 7.07,
+        "at": "2026-12-17T22:40:45.430Z",
+        "load1": 6,
+        "load5": 6.71,
+        "load15": 7.18,
         "logicalCpus": 4,
-        "freeMemoryPercent": 68,
-        "swapUsedBytes": 1682882560,
-        "temperatureC": 80.95,
-        "throttled": 917504
-      },
-      {
-        "at": "2026-12-17T22:08:37.634Z",
-        "load1": 7.42,
-        "load5": 7.61,
-        "load15": 7.05,
-        "logicalCpus": 4,
-        "freeMemoryPercent": 66,
-        "swapUsedBytes": 1682866176,
-        "temperatureC": 82.6,
-        "throttled": 917512
-      },
-      {
-        "at": "2026-12-17T22:08:40.483Z",
-        "load1": 7.06,
-        "load5": 7.54,
-        "load15": 7.02,
-        "logicalCpus": 4,
-        "freeMemoryPercent": 66,
-        "swapUsedBytes": 1682866176,
-        "temperatureC": 83.15,
-        "throttled": 917512
-      },
-      {
-        "at": "2026-12-17T22:08:56.127Z",
-        "load1": 7.29,
-        "load5": 7.56,
-        "load15": 7.04,
-        "logicalCpus": 4,
-        "freeMemoryPercent": 67,
-        "swapUsedBytes": 1682817024,
-        "temperatureC": 79.85,
-        "throttled": 917504
-      },
-      {
-        "at": "2026-12-17T22:09:10.526Z",
-        "load1": 7.31,
-        "load5": 7.55,
-        "load15": 7.04,
-        "logicalCpus": 4,
-        "freeMemoryPercent": 68,
-        "swapUsedBytes": 1682800640,
-        "temperatureC": 77.1,
-        "throttled": 917504
-      },
-      {
-        "at": "2026-12-17T22:09:13.537Z",
-        "load1": 7.31,
-        "load5": 7.55,
-        "load15": 7.04,
-        "logicalCpus": 4,
-        "freeMemoryPercent": 65,
-        "swapUsedBytes": 1682800640,
-        "temperatureC": 79.3,
-        "throttled": 917504
-      },
-      {
-        "at": "2026-12-17T22:09:21.459Z",
-        "load1": 7.27,
-        "load5": 7.53,
-        "load15": 7.04,
-        "logicalCpus": 4,
-        "freeMemoryPercent": 67,
-        "swapUsedBytes": 1682767872,
-        "temperatureC": 76,
-        "throttled": 917504
-      },
-      {
-        "at": "2026-12-17T22:09:24.325Z",
-        "load1": 7.27,
-        "load5": 7.53,
-        "load15": 7.04,
-        "logicalCpus": 4,
-        "freeMemoryPercent": 66,
-        "swapUsedBytes": 1682391040,
-        "temperatureC": 79.85,
-        "throttled": 917504
+        "otherCpuPercent": 63,
+        "freeMemoryPercent": 50,
+        "swapUsedBytes": 1821163520,
+        "wakeTime": null,
+        "temperatureC": 85.9,
+        "throttled": 917510
       }
     ],
     "end": {
-      "at": "2026-12-17T22:09:24.325Z",
-      "load1": 7.27,
-      "load5": 7.53,
-      "load15": 7.04,
+      "at": "2026-12-17T22:40:45.430Z",
+      "load1": 6,
+      "load5": 6.71,
+      "load15": 7.18,
       "logicalCpus": 4,
-      "freeMemoryPercent": 66,
-      "swapUsedBytes": 1682391040,
-      "temperatureC": 79.85,
-      "throttled": 917504
+      "otherCpuPercent": 63,
+      "freeMemoryPercent": 50,
+      "swapUsedBytes": 1821163520,
+      "wakeTime": null,
+      "temperatureC": 85.9,
+      "throttled": 917510
     },
     "quiet": false,
-    "maxLoad1": 7.89,
-    "minFreeMemoryPercent": 51,
-    "maxTemperatureC": 84.25
+    "maxLoad1": 6,
+    "maxOtherCpuPercent": 88,
+    "minFreeMemoryPercent": 50,
+    "maxTemperatureC": 86.45
   },
   "systems": {
     "viz": {
@@ -359,451 +384,451 @@
     "viz": {
       "firstTotalReady": {
         "n": 2,
-        "p50Ms": 488.7000000476837,
-        "p95Ms": 1211,
+        "p50Ms": 714.5,
+        "p95Ms": 925.7000000476837,
         "rawMs": [
-          1211,
-          488.7000000476837
+          714.5,
+          925.7000000476837
         ]
       },
       "firstNodeCapture": {
         "n": 2,
-        "p50Ms": 582.9497399999964,
-        "p95Ms": 1597.0669320000006,
+        "p50Ms": 856.5641149999997,
+        "p95Ms": 1046.1760639999993,
         "rawMs": [
-          1597.0669320000006,
-          582.9497399999964
+          856.5641149999997,
+          1046.1760639999993
         ]
       },
       "init": {
         "n": 2,
-        "p50Ms": 135.80000007152557,
-        "p95Ms": 160.89999997615814,
+        "p50Ms": 167,
+        "p95Ms": 249.40000009536743,
         "rawMs": [
-          160.89999997615814,
-          135.80000007152557
+          167,
+          249.40000009536743
         ]
       },
       "firstRenderer": {
         "n": 2,
-        "p50Ms": 345.2999999523163,
-        "p95Ms": 504.89999997615814,
+        "p50Ms": 533.7000000476837,
+        "p95Ms": 660.3999999761581,
         "rawMs": [
-          504.89999997615814,
-          345.2999999523163
+          533.7000000476837,
+          660.3999999761581
         ]
       },
       "recolorReady": {
         "n": 4,
-        "p50Ms": 44.5,
-        "p95Ms": 61.5,
+        "p50Ms": 65.5,
+        "p95Ms": 116.40000009536743,
         "rawMs": [
-          55.800000071525574,
-          38.89999997615814,
-          44.5,
-          61.5
+          77.29999995231628,
+          116.40000009536743,
+          65.5,
+          63.60000002384186
         ]
       },
       "recolorRenderer": {
         "n": 4,
-        "p50Ms": 33,
-        "p95Ms": 45.800000071525574,
+        "p50Ms": 52.10000002384186,
+        "p95Ms": 87.20000004768372,
         "rawMs": [
-          40.10000002384186,
-          32,
-          33,
-          45.800000071525574
+          62.799999952316284,
+          87.20000004768372,
+          52.10000002384186,
+          51.10000002384186
         ]
       },
       "brushReady": {
         "n": 4,
-        "p50Ms": 76.40000009536743,
-        "p95Ms": 400.60000002384186,
+        "p50Ms": 81,
+        "p95Ms": 104.20000004768372,
         "rawMs": [
-          400.60000002384186,
-          40.699999928474426,
-          76.40000009536743,
-          99.69999992847443
+          104.20000004768372,
+          81,
+          84.5,
+          68.80000007152557
         ]
       },
       "brushRenderer": {
         "n": 4,
-        "p50Ms": 64.60000002384186,
-        "p95Ms": 384,
+        "p50Ms": 66.29999995231628,
+        "p95Ms": 90,
         "rawMs": [
-          384,
-          31.799999952316284,
-          64.60000002384186,
-          73.69999992847443
+          90,
+          66.29999995231628,
+          67.10000002384186,
+          55.10000002384186
         ]
       },
       "v8UsedBytes": [
-        3737080,
-        3755308
+        3755880,
+        3741588
       ],
       "browserRssBytes": [
-        1088110592,
-        1090732032
+        1081753600,
+        1084932096
       ]
     },
     "vega": {
       "firstTotalReady": {
         "n": 2,
-        "p50Ms": 577.2999999523163,
-        "p95Ms": 24364.199999928474,
+        "p50Ms": 191.70000004768372,
+        "p95Ms": 236.5000001192093,
         "rawMs": [
-          24364.199999928474,
-          577.2999999523163
+          236.5000001192093,
+          191.70000004768372
         ]
       },
       "firstNodeCapture": {
         "n": 2,
-        "p50Ms": 809.5759229999967,
-        "p95Ms": 25507.022061999996,
+        "p50Ms": 398.9708019999998,
+        "p95Ms": 520.1786819999998,
         "rawMs": [
-          25507.022061999996,
-          809.5759229999967
+          520.1786819999998,
+          398.9708019999998
         ]
       },
       "init": {
         "n": 2,
-        "p50Ms": 103.89999997615814,
-        "p95Ms": 19760.399999976158,
+        "p50Ms": 111,
+        "p95Ms": 123.60000002384186,
         "rawMs": [
-          19760.399999976158,
-          103.89999997615814
+          123.60000002384186,
+          111
         ]
       },
       "firstRenderer": {
         "n": 2,
-        "p50Ms": 116.29999995231628,
-        "p95Ms": 4600.899999976158,
+        "p50Ms": 73,
+        "p95Ms": 108,
         "rawMs": [
-          4600.899999976158,
-          116.29999995231628
+          108,
+          73
         ]
       },
       "recolorReady": {
         "n": 4,
-        "p50Ms": 21.100000023841858,
-        "p95Ms": 104.19999992847443,
+        "p50Ms": 31.5,
+        "p95Ms": 94.5,
         "rawMs": [
-          17.5,
-          83.89999997615814,
-          21.100000023841858,
-          104.19999992847443
+          31.5,
+          94.5,
+          17,
+          88.29999995231628
         ]
       },
       "recolorRenderer": {
         "n": 4,
-        "p50Ms": 13.699999928474426,
-        "p95Ms": 25,
+        "p50Ms": 14.600000023841858,
+        "p95Ms": 27.100000023841858,
         "rawMs": [
-          10.5,
-          25,
-          17.399999976158142,
-          13.699999928474426
+          27.100000023841858,
+          15.800000071525574,
+          14.600000023841858,
+          13.5
         ]
       },
       "brushReady": {
         "n": 4,
-        "p50Ms": 19.700000047683716,
-        "p95Ms": 628.6999999284744,
+        "p50Ms": 7.699999928474426,
+        "p95Ms": 195.40000009536743,
         "rawMs": [
-          5.300000071525574,
-          628.6999999284744,
-          19.700000047683716,
-          66.19999992847443
+          7.699999928474426,
+          195.40000009536743,
+          7.399999976158142,
+          105.89999997615814
         ]
       },
       "brushRenderer": {
         "n": 4,
-        "p50Ms": 3.3000000715255737,
-        "p95Ms": 82,
+        "p50Ms": 4.5,
+        "p95Ms": 10.700000047683716,
         "rawMs": [
-          3.3000000715255737,
-          82,
-          2.700000047683716,
-          6.399999976158142
+          4.5,
+          10.700000047683716,
+          4.399999976158142,
+          10.200000047683716
         ]
       },
       "v8UsedBytes": [
-        5689488,
-        5404144
+        5589092,
+        5436108
       ],
       "browserRssBytes": [
-        1015267328,
-        1021952000
+        1017659392,
+        1013694464
       ]
     },
     "echarts": {
       "firstTotalReady": {
         "n": 2,
-        "p50Ms": 228.79999995231628,
-        "p95Ms": 1350.3999999761581,
+        "p50Ms": 258.60000002384186,
+        "p95Ms": 281.2999999523163,
         "rawMs": [
-          1350.3999999761581,
-          228.79999995231628
+          258.60000002384186,
+          281.2999999523163
         ]
       },
       "firstNodeCapture": {
         "n": 2,
-        "p50Ms": 382.45820300000196,
-        "p95Ms": 1553.6737839999987,
+        "p50Ms": 513.1716940000006,
+        "p95Ms": 531.0277550000001,
         "rawMs": [
-          1553.6737839999987,
-          382.45820300000196
+          531.0277550000001,
+          513.1716940000006
         ]
       },
       "init": {
         "n": 2,
-        "p50Ms": 174.5,
-        "p95Ms": 1283,
+        "p50Ms": 180.10000002384186,
+        "p95Ms": 206.70000004768372,
         "rawMs": [
-          1283,
-          174.5
+          180.10000002384186,
+          206.70000004768372
         ]
       },
       "firstRenderer": {
         "n": 2,
-        "p50Ms": 51.60000002384186,
-        "p95Ms": 59.5,
+        "p50Ms": 69.20000004768372,
+        "p95Ms": 70.89999997615814,
         "rawMs": [
-          59.5,
-          51.60000002384186
+          69.20000004768372,
+          70.89999997615814
         ]
       },
       "recolorReady": {
         "n": 4,
-        "p50Ms": 33.5,
-        "p95Ms": 66.70000004768372,
+        "p50Ms": 30.799999952316284,
+        "p95Ms": 119.29999995231628,
         "rawMs": [
-          21.100000023841858,
-          66.70000004768372,
-          33.5,
-          48
+          30.799999952316284,
+          99.79999995231628,
+          22,
+          119.29999995231628
         ]
       },
       "recolorRenderer": {
         "n": 4,
-        "p50Ms": 11.600000023841858,
-        "p95Ms": 18.100000023841858,
+        "p50Ms": 15.699999928474426,
+        "p95Ms": 22.5,
         "rawMs": [
-          11.200000047683716,
-          13.600000023841858,
-          11.600000023841858,
-          18.100000023841858
+          14.899999976158142,
+          22.5,
+          15.699999928474426,
+          18.299999952316284
         ]
       },
       "brushReady": {
         "n": 4,
-        "p50Ms": 41.300000071525574,
-        "p95Ms": 110.29999995231628,
+        "p50Ms": 54.5,
+        "p95Ms": 235.60000002384186,
         "rawMs": [
-          40.299999952316284,
-          100.80000007152557,
-          41.300000071525574,
-          110.29999995231628
+          185.79999995231628,
+          52,
+          235.60000002384186,
+          54.5
         ]
       },
       "brushRenderer": {
         "n": 4,
-        "p50Ms": 36.300000071525574,
-        "p95Ms": 40.300000071525574,
+        "p50Ms": 45.800000071525574,
+        "p95Ms": 71.80000007152557,
         "rawMs": [
-          39.10000002384186,
-          36.300000071525574,
-          40.300000071525574,
-          35.199999928474426
+          58.5,
+          45.800000071525574,
+          71.80000007152557,
+          45
         ]
       },
       "v8UsedBytes": [
-        7725732,
-        9514220
+        7985756,
+        9673872
       ],
       "browserRssBytes": [
-        1052803072,
-        1050656768
+        1045463040,
+        1047412736
       ]
     },
     "plotly": {
       "firstTotalReady": {
         "n": 2,
-        "p50Ms": 990.7999999523163,
-        "p95Ms": 1043.3000000715256,
+        "p50Ms": 1388,
+        "p95Ms": 1580.2000000476837,
         "rawMs": [
-          1043.3000000715256,
-          990.7999999523163
+          1388,
+          1580.2000000476837
         ]
       },
       "firstNodeCapture": {
         "n": 2,
-        "p50Ms": 1128.8609239999932,
-        "p95Ms": 1984.6904799999975,
+        "p50Ms": 1641.4970969999995,
+        "p95Ms": 1865.2691270000032,
         "rawMs": [
-          1984.6904799999975,
-          1128.8609239999932
+          1641.4970969999995,
+          1865.2691270000032
         ]
       },
       "init": {
         "n": 2,
-        "p50Ms": 817.2000000476837,
-        "p95Ms": 824.6999999284744,
+        "p50Ms": 1134.2000000476837,
+        "p95Ms": 1310.6000000238419,
         "rawMs": [
-          817.2000000476837,
-          824.6999999284744
+          1134.2000000476837,
+          1310.6000000238419
         ]
       },
       "firstRenderer": {
         "n": 2,
-        "p50Ms": 160.70000004768372,
-        "p95Ms": 219.5,
+        "p50Ms": 247.09999990463257,
+        "p95Ms": 262.39999997615814,
         "rawMs": [
-          219.5,
-          160.70000004768372
+          247.09999990463257,
+          262.39999997615814
         ]
       },
       "recolorReady": {
         "n": 4,
-        "p50Ms": 35,
-        "p95Ms": 94.19999992847443,
+        "p50Ms": 24.600000023841858,
+        "p95Ms": 77.5,
         "rawMs": [
-          35,
-          94.19999992847443,
-          26.399999976158142,
-          41.799999952316284
+          24.600000023841858,
+          61.10000002384186,
+          24.09999990463257,
+          77.5
         ]
       },
       "recolorRenderer": {
         "n": 4,
-        "p50Ms": 18.299999952316284,
-        "p95Ms": 23.799999952316284,
+        "p50Ms": 17.40000009536743,
+        "p95Ms": 20.199999928474426,
         "rawMs": [
-          23.799999952316284,
-          19.5,
-          18.299999952316284,
-          12.600000023841858
+          17.40000009536743,
+          16,
+          20.199999928474426,
+          17.90000009536743
         ]
       },
       "brushReady": {
         "n": 4,
-        "p50Ms": 53.10000002384186,
-        "p95Ms": 162.10000002384186,
+        "p50Ms": 41.40000009536743,
+        "p95Ms": 138.09999990463257,
         "rawMs": [
-          53.10000002384186,
-          162.10000002384186,
-          33,
-          92.40000009536743
+          41.40000009536743,
+          138.09999990463257,
+          40.89999997615814,
+          108.5
         ]
       },
       "brushRenderer": {
         "n": 4,
-        "p50Ms": 26.200000047683716,
-        "p95Ms": 43.799999952316284,
+        "p50Ms": 33.700000047683716,
+        "p95Ms": 37.700000047683716,
         "rawMs": [
-          43.799999952316284,
-          32.10000002384186,
-          26.200000047683716,
-          12.900000095367432
+          33.700000047683716,
+          18.09999990463257,
+          36.299999952316284,
+          37.700000047683716
         ]
       },
       "v8UsedBytes": [
-        12613032,
-        13552372
+        13478388,
+        12616732
       ],
       "browserRssBytes": [
-        1108738048,
-        1114521600
+        1102839808,
+        1100677120
       ]
     },
     "chartjs": {
       "firstTotalReady": {
         "n": 2,
-        "p50Ms": 91.60000002384186,
-        "p95Ms": 119.90000009536743,
+        "p50Ms": 130.200000166893,
+        "p95Ms": 187.10000002384186,
         "rawMs": [
-          119.90000009536743,
-          91.60000002384186
+          187.10000002384186,
+          130.200000166893
         ]
       },
       "firstNodeCapture": {
         "n": 2,
-        "p50Ms": 252.1822119999997,
-        "p95Ms": 312.7427480000042,
+        "p50Ms": 359.6516640000009,
+        "p95Ms": 418.7307209999999,
         "rawMs": [
-          312.7427480000042,
-          252.1822119999997
+          418.7307209999999,
+          359.6516640000009
         ]
       },
       "init": {
         "n": 2,
-        "p50Ms": 34,
-        "p95Ms": 55.10000002384186,
+        "p50Ms": 57.40000009536743,
+        "p95Ms": 79.20000004768372,
         "rawMs": [
-          55.10000002384186,
-          34
+          79.20000004768372,
+          57.40000009536743
         ]
       },
       "firstRenderer": {
         "n": 2,
-        "p50Ms": 55.300000071525574,
-        "p95Ms": 60.10000002384186,
+        "p50Ms": 63.5,
+        "p95Ms": 105.30000007152557,
         "rawMs": [
-          60.10000002384186,
-          55.300000071525574
+          105.30000007152557,
+          63.5
         ]
       },
       "recolorReady": {
         "n": 4,
-        "p50Ms": 23.59999990463257,
-        "p95Ms": 66.30000007152557,
+        "p50Ms": 28,
+        "p95Ms": 60.10000002384186,
         "rawMs": [
-          23.59999990463257,
-          66.30000007152557,
-          22.199999928474426,
-          33
+          28,
+          49.300000071525574,
+          13.299999952316284,
+          60.10000002384186
         ]
       },
       "recolorRenderer": {
         "n": 4,
-        "p50Ms": 9.300000071525574,
-        "p95Ms": 18,
+        "p50Ms": 12.199999928474426,
+        "p95Ms": 12.600000023841858,
         "rawMs": [
-          18,
-          9.300000071525574,
-          9.199999928474426,
-          16.200000047683716
+          12.600000023841858,
+          10.700000047683716,
+          12.199999928474426,
+          12.5
         ]
       },
       "brushReady": {
         "n": 4,
-        "p50Ms": 70.20000004768372,
-        "p95Ms": 104.29999995231628,
+        "p50Ms": 66.59999990463257,
+        "p95Ms": 126.70000004768372,
         "rawMs": [
-          70.20000004768372,
-          104.29999995231628,
-          46.199999928474426,
-          82.70000004768372
+          61,
+          123,
+          66.59999990463257,
+          126.70000004768372
         ]
       },
       "brushRenderer": {
         "n": 4,
-        "p50Ms": 67.80000007152557,
-        "p95Ms": 86.39999997615814,
+        "p50Ms": 65.69999992847443,
+        "p95Ms": 117.40000009536743,
         "rawMs": [
-          69.20000004768372,
-          86.39999997615814,
-          45.299999952316284,
-          67.80000007152557
+          59.800000071525574,
+          117.40000009536743,
+          65.69999992847443,
+          113
         ]
       },
       "v8UsedBytes": [
-        5515496,
-        7224680
+        5800852,
+        5641908
       ],
       "browserRssBytes": [
-        1019838464,
-        1023754240
+        1014611968,
+        1017397248
       ]
     }
   },
@@ -1139,31 +1164,31 @@
         "software": true
       },
       "first": {
-        "initMs": 160.89999997615814,
-        "rendererMs": 504.89999997615814,
-        "readyMs": 1050.1000000238419,
-        "totalReadyMs": 1211,
-        "nodeCaptureMs": 1597.0669320000006
+        "initMs": 167,
+        "rendererMs": 533.7000000476837,
+        "readyMs": 547.5,
+        "totalReadyMs": 714.5,
+        "nodeCaptureMs": 856.5641149999997
       },
       "warm": {
         "recolor": [
           {
-            "rendererMs": 40.10000002384186,
-            "readyMs": 55.800000071525574
+            "rendererMs": 62.799999952316284,
+            "readyMs": 77.29999995231628
           },
           {
-            "rendererMs": 32,
-            "readyMs": 38.89999997615814
+            "rendererMs": 87.20000004768372,
+            "readyMs": 116.40000009536743
           }
         ],
         "brush": [
           {
-            "rendererMs": 384,
-            "readyMs": 400.60000002384186
+            "rendererMs": 90,
+            "readyMs": 104.20000004768372
           },
           {
-            "rendererMs": 31.799999952316284,
-            "readyMs": 40.699999928474426
+            "rendererMs": 66.29999995231628,
+            "readyMs": 81
           }
         ]
       },
@@ -1175,39 +1200,39 @@
         "wasmMemoryBytes": 2228224
       },
       "memory": {
-        "v8UsedBytes": 3737080,
+        "v8UsedBytes": 3755880,
         "browserRssSnapshot": {
-          "bytes": 1088110592,
+          "bytes": 1081753600,
           "sampled": 7,
           "listed": 7,
           "processes": [
             {
               "type": "browser",
-              "bytes": 232325120
+              "bytes": 228442112
             },
             {
               "type": "renderer",
-              "bytes": 80969728
+              "bytes": 80674816
             },
             {
               "type": "renderer",
-              "bytes": 164347904
+              "bytes": 165183488
             },
             {
               "type": "renderer",
-              "bytes": 142802944
+              "bytes": 142180352
             },
             {
               "type": "GPU",
-              "bytes": 301694976
+              "bytes": 299761664
             },
             {
               "type": "network.mojom.NetworkService",
-              "bytes": 109346816
+              "bytes": 109068288
             },
             {
               "type": "storage.mojom.StorageService",
-              "bytes": 56623104
+              "bytes": 56442880
             }
           ]
         },
@@ -1226,31 +1251,31 @@
       "identity": null,
       "adapter": null,
       "first": {
-        "initMs": 19760.399999976158,
-        "rendererMs": 4600.899999976158,
-        "readyMs": 4603.799999952316,
-        "totalReadyMs": 24364.199999928474,
-        "nodeCaptureMs": 25507.022061999996
+        "initMs": 123.60000002384186,
+        "rendererMs": 108,
+        "readyMs": 112.90000009536743,
+        "totalReadyMs": 236.5000001192093,
+        "nodeCaptureMs": 520.1786819999998
       },
       "warm": {
         "recolor": [
           {
-            "rendererMs": 10.5,
-            "readyMs": 17.5
+            "rendererMs": 27.100000023841858,
+            "readyMs": 31.5
           },
           {
-            "rendererMs": 25,
-            "readyMs": 83.89999997615814
+            "rendererMs": 15.800000071525574,
+            "readyMs": 94.5
           }
         ],
         "brush": [
           {
-            "rendererMs": 3.3000000715255737,
-            "readyMs": 5.300000071525574
+            "rendererMs": 4.5,
+            "readyMs": 7.699999928474426
           },
           {
-            "rendererMs": 82,
-            "readyMs": 628.6999999284744
+            "rendererMs": 10.700000047683716,
+            "readyMs": 195.40000009536743
           }
         ]
       },
@@ -1262,39 +1287,39 @@
         "wasmMemoryBytes": null
       },
       "memory": {
-        "v8UsedBytes": 5689488,
+        "v8UsedBytes": 5589092,
         "browserRssSnapshot": {
-          "bytes": 1015267328,
+          "bytes": 1017659392,
           "sampled": 7,
           "listed": 7,
           "processes": [
             {
               "type": "browser",
-              "bytes": 225263616
+              "bytes": 223756288
             },
             {
               "type": "renderer",
-              "bytes": 80986112
+              "bytes": 79855616
             },
             {
               "type": "renderer",
-              "bytes": 151044096
+              "bytes": 153272320
             },
             {
               "type": "renderer",
-              "bytes": 142983168
+              "bytes": 142098432
             },
             {
               "type": "GPU",
-              "bytes": 248922112
+              "bytes": 253018112
             },
             {
               "type": "network.mojom.NetworkService",
-              "bytes": 109428736
+              "bytes": 109166592
             },
             {
               "type": "storage.mojom.StorageService",
-              "bytes": 56639488
+              "bytes": 56492032
             }
           ]
         },
@@ -1313,31 +1338,31 @@
       "identity": null,
       "adapter": null,
       "first": {
-        "initMs": 1283,
-        "rendererMs": 59.5,
-        "readyMs": 67.39999997615814,
-        "totalReadyMs": 1350.3999999761581,
-        "nodeCaptureMs": 1553.6737839999987
+        "initMs": 180.10000002384186,
+        "rendererMs": 69.20000004768372,
+        "readyMs": 78.5,
+        "totalReadyMs": 258.60000002384186,
+        "nodeCaptureMs": 531.0277550000001
       },
       "warm": {
         "recolor": [
           {
-            "rendererMs": 11.200000047683716,
-            "readyMs": 21.100000023841858
+            "rendererMs": 14.899999976158142,
+            "readyMs": 30.799999952316284
           },
           {
-            "rendererMs": 13.600000023841858,
-            "readyMs": 66.70000004768372
+            "rendererMs": 22.5,
+            "readyMs": 99.79999995231628
           }
         ],
         "brush": [
           {
-            "rendererMs": 39.10000002384186,
-            "readyMs": 40.299999952316284
+            "rendererMs": 58.5,
+            "readyMs": 185.79999995231628
           },
           {
-            "rendererMs": 36.300000071525574,
-            "readyMs": 100.80000007152557
+            "rendererMs": 45.800000071525574,
+            "readyMs": 52
           }
         ]
       },
@@ -1349,39 +1374,39 @@
         "wasmMemoryBytes": null
       },
       "memory": {
-        "v8UsedBytes": 7725732,
+        "v8UsedBytes": 7985756,
         "browserRssSnapshot": {
-          "bytes": 1052803072,
+          "bytes": 1045463040,
           "sampled": 7,
           "listed": 7,
           "processes": [
             {
               "type": "browser",
-              "bytes": 224346112
+              "bytes": 221315072
             },
             {
               "type": "renderer",
-              "bytes": 81100800
+              "bytes": 80084992
             },
             {
               "type": "renderer",
-              "bytes": 167428096
+              "bytes": 165281792
             },
             {
               "type": "renderer",
-              "bytes": 143015936
+              "bytes": 142344192
             },
             {
               "type": "GPU",
-              "bytes": 270925824
+              "bytes": 270811136
             },
             {
               "type": "network.mojom.NetworkService",
-              "bytes": 109215744
+              "bytes": 109051904
             },
             {
               "type": "storage.mojom.StorageService",
-              "bytes": 56770560
+              "bytes": 56573952
             }
           ]
         },
@@ -1400,31 +1425,31 @@
       "identity": null,
       "adapter": null,
       "first": {
-        "initMs": 817.2000000476837,
-        "rendererMs": 219.5,
-        "readyMs": 226.10000002384186,
-        "totalReadyMs": 1043.3000000715256,
-        "nodeCaptureMs": 1984.6904799999975
+        "initMs": 1134.2000000476837,
+        "rendererMs": 247.09999990463257,
+        "readyMs": 253.79999995231628,
+        "totalReadyMs": 1388,
+        "nodeCaptureMs": 1641.4970969999995
       },
       "warm": {
         "recolor": [
           {
-            "rendererMs": 23.799999952316284,
-            "readyMs": 35
+            "rendererMs": 17.40000009536743,
+            "readyMs": 24.600000023841858
           },
           {
-            "rendererMs": 19.5,
-            "readyMs": 94.19999992847443
+            "rendererMs": 16,
+            "readyMs": 61.10000002384186
           }
         ],
         "brush": [
           {
-            "rendererMs": 43.799999952316284,
-            "readyMs": 53.10000002384186
+            "rendererMs": 33.700000047683716,
+            "readyMs": 41.40000009536743
           },
           {
-            "rendererMs": 32.10000002384186,
-            "readyMs": 162.10000002384186
+            "rendererMs": 18.09999990463257,
+            "readyMs": 138.09999990463257
           }
         ]
       },
@@ -1436,31 +1461,31 @@
         "wasmMemoryBytes": null
       },
       "memory": {
-        "v8UsedBytes": 12613032,
+        "v8UsedBytes": 13478388,
         "browserRssSnapshot": {
-          "bytes": 1108738048,
+          "bytes": 1102839808,
           "sampled": 7,
           "listed": 7,
           "processes": [
             {
               "type": "browser",
-              "bytes": 230391808
+              "bytes": 228753408
             },
             {
               "type": "renderer",
-              "bytes": 81018880
+              "bytes": 80707584
             },
             {
               "type": "renderer",
-              "bytes": 191594496
+              "bytes": 191070208
             },
             {
               "type": "renderer",
-              "bytes": 143327232
+              "bytes": 142327808
             },
             {
               "type": "GPU",
-              "bytes": 296583168
+              "bytes": 294338560
             },
             {
               "type": "network.mojom.NetworkService",
@@ -1468,7 +1493,7 @@
             },
             {
               "type": "storage.mojom.StorageService",
-              "bytes": 56639488
+              "bytes": 56459264
             }
           ]
         },
@@ -1487,31 +1512,31 @@
       "identity": null,
       "adapter": null,
       "first": {
-        "initMs": 55.10000002384186,
-        "rendererMs": 60.10000002384186,
-        "readyMs": 64.80000007152557,
-        "totalReadyMs": 119.90000009536743,
-        "nodeCaptureMs": 312.7427480000042
+        "initMs": 79.20000004768372,
+        "rendererMs": 105.30000007152557,
+        "readyMs": 107.89999997615814,
+        "totalReadyMs": 187.10000002384186,
+        "nodeCaptureMs": 418.7307209999999
       },
       "warm": {
         "recolor": [
           {
-            "rendererMs": 18,
-            "readyMs": 23.59999990463257
+            "rendererMs": 12.600000023841858,
+            "readyMs": 28
           },
           {
-            "rendererMs": 9.300000071525574,
-            "readyMs": 66.30000007152557
+            "rendererMs": 10.700000047683716,
+            "readyMs": 49.300000071525574
           }
         ],
         "brush": [
           {
-            "rendererMs": 69.20000004768372,
-            "readyMs": 70.20000004768372
+            "rendererMs": 59.800000071525574,
+            "readyMs": 61
           },
           {
-            "rendererMs": 86.39999997615814,
-            "readyMs": 104.29999995231628
+            "rendererMs": 117.40000009536743,
+            "readyMs": 123
           }
         ]
       },
@@ -1523,39 +1548,39 @@
         "wasmMemoryBytes": null
       },
       "memory": {
-        "v8UsedBytes": 5515496,
+        "v8UsedBytes": 5800852,
         "browserRssSnapshot": {
-          "bytes": 1019838464,
+          "bytes": 1014611968,
           "sampled": 7,
           "listed": 7,
           "processes": [
             {
               "type": "browser",
-              "bytes": 223330304
+              "bytes": 220921856
             },
             {
               "type": "renderer",
-              "bytes": 80707584
+              "bytes": 80019456
             },
             {
               "type": "renderer",
-              "bytes": 159481856
+              "bytes": 158416896
             },
             {
               "type": "renderer",
-              "bytes": 142983168
+              "bytes": 142245888
             },
             {
               "type": "GPU",
-              "bytes": 247595008
+              "bytes": 247529472
             },
             {
               "type": "network.mojom.NetworkService",
-              "bytes": 109117440
+              "bytes": 109019136
             },
             {
               "type": "storage.mojom.StorageService",
-              "bytes": 56623104
+              "bytes": 56459264
             }
           ]
         },
@@ -1574,31 +1599,31 @@
       "identity": null,
       "adapter": null,
       "first": {
-        "initMs": 103.89999997615814,
-        "rendererMs": 116.29999995231628,
-        "readyMs": 473.39999997615814,
-        "totalReadyMs": 577.2999999523163,
-        "nodeCaptureMs": 809.5759229999967
+        "initMs": 111,
+        "rendererMs": 73,
+        "readyMs": 80.70000004768372,
+        "totalReadyMs": 191.70000004768372,
+        "nodeCaptureMs": 398.9708019999998
       },
       "warm": {
         "recolor": [
           {
-            "rendererMs": 17.399999976158142,
-            "readyMs": 21.100000023841858
+            "rendererMs": 14.600000023841858,
+            "readyMs": 17
           },
           {
-            "rendererMs": 13.699999928474426,
-            "readyMs": 104.19999992847443
+            "rendererMs": 13.5,
+            "readyMs": 88.29999995231628
           }
         ],
         "brush": [
           {
-            "rendererMs": 2.700000047683716,
-            "readyMs": 19.700000047683716
+            "rendererMs": 4.399999976158142,
+            "readyMs": 7.399999976158142
           },
           {
-            "rendererMs": 6.399999976158142,
-            "readyMs": 66.19999992847443
+            "rendererMs": 10.200000047683716,
+            "readyMs": 105.89999997615814
           }
         ]
       },
@@ -1610,39 +1635,39 @@
         "wasmMemoryBytes": null
       },
       "memory": {
-        "v8UsedBytes": 5404144,
+        "v8UsedBytes": 5436108,
         "browserRssSnapshot": {
-          "bytes": 1021952000,
+          "bytes": 1013694464,
           "sampled": 7,
           "listed": 7,
           "processes": [
             {
               "type": "browser",
-              "bytes": 222494720
+              "bytes": 220430336
             },
             {
               "type": "renderer",
-              "bytes": 80969728
+              "bytes": 80691200
             },
             {
               "type": "renderer",
-              "bytes": 153731072
+              "bytes": 151732224
             },
             {
               "type": "renderer",
-              "bytes": 143212544
+              "bytes": 142311424
             },
             {
               "type": "GPU",
-              "bytes": 253640704
+              "bytes": 253018112
             },
             {
               "type": "network.mojom.NetworkService",
-              "bytes": 109150208
+              "bytes": 109019136
             },
             {
               "type": "storage.mojom.StorageService",
-              "bytes": 58753024
+              "bytes": 56492032
             }
           ]
         },
@@ -1661,31 +1686,31 @@
       "identity": null,
       "adapter": null,
       "first": {
-        "initMs": 174.5,
-        "rendererMs": 51.60000002384186,
-        "readyMs": 54.299999952316284,
-        "totalReadyMs": 228.79999995231628,
-        "nodeCaptureMs": 382.45820300000196
+        "initMs": 206.70000004768372,
+        "rendererMs": 70.89999997615814,
+        "readyMs": 74.59999990463257,
+        "totalReadyMs": 281.2999999523163,
+        "nodeCaptureMs": 513.1716940000006
       },
       "warm": {
         "recolor": [
           {
-            "rendererMs": 11.600000023841858,
-            "readyMs": 33.5
+            "rendererMs": 15.699999928474426,
+            "readyMs": 22
           },
           {
-            "rendererMs": 18.100000023841858,
-            "readyMs": 48
+            "rendererMs": 18.299999952316284,
+            "readyMs": 119.29999995231628
           }
         ],
         "brush": [
           {
-            "rendererMs": 40.300000071525574,
-            "readyMs": 41.300000071525574
+            "rendererMs": 71.80000007152557,
+            "readyMs": 235.60000002384186
           },
           {
-            "rendererMs": 35.199999928474426,
-            "readyMs": 110.29999995231628
+            "rendererMs": 45,
+            "readyMs": 54.5
           }
         ]
       },
@@ -1697,39 +1722,39 @@
         "wasmMemoryBytes": null
       },
       "memory": {
-        "v8UsedBytes": 9514220,
+        "v8UsedBytes": 9673872,
         "browserRssSnapshot": {
-          "bytes": 1050656768,
+          "bytes": 1047412736,
           "sampled": 7,
           "listed": 7,
           "processes": [
             {
               "type": "browser",
-              "bytes": 223936512
+              "bytes": 221986816
             },
             {
               "type": "renderer",
-              "bytes": 80412672
+              "bytes": 80723968
             },
             {
               "type": "renderer",
-              "bytes": 166838272
+              "bytes": 165445632
             },
             {
               "type": "renderer",
-              "bytes": 143294464
+              "bytes": 142295040
             },
             {
               "type": "GPU",
-              "bytes": 270368768
+              "bytes": 271466496
             },
             {
               "type": "network.mojom.NetworkService",
-              "bytes": 109166592
+              "bytes": 109035520
             },
             {
               "type": "storage.mojom.StorageService",
-              "bytes": 56639488
+              "bytes": 56459264
             }
           ]
         },
@@ -1748,31 +1773,31 @@
       "identity": null,
       "adapter": null,
       "first": {
-        "initMs": 824.6999999284744,
-        "rendererMs": 160.70000004768372,
-        "readyMs": 166.10000002384186,
-        "totalReadyMs": 990.7999999523163,
-        "nodeCaptureMs": 1128.8609239999932
+        "initMs": 1310.6000000238419,
+        "rendererMs": 262.39999997615814,
+        "readyMs": 269.60000002384186,
+        "totalReadyMs": 1580.2000000476837,
+        "nodeCaptureMs": 1865.2691270000032
       },
       "warm": {
         "recolor": [
           {
-            "rendererMs": 18.299999952316284,
-            "readyMs": 26.399999976158142
+            "rendererMs": 20.199999928474426,
+            "readyMs": 24.09999990463257
           },
           {
-            "rendererMs": 12.600000023841858,
-            "readyMs": 41.799999952316284
+            "rendererMs": 17.90000009536743,
+            "readyMs": 77.5
           }
         ],
         "brush": [
           {
-            "rendererMs": 26.200000047683716,
-            "readyMs": 33
+            "rendererMs": 36.299999952316284,
+            "readyMs": 40.89999997615814
           },
           {
-            "rendererMs": 12.900000095367432,
-            "readyMs": 92.40000009536743
+            "rendererMs": 37.700000047683716,
+            "readyMs": 108.5
           }
         ]
       },
@@ -1784,39 +1809,39 @@
         "wasmMemoryBytes": null
       },
       "memory": {
-        "v8UsedBytes": 13552372,
+        "v8UsedBytes": 12616732,
         "browserRssSnapshot": {
-          "bytes": 1114521600,
+          "bytes": 1100677120,
           "sampled": 7,
           "listed": 7,
           "processes": [
             {
               "type": "browser",
-              "bytes": 231784448
+              "bytes": 228835328
             },
             {
               "type": "renderer",
-              "bytes": 81575936
+              "bytes": 80723968
             },
             {
               "type": "renderer",
-              "bytes": 191414272
+              "bytes": 190660608
             },
             {
               "type": "renderer",
-              "bytes": 143278080
+              "bytes": 142458880
             },
             {
               "type": "GPU",
-              "bytes": 297402368
+              "bytes": 292454400
             },
             {
               "type": "network.mojom.NetworkService",
-              "bytes": 111624192
+              "bytes": 109019136
             },
             {
               "type": "storage.mojom.StorageService",
-              "bytes": 57442304
+              "bytes": 56524800
             }
           ]
         },
@@ -1835,31 +1860,31 @@
       "identity": null,
       "adapter": null,
       "first": {
-        "initMs": 34,
-        "rendererMs": 55.300000071525574,
-        "readyMs": 57.60000002384186,
-        "totalReadyMs": 91.60000002384186,
-        "nodeCaptureMs": 252.1822119999997
+        "initMs": 57.40000009536743,
+        "rendererMs": 63.5,
+        "readyMs": 72.80000007152557,
+        "totalReadyMs": 130.200000166893,
+        "nodeCaptureMs": 359.6516640000009
       },
       "warm": {
         "recolor": [
           {
-            "rendererMs": 9.199999928474426,
-            "readyMs": 22.199999928474426
+            "rendererMs": 12.199999928474426,
+            "readyMs": 13.299999952316284
           },
           {
-            "rendererMs": 16.200000047683716,
-            "readyMs": 33
+            "rendererMs": 12.5,
+            "readyMs": 60.10000002384186
           }
         ],
         "brush": [
           {
-            "rendererMs": 45.299999952316284,
-            "readyMs": 46.199999928474426
+            "rendererMs": 65.69999992847443,
+            "readyMs": 66.59999990463257
           },
           {
-            "rendererMs": 67.80000007152557,
-            "readyMs": 82.70000004768372
+            "rendererMs": 113,
+            "readyMs": 126.70000004768372
           }
         ]
       },
@@ -1871,39 +1896,39 @@
         "wasmMemoryBytes": null
       },
       "memory": {
-        "v8UsedBytes": 7224680,
+        "v8UsedBytes": 5641908,
         "browserRssSnapshot": {
-          "bytes": 1023754240,
+          "bytes": 1017397248,
           "sampled": 7,
           "listed": 7,
           "processes": [
             {
               "type": "browser",
-              "bytes": 225067008
+              "bytes": 221806592
             },
             {
               "type": "renderer",
-              "bytes": 81068032
+              "bytes": 80805888
             },
             {
               "type": "renderer",
-              "bytes": 159481856
+              "bytes": 158924800
             },
             {
               "type": "renderer",
-              "bytes": 143196160
+              "bytes": 142442496
             },
             {
               "type": "GPU",
-              "bytes": 249184256
+              "bytes": 247857152
             },
             {
               "type": "network.mojom.NetworkService",
-              "bytes": 109133824
+              "bytes": 109035520
             },
             {
               "type": "storage.mojom.StorageService",
-              "bytes": 56623104
+              "bytes": 56524800
             }
           ]
         },
@@ -1932,31 +1957,31 @@
         "software": true
       },
       "first": {
-        "initMs": 135.80000007152557,
-        "rendererMs": 345.2999999523163,
-        "readyMs": 352.89999997615814,
-        "totalReadyMs": 488.7000000476837,
-        "nodeCaptureMs": 582.9497399999964
+        "initMs": 249.40000009536743,
+        "rendererMs": 660.3999999761581,
+        "readyMs": 676.2999999523163,
+        "totalReadyMs": 925.7000000476837,
+        "nodeCaptureMs": 1046.1760639999993
       },
       "warm": {
         "recolor": [
           {
-            "rendererMs": 33,
-            "readyMs": 44.5
+            "rendererMs": 52.10000002384186,
+            "readyMs": 65.5
           },
           {
-            "rendererMs": 45.800000071525574,
-            "readyMs": 61.5
+            "rendererMs": 51.10000002384186,
+            "readyMs": 63.60000002384186
           }
         ],
         "brush": [
           {
-            "rendererMs": 64.60000002384186,
-            "readyMs": 76.40000009536743
+            "rendererMs": 67.10000002384186,
+            "readyMs": 84.5
           },
           {
-            "rendererMs": 73.69999992847443,
-            "readyMs": 99.69999992847443
+            "rendererMs": 55.10000002384186,
+            "readyMs": 68.80000007152557
           }
         ]
       },
@@ -1968,39 +1993,39 @@
         "wasmMemoryBytes": 2228224
       },
       "memory": {
-        "v8UsedBytes": 3755308,
+        "v8UsedBytes": 3741588,
         "browserRssSnapshot": {
-          "bytes": 1090732032,
+          "bytes": 1084932096,
           "sampled": 7,
           "listed": 7,
           "processes": [
             {
               "type": "browser",
-              "bytes": 232538112
+              "bytes": 231096320
             },
             {
               "type": "renderer",
-              "bytes": 81051648
+              "bytes": 80740352
             },
             {
               "type": "renderer",
-              "bytes": 166035456
+              "bytes": 165052416
             },
             {
               "type": "renderer",
-              "bytes": 143048704
+              "bytes": 142327808
             },
             {
               "type": "GPU",
-              "bytes": 302170112
+              "bytes": 300122112
             },
             {
               "type": "network.mojom.NetworkService",
-              "bytes": 109232128
+              "bytes": 109084672
             },
             {
               "type": "storage.mojom.StorageService",
-              "bytes": 56655872
+              "bytes": 56508416
             }
           ]
         },

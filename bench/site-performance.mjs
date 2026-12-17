@@ -63,6 +63,11 @@ function checkQuiet(file,machine,overrides){
     throw new ReportError(file,"the machine was not quiet for the whole run")
   if(!Array.isArray(machine.samples)||machine.samples.length<2)
     throw new ReportError(file,"the run did not record the machine state")
+  // A run that did not sample processor use was judged by the load average
+  // while timing, which counts the benchmark's own browser; the page states
+  // only the processor-use rule.
+  if(!machine.samples.every(sample=>Number.isFinite(sample.otherCpuPercent))||!Number.isFinite(machine.maxOtherCpuPercent))
+    throw new ReportError(file,"the run did not record other programs' processor use")
   if(overrides.some(Boolean))throw new ReportError(file,"the run overrode a measurement gate")
 }
 

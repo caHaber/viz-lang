@@ -97,7 +97,11 @@ try{
   assert.match(html,/refuses more than 50,000 row-series pairs \(<code>viz\/src\/dense\.rs<\/code>\)/)
 
   // Reports that must not be published stop the page from rendering.
-  const refused=(edit,message)=>assert.throws(()=>loadPerformance(variant(edit)),message)
+  let refusals=0
+  const refused=(edit,message)=>{
+    assert.throws(()=>loadPerformance(variant(edit)),message)
+    refusals++
+  }
   refused(folder=>unlinkSync(join(folder,languageFile)),/needs this committed report/)
   refused(folder=>unlinkSync(join(folder,sizesFile)),/needs this committed report/)
   refused(folder=>rewrite(folder,languageFile,report=>{
@@ -105,6 +109,9 @@ try{
     report.machine.problems=["one-minute load 7.57 exceeds 1.00"]
   }),/not quiet/)
   refused(folder=>rewrite(folder,languageFile,report=>{report.environment.allowBusy=true}),/overrode a measurement gate/)
+  refused(folder=>rewrite(folder,languageFile,report=>{
+    for(const sample of report.machine.samples)delete sample.otherCpuPercent
+  }),/other programs' processor use/)
   refused(folder=>rewrite(folder,languageFile,report=>{delete report.environment}),/missing environment/)
   refused(folder=>rewrite(folder,languageFile,report=>{
     const metric=report.metrics["wasm.warm.terrain"]
@@ -147,7 +154,7 @@ try{
   for(const stage of speedStages)
     assert.deepEqual(chartData(speedHtml).find(chart=>chart.id===`speed-${stage.key}-${run.fixture.rows}`).rows.map(row=>row.milliseconds),
       systems.map(id=>run.metrics[id][stage.key].p50Ms))
-  console.log(`Performance reports: ${languageMetrics.length} language metrics, ${sizes.systems.length} sizes and ${withSpeed.speed.length} speed size checked; 11 unpublishable reports refused`)
+  console.log(`Performance reports: ${languageMetrics.length} language metrics, ${sizes.systems.length} sizes and ${withSpeed.speed.length} speed size checked; ${refusals} unpublishable reports refused`)
 }finally{
   rmSync(scratch,{recursive:true,force:true})
 }

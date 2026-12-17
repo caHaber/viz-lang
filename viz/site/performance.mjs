@@ -70,7 +70,7 @@ function where(environment){
 }
 function quiet(machine){
   const temperature=Number.isFinite(machine.maxTemperatureC)?`, CPU at most ${machine.maxTemperatureC.toFixed(1)} °C with no clock limit`:""
-  return `The machine stayed quiet through all ${machine.samples.length} readings: one-minute load at most ${machine.maxLoad1.toFixed(2)} on ${machine.start.logicalCpus} cores, at least ${machine.minFreeMemoryPercent}% of memory free${temperature}.`
+  return `The machine stayed quiet through all ${machine.samples.length} readings: a one-minute load of ${machine.start.load1.toFixed(2)} on ${machine.start.logicalCpus} cores at the start, other programs using at most ${machine.maxOtherCpuPercent}% of one core, at least ${machine.minFreeMemoryPercent}% of memory free${temperature}.`
 }
 
 function languageSection(language,charts){
@@ -203,7 +203,7 @@ ${speedNote}
 <h3>Rules for every number</h3>
 <ul>
 <li>Every number on this page is read from a committed report that keeps its raw samples, and the page refuses a report whose median or p95 does not match those samples.</li>
-<li>Each benchmark refuses to start unless the computer is quiet: a one-minute load of at most a quarter of its cores, at least 40% of memory free and, on a Raspberry Pi, no clock limit from the firmware. While it runs, the load may reach half of its cores, because the load average still counts the benchmark's own work. The report keeps every reading, and the page refuses a report that left these limits.</li>
+<li>Each benchmark refuses to start unless the computer is quiet: a one-minute load of at most a quarter of its cores, other programs using at most a quarter of its cores, at least 40% of memory free and, on a Raspberry Pi, no clock limit from the firmware. While it runs, the last three limits still hold and, on a Mac, the computer must not sleep; the load average is not used then, because it counts the benchmark's own work. The report keeps every reading, and the page refuses a report that left these limits.</li>
 <li>Chart speed is timed only on a hardware WebGPU adapter; the benchmark and the page refuse a software one.</li>
 <li>Medians and p95 are nearest-rank percentiles. Numbers from different computers are never compared with each other.</li>
 </ul>
