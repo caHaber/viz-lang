@@ -42,7 +42,7 @@ import {linkedTime} from "./timeline.js"
   if(location.protocol==="file:"){
     gallery.href="./viz-lang-Studio.html"
     gallery.textContent="Studio"
-  }else if(location.pathname.endsWith(".html"))gallery.href="./index.html"
+  }else if(location.pathname.endsWith(".html"))gallery.href="./examples.html"
   if(location.protocol==="file:"||location.pathname.endsWith(".html"))
     placement.href="./viz-lang-Atlas.html#placement"
 

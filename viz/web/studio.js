@@ -1269,7 +1269,7 @@ document.addEventListener("keydown",e=>{
 })
 if(/^https?:$/.test(location.protocol)){
   const link=node("a",document.querySelector("header .actions"),"Examples")
-  link.href=location.pathname.endsWith(".html")?"./index.html":"/examples"
+  link.href=location.pathname.endsWith(".html")?"./examples.html":"/examples"
   $("galleryBack").href=link.href
   $("galleryBack").setAttribute("aria-label","viz-lang gallery")
   link.className="secondary"

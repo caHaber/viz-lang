@@ -1,0 +1,41 @@
+{
+  "about": "Every program and command shown on the overview and tutorial pages, and the programs offered in the playground. viz/tests/tutorial.mjs runs the programs through the bundled compiler and, with VIZ_BIN set, runs each command with that executable. A command either prints exactly stdout, prints text containing every contains entry, or exits with status exit and writes every stderr entry to standard error. charts counts the plotted points of each series.",
+  "commands": {
+    "first-check": {"args": ["check", "first.viz"], "stdout": "{\"checked\":[\"metres\"],\"laws\":{},\"proofs\":{\"checked_only\":[],\"proved\":{}},\"rust_imports\":[]}"},
+    "first-run": {"args": ["run", "first.viz", "metres", "[250]"], "stdout": "2.5"},
+    "halves-check": {"args": ["check", "halves.viz"], "contains": ["\"checked\":[\"half\",\"rounds_down\"]", "\"laws\":{\"rounds_down\":{\"cases\":101"]},
+    "halves-run": {"args": ["run", "halves.viz", "half", "[17]"], "stdout": "8"},
+    "halves-reject": {"args": ["run", "halves.viz", "half", "[-1]"], "exit": 1, "stderr": ["{\"code\":\"E_REQUIRES\",\"definition\":\"half\",\"message\":\"requires clause 1 failed\"}"]},
+    "tide-plot": {"args": ["plot", "tide.viz", "tide", "tide.json"], "contains": ["\"series\":[{\"name\":\"Level\",\"omitted\":1,\"plotted\":6,\"submitted\":7}]"]},
+    "tide-web": {"args": ["web", "tide.viz", "tide", "tide.json", "tide.html"], "contains": ["\"name\":\"tide\",\"output\":\"tide.html\""], "writes": "tide.html"},
+    "gauge-run": {"args": ["run", "gauge.viz", "metres", "[250]"], "stdout": "2.5"},
+    "gauge-wasm": {"args": ["wasm", "gauge.viz", "metres", "metres.wasm"], "contains": ["\"bytes\":90", "\"output\":\"metres.wasm\",\"target\":\"wasm32\""], "writes": "metres.wasm"},
+    "gauge-wgsl": {"args": ["wgsl", "gauge.viz", "metres"], "contains": ["@group(0) @binding(0) var<storage, read> inputs: array<f32>;\n@group(0) @binding(1) var<storage, read_write> output: array<vec4f>;"]},
+    "gauge-plan": {"args": ["plan", "gauge.viz", "gauge", "gauge-full.json"], "contains": ["\"code\":\"E_GPU_PRECISION\"", "\"target\":\"reference\""]},
+    "gpu-plan": {"args": ["plan", "gpu.viz", "gauge", "gauge-full.json"], "contains": ["\"passes\":[\"project\",\"bounds\",\"draw\"],\"precision\":\"f32\",\"reason\":null,\"resident\":true", "\"target\":\"webgpu\""]},
+    "gpu-missing": {"args": ["plan", "gpu.viz", "gauge", "gauge.json"], "contains": ["\"reason\":{\"code\":\"E_GPU_INPUT\",\"message\":\"Missing value needs reference evaluation\"}", "\"target\":\"reference\""]},
+    "filtered-plot": {"args": ["plot", "filtered.viz", "filtered", "calibrated.json"], "contains": ["\"series\":[{\"name\":\"Calibrated\",\"omitted\":1,\"plotted\":4,\"submitted\":5}]"]},
+    "stations-plot": {"args": ["plot", "stations.viz", "stations", "stations.json"], "contains": ["\"dropped_rows\":1,\"group_counts\":[3,2,3],\"groups\":[\"Lagoon\",\"Harbor Outer\",\"North Jetty\"]"]},
+    "library-run": {"args": ["run", "library.viz", "unit_interval", "[1.6, 1.1, 2.1]"], "stdout": "0.5"},
+    "library-plot": {"args": ["plot", "library.viz", "scaled", "tide.json"], "contains": ["\"dependencies\":{\"unit_interval\":", "\"ranges\":[[0.0,6.0],[0.0,1.0],[0.0,0.0]]"]}
+  },
+  "charts": {
+    "tide.viz": {"chart": "tide", "data": "tide.json", "series": {"Level": 6}},
+    "gauge.viz": {"chart": "gauge", "data": "gauge.json", "series": {"Level": 6}},
+    "gpu.viz": {"chart": "gauge", "data": "gauge-full.json", "series": {"Level": 7}},
+    "filtered.viz": {"chart": "filtered", "data": "calibrated.json", "series": {"Calibrated": 4}},
+    "stations.viz": {"chart": "stations", "data": "stations.json", "series": {"Mean ± SD": 3}},
+    "library.viz": {"chart": "scaled", "data": "tide.json", "series": {"Level": 6}}
+  },
+  "playground": [
+    {"id": "first", "label": "1 · A function", "file": "first.viz", "step": "functions", "select": "metres", "args": "[250]"},
+    {"id": "halves", "label": "2 · A contract and a law", "file": "halves.viz", "step": "contracts", "select": "half", "args": "[17]"},
+    {"id": "tide", "label": "3 · A line chart", "file": "tide.viz", "data": "tide.json", "step": "charts", "select": "tide"},
+    {"id": "gauge", "label": "4 · A kernel in a chart", "file": "gauge.viz", "data": "gauge.json", "step": "kernels", "select": "metres", "args": "[250]"},
+    {"id": "gpu", "label": "5 · GPU placement", "file": "gpu.viz", "data": "gauge-full.json", "step": "placement", "select": "gauge"},
+    {"id": "filtered", "label": "6 · Filter and mutate", "file": "filtered.viz", "data": "calibrated.json", "step": "rows", "select": "filtered"},
+    {"id": "stations", "label": "7 · Grouped statistics", "file": "stations.viz", "data": "stations.json", "step": "groups", "select": "stations"},
+    {"id": "library", "label": "8 · The standard library", "file": "library.viz", "data": "tide.json", "step": "library", "select": "unit_interval", "args": "[1.6, 1.1, 2.1]"},
+    {"id": "normalize", "label": "Normalized terrain surface", "file": "normalize.viz", "path": "viz/examples/normalize.viz", "select": "normalize", "args": "[37.5, 100.0]"}
+  ]
+}

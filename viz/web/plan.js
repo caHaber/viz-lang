@@ -7,7 +7,7 @@ if(location.protocol==="file:"){
   planGallery.href="./viz-lang-Studio.html"
   planGallery.setAttribute("aria-label","viz-lang Studio")
 }else if(location.pathname.endsWith(".html")){
-  planGallery.href="./index.html"
+  planGallery.href="./examples.html"
 }
 
 const syntax = [

@@ -1,6 +1,6 @@
 # Resume viz-lang on another device
 
-[Gallery](https://cahaber.github.io/viz-lang/) · [Architecture and goals](https://cahaber.github.io/viz-lang/viz-lang-Architecture.html) · [Vision and priorities](ROADMAP.md) · [Design](docs/design.md) · [Source research](docs/research/links.md) · [Agent instructions](AGENTS.md)
+[Website](https://cahaber.github.io/viz-lang/) · [Examples](https://cahaber.github.io/viz-lang/examples.html) · [Architecture and goals](https://cahaber.github.io/viz-lang/viz-lang-Architecture.html) · [Vision and priorities](ROADMAP.md) · [Design](docs/design.md) · [Source research](docs/research/links.md) · [Agent instructions](AGENTS.md)
 
 ## Paused on 16 December 2026
 
@@ -99,10 +99,12 @@ git status --short
 node viz/serve.mjs
 ```
 
-Open [localhost:4173/examples](http://127.0.0.1:4173/examples) on that computer. The loopback server serves the bundled snapshots and prefers rebuilt pages when present. It binds only to the local machine. The [public gallery](https://cahaber.github.io/viz-lang/) works independently of this server. The individual `docs/viz-lang-*.html` demos can also be opened as standalone files. The gallery itself loads a JS module and a Wasm binary over HTTP.
+Open [localhost:4173](http://127.0.0.1:4173/) on that computer for the language overview, tutorial, playground and architecture description, or [localhost:4173/examples](http://127.0.0.1:4173/examples) for the gallery. The loopback server serves the bundled snapshots and prefers rebuilt pages when present. It binds only to the local machine. The [public site](https://cahaber.github.io/viz-lang/) works independently of this server. The individual `docs/viz-lang-*.html` demos can also be opened as standalone files. The gallery itself loads a JS module and a Wasm binary over HTTP.
 
 | Local route | What to exercise |
 | --- | --- |
+| [Tutorial](http://127.0.0.1:4173/tutorial) | Follow eight steps from a first function to the standard library. Each program, command and printed output on the page is checked. |
+| [Playground](http://127.0.0.1:4173/playground?program=gauge) | Check a program, run a definition in the interpreter and Wasm, compute chart rows on the Wasm reference path, compile WGSL and save the module. |
 | [Architecture and goals](http://127.0.0.1:4173/architecture) | Follow a frame or a revision, trace a row population and inspect library dependencies. Edit the [diagram](docs/diagrams.md), reject a broken graph and export the last valid SVG. |
 | [Trace a chart](http://127.0.0.1:4173/architecture#trace) | Inspect the actual ridge histogram dependencies. Follow a node or paste a local program, then export the chart and edge table. |
 | [CPU targets](http://127.0.0.1:4173/architecture#targets) | Pick a generator, switch the kernel and percentile, compare compilation and batch costs, and save the measured ARM64 summary. |
@@ -339,12 +341,22 @@ The browser suite builds once per invocation. Named suites and `--no-fail-fast` 
 
 A full browser build uses the native CLI to make a fresh private project for the [station lesson](viz/fixture-lesson.mjs), install its requirements and export a checked packet. Set `VIZ_BIN` to reuse a matching binary. For host-only edits, `node viz/build.mjs --bundle-only` reuses an existing `target/viz/viz.wasm` and validated lesson cache under `target/viz`. A stale or absent cache needs a full build or a matching `VIZ_BIN`. Use a full build after compiler, Rust or shader edits. `node viz/site.mjs --stage` produces the local apps, proof and gallery assets with a source coverage check. It skips thumbnails and the Pages browser check. The [gallery journey](docs/gallery-journeys.md) separately visits every card on desktop and phone, on WebGPU. It checks missing-device states separately.
 
-`npm --prefix viz run site` rebuilds the Wasm compiler and standalone apps, checks the proof example, updates gallery previews and verifies Pages under the repository subpath. Run it from a machine with Chrome, WebGPU and Z3. Review the generated changes before publication. GitHub Pages serves `docs/` on `main`. To check the deployed gallery, run the following from the repository root.
+`npm --prefix viz run site` rebuilds the Wasm compiler and standalone apps, checks the proof example, updates gallery previews, runs the tutorial and site checks and verifies Pages under the repository subpath. Run it from a machine with Chrome, WebGPU and Z3. Review the generated changes before publication. GitHub Pages serves `docs/` on `main`. To check the deployed gallery, run the following from the repository root.
 
 ```sh
 VIZ_PAGES_URL=https://cahaber.github.io/viz-lang/ node viz/tests/pages.mjs
 VIZ_ATLAS_URL=https://cahaber.github.io/viz-lang/viz-lang-Atlas.html node viz/tests/atlas.mjs
 ```
+
+The overview, tutorial, playground, examples and architecture pages are rendered from [viz/site](viz/site). The page list in [shell.mjs](viz/site/shell.mjs) drives the shared header and footer, the generated files and the loopback routes, so a new page is one entry and one template in `viz/site/pages`. The tutorial's programs, commands and expected output live in [viz/site/tutorial](viz/site/tutorial). The following commands regenerate the pages from the last build's gallery index, or from `docs/gallery.json` without a Rust build, and check them. Set `VIZ_BIN` to a CLI built from the same commit to also run every printed command. The site check needs Chrome but no GPU.
+
+```sh
+npm --prefix viz run site:pages
+node viz/tests/tutorial.mjs
+node viz/tests/site.mjs
+```
+
+The overview forwards links to the former gallery address, such as `?action=interval`, `?q=` and `#library`, to `examples.html`, and `#compiler` to the same program in the playground.
 
 ## Where work continues
 

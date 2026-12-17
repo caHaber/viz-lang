@@ -27,7 +27,7 @@ const coords=(lon,lat)=>angle(lat,"NS")+"   "+angle(lon,"EW")
 const node=(tag,content,cls="")=>{const n=document.createElement(tag);n.textContent=content;n.className=cls;return n}
 const isHttp=location.protocol.startsWith("http")
 if(isHttp&&!location.pathname.endsWith(".html"))$("gallery").href="/examples"
-if(isHttp&&location.pathname.endsWith(".html"))$("gallery").href="./index.html"
+if(isHttp&&location.pathname.endsWith(".html"))$("gallery").href="./examples.html"
 if(!isHttp)$("gallery").href="viz-lang-Studio.html"
 if(!isHttp)$("gallery").textContent="Studio ↗"
 if(!isHttp||location.pathname.endsWith(".html"))$("flight-instruments").href="./viz-lang-Instruments.html"

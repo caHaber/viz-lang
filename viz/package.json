@@ -11,7 +11,8 @@
     "test:installed": "node tests/library-standalone.mjs",
     "test:library": "node tests/library-fast.mjs",
     "start": "node serve.mjs",
-    "site": "node site.mjs"
+    "site": "node site.mjs",
+    "site:pages": "node site-pages.mjs"
   },
   "devDependencies": {
     "playwright-core": "1.66.0"

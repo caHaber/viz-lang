@@ -5,7 +5,7 @@ import {existsSync,readFileSync} from "node:fs"
 import {resolve} from "node:path"
 import {pathToFileURL} from "node:url"
 import {studyGuide} from "../study-links.mjs"
-import {decorateGallery} from "../gallery-index.mjs"
+import {renderExamples} from "../site/render.mjs"
 import {launchChrome,webGpuAdapter} from "./chrome.mjs"
 
 const directory=resolve(process.env.VIZ_STUDY_LINKS_DIR||"target/viz")
@@ -116,19 +116,16 @@ try{
 
   const mobile=await browser.newContext({viewport:{width:320,height:730},isMobile:true,hasTouch:true})
   const site="https://viz.test/project/"
-  let gallery=decorateGallery(readFileSync(new URL("../web/examples.html",import.meta.url),"utf8"),index)
-  for(const {route,offline} of index.examples){
-    gallery=gallery.replace('href="'+route+'" data-example=','href="'+offline+'" data-example=')
-  }
+  const gallery=renderExamples(index,{pages:true}).html
   await mobile.route(site+"**",route=>{
     const path=new URL(route.request().url()).pathname.split("/").at(-1)
-    if(path==="index.html")return route.fulfill({body:gallery,contentType:"text/html"})
+    if(path==="examples.html")return route.fulfill({body:gallery,contentType:"text/html"})
     if(/^viz-lang-[A-Za-z-]+\.html$/.test(path))return route.fulfill({path:resolve(directory,path),contentType:"text/html"})
     return route.fulfill({status:404,body:"Resource unused in study-link test"})
   })
   const phone=await mobile.newPage()
   phone.setDefaultTimeout(60_000)
-  const snapshot=site+"index.html?q=plume&topic=spatial&action=slice&feature=private-value"
+  const snapshot=site+"examples.html?q=plume&topic=spatial&action=slice&feature=private-value"
   await phone.goto(snapshot)
   const matches=phone.locator("#matches")
   assert.match(await matches.textContent(),/^2 of /)
@@ -140,7 +137,7 @@ try{
   assert.equal(await card.evaluate(el=>document.activeElement===el),true)
   await phone.keyboard.press("Enter")
   await phone.locator("#volumeStage[data-backend=webgpu][data-ready=true]").waitFor()
-  const expectedGallery=site+"index.html?q=plume&topic=spatial&action=slice"
+  const expectedGallery=site+"examples.html?q=plume&topic=spatial&action=slice"
   const context="q=plume&topic=spatial&action=slice"
   assert.equal(new URL(phone.url()).searchParams.get("gallery"),context)
   const back=phone.locator("#volumeGallery")
@@ -178,11 +175,11 @@ try{
   unsafe.searchParams.set("view","data-omitted")
   await phone.goto(unsafe.href)
   await phone.locator("#volumeStage[data-ready=true][data-backend=webgpu]").waitFor()
-  assert.equal(await back.evaluate(el=>el.href),site+"index.html?action=slice")
+  assert.equal(await back.evaluate(el=>el.href),site+"examples.html?action=slice")
   unsafe.searchParams.append("gallery","q=second")
   await phone.goto(unsafe.href)
   await phone.locator("#volumeStage[data-ready=true][data-backend=webgpu]").waitFor()
-  assert.equal(await back.evaluate(el=>el.href),site+"index.html")
+  assert.equal(await back.evaluate(el=>el.href),site+"examples.html")
   await mobile.close()
 }finally{await browser.close()}
 console.log(index.examples.length,"gallery studies,",edges,"directed links, preserved drafts, focus, sanitized gallery returns and offline touch navigation passed")

@@ -30,7 +30,7 @@ async function gaugeStudy(){
     el("gaugesGallery").textContent="Studio"
     el("gaugesWindow").href="./viz-lang-Studio.html#tide_window"
     el("gaugesDay").href="./viz-lang-Studio.html#tide_watch"
-  }else if(location.pathname.endsWith(".html"))el("gaugesGallery").href="./index.html"
+  }else if(location.pathname.endsWith(".html"))el("gaugesGallery").href="./examples.html"
   let runtime,latest,closed=false,updating=false,revision=0
   let at=Number(clock.value),completion=Promise.resolve()
 

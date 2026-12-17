@@ -22,12 +22,14 @@ const proof=resolve(root,"docs/viz-lang-Proved-GPU.html")
 const portable=readFileSync(proof,"utf8")
 if(!portable.includes("<!--GALLERY_NAV-->"))throw Error("Missing gallery navigation slot")
 const gallery=JSON.parse(readFileSync(resolve(root,"target/viz/gallery.json"),"utf8"))
-const nav='<a href="./index.html" style="color:inherit;text-decoration:underline">Gallery</a><button data-related-studies type="button" aria-haspopup="dialog">Related studies</button>'
+const nav='<a href="./examples.html" style="color:inherit;text-decoration:underline">Gallery</a><button data-related-studies type="button" aria-haspopup="dialog">Related studies</button>'
 writeFileSync(proof,attachStudyLinks(portable.replace("<!--GALLERY_NAV-->",nav),gallery,"proof"))
 script("pages")
 script("tests/gallery-sources")
+script("tests/tutorial")
 if(process.argv[2]!=="--stage"){
   script("tests/gallery-charts")
   script("tests/gallery")
   script("tests/pages")
+  script("tests/site")
 }

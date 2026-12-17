@@ -5,8 +5,8 @@ import {resolve} from "node:path"
 import {fileURLToPath, pathToFileURL} from "node:url"
 import {launchChrome} from "./chrome.mjs"
 import {createRuntime} from "../web/engine.js"
+import {renderExamples} from "../site/render.mjs"
 
-const gallery=new URL("../web/examples.html",import.meta.url)
 const inspector=new URL("../web/gallery-inspect.js",import.meta.url)
 const published=process.env.VIZ_GALLERY_PAGES?pathToFileURL(resolve(process.env.VIZ_GALLERY_PAGES)+"/"):new URL("../../docs/",import.meta.url)
 const synthetic=process.env.VIZ_GALLERY_INSPECT_STUB==="1"
@@ -35,10 +35,10 @@ const entry=packet.examples.find(example=>example.id==="studio-station_shift")
 assert.ok(entry?.programs.length>=2,"expected the paired station comparison")
 const hostOnly=packet.examples.find(example=>example.id==="atlas")
 assert.ok(hostOnly?.programs.length===0,"Earth atlas uses a host scene")
-const sourceHTML=readFileSync(gallery,"utf8")
-const hosted="https://viz.test/examples",pages="https://viz.test/project/index.html"
-const pagesHTML=synthetic?sourceHTML.replaceAll('href="/studio','href="./viz-lang-Studio.html')
-  .replaceAll('href="/atlas','href="./viz-lang-Atlas.html'):readFileSync(new URL("index.html",published),"utf8")
+// The local server and the published site render the examples page from the same index.
+const sourceHTML=renderExamples(packet).html
+const hosted="https://viz.test/examples",pages="https://viz.test/project/examples.html"
+const pagesHTML=synthetic?renderExamples(packet,{pages:true}).html:readFileSync(new URL("examples.html",published),"utf8")
 const browser=await launchChrome()
 const workerFiles=new Set(["gallery-dense.js","gallery-dense-worker.js","dense.js","engine.js","viz.wasm"])
 const relevant=pathname=>workerFiles.has(pathname.split("/").at(-1))||/\/(gallery-inspect\.js|gallery\.json|catalogue\.js|normalize\.viz)$/.test(pathname)
@@ -59,7 +59,7 @@ async function open({mobile=false,fail=false,denseGate,realWorker=false}={}){
   await network.route("https://viz.test/**",async route=>{
     const url=new URL(route.request().url())
     const file=url.pathname.split("/").at(-1)
-    if(url.pathname==="/examples"||url.pathname==="/project/index.html")
+    if(url.pathname==="/examples"||url.pathname==="/project/examples.html")
       return route.fulfill({contentType:"text/html",body:url.pathname==="/examples"?sourceHTML:pagesHTML})
     if(file==="gallery-inspect.js"){
       if(failModule){failModule=false;return route.fulfill({status:503,body:"Try again"})}
@@ -103,12 +103,12 @@ try{
   const {page,requests,errors}=desktop
   await page.goto(hosted)
   const cards=await page.locator("a[data-example]").count()
-  assert.ok(cards>=61)
+  if(!synthetic)assert.ok(cards>=61)
   assert.equal(await page.locator("button[data-inspect]").count(),cards)
-  if(!synthetic)assert.equal(packet.examples.length,cards)
+  assert.equal(packet.examples.length,cards)
   assert.deepEqual(requests,[])
-  await page.locator("#compile").scrollIntoViewIfNeeded()
-  assert.deepEqual(requests,[],"scrolling to the editor must not fetch it")
+  await page.locator("#library").scrollIntoViewIfNeeded()
+  assert.deepEqual(requests,[],"scrolling to the library must not load the compiler")
   await page.locator("#find").fill("across the coast")
   await page.locator("#topic").selectOption("linked")
   assert.equal(await details(page,"studio-compare").isVisible(),false)
