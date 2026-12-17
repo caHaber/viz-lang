@@ -41,7 +41,7 @@ const systemNames=options.systems.split(",")
 for(const name of systemNames)if(name!=="viz"&&!Object.hasOwn(libraries,name))throw Error("Unknown system "+name)
 if(new Set(systemNames).size!==systemNames.length||!systemNames.includes("viz"))
   throw Error("--systems must list viz once and each library at most once")
-const machine=requireQuiet("Browser comparison")
+const machine=await requireQuiet("Browser comparison")
 const geometry={width:900,height:550,left:41,right:882,top:15,bottom:515,radius:2.25}
 const fixture=Buffer.alloc(rows*8)
 let seed=0xb49c8231

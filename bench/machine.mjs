@@ -75,12 +75,38 @@ function wakeTime(){
   return text.match(/sec = (\d+)/)?.[1]??null
 }
 
+// Share of all processors busy over two seconds, from the kernel's own
+// per-processor counters. macOS also counts threads waiting on disk or the
+// network in its load average, which can read 30 on an idle machine that has
+// just woken, so the start of timing is judged by this measure instead.
+export async function processorBusyPercent(seconds=2){
+  const total=()=>cpus().reduce((sum,{times})=>{
+    const all=times.user+times.nice+times.sys+times.idle+times.irq
+    return {busy:sum.busy+all-times.idle,all:sum.all+all}
+  },{busy:0,all:0})
+  const before=total()
+  await new Promise(resolve=>setTimeout(resolve,seconds*1000))
+  const after=total()
+  return Math.round((after.busy-before.busy)/(after.all-before.all)*cpus().length*100)
+}
+
+// A laptop on battery or in a maintenance wake with its lid closed is not a
+// machine anyone would time on: it can throttle, and it sleeps again within
+// seconds. Linux reports neither here.
+function power(){
+  if(platform()!=="darwin")return {source:null,lowPowerMode:null}
+  const battery=execFileSync("pmset",["-g","batt"],{encoding:"utf8"})
+  const settings=execFileSync("pmset",["-g"],{encoding:"utf8"})
+  return {source:battery.match(/drawing from '([^']+)'/)?.[1]??null,
+    lowPowerMode:/lowpowermode\s+1/.test(settings)}
+}
+
 export function machineState(){
   const [load1,load5,load15]=loadavg()
   return {
     at:new Date().toISOString(),load1,load5,load15,logicalCpus:cpus().length,
     otherCpuPercent:otherCpuPercent(),freeMemoryPercent:freeMemoryPercent(),swapUsedBytes:swapUsedBytes(),
-    wakeTime:wakeTime(),temperatureC:temperatureC(),throttled:throttled(),
+    wakeTime:wakeTime(),power:power(),temperatureC:temperatureC(),throttled:throttled(),
   }
 }
 
@@ -98,10 +124,10 @@ export function hostDescription(){
 
 // Quiet means at most a quarter of the logical processors are in use by
 // other programs and at least 40% of memory is free. At the start nothing of
-// the benchmark runs yet, so the one-minute load average must also be under
-// a quarter of the processors. Where the firmware reports it, nothing may be
-// limiting the processor clock. A run that leaves a limit or spans a sleep is
-// marked quiet: false and must not be published.
+// the benchmark runs yet, so all processors together must also be under a
+// quarter busy. Where the firmware reports it, nothing may be limiting the
+// processor clock. A run that leaves a limit or spans a sleep is marked
+// quiet: false and must not be published. Load averages are recorded only.
 export const quietLimits={
   loadPerCpu:Number(process.env.VIZ_BENCH_QUIET_LOAD??0.25),
   freeMemoryPercent:Number(process.env.VIZ_BENCH_QUIET_FREE??40),
@@ -109,11 +135,13 @@ export const quietLimits={
 
 export function quietProblems(state,limits=quietLimits,during=false){
   const problems=[]
-  const loadLimit=state.logicalCpus*limits.loadPerCpu
-  if(!during&&state.load1>loadLimit)
-    problems.push(`one-minute load ${state.load1.toFixed(2)} exceeds ${loadLimit.toFixed(2)}`)
-  if(state.otherCpuPercent>loadLimit*100)
-    problems.push(`other programs use ${state.otherCpuPercent}% of a processor, above ${Math.round(loadLimit*100)}%`)
+  const limit=Math.round(state.logicalCpus*limits.loadPerCpu*100)
+  if(!during&&state.busyPercent>limit)
+    problems.push(`processors are ${state.busyPercent}% busy, above ${limit}%`)
+  if(state.otherCpuPercent>limit)
+    problems.push(`other programs use ${state.otherCpuPercent}% of a processor, above ${limit}%`)
+  if(state.power.source&&state.power.source!=="AC Power")problems.push(`the computer runs on ${state.power.source}`)
+  if(state.power.lowPowerMode)problems.push("low power mode is on")
   if(state.freeMemoryPercent!==null&&state.freeMemoryPercent<limits.freeMemoryPercent)
     problems.push(`free memory ${state.freeMemoryPercent}% is below ${limits.freeMemoryPercent}%`)
   if(state.throttled!==null&&state.throttled!==undefined&&(state.throttled&0xf))
@@ -123,11 +151,11 @@ export function quietProblems(state,limits=quietLimits,during=false){
 
 // Refuse to start timing on a busy machine unless VIZ_BENCH_ALLOW_BUSY=1, and
 // then return a record that says so.
-export function requireQuiet(label){
-  const state=machineState()
+export async function requireQuiet(label){
+  const state={...machineState(),busyPercent:await processorBusyPercent()}
   const problems=quietProblems(state)
   if(problems.length&&process.env.VIZ_BENCH_ALLOW_BUSY!=="1")
-    throw Error(`${label}: the machine is busy (${problems.join("; ")}). Wait for other work to finish, or set VIZ_BENCH_ALLOW_BUSY=1 for a run that will not be published.`)
+    throw Error(`${label}: the machine is not quiet (${problems.join("; ")}). Wait until it is idle and on mains power, or set VIZ_BENCH_ALLOW_BUSY=1 for a run that will not be published.`)
   return {limits:quietLimits,quietAtStart:!problems.length,problems:problems.map(problem=>state.at+" "+problem),
     start:state,samples:[state]}
 }
