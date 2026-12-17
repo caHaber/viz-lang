@@ -36,11 +36,30 @@ function swapUsedBytes(){
   return null
 }
 
+function temperatureC(){
+  if(platform()!=="linux")return null
+  try{return Number(readFileSync("/sys/class/thermal/thermal_zone0/temp","utf8"))/1000}catch{return null}
+}
+
+// A Raspberry Pi reports whether its firmware is limiting the clock now in
+// the low four bits of get_throttled: under-voltage, frequency capping,
+// throttling and the soft temperature limit. Other computers have no such
+// tool and record null.
+function throttled(){
+  if(platform()!=="linux")return null
+  try{
+    const text=execFileSync("vcgencmd",["get_throttled"],{encoding:"utf8",stdio:["ignore","pipe","ignore"]})
+    const match=text.match(/throttled=(0x[0-9a-f]+)/i)
+    return match?Number(match[1]):null
+  }catch{return null}
+}
+
 export function machineState(){
   const [load1,load5,load15]=loadavg()
   return {
     at:new Date().toISOString(),load1,load5,load15,logicalCpus:cpus().length,
     freeMemoryPercent:freeMemoryPercent(),swapUsedBytes:swapUsedBytes(),
+    temperatureC:temperatureC(),throttled:throttled(),
   }
 }
 
@@ -49,6 +68,9 @@ export function hostDescription(){
   if(platform()==="darwin"){
     try{model=execFileSync("sysctl",["-n","hw.model"],{encoding:"utf8"}).trim()}catch{/* Older systems lack hw.model. */}
   }
+  if(platform()==="linux"){
+    try{model=readFileSync("/proc/device-tree/model","utf8").replace(/\0/g,"").trim()}catch{/* Only boards with a device tree name their model. */}
+  }
   return {platform:platform(),release:release(),architecture:arch(),cpu:cpus()[0]?.model,model,
     logicalCpuCount:cpus().length,hostMemoryBytes:totalmem(),node:process.version}
 }
@@ -56,8 +78,9 @@ export function hostDescription(){
 // Quiet means the one-minute load average uses at most a quarter of the
 // logical processors and at least 40% of memory is free when timing starts.
 // Samples between browser launches allow half the processors, because the
-// load average still carries the benchmark's own previous launch. A run
-// that leaves either limit is marked quiet: false and must not be published.
+// load average still carries the benchmark's own previous launch. Where the
+// firmware reports it, nothing may be limiting the processor clock. A run
+// that leaves any limit is marked quiet: false and must not be published.
 export const quietLimits={
   loadPerCpu:Number(process.env.VIZ_BENCH_QUIET_LOAD??0.25),
   runLoadPerCpu:Number(process.env.VIZ_BENCH_RUN_LOAD??0.5),
@@ -71,6 +94,8 @@ export function quietProblems(state,limits=quietLimits,during=false){
     problems.push(`one-minute load ${state.load1.toFixed(2)} exceeds ${loadLimit.toFixed(2)}`)
   if(state.freeMemoryPercent!==null&&state.freeMemoryPercent<limits.freeMemoryPercent)
     problems.push(`free memory ${state.freeMemoryPercent}% is below ${limits.freeMemoryPercent}%`)
+  if(state.throttled!==null&&state.throttled!==undefined&&(state.throttled&0xf))
+    problems.push(`the firmware is limiting the clock now (throttled=0x${state.throttled.toString(16)})`)
   return problems
 }
 
@@ -96,6 +121,8 @@ export function finishMachine(record){
   const end=sampleMachine(record)
   const loads=record.samples.map(sample=>sample.load1)
   const free=record.samples.map(sample=>sample.freeMemoryPercent).filter(value=>value!==null)
+  const temperatures=record.samples.map(sample=>sample.temperatureC).filter(Number.isFinite)
   return {...record,end,quiet:record.problems.length===0,
-    maxLoad1:Math.max(...loads),minFreeMemoryPercent:free.length?Math.min(...free):null}
+    maxLoad1:Math.max(...loads),minFreeMemoryPercent:free.length?Math.min(...free):null,
+    maxTemperatureC:temperatures.length?Math.max(...temperatures):null}
 }

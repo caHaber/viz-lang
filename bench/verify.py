@@ -166,6 +166,9 @@ def main():
             headless_env["VIZ_Z3"] = str(Path(solver).resolve())
         elif shutil.which("z3"):
             headless_env["VIZ_Z3"] = shutil.which("z3")
+        # The suite's own builds and browser run have just loaded the machine,
+        # so headless.mjs would refuse to start; it records the load it saw.
+        headless_env["VIZ_BENCH_ALLOW_BUSY"] = "1"
         invoke(["node", "bench/headless.mjs", str(samples)], headless_env)
         headless_doc = json.loads(headless_path.read_text()) if headless_path.exists() else None
         if headless_doc is None:

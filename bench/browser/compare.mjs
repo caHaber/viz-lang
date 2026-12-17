@@ -9,6 +9,7 @@ import {gzipSync} from "node:zlib"
 import pngjs from "pngjs"
 import {launchChrome,webGpuAdapter} from "../../viz/tests/chrome.mjs"
 import {finishMachine,hostDescription,requireQuiet,sampleMachine} from "../machine.mjs"
+import {libraries as sharedLibraries} from "./libraries.mjs"
 
 const {PNG}=pngjs
 const options=parseArgs({options:{
@@ -33,14 +34,9 @@ const rounds=integer("rounds",1,20)
 const samples=integer("samples",2,100)
 const warmup=integer("warmup",0,30)
 if(!["rows","typed"].includes(options.transport))throw Error("--transport must be rows or typed")
-// Each library is loaded only into its own browser process. The paths are the
-// builds each package documents for a script tag.
-const libraries={
-  vega:{package:"vega",file:"build/vega.min.js",path:"/vega.js",renderer:"Canvas 2D"},
-  echarts:{package:"echarts",file:"dist/echarts.min.js",path:"/echarts.js",renderer:"Canvas 2D, large mode"},
-  plotly:{package:"plotly.js-dist-min",file:"plotly.min.js",path:"/plotly.js",renderer:"WebGL, scattergl"},
-  chartjs:{package:"chart.js",file:"dist/chart.umd.min.js",path:"/chart.js",renderer:"Canvas 2D"},
-}
+// Each library is loaded only into its own browser process. Versions and
+// bundle bytes are added below to this run's own copy.
+const libraries=Object.fromEntries(Object.entries(sharedLibraries).map(([id,library])=>[id,{...library}]))
 const systemNames=options.systems.split(",")
 for(const name of systemNames)if(name!=="viz"&&!Object.hasOwn(libraries,name))throw Error("Unknown system "+name)
 if(new Set(systemNames).size!==systemNames.length||!systemNames.includes("viz"))

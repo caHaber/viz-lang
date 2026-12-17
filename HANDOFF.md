@@ -285,7 +285,7 @@ target/debug/viz bench --quick --baseline target/bench/before.json --save target
 
 The offline library test compares every checked source definition with the bundled compiler in `docs/viz.wasm`. Run the second command after rebuilding to check the local artifact. For fresh and warm timings, chart and executable coverage and separate release CLI checks with Z3, use `node bench/library.mjs target/viz/viz.wasm target/release/viz 21` after building both artifacts.
 
-A full run also works with `--samples 15` or `--cold-build`. `--cpu-only` skips GPU and browser work. For a standalone headless run, first build `cargo build --release --locked --bin viz` and `node viz/build.mjs`, then run `node bench/headless.mjs 31`. See [measurement scope](docs/performance.md) and [the latest reference run](docs/measurements.md). Establish a fresh comparison on each machine. Do not compare cross-device numbers as a regression gate.
+A full run also works with `--samples 15` or `--cold-build`. `--cpu-only` skips GPU and browser work. For a standalone headless run, first build `cargo build --release --locked --bin viz` and `node viz/build.mjs`, then run `node bench/headless.mjs 31`. It refuses to start on a busy machine unless `VIZ_BENCH_ALLOW_BUSY=1`, records the machine's load, free memory and, on a Raspberry Pi, temperature and clock limits, and writes `target/bench/headless.json` or the file named by `--out`. See [measurement scope](docs/performance.md) and [the latest reference run](docs/measurements.md). Establish a fresh comparison on each machine. Do not compare cross-device numbers as a regression gate.
 
 ### Other focused checks
 
