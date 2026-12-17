@@ -175,6 +175,33 @@ impl Ticks {
         None
     }
 
+    /// Move from the current endpoint by whole ticks in the direction of
+    /// `steps`. A target occupied by a sibling guide moves on in that same
+    /// direction, so the endpoint passes the sibling instead of snapping back.
+    /// `None` means no admissible tick lies beyond the endpoint in that
+    /// direction, for example when moving a clipped endpoint further outward.
+    fn step(self, value: f64, steps: i64) -> Option<f64> {
+        let ascending = steps > 0;
+        // The first tick strictly beyond the endpoint. It differs from the
+        // anchor's neighbour when the endpoint lies outside the plot domain or
+        // when adjacent indices round to the same coordinate.
+        let next = if ascending {
+            self.partition(|tick| tick <= value)
+        } else {
+            self.partition(|tick| tick < value) - 1
+        };
+        if !(self.first..=self.last).contains(&next) {
+            return None;
+        }
+        let target = if ascending {
+            next.max(steps)
+        } else {
+            next.min(steps)
+        };
+        self.allowed(target.clamp(self.first, self.last), ascending)
+            .map(|index| self.at(index))
+    }
+
     fn nearest(self, value: f64) -> f64 {
         let above = self.partition(|tick| tick < value);
         let left = self.allowed(above - 1, false).map(|i| self.at(i));
@@ -251,6 +278,39 @@ impl BrushPlacement {
     }
 }
 
+impl BrushEndpoint {
+    fn index(self) -> usize {
+        match self {
+            BrushEndpoint::Start => 0,
+            BrushEndpoint::End => 1,
+        }
+    }
+}
+
+/// Rebuild the tick lattice and require the receipt's limits to match it bit
+/// for bit, so a forged or stale receipt cannot widen the reachable range.
+fn receipt_ticks(brush: &BrushPlacement) -> VizResult<[Option<Ticks>; 2]> {
+    let ticks = brush.ticks()?;
+    let derived = ticks.map(|ticks| ticks.map(Ticks::limits));
+    let same_limits = derived.into_iter().zip(brush.limits).all(|(a, b)| {
+        a.map(|range| range.map(f64::to_bits)) == b.map(|range| range.map(f64::to_bits))
+    });
+    if !same_limits {
+        return Err(invalid("brush endpoint limits disagree with the receipt"));
+    }
+    Ok(ticks)
+}
+
+fn proposal(brush: &BrushPlacement, index: usize, value: f64) -> VizResult<BrushProposal> {
+    let mut range = brush.range;
+    range[index] = value;
+    validate_brush_range(range, brush.step)?;
+    Ok(BrushProposal {
+        changed: range[index].to_bits() != brush.range[index].to_bits(),
+        range,
+    })
+}
+
 /// Snap a finite in-domain candidate to the nearest admissible data-space
 /// tick. Equal binary64 distances choose the lower coordinate. An unchanged authored
 /// zero keeps its original sign. Callers establish provenance by retaining
@@ -260,29 +320,37 @@ pub fn brush_endpoint(
     endpoint: BrushEndpoint,
     value: f64,
 ) -> VizResult<BrushProposal> {
-    let ticks = brush.ticks()?;
-    let derived = ticks.map(|ticks| ticks.map(Ticks::limits));
-    let same_limits = derived.into_iter().zip(brush.limits).all(|(a, b)| {
-        a.map(|range| range.map(f64::to_bits)) == b.map(|range| range.map(f64::to_bits))
-    });
-    if !same_limits {
-        return Err(invalid("brush endpoint limits disagree with the receipt"));
-    }
+    let ticks = receipt_ticks(brush)?;
     if !value.is_finite() || value < brush.domain[0] || value > brush.domain[1] {
         return Err(invalid(
             "brush candidate must be finite and inside the plot domain",
         ));
     }
-    let index = match endpoint {
-        BrushEndpoint::Start => 0,
-        BrushEndpoint::End => 1,
-    };
+    let index = endpoint.index();
     let tick = ticks[index].ok_or_else(|| invalid("no in-domain brush tick for this endpoint"))?;
-    let mut range = brush.range;
-    range[index] = tick.nearest(value);
-    validate_brush_range(range, brush.step)?;
-    Ok(BrushProposal {
-        changed: range[index].to_bits() != brush.range[index].to_bits(),
-        range,
-    })
+    proposal(brush, index, tick.nearest(value))
+}
+
+/// Move an endpoint by a nonzero number of whole steps, as arrow and page
+/// keys do. Unlike [`brush_endpoint`], a position held by a sibling guide is
+/// passed in the direction of travel rather than resolved toward the lower
+/// neighbour, which could be the endpoint itself. The move stops at the
+/// endpoint's limits and leaves an endpoint with no tick beyond it unchanged.
+pub fn brush_step(
+    brush: &BrushPlacement,
+    endpoint: BrushEndpoint,
+    steps: i32,
+) -> VizResult<BrushProposal> {
+    let ticks = receipt_ticks(brush)?;
+    if steps == 0 {
+        return Err(invalid("a brush keyboard step must move at least one tick"));
+    }
+    let index = endpoint.index();
+    let tick = ticks[index].ok_or_else(|| invalid("no in-domain brush tick for this endpoint"))?;
+    let current = brush.range[index];
+    proposal(
+        brush,
+        index,
+        tick.step(current, steps.into()).unwrap_or(current),
+    )
 }

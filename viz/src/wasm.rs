@@ -328,6 +328,11 @@ enum Request {
         endpoint: BrushEndpoint,
         value: f64,
     },
+    BrushStep {
+        brush: BrushPlacement,
+        endpoint: BrushEndpoint,
+        steps: i32,
+    },
     AlignTime {
         source: String,
         request: time_alignment::TimeAlignmentRequest,
@@ -1365,6 +1370,11 @@ fn compute(b: &mut Exchange, request: Request, packed: bool) -> VizResult<Value>
             endpoint,
             value,
         } => Ok(json!(brush_endpoint(&brush, endpoint, value)?)),
+        Request::BrushStep {
+            brush,
+            endpoint,
+            steps,
+        } => Ok(json!(brush_step(&brush, endpoint, steps)?)),
         Request::AlignTime { source, request } => {
             if b.input.len() > time_alignment::MAX_REQUEST_BYTES {
                 return Err(

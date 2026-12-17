@@ -29,10 +29,11 @@
   <fieldset id="gaugesControls" disabled>
     <legend>Compare an interval</legend>
     <div class="gauge-toolbar">
-      <div class="gauge-inputs">
+      <form class="gauge-inputs" id="gaugesTimes">
         <label>From <input type="time" min="06:30" max="07:59" required id="gaugesStart" value="06:50"></label>
         <label>To <input type="time" min="06:31" max="08:00" required id="gaugesEnd" value="07:30"></label>
-      </div>
+        <button type="submit" id="gaugesApply" disabled>Apply</button>
+      </form>
       <div class="gauge-presets" aria-label="Suggested intervals">
         <button type="button" data-window="20,60" aria-pressed="true">Across outages</button>
         <button type="button" data-window="40,44" aria-pressed="false">Both offline</button>

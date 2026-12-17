@@ -138,7 +138,7 @@ impl Scene {
     }
 }
 mod brush;
-pub use brush::{BrushEndpoint, BrushPlacement, BrushProposal, brush_endpoint};
+pub use brush::{BrushEndpoint, BrushPlacement, BrushProposal, brush_endpoint, brush_step};
 mod interaction;
 pub use interaction::{
     CalloutPlacement, GuidePlacement, GuideVisibility, SelectionKeyType, SelectionKeys,

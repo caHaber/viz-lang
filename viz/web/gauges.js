@@ -8,6 +8,8 @@ async function gaugeStudy(){
   const el=id=>document.getElementById(id)
   const main=el("gaugesStudy"),controls=el("gaugesControls"),clock=el("gaugesAt")
   const start=el("gaugesStart"),end=el("gaugesEnd"),notice=el("gaugesError")
+  const times=el("gaugesTimes"),apply=el("gaugesApply")
+  const invalidTimes="Choose two increasing times from 06:30 to 08:00. The previous comparison is still displayed."
   const sides=["left","right"]
   const curves=sides.map((side,index)=>{
     const {chart,rows}=original[side]
@@ -167,8 +169,21 @@ async function gaugeStudy(){
     set("gaugesCode",latest.source)
   }
 
+  const typed=()=>[minutes(start),minutes(end)]
+  const validInterval=interval=>interval.every(Number.isInteger)&&interval[0]>=0&&
+    interval[1]<=90&&interval[0]<interval[1]
   function redraw(){
-    return applyInterval([minutes(start),minutes(end)],start.validity.valid&&end.validity.valid)
+    return applyInterval(typed(),start.validity.valid&&end.validity.valid)
+  }
+  // Typed times are a pending edit until Apply or Enter submits them. A time
+  // field reports a change after each segment, so committing on change would
+  // replace the comparison with a half-typed window.
+  function review(){
+    const interval=typed()
+    const valid=start.validity.valid&&end.validity.valid&&validInterval(interval)
+    if(!valid)message(invalidTimes)
+    else if(notice.textContent===invalidTimes)message("")
+    apply.disabled=!valid||!!latest&&interval.every((value,i)=>value===latest.request.interval[i])
   }
   function onGuideBrush({range,endpoint,label}){
     if(!latest||label!=="Interval"||(endpoint!=="start"&&endpoint!=="end")||
@@ -177,10 +192,10 @@ async function gaugeStudy(){
     if(range[other]!==latest.request.interval[other])return false
     return applyInterval(range)
   }
-  function applyInterval(interval,valid=true){
+  function applyInterval(interval,valid=true,syncTimes=true){
     if(closed)return false
-    if(!valid||!interval.every(Number.isInteger)||interval[0]<0||interval[1]>90||interval[0]>=interval[1]){
-      message("Choose two increasing times from 06:30 to 08:00. The previous comparison is still displayed.")
+    if(!valid||!validInterval(interval)){
+      message(invalidTimes)
       return false
     }
     const request={interval:[...interval]}
@@ -221,7 +236,8 @@ async function gaugeStudy(){
         item.view.update(models[i])
       }
       latest={source:program,request,result:answer}
-      setRange(...request.interval)
+      if(syncTimes)setRange(...request.interval)
+      review()
       report(answer,overview)
     }catch(error){
       failure(error)
@@ -280,9 +296,14 @@ async function gaugeStudy(){
       const view=await createView(item.plot,runtime,{colors:tone,onSelect:pick,onGuideBrush,onError:failure})
       if(closed){view.destroy();return}
       item.view=view
-      item.budget.onchange=redraw
+      // A plot limit redraws the displayed window and keeps any typed times pending.
+      item.budget.onchange=()=>latest&&applyInterval(latest.request.interval,true,false)
     }
-    start.onchange=end.onchange=redraw
+    start.oninput=end.oninput=start.onchange=end.onchange=review
+    times.onsubmit=event=>{
+      event.preventDefault()
+      redraw()
+    }
     for(const button of controls.querySelectorAll("[data-window]"))button.onclick=()=>{
       setRange(...button.dataset.window.split(",").map(Number))
       redraw()

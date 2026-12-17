@@ -961,7 +961,7 @@ export async function createView(root,runtime,options={}) {
     scene=built
     presentation=shown
     brushControls.update(built.brush,next.axes?.[0],built.brush?dimensions():null)
-    const notifyMark=markInteraction.update(next,built,resize)
+    const notifyMark=markInteraction.update(next,built,resize,keepView)
     pinStatus(markInteraction.enabled)
     tableLayout=retained
     if(changed||live||active>=scene.hits.length)active=-1
