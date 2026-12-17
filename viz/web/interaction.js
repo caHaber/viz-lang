@@ -477,8 +477,9 @@ export function createGuideBrush({root,runtime,colors,commit,onError}){
       cancel()
       if(!receipt.limits[i])return
       const [min,max]=receipt.limits[i]
-      // Steps count admissible ticks, so a sibling guide's position is passed
-      // rather than snapped back to the endpoint the key started from.
+      // A key moves by whole lattice ticks in the direction pressed. A target
+      // tick held by a sibling guide is passed in that direction rather than
+      // snapped back to the endpoint the key started from.
       if(jump)submit(i,(brush,endpoint)=>runtime.brushEndpoint(brush,endpoint,e.key==="Home"?min:max))
       else{
         const steps=keys[e.key]*(e.shiftKey&&e.key.startsWith("Arrow")?10:1)
