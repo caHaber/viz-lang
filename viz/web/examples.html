@@ -56,8 +56,9 @@ a[data-example]{scroll-margin-block:14px}
 @media(max-width:740px){.find{grid-template-columns:repeat(2,minmax(0,1fr))}.find-search{grid-column:1/-1}}
 @media(max-width:345px){.find{grid-template-columns:1fr}}
 @media(max-width:470px){
-  /* Its section links lead to groups a filter may hide, and on a phone they push the first result out of view. */
-  #main[data-filtered=true] .gallery-nav{display:none}
+  /* While a filter is active the section links, which also clear it, shrink to one scrolling row so the first result stays in the first viewport.
+     The padding keeps focus outlines inside the scroll box, which would clip them. */
+  #main[data-filtered=true] .gallery-nav{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:0 18px;padding:7px;margin-inline:-7px;white-space:nowrap;scrollbar-width:thin}
   #main[data-filtered=true] .lede{padding-block:17px 12px;gap:6px}
   #main[data-filtered=true] .lede h1{font-size:44px}
   #main[data-filtered=true] .lede p{font-size:14px;line-height:1.4}

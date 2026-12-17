@@ -22,4 +22,5 @@
   .site-nav{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:0 10px;font-size:16px}
   .site-nav a{padding-block:9px;min-height:44px;display:flex;align-items:center}
 }
-@media(max-width:340px){.site-nav{grid-template-columns:repeat(2,auto)}}
+/* Three columns of the six links need 310px, measured with the current page's link in bold. */
+@media(max-width:309px){.site-nav{grid-template-columns:repeat(2,auto)}}
