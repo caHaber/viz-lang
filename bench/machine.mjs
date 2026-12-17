@@ -1,0 +1,98 @@
+// Read how busy the computer is before and during a timing run. Other work on
+// the same machine changes every timing, so a published run must start quiet
+// and keep these readings beside its results.
+import {execFileSync} from "node:child_process"
+import {readFileSync} from "node:fs"
+import {arch,cpus,loadavg,platform,release,totalmem} from "node:os"
+
+function freeMemoryPercent(){
+  if(platform()==="darwin"){
+    // macOS counts compressed and cached pages as used in os.freemem(); its
+    // own pressure tool reports the share it can hand out without paging.
+    const text=execFileSync("memory_pressure",{encoding:"utf8"})
+    const match=text.match(/System-wide memory free percentage:\s*(\d+)%/)
+    return match?Number(match[1]):null
+  }
+  if(platform()==="linux"){
+    const info=readFileSync("/proc/meminfo","utf8")
+    const field=name=>Number(info.match(new RegExp("^"+name+":\\s+(\\d+) kB","m"))?.[1])
+    const total=field("MemTotal"),available=field("MemAvailable")
+    return total&&available?Math.round(available/total*100):null
+  }
+  return null
+}
+
+function swapUsedBytes(){
+  if(platform()==="darwin"){
+    const text=execFileSync("sysctl",["-n","vm.swapusage"],{encoding:"utf8"})
+    const match=text.match(/used = ([\d.]+)M/)
+    return match?Math.round(Number(match[1])*1024*1024):null
+  }
+  if(platform()==="linux"){
+    const info=readFileSync("/proc/meminfo","utf8")
+    const field=name=>Number(info.match(new RegExp("^"+name+":\\s+(\\d+) kB","m"))?.[1])
+    return (field("SwapTotal")-field("SwapFree"))*1024
+  }
+  return null
+}
+
+export function machineState(){
+  const [load1,load5,load15]=loadavg()
+  return {
+    at:new Date().toISOString(),load1,load5,load15,logicalCpus:cpus().length,
+    freeMemoryPercent:freeMemoryPercent(),swapUsedBytes:swapUsedBytes(),
+  }
+}
+
+export function hostDescription(){
+  let model=null
+  if(platform()==="darwin"){
+    try{model=execFileSync("sysctl",["-n","hw.model"],{encoding:"utf8"}).trim()}catch{/* Older systems lack hw.model. */}
+  }
+  return {platform:platform(),release:release(),architecture:arch(),cpu:cpus()[0]?.model,model,
+    logicalCpuCount:cpus().length,hostMemoryBytes:totalmem(),node:process.version}
+}
+
+// Quiet means the one-minute load average uses at most a quarter of the
+// logical processors and at least 40% of memory is free. The limits can be
+// tightened, never skipped silently: a busy run is marked and refused for
+// publication by bench/site-performance.mjs.
+export const quietLimits={
+  loadPerCpu:Number(process.env.VIZ_BENCH_QUIET_LOAD??0.25),
+  freeMemoryPercent:Number(process.env.VIZ_BENCH_QUIET_FREE??40),
+}
+
+export function quietProblems(state,limits=quietLimits){
+  const problems=[]
+  if(state.load1>state.logicalCpus*limits.loadPerCpu)
+    problems.push(`one-minute load ${state.load1.toFixed(2)} exceeds ${(state.logicalCpus*limits.loadPerCpu).toFixed(2)}`)
+  if(state.freeMemoryPercent!==null&&state.freeMemoryPercent<limits.freeMemoryPercent)
+    problems.push(`free memory ${state.freeMemoryPercent}% is below ${limits.freeMemoryPercent}%`)
+  return problems
+}
+
+// Refuse to start timing on a busy machine unless VIZ_BENCH_ALLOW_BUSY=1, and
+// then return a record that says so.
+export function requireQuiet(label){
+  const state=machineState()
+  const problems=quietProblems(state)
+  if(problems.length&&process.env.VIZ_BENCH_ALLOW_BUSY!=="1")
+    throw Error(`${label}: the machine is busy (${problems.join("; ")}). Wait for other work to finish, or set VIZ_BENCH_ALLOW_BUSY=1 for a run that will not be published.`)
+  return {limits:quietLimits,quietAtStart:!problems.length,problems,start:state,samples:[state]}
+}
+
+export function sampleMachine(record){
+  const state=machineState()
+  record.samples.push(state)
+  const problems=quietProblems(state)
+  if(problems.length)record.problems.push(...problems.map(problem=>state.at+" "+problem))
+  return state
+}
+
+export function finishMachine(record){
+  const end=sampleMachine(record)
+  const loads=record.samples.map(sample=>sample.load1)
+  const free=record.samples.map(sample=>sample.freeMemoryPercent).filter(value=>value!==null)
+  return {...record,end,quiet:record.problems.length===0,
+    maxLoad1:Math.max(...loads),minFreeMemoryPercent:free.length?Math.min(...free):null}
+}

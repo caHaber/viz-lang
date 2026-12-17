@@ -4,7 +4,10 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "chart.js": "4.6.3",
+    "echarts": "6.1.0",
+    "plotly.js-dist-min": "4.3.1",
     "pngjs": "7.0.0",
-    "vega": "6.3.1"
+    "vega": "6.4.3"
   }
 }
