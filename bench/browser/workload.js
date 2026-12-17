@@ -235,7 +235,9 @@ async function echartsBackend(geometry, host, data) {
 }
 
 // Plotly recommends the WebGL scattergl trace for large scatter plots. It
-// takes typed arrays, and per-point colors are a marker color array.
+// takes typed arrays, and per-point colors are a marker color array. Its
+// WebGL layers default to twice the device pixel ratio; plotGlPixelRatio 1
+// gives it the same 900 x 550 pixels to fill as every other library.
 async function plotlyBackend(geometry, host, data) {
   await loadScript("/plotly.js")
   const {Plotly} = globalThis
@@ -254,7 +256,7 @@ async function plotlyBackend(geometry, host, data) {
         width:geometry.width,height:geometry.height,margin:{l:left,r:right,t:top,b:bottom,pad:0},
         xaxis:axis,yaxis:axis,paper_bgcolor:COLORS.paper,plot_bgcolor:COLORS.paper,
         showlegend:false,dragmode:false,hovermode:false,
-      },{staticPlot:true,displayModeBar:false,responsive:false})
+      },{staticPlot:true,displayModeBar:false,responsive:false,plotGlPixelRatio:1})
     },
     recolor(color) {
       base=color
@@ -358,7 +360,7 @@ export async function start(system,geometry,transport="rows") {
   const first = await time(()=>backend.first())
   // Plotly layers a WebGL canvas for marks under SVG; check the largest canvas.
   const canvas = [...host.querySelectorAll("canvas")].sort((a,b)=>b.width*b.height-a.width*a.height)[0]
-  ensure(canvas?.width===geometry.width&&canvas.height===geometry.height,"Wrong canvas backing dimensions")
+  ensure(canvas?.width===geometry.width&&canvas.height===geometry.height,"Wrong canvas backing dimensions: "+JSON.stringify([...host.querySelectorAll("canvas")].map(c=>[c.className,c.width,c.height,c.getBoundingClientRect().width,c.getBoundingClientRect().height])))
   ensure(canvas.getBoundingClientRect().width===geometry.width&&canvas.getBoundingClientRect().height===geometry.height,"Wrong canvas CSS dimensions")
   return {
     first:{initMs,...first,totalReadyMs:initMs+first.readyMs},
@@ -395,8 +397,12 @@ export async function start(system,geometry,transport="rows") {
         ensure(color===(hit?COLORS.selected:COLORS.base),"Incorrect fill at row "+i)
         if(hit)selected++
       }
-      ensure(maxDelta<=0.0001,"Projected geometry diverged: "+maxDelta)
-      return {rows:data.length/2,selected,maxDelta,wasmMemoryBytes:backend.memory(),layout:backend.transportReport?.()}
+      // Plotly reports positions from its axis transform, whose offsets it
+      // rounds to hundredths of a pixel; the other systems expose the exact
+      // coordinates they drew.
+      const tolerance=system==="plotly"?0.01:0.0001
+      ensure(maxDelta<=tolerance,"Projected geometry diverged: "+maxDelta)
+      return {rows:data.length/2,selected,maxDelta,tolerance,wasmMemoryBytes:backend.memory(),layout:backend.transportReport?.()}
     },
     identity:()=>backend.identity?.()??null,
     adapter:()=>backend.adapter?.()??null,

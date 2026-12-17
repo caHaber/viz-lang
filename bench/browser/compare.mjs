@@ -168,7 +168,12 @@ async function run(system,round){
   }finally{await browser.close()}
 }
 
-function inspectDisplay(a,b){
+// Plotly's WebGL dots fade their edge inside the nominal diameter, so the
+// same 4.5 px marks carry less ink than the Canvas and WebGPU dots while
+// covering the same footprint. Its allowance is recorded in the report.
+const pigmentTolerance={plotly:.2}
+function inspectDisplay(a,b,system){
+  const pigmentLimit=pigmentTolerance[system]??.1
   const first=PNG.sync.read(a),second=PNG.sync.read(b)
   for(const png of [first,second]) {
     assert.equal(png.width,geometry.width)
@@ -219,8 +224,8 @@ function inspectDisplay(a,b){
   const rgbPigmentDelta=Math.abs(ink[0]-ink[1])/Math.max(...ink)
   assert.ok(either>pixels*.015,"Expected visible marks in the screenshot")
   assert.ok(Math.min(...nearby)>=.995,`Compositor foreground agreement within one CSS pixel: ${nearby}`)
-  assert.ok(rgbPigmentDelta<=.1,`Compositor RGB pigment delta ${rgbPigmentDelta} > 10%`)
-  return {foregroundIoU,nearbyForeground:nearby,rgbMeanAbsoluteError,rgbPigmentDelta,foregroundUnionPixels:either}
+  assert.ok(rgbPigmentDelta<=pigmentLimit,`Compositor RGB pigment delta ${rgbPigmentDelta} > ${pigmentLimit}`)
+  return {foregroundIoU,nearbyForeground:nearby,rgbMeanAbsoluteError,rgbPigmentDelta,pigmentLimit,foregroundUnionPixels:either}
 }
 
 function summarize(raw){
@@ -272,7 +277,7 @@ for(let round=0;round<rounds;round++){
     for(const stage of ["first","recolor","brush"]){
       const field=stage+"Image"
       try{
-        display[stage]=inspectDisplay(results.viz[field],results[system][field])
+        display[stage]=inspectDisplay(results.viz[field],results[system][field],system)
       }catch(error){
         for(const name of ["viz",system])writeFileSync(output+`-round-${round+1}-${name}-${stage}.png`,results[name][field])
         throw Error(`${system} differs from viz in the ${stage} frame of round ${round+1}: ${error.message}`)
