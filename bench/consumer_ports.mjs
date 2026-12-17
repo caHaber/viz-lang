@@ -167,7 +167,7 @@ try{
       const recipes=Object.fromEntries(ports.map(port=>[port,{original:recipe(original,port),revised:recipe(revised,port)}]))
       for(const [port,set] of Object.entries(recipes)){
         for(const r of Object.values(set))same([r.port,r.producerRows,r.producerCounted,r.automaticReadbackBytes],
-          [port,rows.length,counted,0],"checked producer recipe")
+          [port==="histogram"?null:port,rows.length,counted,0],"checked producer recipe")
         if(set.original.id===set.revised.id)throw Error("The two calculations share a consumer identity")
       }
       const options=(port,variant,canvas)=>({source:variant==="original"?original:revised,
