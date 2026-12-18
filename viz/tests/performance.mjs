@@ -1,9 +1,11 @@
 // The published performance page draws its charts with viz-lang through
-// WebGPU, keeps every bar's name, loads only its own files, and without
-// WebGPU shows the required-device error in every plot while its tables stay
+// WebGPU, keeps every bar's name, loads only its own files, and without the
+// API, an adapter, a device or a canvas surface, or once the device is lost,
+// shows the required-device error in every plot while its tables stay
 // readable. The intent is the request for a nicely visualized performance
 // page, held to the rule that WebGPU is the only renderer. The same checks run
-// on the page as it will look once a chart speed report is committed.
+// on the page as it will look once chart speed reports of two sizes are
+// committed, which a desktop shows side by side.
 import assert from "node:assert/strict"
 import {createServer} from "node:http"
 import {mkdtempSync,readFileSync,rmSync,statSync} from "node:fs"
@@ -13,12 +15,12 @@ import {fileURLToPath} from "node:url"
 import {loadPerformance} from "../../bench/site-performance.mjs"
 import {renderSite} from "../site/render.mjs"
 import {launchChrome,webGpuAdapter} from "./chrome.mjs"
-import {publishable,reportsWith} from "./performance-fixture.mjs"
+import {publishable,reportsWith,softwareRuns} from "./performance-fixture.mjs"
 
 const docs=fileURLToPath(new URL("../../docs/",import.meta.url))
 const scratch=mkdtempSync(join(tmpdir(),"viz-performance-page-"))
 const index=JSON.parse(readFileSync(join(docs,"gallery.json"),"utf8"))
-const speed=renderSite(index,{performance:loadPerformance(reportsWith(scratch,[publishable()]))})["performance.html"]
+const speed=renderSite(index,{performance:loadPerformance(reportsWith(scratch,softwareRuns().map(publishable)))})["performance.html"]
 assert.match(speed,/id="speed"/)
 // Each site serves docs/ under its own path; the second replaces only the page.
 const sites=[{name:"published",base:"/viz-lang/"},{name:"with a chart speed report",base:"/speed/viz-lang/",page:speed}]
@@ -89,28 +91,47 @@ try{
       },{png,bar})
       assert.ok(share>.01,`${variant}: ${chart.id} at ${viewport.width} px draws its bars (${(share*100).toFixed(2)}% bar pixels)`)
     }
+    // Each stage's sizes share a row on a desktop and stack on a phone.
+    for(const multiples of await page.locator(".perf-multiples").all()){
+      const boxes=await multiples.locator(".perf-figure").evaluateAll(figures=>figures.map(figure=>figure.getBoundingClientRect().top))
+      assert.equal(new Set(boxes).size,phone?boxes.length:1,`${variant} at ${viewport.width} px: ${boxes.length} sizes in ${phone?"a column":"one row"}`)
+    }
     assert.equal(await page.locator("[data-webgpu-error]").count(),0)
     assert.deepEqual(errors,[])
     const loaded=[...new Set(requests.map(url=>new URL(url).pathname.slice(base.length)))].sort()
     assert.deepEqual(loaded,ownFiles.toSorted(),"the page loads only its own files")
     await context.close()
 
-    // Without the WebGPU API, or without an adapter, nothing is drawn another
-    // way: each plot says why it is empty, and the tables keep every number.
-    for(const missing of ["api","adapter"]){
+    // Without the WebGPU API, an adapter, a device or a canvas surface, or
+    // after the device is lost, nothing is drawn another way: each plot says
+    // why it is empty, and the tables keep every number.
+    for(const failure of ["api","adapter","device","surface","lost"]){
       const bare=await browser.newContext({viewport,isMobile:phone,hasTouch:phone})
       const plain=await bare.newPage()
+      plain.setDefaultTimeout(60_000)
       const plainErrors=[]
       plain.on("pageerror",error=>plainErrors.push(error.message))
-      await plain.addInitScript(missing=>{
-        if(missing==="api")delete Navigator.prototype.gpu
-        else GPU.prototype.requestAdapter=async()=>null
-      },missing)
+      await plain.addInitScript(failure=>{
+        if(failure==="api")delete Navigator.prototype.gpu
+        else if(failure==="adapter")GPU.prototype.requestAdapter=async()=>null
+        else if(failure==="device")GPUAdapter.prototype.requestDevice=async()=>{throw new DOMException("The adapter refused a device","OperationError")}
+        else if(failure==="surface"){
+          const getContext=HTMLCanvasElement.prototype.getContext
+          HTMLCanvasElement.prototype.getContext=function(type,...args){return type==="webgpu"?null:getContext.call(this,type,...args)}
+        }else{
+          const requestDevice=GPUAdapter.prototype.requestDevice
+          GPUAdapter.prototype.requestDevice=async function(...args){return window.pageDevice=await requestDevice.apply(this,args)}
+        }
+      },failure)
       await plain.goto(site+"performance.html")
+      if(failure==="lost"){
+        await plain.waitForFunction(count=>document.querySelectorAll('.perf-plot[data-state="drawn"]').length===count,charts.length)
+        await plain.evaluate(()=>window.pageDevice.destroy())
+      }
       await plain.waitForFunction(count=>document.querySelectorAll('.perf-plot[data-state="error"]').length===count,charts.length)
       for(const chart of charts){
         const plot=plain.locator(`[data-chart="${chart.id}"] .perf-plot`)
-        assert.equal(await plot.locator('[role="alert"][data-webgpu-error]').count(),1,`${variant}: ${chart.id} without the ${missing}`)
+        assert.equal(await plot.locator('[role="alert"][data-webgpu-error]').count(),1,`${variant}: ${chart.id}, failure: ${failure}`)
         assert.match(await plot.textContent(),/WebGPU required/)
         assert.equal(await plot.locator("canvas").count(),0)
       }
@@ -124,7 +145,7 @@ try{
       await bare.close()
     }
   }
-  console.log(`Performance page drew its charts with WebGPU and showed the WebGPU error without it, ${sites.map(site=>site.name).join(" and ")}, at ${origin}`)
+  console.log(`Performance page drew its charts with WebGPU and showed the WebGPU error without the API, an adapter, a device or a surface and after device loss, ${sites.map(site=>site.name).join(" and ")}, at ${origin}`)
 }finally{
   await browser.close()
   await new Promise(ok=>server.close(ok))
