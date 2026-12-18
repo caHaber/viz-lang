@@ -166,8 +166,8 @@ async function prepareChart(source,name,rows){
     if(error.code!=="E_PERFORMANCE")throw error
     const {chart,...reference}=runtime.referenceSample(source,name,rows)
     if(reference.purpose!=="reference_inspection"||reference.device_plan_executed!==false)throw error
-    return {...chart,execution:{name,rows:reference.rows,target:"WebAssembly reference inspection",precision:reference.precision,
-      note:"This chart needs WebGPU. The playground shows its bounded CPU reference; no device plan ran."}}
+    return {...chart,execution:{name,rows:reference.rows,target:"Wasm · CPU reference",precision:reference.precision,
+      note:"Needs WebGPU; no device plan ran."}}
   }
 }
 
