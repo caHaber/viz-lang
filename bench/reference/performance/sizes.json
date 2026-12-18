@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-18T00:09:43.665Z",
+  "generatedAt": "2026-12-18T04:17:52.450Z",
   "compression": "gzip level 9, Node zlib 1.3.2.1-motley-456ae73",
   "environment": {
     "platform": "linux",
@@ -26,13 +26,13 @@
         },
         {
           "file": "viz.wasm",
-          "bytes": 3621111,
-          "gzipBytes": 973502,
-          "sha256": "269e68cf4bae9f3cf8a8890f34f5d70b520cd2e1edbb530f6eca4cdafd54b145"
+          "bytes": 3619301,
+          "gzipBytes": 972704,
+          "sha256": "cc2adf19f9efb43391610566dff64bcfc1941663f59c5ce4b9d8ce4a49f2d24b"
         }
       ],
-      "bytes": 3731253,
-      "gzipBytes": 1003597
+      "bytes": 3729443,
+      "gzipBytes": 1002799
     },
     {
       "id": "vega",
