@@ -33,7 +33,28 @@ try {
   const errors = []
   page.on("pageerror",e=>errors.push(e.message))
   page.on("console",message=>{if(message.type()==="error")errors.push(message.location().url+" "+message.text())})
-  page.on("requestfailed", request => errors.push(`${request.url()} ${request.failure()?.errorText}`))
+  const failed = []
+  page.on("requestfailed", request => failed.push([request.url(), request.failure()?.errorText]))
+  // Once the tab navigates, Chrome cancels whatever the previous document was still loading and reports each of
+  // those requests as net::ERR_ABORTED. docs/index.html's head script forwards #compiler and old gallery links
+  // while the index is still arriving, so the index request and its hero image sometimes end that way. Such a
+  // request is not a failure. Any other failed request is, including one a page that is still shown aborts.
+  // Playwright does not say which document made a request; the DevTools loader id does.
+  const devtools = await page.context().newCDPSession(page)
+  const mainFrame = (await devtools.send("Page.getFrameTree")).frameTree.frame.id
+  const documentOf = new Map(), mainDocuments = new Set(), leftBehind = []
+  let newestDocument
+  devtools.on("Network.requestWillBeSent", ({requestId, loaderId, frameId, type, request}) => {
+    documentOf.set(requestId, {loaderId, url: request.url})
+    if (type === "Document" && frameId === mainFrame) mainDocuments.add(newestDocument = loaderId)
+  })
+  // A navigation's request is announced before it is sent, so by the time it commits and cancels the previous
+  // document's requests, newestDocument already names the new document.
+  devtools.on("Network.loadingFailed", ({requestId, errorText}) => {
+    const {loaderId, url} = documentOf.get(requestId) ?? {}
+    if (errorText === "net::ERR_ABORTED" && mainDocuments.has(loaderId) && loaderId !== newestDocument) leftBehind.push(url)
+  })
+  await devtools.send("Network.enable")
   const compilerFiles=[]
   page.on("request",r=>{if(/\/(?:viz\.wasm|engine\.js|catalogue\.js|normalize\.viz)$/.test(new URL(r.url()).pathname))compilerFiles.push(r.url())})
   await page.goto(address)
@@ -120,8 +141,14 @@ try {
     if(route.startsWith("viz-lang-Atlas"))assert.equal(await page.locator("#gallery").getAttribute("href"),"./examples.html")
     if(route.startsWith("viz-lang-Studio"))assert.equal(await page.getByRole("link",{name:"Examples"}).getAttribute("href"),"./examples.html")
   }
+  // Both sessions report the same cancellations, in no fixed order between them, so they are matched only here.
+  for (const url of leftBehind) {
+    const index = failed.findIndex(([failure, error]) => failure === url && error === "net::ERR_ABORTED")
+    if (index >= 0) failed.splice(index, 1)
+  }
+  errors.push(...failed.map(([url, error]) => `${url} ${error}`))
   assert.deepEqual(errors, [])
-  console.log(`GitHub Pages subpath checks passed at ${address}`)
+  console.log(`GitHub Pages subpath checks passed at ${address}; ${leftBehind.length} requests were cancelled by leaving their page`)
 } finally {
   await browser.close()
   if (server) await new Promise(ok => server.close(ok))
