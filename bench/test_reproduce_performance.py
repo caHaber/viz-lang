@@ -206,8 +206,8 @@ class ComparisonTests(unittest.TestCase):
         other["runs"][0]["identity"]["definition"] = "f" * 64
         self.assert_rejected(other, "chart_identity_mismatch", "runs.identity")
 
-    # The intent: reports the current harness writes stay comparable, which the
-    # newer protocol broke until this script learned it.
+    # The intent: reports in the protocol the current harness writes stay
+    # comparable.
     def test_current_protocol_reports_from_the_harness(self):
         code, result = self.compare(recorded(), left=recorded())
         self.assertEqual(code, 0)

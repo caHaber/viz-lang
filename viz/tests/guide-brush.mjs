@@ -206,7 +206,7 @@ try{
     },{source,rows})
     assert.deepEqual(keyed,{definitionChanged:true,range:[70,80],
       selected:{...pin,key:{column:"id",kind:"i64",value:"12"}}})
-    // Arrow keys stalled beside a sibling region that holds the next tick.
+    // Arrow keys move past a sibling region that holds the next tick.
     // Survey shares the fixed end 60, so start 25 is taken and is passed.
     await desktop.evaluate(source=>brushTest.load(source.replace("x(70.0,80.0)","x(25.0,60.0)")),source)
     await expectRange(desktop,20,60)

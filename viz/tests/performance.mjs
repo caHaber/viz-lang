@@ -2,10 +2,10 @@
 // WebGPU, keeps every bar's name, loads only its own files, and without the
 // API, an adapter, a device or a canvas surface, or once the device is lost,
 // shows the required-device error in every plot while its tables stay
-// readable. The intent is the request for a nicely visualized performance
-// page, held to the rule that WebGPU is the only renderer. The same checks run
-// on the page as it will look once chart speed reports of two sizes are
-// committed, which a desktop shows side by side.
+// readable. The intent is a well-visualized performance page held to the rule
+// that WebGPU is the only renderer. The same checks also run on the page
+// rendered with chart speed reports of two sizes, which a desktop shows side
+// by side.
 import assert from "node:assert/strict"
 import {createServer} from "node:http"
 import {mkdtempSync,readFileSync,rmSync,statSync} from "node:fs"

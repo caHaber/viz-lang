@@ -124,8 +124,8 @@ try{
   await page.locator("#sourceTab").tap()
   assert.match(await page.locator("#editor").inputValue(),/rule "Datum" at x\(-0(?:\.0)?\);/)
 
-  // Brush fields skipped these guide checks: an empty or zero step stayed
-  // exportable without a compiler check, and a preview listed only hashes.
+  // Brush fields get the guide checks: an empty or zero step is invalid and
+  // blocks export, and a preview names each changed field and value.
   await page.locator("#file").setInputFiles([packet("brush.viz",brushSource),packet("rows.json",JSON.stringify(data))])
   await page.waitForFunction(()=>document.querySelector("#statusText").textContent.startsWith("Checked brush_entry ·"))
   await page.locator("#editTab").tap()

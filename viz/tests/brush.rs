@@ -305,11 +305,10 @@ fn accepted_wire_proposals_recheck_over_a_precision_and_clipping_corpus() {
     }
 }
 
-// Arrow and page keys stalled beside a sibling region: the keyboard reused
-// nearest-tick snapping, whose lower-value tie rule returned the endpoint it
-// started from when the next tick was a sibling's position. Each vector is
-// worked out from the regions: a sibling that shares the fixed endpoint holds
-// one position, and a key moves past it in the direction pressed.
+// Brush defect: arrow and page keys must move past a sibling region's position
+// in the direction pressed, never snap back to the endpoint they started from.
+// Each vector is worked out from the regions: a sibling that shares the fixed
+// endpoint holds one position, and a key moves past it.
 #[test]
 fn keyboard_steps_pass_sibling_positions_in_the_direction_pressed() {
     let one = r#"
@@ -322,7 +321,7 @@ fn keyboard_steps_pass_sibling_positions_in_the_direction_pressed() {
     assert!(right.changed);
     checked_replay(right.range, 1., [0., 3.], one);
     assert_eq!(brush_step(&receipt, End, -1).unwrap().range, [0., 1.]);
-    // A pointer release halfway between keeps the lower tick, as before.
+    // A pointer release halfway between two ticks keeps the lower tick.
     assert_eq!(brush_endpoint(&receipt, Start, 1.).unwrap().range, [0., 3.]);
 
     let two = r#"
