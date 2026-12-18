@@ -333,3 +333,24 @@ fn alignment_uses_exact_wide_and_subnormal_support_without_epsilon_matching() {
         (-0.0f64).to_bits()
     );
 }
+
+// Review finding: `f64::max` and `f64::min` may return either zero on a tie, so
+// a shared boundary at -0.0 and +0.0 could differ between native and Wasm builds.
+#[test]
+fn tied_signed_zero_timestamps_report_the_same_boundaries_in_either_order() {
+    let program = source();
+    let rows = |start: f64| vec![json!([start, 1.]), json!([2., 2.])];
+    for (left, right) in [(-0.0, 0.0), (0.0, -0.0)] {
+        let request = TimeAlignmentRequest {
+            left: side("gauge_a", rows(left), 12),
+            right: side("gauge_b", rows(right), 12),
+            interval: None,
+        };
+        let aligned = align(&program, &request).unwrap();
+        let [low, high] = aligned.interval.unwrap();
+        assert_eq!((low.to_bits(), high), (0.0f64.to_bits(), 2.));
+        assert_eq!(aligned.shared_runs.len(), 1);
+        let [run_low, run_high] = aligned.shared_runs[0];
+        assert_eq!((run_low.to_bits(), run_high), (0.0f64.to_bits(), 2.));
+    }
+}

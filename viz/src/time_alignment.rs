@@ -163,8 +163,8 @@ impl<'a> Source<'a> {
                 if points[0].is_none() || points[1].is_none() {
                     return None;
                 }
-                let low = times[0].max(interval[0]);
-                let high = times[1].min(interval[1]);
+                let low = later(times[0], interval[0]);
+                let high = earlier(times[1], interval[1]);
                 (low < high).then_some(SupportEdge {
                     interval: [low, high],
                     ordinals: [index, index + 1],
@@ -240,8 +240,8 @@ fn shared_edges<'a>(
             if d <= b {
                 right.next();
             }
-            let low = a.max(c);
-            let high = b.min(d);
+            let low = later(a, c);
+            let high = earlier(b, d);
             if low < high {
                 return Some([low, high]);
             }
@@ -252,6 +252,17 @@ fn shared_edges<'a>(
 
 fn elapsed([low, high]: [f64; 2]) -> f64 {
     if low == high { 0.0 } else { high - low }
+}
+
+// `f64::max` and `f64::min` may return either zero when -0.0 and +0.0 tie, and
+// targets differ. Timestamps are finite, so ordering by `total_cmp` (-0.0 < +0.0)
+// keeps every reported boundary identical on native and Wasm builds.
+fn later(a: f64, b: f64) -> f64 {
+    if a.total_cmp(&b).is_ge() { a } else { b }
+}
+
+fn earlier(a: f64, b: f64) -> f64 {
+    if a.total_cmp(&b).is_le() { a } else { b }
 }
 
 fn duration(edges: impl Iterator<Item = [f64; 2]>, span: f64) -> f64 {
@@ -316,7 +327,7 @@ fn align_resolved(
     }
     let [a, b] = left.extent();
     let [c, d] = right.extent();
-    let common = [a.max(c), b.min(d)];
+    let common = [later(a, c), earlier(b, d)];
     let interval = if let Some([low, high]) = request.interval {
         if !low.is_finite()
             || !high.is_finite()
