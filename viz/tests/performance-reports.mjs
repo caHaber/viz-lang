@@ -112,6 +112,7 @@ try{
   refused(folder=>rewrite(folder,languageFile,report=>{
     for(const sample of report.machine.samples)delete sample.otherCpuPercent
   }),/other programs' processor use/)
+  refused(folder=>rewrite(folder,languageFile,report=>{delete report.machine.start.busyPercent}),/processor use at its start/)
   refused(folder=>rewrite(folder,languageFile,report=>{delete report.environment}),/missing environment/)
   refused(folder=>rewrite(folder,languageFile,report=>{
     const metric=report.metrics["wasm.warm.terrain"]
@@ -125,7 +126,7 @@ try{
   const run=softwareRun()
   assert.equal(run.environment.adapter.software,true)
   const scatter=scatterFile(run)
-  refused(folder=>writeFileSync(join(folder,scatter),JSON.stringify(run)),/./)
+  refused(folder=>writeFileSync(join(folder,scatter),JSON.stringify(run)),/overrode a measurement gate/)
   refused(folder=>writeFileSync(join(folder,scatter),JSON.stringify(quiet(structuredClone(run)))),/hardware WebGPU adapter/)
   refused(folder=>writeFileSync(join(folder,"scatter-10000.json"),JSON.stringify(publishable(run))),
     /file name must give the fixture's row count/)

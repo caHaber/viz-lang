@@ -19,11 +19,11 @@ const grouped=new Intl.NumberFormat("en-US")
 // Milliseconds keep three significant digits below 100 ms and whole
 // milliseconds above, so sub-millisecond checks and multi-second frames
 // both read at a glance.
+// Three significant digits, so a warm check of a few hundredths of a
+// millisecond keeps its precision; whole milliseconds from 1,000 up.
 export function formatMs(value){
-  if(value<1)return value.toFixed(3)
-  if(value<10)return value.toFixed(2)
-  if(value<100)return value.toFixed(1)
-  return grouped.format(Math.round(value))
+  if(value>=999.5)return grouped.format(Math.round(value))
+  return value.toPrecision(3)
 }
 const kB=bytes=>grouped.format(Math.round(bytes/1000))
 const ratio=(a,b)=>{
@@ -70,7 +70,7 @@ function where(environment){
 }
 function quiet(machine){
   const temperature=Number.isFinite(machine.maxTemperatureC)?`, CPU at most ${machine.maxTemperatureC.toFixed(1)} °C with no clock limit`:""
-  return `The machine stayed quiet through all ${machine.samples.length} readings: a one-minute load of ${machine.start.load1.toFixed(2)} on ${machine.start.logicalCpus} cores at the start, other programs using at most ${machine.maxOtherCpuPercent}% of one core, at least ${machine.minFreeMemoryPercent}% of memory free${temperature}.`
+  return `The machine stayed quiet through all ${machine.samples.length} readings: processor use of ${machine.start.busyPercent}% of one core at the start across ${machine.start.logicalCpus} cores, other programs using at most ${machine.maxOtherCpuPercent}% of one core, at least ${machine.minFreeMemoryPercent}% of memory free${temperature}.`
 }
 
 function languageSection(language,charts){
@@ -203,7 +203,7 @@ ${speedNote}
 <h3>Rules for every number</h3>
 <ul>
 <li>Every number on this page is read from a committed report that keeps its raw samples, and the page refuses a report whose median or p95 does not match those samples.</li>
-<li>Each benchmark refuses to start unless the computer is quiet: a one-minute load of at most a quarter of its cores, other programs using at most a quarter of its cores, at least 40% of memory free and, on a Raspberry Pi, no clock limit from the firmware. While it runs, the last three limits still hold and, on a Mac, the computer must not sleep; the load average is not used then, because it counts the benchmark's own work. The report keeps every reading, and the page refuses a report that left these limits.</li>
+<li>Each benchmark refuses to start unless the computer is quiet: its processors together at most a quarter busy over two seconds, other programs using at most a quarter of its cores, at least 40% of memory free, a Mac on mains power and out of low power mode, and a Raspberry Pi with no clock limit from the firmware. While it runs, every limit but the first still holds and a Mac must not sleep. The load average is recorded but not judged, because it counts the benchmark's own work and, on a Mac, waits for disk and network. The report keeps every reading, and the page refuses a report that left these limits.</li>
 <li>Chart speed is timed only on a hardware WebGPU adapter; the benchmark and the page refuse a software one.</li>
 <li>Medians and p95 are nearest-rank percentiles. Numbers from different computers are never compared with each other.</li>
 </ul>

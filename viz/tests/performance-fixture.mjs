@@ -1,13 +1,13 @@
 // A real browser comparison taken with Chrome's SwiftShader WebGPU adapter on
-// a loaded Raspberry Pi 5, and the copy of it the page checks use to stand in
-// for a hardware report the repository does not hold yet.
+// a Raspberry Pi 5, and the copy of it the page checks use to stand in for a
+// hardware report the repository does not hold yet.
 import {cpSync,readFileSync,writeFileSync} from "node:fs"
 import {join} from "node:path"
 import {pathToFileURL} from "node:url"
 import {reportsFolder} from "../../bench/site-performance.mjs"
 
-// As recorded it must never be published: the machine was busy and the
-// adapter was software.
+// As recorded it must never be published: the adapter was software and the
+// run overrode the software and busy-machine gates.
 export const softwareRun=()=>JSON.parse(readFileSync(new URL("../../bench/fixtures/scatter-swiftshader.json",import.meta.url),"utf8"))
 export const scatterFile=report=>`scatter-${report.fixture.rows}.json`
 
