@@ -1,40 +1,16 @@
 //! Bounded native session operations over the ordinary checked dispatch ABI.
-use crate::{Resident, Runtime, Uploaded, error};
-use std::{
-    future::Future,
-    pin::pin,
-    task::{Context, Poll, Waker},
-};
+use crate::{Resident, Runtime, Uploaded, device_checked, error};
 use viz_lang_compiler::{GpuKernel, Stage, VizResult};
-use wgpu::ErrorFilter::{Internal, OutOfMemory, Validation};
 
-// Native wgpu-core records errors on the calling thread and pops immediately.
-// Poll once and fail closed on an unsupported backend. Never wait for the
-// queue merely to validate an allocation or submission.
-fn checked<T>(device: &wgpu::Device, run: impl FnOnce() -> VizResult<T>) -> VizResult<T> {
-    let scopes = [Internal, OutOfMemory, Validation].map(|filter| device.push_error_scope(filter));
-    let value = run();
-    let mut first_error = None;
-    let mut cx = Context::from_waker(Waker::noop());
-    for scope in scopes.into_iter().rev() {
-        let failure = match pin!(scope.pop()).poll(&mut cx) {
-            Poll::Ready(None) => None,
-            Poll::Ready(Some(e)) => Some(error(format!("GPU session operation rejected: {e}"))),
-            Poll::Pending => Some(error("GPU session requires synchronous native validation")),
-        };
-        first_error = first_error.or(failure);
-    }
-    if let Some(error) = first_error {
-        return Err(error);
-    }
-    value
-}
+const OPERATION: &str = "GPU session operation";
 
 impl Runtime {
     /// Initialize the input using the same storage layout as ordinary dispatch.
     /// Native validation is separate from queue completion.
     pub fn upload_session_rows(&self, words: &[u32], columns: usize) -> VizResult<Uploaded> {
-        checked(self.device_handle(), || self.upload(words, columns))
+        device_checked(self.device_handle(), OPERATION, || {
+            self.upload(words, columns)
+        })
     }
 
     /// Run an admitted dense map or projection into the same allocation on
@@ -50,7 +26,7 @@ impl Runtime {
             return Err(error("GPU session only accepts plain maps and projections"));
         }
         let device = self.device_handle().clone();
-        let result = checked(&device, || {
+        let result = device_checked(&device, OPERATION, || {
             self.dispatch_uploaded_target(kernel, input, None, output.as_ref())
         });
         match result {

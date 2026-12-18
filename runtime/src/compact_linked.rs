@@ -56,7 +56,8 @@ impl LinkedCompactionPlan {
         "draw linked panels",
     ];
 
-    /// Stages in this graph, including the optional cumulative dispatch.
+    /// Stages in submission order, including each optional dispatch, the
+    /// source grid and the passes of attached consumer charts.
     pub fn stages(&self) -> impl Iterator<Item = &'static str> {
         let (before_draw, draw) = Self::STAGES.split_at(Self::STAGES.len() - 1);
         let indexed = self.source_grid.is_some();

@@ -1,4 +1,5 @@
-//! A checked chart consuming its producer's resident histogram.
+//! A checked chart consuming its producer's resident histogram or density
+//! through either source port.
 use super::LinkedSurface;
 use crate::{ColorTarget, Runtime, error};
 use std::sync::{
@@ -7,6 +8,8 @@ use std::sync::{
 };
 use viz_lang_compiler::{DensityLine, DevicePlan, HistogramChart, VizResult};
 use wgpu::util::DeviceExt;
+
+const CANDIDATE: &str = "linked chart candidate";
 
 /// Independent consumers of the same device projection. Existing single-view
 /// methods select Primary. Both slots can use either supported source port.
@@ -23,8 +26,10 @@ pub(super) struct Producer {
     pub counted: bool,
 }
 
-/// Generations of the raw histogram and its source range. A brush advances
-/// only the histogram generation. Camera and row focus advance neither.
+/// Generations of the producer's resident outputs and of this consumer. A brush
+/// advances the histogram generation and, on a surface with a density, the
+/// density generation. A full refresh also advances the source range. Camera
+/// and row focus advance none of them.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize)]
 pub struct HistogramChartRevision {
     /// Process-local identity of the producer surface, for rejecting a revision
@@ -244,50 +249,6 @@ fn bind(
 struct LineState {
     selector: wgpu::Buffer,
     value: Mutex<DensityLine>,
-}
-
-// Native wgpu-core captures synchronous resource and submit validation in
-// thread-local scopes; its pop returns a ready future. Poll each scope once
-// so an unsupported backend fails closed without waiting for submitted work.
-// The browser's separate WebGPU host owns its asynchronous error scopes.
-#[cfg(not(target_arch = "wasm32"))]
-fn checked_candidate<T>(
-    device: &wgpu::Device,
-    operation: impl FnOnce() -> VizResult<T>,
-) -> VizResult<T> {
-    use std::future::Future;
-    use std::task::{Context, Poll, Waker};
-    use wgpu::ErrorFilter::{Internal, OutOfMemory, Validation};
-
-    let scopes = [Internal, OutOfMemory, Validation].map(|filter| device.push_error_scope(filter));
-    let result = operation();
-    let mut scope_error = None;
-    let mut context = Context::from_waker(Waker::noop());
-    for scope in scopes.into_iter().rev() {
-        let fault = match std::pin::pin!(scope.pop()).poll(&mut context) {
-            Poll::Ready(None) => None,
-            Poll::Ready(Some(fault)) => Some(error(format!(
-                "could not submit linked chart candidate: {fault}"
-            ))),
-            Poll::Pending => Some(error(
-                "linked chart candidate requires synchronous native GPU validation",
-            )),
-        };
-        scope_error = scope_error.or(fault);
-    }
-    let candidate = result?;
-    if let Some(fault) = scope_error {
-        return Err(fault);
-    }
-    Ok(candidate)
-}
-
-#[cfg(target_arch = "wasm32")]
-fn checked_candidate<T>(
-    _: &wgpu::Device,
-    operation: impl FnOnce() -> VizResult<T>,
-) -> VizResult<T> {
-    operation()
 }
 
 pub(super) struct Consumer {
@@ -835,7 +796,7 @@ impl Runtime {
             &surface.counters
         };
         let device = self.device_handle();
-        let consumer = checked_candidate(device, || {
+        let consumer = crate::device_checked(device, CANDIDATE, || {
             let consumer = Consumer::new(device, source, attachment, counters, chart, line, size)?;
             if frame.histogram > 0 {
                 let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -1099,7 +1060,7 @@ mod tests {
     fn candidate_validation_catches_device_errors_without_waiting_for_queue() {
         let runtime = pollster::block_on(Runtime::new()).unwrap();
         let device = runtime.device_handle();
-        let error = checked_candidate(device, || {
+        let error = crate::device_checked(device, CANDIDATE, || {
             Ok(device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some("intentionally invalid consumer staging buffer"),
                 size: 16,
@@ -1113,7 +1074,7 @@ mod tests {
                 .message
                 .contains("could not submit linked chart candidate")
         );
-        let recovered = checked_candidate(device, || Ok(1)).unwrap();
+        let recovered = crate::device_checked(device, CANDIDATE, || Ok(1)).unwrap();
         assert_eq!(recovered, 1);
     }
 }

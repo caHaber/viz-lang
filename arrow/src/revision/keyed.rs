@@ -1,16 +1,12 @@
 //! Opt-in exact-key comparison. Only zero-based source positions leave the
 //! comparison. Results are ordered by their original ordinal within the
 //! relevant input and are independent of record-batch boundaries.
-use super::{RevisionLimits, RevisionStream, RevisionStreamError};
+use super::{
+    MAX_POSITIONS, REVIEW_LIMITS, RevisionLimits, RevisionStream, RevisionStreamError, fixed,
+    same_cell,
+};
 use crate::{Column, Kind};
 use std::collections::HashMap;
-
-const MAX_POSITIONS: usize = 8;
-const MAX_INPUT_BYTES: usize = 1_048_576;
-const MAX_METADATA_BYTES: usize = 32 * 1024;
-const MAX_COLUMNS: usize = 64;
-const MAX_ROWS: usize = 20_000;
-const MAX_BATCHES: usize = 128;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RevisionSide {
@@ -59,7 +55,7 @@ pub struct RevisionPositions<T> {
 }
 
 impl<T> RevisionPositions<T> {
-    fn record(&mut self, position: T) {
+    pub fn record(&mut self, position: T) {
         self.count += 1;
         if self.sample.len() < MAX_POSITIONS {
             self.sample.push(position);
@@ -119,11 +115,11 @@ pub fn review_keyed(
     limits: RevisionLimits,
 ) -> Result<KeyedRevision, KeyedRevisionError> {
     let limits = RevisionLimits {
-        input_bytes: limits.input_bytes.min(MAX_INPUT_BYTES),
-        metadata_bytes: limits.metadata_bytes.min(MAX_METADATA_BYTES),
-        columns: limits.columns.min(MAX_COLUMNS),
-        rows: limits.rows.min(MAX_ROWS),
-        batches: limits.batches.min(MAX_BATCHES),
+        input_bytes: limits.input_bytes.min(REVIEW_LIMITS.input_bytes),
+        metadata_bytes: limits.metadata_bytes.min(REVIEW_LIMITS.metadata_bytes),
+        columns: limits.columns.min(REVIEW_LIMITS.columns),
+        rows: limits.rows.min(REVIEW_LIMITS.rows),
+        batches: limits.batches.min(REVIEW_LIMITS.batches),
     };
     let left = RevisionStream::new(before, limits).map_err(stream_error(RevisionSide::Before))?;
     let right = RevisionStream::new(after, limits).map_err(stream_error(RevisionSide::After))?;
@@ -310,7 +306,7 @@ fn compare<'a>(
         let mut missingness = false;
         for (column, (a, b)) in columns.enumerate() {
             match (a.is_valid(row.slot), b.is_valid(other.slot)) {
-                (true, true) if !same_value(a, row.slot, b, other.slot) => {
+                (true, true) if !same_cell(a, row.slot, b, other.slot) => {
                     values = true;
                     cells.values.record([before, after, column]);
                 }
@@ -329,17 +325,4 @@ fn compare<'a>(
         }
     }
     (rows, cells)
-}
-
-fn fixed<'a>(column: &Column<'a>, row: usize, width: usize) -> &'a [u8] {
-    &column.values[row * width..(row + 1) * width]
-}
-
-fn same_value(a: &Column<'_>, i: usize, b: &Column<'_>, j: usize) -> bool {
-    match a.kind {
-        Kind::I32 | Kind::F32 => fixed(a, i, 4) == fixed(b, j, 4),
-        Kind::I64 | Kind::F64 => fixed(a, i, 8) == fixed(b, j, 8),
-        Kind::Bool => (a.values[i / 8] >> (i % 8)) & 1 == (b.values[j / 8] >> (j % 8)) & 1,
-        Kind::Utf8 => a.text(i) == b.text(j),
-    }
 }

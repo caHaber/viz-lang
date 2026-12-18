@@ -12,6 +12,56 @@ fn error(message: impl Into<String>) -> Diagnostic {
     Diagnostic::new("E_GPU_RUNTIME", message)
 }
 
+/// Run native device work inside internal, out-of-memory and validation error
+/// scopes. A device error takes precedence over the operation's own result.
+// Native wgpu-core records these errors on the calling thread and its pop
+// returns a ready future, so each scope is polled once: an unsupported backend
+// fails closed without waiting for submitted queue work.
+#[cfg(not(target_arch = "wasm32"))]
+fn device_checked<T>(
+    device: &wgpu::Device,
+    operation: &str,
+    run: impl FnOnce() -> VizResult<T>,
+) -> VizResult<T> {
+    use std::{
+        future::Future,
+        pin::pin,
+        task::{Context, Poll, Waker},
+    };
+    use wgpu::ErrorFilter::{Internal, OutOfMemory, Validation};
+
+    let scopes = [Internal, OutOfMemory, Validation].map(|filter| device.push_error_scope(filter));
+    let value = run();
+    let mut first_error = None;
+    let mut context = Context::from_waker(Waker::noop());
+    for scope in scopes.into_iter().rev() {
+        let fault = match pin!(scope.pop()).poll(&mut context) {
+            Poll::Ready(None) => None,
+            Poll::Ready(Some(fault)) => {
+                Some(error(format!("could not submit {operation}: {fault}")))
+            }
+            Poll::Pending => Some(error(format!(
+                "{operation} requires synchronous native GPU validation"
+            ))),
+        };
+        first_error = first_error.or(fault);
+    }
+    match first_error {
+        Some(error) => Err(error),
+        None => value,
+    }
+}
+
+/// The browser's WebGPU host owns its asynchronous error scopes.
+#[cfg(target_arch = "wasm32")]
+fn device_checked<T>(
+    _: &wgpu::Device,
+    _: &str,
+    run: impl FnOnce() -> VizResult<T>,
+) -> VizResult<T> {
+    run()
+}
+
 /// Read-only access to a GPU buffer handle owned by a runtime result.
 pub struct BufferHandle {
     pub buffer: wgpu::Buffer,

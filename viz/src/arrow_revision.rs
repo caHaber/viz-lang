@@ -8,25 +8,17 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Deserializer, Serialize, de::Error};
 use sha2::{Digest, Sha256};
 use viz_lang_arrow::{
-    Batch, Column, KeyedRevisionError, Kind, RevisionLimits, RevisionPositions, RevisionSide,
-    RevisionStream, RevisionStreamError, review_keyed,
+    Batch, KeyedRevisionError, REVIEW_LIMITS as LIMITS, RevisionPositions, RevisionSide,
+    RevisionStream, RevisionStreamError, review_keyed, same_cell,
 };
 use viz_lang_compiler::{Diagnostic, VizResult};
 
-pub const MAX_IPC_BYTES: usize = 1_048_576;
-pub const MAX_ROWS: usize = 20_000;
-pub const MAX_COLUMNS: usize = 64;
-pub const MAX_BATCHES: usize = 128;
-pub const MAX_METADATA_BYTES: usize = 32 * 1024;
-pub const MAX_POSITIONS: usize = 8;
-
-const LIMITS: RevisionLimits = RevisionLimits {
-    input_bytes: MAX_IPC_BYTES,
-    metadata_bytes: MAX_METADATA_BYTES,
-    columns: MAX_COLUMNS,
-    rows: MAX_ROWS,
-    batches: MAX_BATCHES,
-};
+pub use viz_lang_arrow::MAX_POSITIONS;
+pub const MAX_IPC_BYTES: usize = LIMITS.input_bytes;
+pub const MAX_ROWS: usize = LIMITS.rows;
+pub const MAX_COLUMNS: usize = LIMITS.columns;
+pub const MAX_BATCHES: usize = LIMITS.batches;
+pub const MAX_METADATA_BYTES: usize = LIMITS.metadata_bytes;
 
 const BUDGET: &str = "Arrow input exceeds the bounded revision review limits.";
 const SCHEMA: &str = "Arrow inputs have different ordered logical schemas.";
@@ -88,16 +80,7 @@ pub struct KeyedCells {
     pub missingness: Positions<[usize; 3]>,
 }
 
-impl<T> Positions<T> {
-    fn record(&mut self, position: T) {
-        self.count += 1;
-        if self.sample.len() < MAX_POSITIONS {
-            self.sample.push(position);
-        }
-    }
-}
-
-#[derive(Debug, Default, Serialize)]
+#[derive(Debug, Serialize)]
 pub struct ArrowRowChanges {
     pub before: usize,
     pub after: usize,
@@ -109,7 +92,7 @@ pub struct ArrowRowChanges {
     pub removed: Positions<usize>,
 }
 
-#[derive(Debug, Default, Serialize)]
+#[derive(Debug, Serialize)]
 pub struct ArrowCellChanges {
     /// Sample coordinates are zero-based `[row, column]`.
     pub values: Positions<[usize; 2]>,
@@ -298,13 +281,6 @@ pub fn deserialize_arrow_snapshot<'de, D: Deserializer<'de>>(
         .map_err(|_| D::Error::custom("Expected an Arrow snapshot with ipc and data_id strings"))
 }
 
-pub fn review_arrow_snapshots(
-    before: &ArrowSnapshotInput,
-    after: &ArrowSnapshotInput,
-) -> VizResult<ArrowRevisionReview> {
-    review_arrow_snapshots_with_key(before, after, None)
-}
-
 /// Same pinned snapshot transport for positional and exact-key review.
 pub fn review_arrow_snapshots_with_key(
     before: &ArrowSnapshotInput,
@@ -364,8 +340,10 @@ fn compare(before: &[u8], after: &[u8]) -> Result<ArrowRevisionReview, RevisionS
             unavailable: SCHEMA,
         });
     }
-    let mut rows = ArrowRowChanges::default();
-    let mut cells = ArrowCellChanges::default();
+    let mut row_values = RevisionPositions::default();
+    let mut row_missingness = RevisionPositions::default();
+    let mut cell_values = RevisionPositions::default();
+    let mut cell_missingness = RevisionPositions::default();
     let mut a = next_nonempty(&mut left)?;
     let mut b = next_nonempty(&mut right)?;
     let (mut i, mut j, mut row) = (0, 0, 0);
@@ -378,22 +356,22 @@ fn compare(before: &[u8], after: &[u8]) -> Result<ArrowRevisionReview, RevisionS
                 let p = i + offset;
                 let q = j + offset;
                 match (u.is_valid(p), v.is_valid(q)) {
-                    (true, true) if !same_value(u, p, v, q) => {
-                        cells.values.record([row, column]);
+                    (true, true) if !same_cell(u, p, v, q) => {
+                        cell_values.record([row, column]);
                         value_change = true;
                     }
                     (true, false) | (false, true) => {
-                        cells.missingness.record([row, column]);
+                        cell_missingness.record([row, column]);
                         missing_change = true;
                     }
                     _ => {}
                 }
             }
             if value_change {
-                rows.values.record(row);
+                row_values.record(row);
             }
             if missing_change {
-                rows.missingness.record(row);
+                row_missingness.record(row);
             }
             row += 1;
         }
@@ -412,35 +390,33 @@ fn compare(before: &[u8], after: &[u8]) -> Result<ArrowRevisionReview, RevisionS
     // cursor counts. Validate the remainder before publishing any changes.
     while left.next_batch()?.is_some() {}
     while right.next_batch()?.is_some() {}
-    rows.before = left.rows();
-    rows.after = right.rows();
-    let shared = rows.before.min(rows.after);
-    for ordinal in shared..rows.before {
-        rows.removed.record(ordinal);
+    let (before_rows, after_rows) = (left.rows(), right.rows());
+    let shared = before_rows.min(after_rows);
+    let mut removed = RevisionPositions::default();
+    for ordinal in shared..before_rows {
+        removed.record(ordinal);
     }
-    for ordinal in shared..rows.after {
-        rows.added.record(ordinal);
+    let mut added = RevisionPositions::default();
+    for ordinal in shared..after_rows {
+        added.record(ordinal);
     }
     Ok(ArrowRevisionReview::Compared {
         bytes_equal: before == after,
-        logical_equal: rows.before == rows.after
-            && rows.values.count == 0
-            && rows.missingness.count == 0,
+        logical_equal: before_rows == after_rows
+            && row_values.count == 0
+            && row_missingness.count == 0,
         columns: left.columns(),
-        rows,
-        cells,
+        rows: ArrowRowChanges {
+            before: before_rows,
+            after: after_rows,
+            values: row_values.into(),
+            missingness: row_missingness.into(),
+            added: added.into(),
+            removed: removed.into(),
+        },
+        cells: ArrowCellChanges {
+            values: cell_values.into(),
+            missingness: cell_missingness.into(),
+        },
     })
-}
-
-fn same_value(left: &Column<'_>, a: usize, right: &Column<'_>, b: usize) -> bool {
-    match left.kind {
-        Kind::I32 | Kind::F32 => fixed_bytes(left, a, 4) == fixed_bytes(right, b, 4),
-        Kind::I64 | Kind::F64 => fixed_bytes(left, a, 8) == fixed_bytes(right, b, 8),
-        Kind::Bool => (left.values[a / 8] >> (a % 8)) & 1 == (right.values[b / 8] >> (b % 8)) & 1,
-        Kind::Utf8 => left.text(a) == right.text(b),
-    }
-}
-
-fn fixed_bytes<'a>(column: &Column<'a>, index: usize, width: usize) -> Option<&'a [u8]> {
-    column.values.get(index * width..(index + 1) * width)
 }

@@ -1,5 +1,5 @@
 //! Bounded, borrowed IPC input for comparing independent batch boundaries.
-use super::{Batch, Fields, Metadata, decode_batch, parse_schema, u32at};
+use super::{Batch, Column, Fields, Kind, Metadata, decode_batch, parse_schema, u32at};
 use arrow_format::ipc::{
     KeyValueRef, MessageHeaderRef, MessageRef,
     planus::{Error as FlatError, ReadAsRoot, Vector},
@@ -18,6 +18,34 @@ pub struct RevisionLimits {
     pub columns: usize,
     pub rows: usize,
     pub batches: usize,
+}
+
+/// The largest bounds either revision review accepts for each input.
+/// Callers may request smaller limits.
+pub const REVIEW_LIMITS: RevisionLimits = RevisionLimits {
+    input_bytes: 1_048_576,
+    metadata_bytes: 32 * 1024,
+    columns: 64,
+    rows: 20_000,
+    batches: 128,
+};
+
+/// Each reported change category samples at most this many positions.
+pub const MAX_POSITIONS: usize = 8;
+
+/// Compare two valid cells of columns with the same kind. IEEE values compare
+/// by bits, so signed zeros and NaN payloads stay distinct.
+pub fn same_cell(a: &Column<'_>, i: usize, b: &Column<'_>, j: usize) -> bool {
+    match a.kind {
+        Kind::I32 | Kind::F32 => fixed(a, i, 4) == fixed(b, j, 4),
+        Kind::I64 | Kind::F64 => fixed(a, i, 8) == fixed(b, j, 8),
+        Kind::Bool => (a.values[i / 8] >> (i % 8)) & 1 == (b.values[j / 8] >> (j % 8)) & 1,
+        Kind::Utf8 => a.text(i) == b.text(j),
+    }
+}
+
+fn fixed<'a>(column: &Column<'a>, row: usize, width: usize) -> &'a [u8] {
+    &column.values[row * width..(row + 1) * width]
 }
 
 /// Redacted by construction. Decode errors may contain column names.

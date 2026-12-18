@@ -10,8 +10,9 @@ mod stream;
 pub use stream::StreamDecoder;
 mod revision;
 pub use revision::{
-    KeyedCellChanges, KeyedRevision, KeyedRevisionError, KeyedRowChanges, RevisionLimits,
-    RevisionPositions, RevisionSide, RevisionStream, RevisionStreamError, review_keyed,
+    KeyedCellChanges, KeyedRevision, KeyedRevisionError, KeyedRowChanges, MAX_POSITIONS,
+    REVIEW_LIMITS, RevisionLimits, RevisionPositions, RevisionSide, RevisionStream,
+    RevisionStreamError, review_keyed, same_cell,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
