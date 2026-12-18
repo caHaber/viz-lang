@@ -16,6 +16,7 @@ function unavailable(reason){
   if(stopped)return
   stopped=true
   for(const figure of figures){
+    figure.observer?.disconnect()
     figure.engine?.destroy()
     showWebGPUError(figure.root,reason)
     figure.root.dataset.state="error"
@@ -56,15 +57,17 @@ function labelled(scene,categories){
   return categories.every(name=>texts.has(name))
 }
 
-// The layout refuses plots narrower than 280 CSS px, so a narrower plot
-// scrolls sideways too.
-const narrowest=280
+// The layout refuses plots narrower than 280 or shorter than 240 CSS px. A
+// narrower plot scrolls sideways too. The stylesheet leaves room under 240 px
+// for a sideways scrollbar; a wider scrollbar clips the plot's bottom edge
+// instead of losing the chart.
+const narrowest=280,shortest=240
 
 function layOut(figure){
   const {root,box,prepared,chart,runtime}=figure
   const visible=root.clientWidth
-  let height=root.clientHeight
-  if(!visible||!height)return null
+  if(!visible||!root.clientHeight)return null
+  let height=Math.max(root.clientHeight,shortest)
   let width=Math.max(visible,narrowest)
   let scene=runtime.layout(prepared,width,height)
   while(!labelled(scene,chart.categories)&&width<Math.max(visible,narrowest)*3){
@@ -75,10 +78,12 @@ function layOut(figure){
   if(width>visible)root.tabIndex=0
   else root.removeAttribute("tabindex")
   // A sideways scrollbar takes its height from the plot.
-  if(root.clientHeight!==height){
-    height=root.clientHeight
+  const left=Math.max(root.clientHeight,shortest)
+  if(left!==height){
+    height=left
     scene=runtime.layout(prepared,width,height)
   }
+  box.style.height=height+"px"
   return {scene,width,height}
 }
 
@@ -99,7 +104,9 @@ function draw(figure){
   if(!laid)return null
   const {scene,width,height}=laid
   const {canvas,layer,engine}=figure
-  const ratio=devicePixelRatio||1
+  // As the gallery's view does: at most two device pixels per CSS pixel and
+  // 4096 on a side, which every WebGPU adapter's texture limit allows.
+  const ratio=Math.min(devicePixelRatio||1,2,4096/Math.max(width,height))
   canvas.width=Math.round(width*ratio)
   canvas.height=Math.round(height*ratio)
   const cam=camera(width,height,false,flat)
@@ -138,7 +145,10 @@ async function mount(figure,runtime){
     pending=true
     requestAnimationFrame(()=>{
       pending=false
-      if(!stopped&&figure.engine)draw(figure)?.catch(unavailable)
+      if(stopped||!figure.engine)return
+      // Layout errors stay with their chart inside draw; anything the
+      // engine throws, now or when the frame completes, is the device's.
+      try{draw(figure)?.catch(unavailable)}catch(error){unavailable(error)}
     })
   })
   figure.observer.observe(root)
