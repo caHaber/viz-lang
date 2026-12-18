@@ -152,7 +152,7 @@ figure.diagram figcaption{font-size:14px;color:var(--muted);margin-top:8px}
 .perf-plot canvas{display:block;width:100%;height:100%}
 .perf-detail{display:block;font-weight:400;font-size:14px;color:var(--muted);white-space:normal}
 th .perf-detail{min-width:10em}
-.perf-table code{overflow-wrap:anywhere}
+.perf-table code{overflow-wrap:break-word}
 .perf-labels{position:absolute;inset:0;pointer-events:none;font:12px system-ui,sans-serif;color:var(--muted)}
 .perf-labels span{position:absolute;white-space:nowrap;transform:translateY(-50%)}
 .perf-labels .strong{font-weight:600;color:var(--ink)}
@@ -195,6 +195,7 @@ table.perf-table .perf-group th{padding-top:18px;font:500 11px var(--mono);lette
   .actions .btn{flex:1 1 auto}
   table.facts{font-size:14px}
   table.facts th{white-space:normal}
+  th .perf-detail{min-width:8em}
   .toc ol{grid-template-columns:minmax(0,1fr)}
   .perf-summary>div{padding:14px 14px 16px}
   .perf-plot{margin-inline:calc(-1*clamp(18px,5vw,88px));box-shadow:inset 0 1px var(--line),inset 0 -1px var(--line)}
@@ -243,10 +244,10 @@ table.perf-table .perf-group th{padding-top:18px;font:500 11px var(--mono);lette
 <thead><tr><th scope="col">Library</th><th scope="col" class="num">Raw bytes</th><th scope="col" class="num">Gzip bytes</th></tr></thead>
 <tbody>
 <tr><th scope="row">viz-lang<span class="perf-detail">0.1.0 · <code>engine.js</code> + <code>viz.wasm</code></span></th><td class="num">3,731,253</td><td class="num">1,003,597</td></tr>
-<tr><th scope="row">Vega<span class="perf-detail">6.4.3 · <code>vega/build/vega.min.js</code></span></th><td class="num">521,296</td><td class="num">180,523</td></tr>
-<tr><th scope="row">ECharts<span class="perf-detail">6.1.0 · <code>echarts/dist/echarts.min.js</code></span></th><td class="num">1,121,883</td><td class="num">369,080</td></tr>
-<tr><th scope="row">Plotly.js<span class="perf-detail">4.3.1 · <code>plotly.js-dist-min/plotly.min.js</code></span></th><td class="num">4,821,291</td><td class="num">1,492,939</td></tr>
-<tr><th scope="row">Chart.js<span class="perf-detail">4.6.3 · <code>chart.js/dist/chart.umd.min.js</code></span></th><td class="num">222,343</td><td class="num">75,146</td></tr>
+<tr><th scope="row">Vega<span class="perf-detail">6.4.3 · <code>vega/<wbr>build/<wbr>vega.min.js</code></span></th><td class="num">521,296</td><td class="num">180,523</td></tr>
+<tr><th scope="row">ECharts<span class="perf-detail">6.1.0 · <code>echarts/<wbr>dist/<wbr>echarts.min.js</code></span></th><td class="num">1,121,883</td><td class="num">369,080</td></tr>
+<tr><th scope="row">Plotly.js<span class="perf-detail">4.3.1 · <code>plotly.js-dist-min/<wbr>plotly.min.js</code></span></th><td class="num">4,821,291</td><td class="num">1,492,939</td></tr>
+<tr><th scope="row">Chart.js<span class="perf-detail">4.6.3 · <code>chart.js/<wbr>dist/<wbr>chart.umd.min.js</code></span></th><td class="num">222,343</td><td class="num">75,146</td></tr>
 </tbody></table></div>
 <p class="perf-where">Weighed with gzip level 9, Node zlib 1.3.2.1-motley-456ae73 on 18 December 2026. The viz-lang files were built from this repository; their SHA-256 hashes are in the <a href="https://github.com/caHaber/viz-lang/blob/main/bench/reference/performance/sizes.json">size report</a>.</p>
 </section>
@@ -265,13 +266,13 @@ table.perf-table .perf-group th{padding-top:18px;font:500 11px var(--mono);lette
 }</code></pre></details>
 </figure>
 <div class="table-scroll"><table class="facts perf-table">
-<thead><tr><th scope="col">Operation</th><th scope="col" class="num">Median</th><th scope="col" class="num">p95</th><th scope="col" class="num">Samples</th></tr></thead>
+<thead><tr><th scope="col">Operation</th><th scope="col" class="num">Median ms</th><th scope="col" class="num">p95 ms</th><th scope="col" class="num">Samples</th></tr></thead>
 <tbody>
-<tr><th scope="row">Terrain<span class="perf-detail">Check terrain.viz again, unchanged</span></th><td class="num">0.0210 ms</td><td class="num">0.0608 ms</td><td class="num">310</td></tr>
-<tr><th scope="row">Braid<span class="perf-detail">Check a one-line program that imports the braid chart</span></th><td class="num">0.0387 ms</td><td class="num">0.0415 ms</td><td class="num">310</td></tr>
-<tr><th scope="row">Library<span class="perf-detail">Check the whole exported standard library</span></th><td class="num">0.399 ms</td><td class="num">0.544 ms</td><td class="num">310</td></tr>
-<tr><th scope="row">Preview<span class="perf-detail">Preview a one-field edit to the scatter chart</span></th><td class="num">0.833 ms</td><td class="num">1.76 ms</td><td class="num">310</td></tr>
-<tr><th scope="row">Edit<span class="perf-detail">Check the braid chart after its title changes</span></th><td class="num">1.84 ms</td><td class="num">2.72 ms</td><td class="num">31</td></tr>
+<tr><th scope="row">Terrain<span class="perf-detail">Check terrain.viz again, unchanged</span></th><td class="num">0.0210</td><td class="num">0.0608</td><td class="num">310</td></tr>
+<tr><th scope="row">Braid<span class="perf-detail">Check a one-line program that imports the braid chart</span></th><td class="num">0.0387</td><td class="num">0.0415</td><td class="num">310</td></tr>
+<tr><th scope="row">Library<span class="perf-detail">Check the whole exported standard library</span></th><td class="num">0.399</td><td class="num">0.544</td><td class="num">310</td></tr>
+<tr><th scope="row">Preview<span class="perf-detail">Preview a one-field edit to the scatter chart</span></th><td class="num">0.833</td><td class="num">1.76</td><td class="num">310</td></tr>
+<tr><th scope="row">Edit<span class="perf-detail">Check the braid chart after its title changes</span></th><td class="num">1.84</td><td class="num">2.72</td><td class="num">31</td></tr>
 </tbody></table></div>
 <h3>In a fresh viz process</h3>
 <figure class="perf-figure" data-chart="language-cli">
@@ -284,12 +285,12 @@ table.perf-table .perf-group th{padding-top:18px;font:500 11px var(--mono);lette
 }</code></pre></details>
 </figure>
 <div class="table-scroll"><table class="facts perf-table">
-<thead><tr><th scope="col">Operation</th><th scope="col" class="num">Median</th><th scope="col" class="num">p95</th><th scope="col" class="num">Samples</th></tr></thead>
+<thead><tr><th scope="col">Operation</th><th scope="col" class="num">Median ms</th><th scope="col" class="num">p95 ms</th><th scope="col" class="num">Samples</th></tr></thead>
 <tbody>
-<tr><th scope="row">Terrain<span class="perf-detail">Check terrain.viz</span></th><td class="num">2.28 ms</td><td class="num">2.42 ms</td><td class="num">31</td></tr>
-<tr><th scope="row">Braid<span class="perf-detail">Check a file that imports the braid chart</span></th><td class="num">14.1 ms</td><td class="num">15.1 ms</td><td class="num">31</td></tr>
-<tr><th scope="row">Library<span class="perf-detail">Check the exported standard library</span></th><td class="num">78.8 ms</td><td class="num">81.9 ms</td><td class="num">31</td></tr>
-<tr><th scope="row">Preview<span class="perf-detail">Preview a one-field edit stored in a project database</span></th><td class="num">25.3 ms</td><td class="num">26.7 ms</td><td class="num">31</td></tr>
+<tr><th scope="row">Terrain<span class="perf-detail">Check terrain.viz</span></th><td class="num">2.28</td><td class="num">2.42</td><td class="num">31</td></tr>
+<tr><th scope="row">Braid<span class="perf-detail">Check a file that imports the braid chart</span></th><td class="num">14.1</td><td class="num">15.1</td><td class="num">31</td></tr>
+<tr><th scope="row">Library<span class="perf-detail">Check the exported standard library</span></th><td class="num">78.8</td><td class="num">81.9</td><td class="num">31</td></tr>
+<tr><th scope="row">Preview<span class="perf-detail">Preview a one-field edit stored in a project database</span></th><td class="num">25.3</td><td class="num">26.7</td><td class="num">31</td></tr>
 </tbody></table></div>
 </section>
 <section id="slower" aria-labelledby="slower-title">
@@ -319,7 +320,9 @@ table.perf-table .perf-group th{padding-top:18px;font:500 11px var(--mono);lette
 <div class="code shell"><div class="label">Terminal · from the repository root</div><pre><span class="prompt">$ </span>cargo build --release --locked --bin viz
 <span class="prompt">$ </span>VIZ_BIN=target/release/viz node viz/build.mjs
 <span class="prompt">$ </span>npm --prefix bench/browser ci --ignore-scripts
-<span class="prompt">$ </span>node bench/headless.mjs 31 --out=bench/reference/performance/language-pi5.json
+<span class="prompt">$ </span>python3 -m venv target/solver
+<span class="prompt">$ </span>target/solver/bin/python -m pip install z3-solver==5.5.0.0
+<span class="prompt">$ </span>VIZ_Z3="$PWD/target/solver/bin/z3" node bench/headless.mjs 31 --out=bench/reference/performance/language-pi5.json
 <span class="prompt">$ </span>node bench/sizes.mjs --out=bench/reference/performance/sizes.json
 <span class="prompt">$ </span>node bench/browser/compare.mjs --systems=viz,vega,echarts,plotly,chartjs --rows=10000 --out=bench/reference/performance/scatter-10000.json
 <span class="prompt">$ </span>npm --prefix viz run site:pages</pre></div>
