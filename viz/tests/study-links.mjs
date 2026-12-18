@@ -91,10 +91,15 @@ try{
   assert.deepEqual(new Set(records.get(fraction).related),
     new Set(["stream","studio-braid","studio-spiral","studio-std_histogram"]))
   await dialog.getByRole("button",{name:"Close"}).tap()
+  // Chrome sends a tap's click after the touch ends, at the same point, so a
+  // trigger that moves in between loses the click to whatever is there now.
+  // Each selector marks the page settled: the comparison's trigger moves down
+  // while the dialog is busy, and the Atlas footer moves when its feature list
+  // first renders.
   for(const [id,selector] of [
-    ["studio-compare","#compareLeftPlot canvas[role=img]"],["flow-cell","#flowStage[data-ready=true][data-backend=webgpu]"],
+    ["studio-compare",'#compareDialog[open][aria-busy="false"]'],["flow-cell","#flowStage[data-ready=true][data-backend=webgpu]"],
     ["volume-strata","#volumeStage[data-ready=true][data-backend=webgpu]"],["instruments-basin",".workspace[data-ready=true]"],
-    ["stream","#stream-status[data-ready=true][data-mode=gpu]"],["atlas-moon","#globe"],["proof","#stage canvas[role=img]"],
+    ["stream","#stream-status[data-ready=true][data-mode=gpu]"],["atlas-moon",'#globe[aria-busy="false"]'],["proof","#stage canvas[role=img]"],
   ]){
     await page.goto(file(records.get(id)))
     await page.locator(selector).first().waitFor()
