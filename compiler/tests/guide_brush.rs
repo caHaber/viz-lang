@@ -123,6 +123,7 @@ fn invalid_brushes_fail_syntax_or_semantic_validation_including_typed_packets() 
         r#"interact brush "Interval" step 1e999;"#,
         r#"interact brush "Interval" step --1.0;"#,
         r#"interact brush "Interval" step 0x1;"#,
+        r#"interact brush "Interval"x step 1.0;"#,
     ] {
         assert!(
             parse(&chart(&format!("{REGIONS} {malformed}"))).is_err(),
@@ -130,6 +131,18 @@ fn invalid_brushes_fail_syntax_or_semantic_validation_including_typed_packets() 
         );
     }
     assert!(parse(&chart(&format!("{BRUSH} {BRUSH} {REGIONS}"))).is_err());
+    // Labels follow ordinary string literals, which reject suffixes.
+    for suffixed in [
+        r#"region "Interval"x at x(20.0, 60.0);"#,
+        r#"rule "Rule"x at x(7.0);"#,
+        r#"interact select; callout "Note"x at selection;"#,
+    ] {
+        let error = parse(&chart(suffixed)).unwrap_err();
+        assert!(
+            error.message.contains("unexpected string suffix"),
+            "{suffixed}"
+        );
+    }
 
     for invalid in [
         BRUSH.to_string(),

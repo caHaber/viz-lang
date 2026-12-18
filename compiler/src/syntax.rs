@@ -1251,7 +1251,7 @@ fn interaction_clause(
                     if interaction.brush.is_some() {
                         return Err(Error::new(kind.span(), "duplicate brush interaction"));
                     }
-                    let label = input.parse::<LitStr>()?.value();
+                    let label = unsuffixed_string(input)?;
                     let step: Ident = input.parse()?;
                     if step != "step" {
                         return Err(Error::new(
@@ -1273,7 +1273,7 @@ fn interaction_clause(
             }
         }
         "callout" => {
-            let label = input.parse::<LitStr>()?.value();
+            let label = unsuffixed_string(input)?;
             let at: Ident = input.parse()?;
             if at != "at" {
                 return Err(Error::new(at.span(), "expected at before callout anchor"));
@@ -1303,7 +1303,7 @@ fn interaction_clause(
         }
         "rule" | "region" => {
             use crate::{Guide, GuideAxis};
-            let label = input.parse::<LitStr>()?.value();
+            let label = unsuffixed_string(input)?;
             let at: Ident = input.parse()?;
             if at != "at" {
                 return Err(Error::new(at.span(), "expected at before guide axis"));
@@ -1608,6 +1608,14 @@ fn performance_bytes(input: ParseStream, lit: &LitInt) -> Result<usize> {
         return Err(Error::new(unit.span(), "byte limits need the .bytes unit"));
     }
     lit.base10_parse::<usize>()
+}
+
+fn unsuffixed_string(input: ParseStream) -> Result<String> {
+    let s: LitStr = input.parse()?;
+    if !s.suffix().is_empty() {
+        return Err(Error::new(s.span(), "unexpected string suffix"));
+    }
+    Ok(s.value())
 }
 
 fn chart_string(input: ParseStream) -> Result<String> {
