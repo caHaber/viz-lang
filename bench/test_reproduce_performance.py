@@ -7,6 +7,14 @@ import unittest
 
 import reproduce_performance as repro
 
+FIXTURES = Path(__file__).parent / "fixtures"
+
+
+def recorded():
+    # A real five-library comparison that bench/browser/compare.mjs wrote on a
+    # Raspberry Pi 5 with Chrome's software WebGPU adapter, 2,000 points.
+    return json.loads((FIXTURES / "scatter-swiftshader.json").read_text(encoding="utf-8"))
+
 
 def report():
     # Fixture digest and selected count taken from the benchmark's 12,000-row
@@ -104,8 +112,8 @@ class ComparisonTests(unittest.TestCase):
         self.assertNotIn("-private.json", raw)
         return code, json.loads(raw)
 
-    def assert_rejected(self, right, code, field, side="right"):
-        status, response = self.compare(right)
+    def assert_rejected(self, right, code, field, side="right", left=None):
+        status, response = self.compare(right, left=left)
         self.assertEqual(status, 1)
         self.assertEqual(response["status"], "non_comparable")
         self.assertIn({"side": side, "code": code, "field": field}, response["reasons"])
@@ -197,6 +205,44 @@ class ComparisonTests(unittest.TestCase):
         other = webgpu_report()
         other["runs"][0]["identity"]["definition"] = "f" * 64
         self.assert_rejected(other, "chart_identity_mismatch", "runs.identity")
+
+    # The intent: reports the current harness writes stay comparable, which the
+    # newer protocol broke until this script learned it.
+    def test_current_protocol_reports_from_the_harness(self):
+        code, result = self.compare(recorded(), left=recorded())
+        self.assertEqual(code, 0)
+        self.assertEqual(result["protocol"], "matched-scatter@2")
+        self.assertEqual(result["workload"]["systems"], ["viz", "vega", "echarts", "plotly", "chartjs"])
+        self.assertEqual(result["selected_rows"], 505)
+        metrics = result["observations"]["right"]["metrics"]
+        self.assertEqual(sorted(metrics), ["chartjs", "echarts", "plotly", "vega", "viz"])
+        self.assertEqual(metrics["plotly"]["firstTotalReady"]["n"], 2)
+        self.assertEqual(metrics["chartjs"]["brushReady"]["n"], 4)
+        self.assertEqual(result["observations"]["right"]["reported_adapter_class"], "software")
+
+    def test_current_protocol_parity_samples_and_versions(self):
+        # Vega's ink allowance is 10%; Plotly's is 20%.
+        other = recorded()
+        vega = next(entry for entry in other["parity"] if entry["system"] == "vega")
+        vega["first"]["rgbPigmentDelta"] = .11
+        self.assert_rejected(other, "parity_failed", "parity.first")
+        other = recorded()
+        plotly = next(entry for entry in other["parity"] if entry["system"] == "plotly")
+        plotly["brush"]["rgbPigmentDelta"] = .21
+        self.assert_rejected(other, "parity_failed", "parity.brush")
+        other = recorded()
+        other["parity"].pop()
+        self.assert_rejected(other, "parity_failed", "parity")
+        other = recorded()
+        other["runs"][3]["validation"]["maxDelta"] = .02
+        self.assert_rejected(other, "parity_failed", "runs.validation")
+        other = recorded()
+        other["runs"].pop()
+        self.assert_rejected(other, "sample_count_or_order", "runs")
+        other = recorded()
+        other["systems"]["echarts"]["version"] = "6.0.0"
+        self.assert_rejected(other, "metadata_mismatch", "toolchain.echartsVersion", "pair", left=recorded())
+        self.assert_rejected(recorded(), "metadata_mismatch", "workload.protocol", "pair")
 
     def test_path_labels_are_rejected_without_echo(self):
         code, result = self.compare(report(), "--right-machine", "/private/workstation")
