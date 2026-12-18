@@ -1,5 +1,5 @@
 {
-  "about": "Every program and command shown on the Learn page, and the programs it adds to the playground. viz/tests/tutorial.mjs checks this manifest the same way as the tutorial's: the bundled compiler checks each program and reproduces each scalar result, and with VIZ_BIN set each command runs in a fresh scratch folder, in this order. A command either prints exactly stdout, prints text containing every contains entry, or exits with status exit and writes every stderr entry to standard error. charts counts the plotted points of each series.",
+  "about": "Every program and command shown on the Learn page, and the programs it adds to the playground. viz/tests/tutorial.mjs checks this manifest the same way as the tutorial's: the bundled compiler checks each program and reproduces each scalar result, and with VIZ_BIN set each command runs in a fresh scratch folder, in this order. A command either prints exactly stdout, prints text containing every contains entry, or exits with status exit and writes every stderr entry to standard error. charts counts the plotted points of each series; reference marks a chart whose performance contract needs a device, which the playground and the check read through the bounded CPU reference instead.",
   "commands": {
     "harbor-plot": {
       "args": [
@@ -117,6 +117,38 @@
       "contains": [
         "\"series\":[{\"name\":\"Median ± half IQR\",\"omitted\":0,\"plotted\":2,\"submitted\":2}]",
         "\"dropped_rows\":1,\"group_counts\":[4,4],\"groups\":[\"Lagoon\",\"North Jetty\"]"
+      ]
+    },
+    "kernels-run": {
+      "args": [
+        "run",
+        "kernels.viz",
+        "knots",
+        "[10.0]"
+      ],
+      "stdout": "19.4384"
+    },
+    "kernels-wgsl": {
+      "args": [
+        "wgsl",
+        "kernels.viz",
+        "knots"
+      ],
+      "contains": [
+        "@group(0) @binding(0) var<storage, read> inputs: array<f32>;\n@group(0) @binding(1) var<storage, read_write> output: array<vec4f>;"
+      ]
+    },
+    "kernels-plan": {
+      "args": [
+        "plan",
+        "kernels.viz",
+        "wind",
+        "kernels.json"
+      ],
+      "contains": [
+        "\"passes\":[\"project\",\"bounds\",\"draw\"],\"precision\":\"f32\",\"reason\":null,\"resident\":true",
+        "\"transfers\":{\"inspection\":0,\"metadata\":32,\"readback\":0,\"upload\":48}",
+        "\"target\":\"webgpu\""
       ]
     },
     "interaction-plot": {
@@ -345,12 +377,27 @@
         "Median ± half IQR": 2
       }
     },
+    "kernels.viz": {
+      "chart": "wind",
+      "data": "kernels.json",
+      "series": {
+        "Wind": 6
+      }
+    },
     "interaction.viz": {
       "chart": "harbor_watch",
       "data": "interaction.json",
       "series": {
         "Gauge": 6
       }
+    },
+    "linked.viz": {
+      "chart": "cloud",
+      "data": "linked.json",
+      "series": {
+        "Points": 6
+      },
+      "reference": true
     },
     "layers.viz": {
       "chart": "station_bands",
@@ -417,6 +464,15 @@
       "select": "stations"
     },
     {
+      "id": "kernels",
+      "label": "Learn · Kernels and devices",
+      "file": "kernels.viz",
+      "data": "kernels.json",
+      "learn": "kernels",
+      "select": "knots",
+      "args": "[10.0]"
+    },
+    {
       "id": "interaction",
       "label": "Learn · Interaction and guides",
       "file": "interaction.viz",
@@ -464,6 +520,14 @@
       "learn": "rust",
       "select": "doubled",
       "args": "[21]"
+    },
+    {
+      "id": "project",
+      "label": "Learn · Checked projects",
+      "file": "project.viz",
+      "learn": "store",
+      "select": "metres",
+      "args": "[250.0]"
     }
   ]
 }

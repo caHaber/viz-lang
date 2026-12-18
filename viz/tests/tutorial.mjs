@@ -49,9 +49,10 @@ for(const folder of all){
 // The bundled compiler accepts every program and reproduces each scalar result.
 // Each expected result is worked out from the program's source and arguments:
 // depth_band(250) is 2.5 m, "deep"; clamp(55, -10, 40) is 40; ripple(0.5, 0.8)
-// is fmin(0.4, 1.0); doubled(21) is 42.
+// is fmin(0.4, 1.0); doubled(21) is 42; knots(10.0) is 10 × 1.94384; the
+// store's metres(250.0) is 2.5.
 const playgroundResults={first:"2.5",halves:"8",gauge:"2.5",library:"0.5",normalize:"0.375",
-  values:'{"Ok":"deep"}',contracts:"40",shapes:"0.4",rust:"42"}
+  values:'{"Ok":"deep"}',contracts:"40",shapes:"0.4",rust:"42",kernels:"19.4384",project:"2.5"}
 let checks=0
 for(const program of all.flatMap(folder=>manifests[folder].playground)){
   const source=tutorialFile(program.file)
@@ -89,8 +90,18 @@ for(const [id,command] of all.flatMap(folder=>Object.entries(manifests[folder].c
   }
   checks++
 }
-for(const [file,{chart,data,series}] of all.flatMap(folder=>Object.entries(manifests[folder].charts))){
-  const prepared=await runtime.prepare(tutorialFile(file),chart,JSON.parse(tutorialFile(data)))
+for(const [file,{chart,data,series,reference}] of all.flatMap(folder=>Object.entries(manifests[folder].charts))){
+  const source=tutorialFile(file),rows=JSON.parse(tutorialFile(data))
+  let prepared
+  if(reference){
+    // The Wasm path refuses a chart whose contract needs a device; the
+    // playground then shows the bounded CPU reference.
+    await assert.rejects(runtime.prepare(source,chart,rows),{code:"E_PERFORMANCE"},file)
+    const sample=runtime.referenceSample(source,chart,rows)
+    assert.equal(sample.purpose,"reference_inspection",file)
+    assert.equal(sample.device_plan_executed,false,file)
+    prepared=sample.chart
+  }else prepared=await runtime.prepare(source,chart,rows)
   // A null point is a break in the series, as viz plot counts it omitted.
   assert.deepEqual(Object.fromEntries(prepared.series.map(s=>[s.name,s.points.filter(Boolean).length])),series,file)
   checks++

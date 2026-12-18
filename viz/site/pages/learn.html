@@ -134,9 +134,15 @@
 <section class="step" id="kernels" aria-labelledby="kernels-title">
 <small class="tag">Concept 6</small>
 <h2 id="kernels-title">Kernels and devices</h2>
-<p>A <code>kernel</code> is a scalar function the compiler can also emit as a WGSL compute shader, so one definition runs on the CPU and the GPU. <code>compute gpu</code> asks for device computation in a chart. The compiler records where each step ran, at what precision, and why it fell back to the CPU when it did.</p>
-<p>The tutorial walks through this with a tide gauge: <a href="./tutorial.html#kernels">share a kernel</a> between a function and a chart, then <a href="./tutorial.html#placement">choose the device</a> and read the plan. <code>viz wgsl</code> prints the validated shader and <code>viz plan</code> the workgroups and transfer bytes.</p>
-<p class="note">Reference: <a href="./reference.html#decl-kernel">kernel</a>, <a href="./reference.html#clause-compute">compute</a> and <a href="./reference.html#cli">the viz command</a>.</p>
+<p>A <code>kernel</code> is a scalar function the compiler can also emit as a WGSL compute shader, so one definition runs on the CPU and the GPU. Its inputs and its result share one type, <code>i64</code> or <code>f64</code>, and a chart channel can call it.</p>
+<!--FILE kernels.viz-->
+<!--FILE kernels.json-->
+<!--RUN kernels-run-->
+<p><code>viz wgsl</code> prints the validated compute shader. An <code>f64</code> kernel runs on the device in <code>f32</code>.</p>
+<!--RUN kernels-wgsl-->
+<p><code>compute gpu</code> asks for device computation. <code>viz plan</code> lists the passes, the precision, the buffers and the bytes each transfer moves, and the reason when a step stays on the CPU. Here the rows go up once and nothing is read back.</p>
+<!--RUN kernels-plan-->
+<p class="note">The tutorial goes further with a tide gauge: <a href="./tutorial.html#kernels">share a kernel</a> between a function and a chart, then <a href="./tutorial.html#placement">choose the device</a>. Reference: <a href="./reference.html#decl-kernel">kernel</a>, <a href="./reference.html#clause-compute">compute</a> and <a href="./reference.html#cli">the viz command</a>.</p>
 </section>
 
 <section class="step" id="interaction" aria-labelledby="interaction-title">
@@ -156,7 +162,9 @@
 <h2 id="linked-title">Linked views</h2>
 <p>A <code>link</code> block draws one point set three ways: the 3D cloud, a 2D projection and a histogram. A brush in either view selects in all of them. A <code>performance</code> block states what the device plan must meet; here the data stays on the GPU and nothing is read back.</p>
 <!--FILE linked.viz-->
+<!--FILE linked.json-->
 <!--RUN linked-plan-->
+<p>The playground runs no device, so Run there shows the chart's bounded CPU reference of the points and says so.</p>
 <p class="note">Reference: <a href="./reference.html#clause-link">link</a> and <a href="./reference.html#performance">performance requirements</a>.</p>
 </section>
 
@@ -188,6 +196,7 @@
 <!--FILE import.viz-->
 <p><code>viz fmt</code> prints the imported chart as source, so you can read exactly what you are using.</p>
 <!--RUN import-fmt-->
+<!--FILE import.json-->
 <!--RUN import-plot-->
 <p class="note">Reference: <a href="./reference.html#library">every library definition</a>.</p>
 </section>

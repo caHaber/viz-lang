@@ -136,8 +136,7 @@ async function run(){
   try{
     if(definition.kind==="chart"){
       const rows=JSON.parse($("rows").value||"[]")
-      const prepared=await runtime.prepare(source,name,rows)
-      showChart(prepared)
+      showChart(await prepareChart(source,name,rows))
       return
     }
     const args=$("arguments").value
@@ -158,6 +157,20 @@ async function run(){
   }
 }
 
+// The playground runs no device. A chart whose performance contract or link
+// block needs one is refused on the Wasm path with E_PERFORMANCE, so it is
+// shown as the compiler's bounded CPU reference, labelled as such.
+async function prepareChart(source,name,rows){
+  try{return await runtime.prepare(source,name,rows)}
+  catch(error){
+    if(error.code!=="E_PERFORMANCE")throw error
+    const {chart,...reference}=runtime.referenceSample(source,name,rows)
+    if(reference.purpose!=="reference_inspection"||reference.device_plan_executed!==false)throw error
+    return {...chart,execution:{name,rows:reference.rows,target:"WebAssembly reference inspection",precision:reference.precision,
+      note:"This chart needs WebGPU. The playground shows its bounded CPU reference; no device plan ran."}}
+  }
+}
+
 function showChart(prepared){
   const series=prepared.series??[]
   // A null point is a break in the line, such as a missing reading.
@@ -169,9 +182,11 @@ function showChart(prepared){
   $("result").textContent=[
     "Chart        "+(prepared.title??execution.name),
     "Input rows   "+(execution.rows??"?"),
-    "Dropped      "+(execution.dropped??0),
+    // The reference inspection does not report dropped rows.
+    ...execution.dropped===undefined?[]:["Dropped      "+execution.dropped],
     "Target       "+execution.target+" · "+execution.precision,
     ...lines.map(line=>"Series       "+line),
+    ...execution.note?["Note         "+execution.note]:[],
   ].join("\n")
   const axes=prepared.axes??[]
   const tables=series.map(s=>{
