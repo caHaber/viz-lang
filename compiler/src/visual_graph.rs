@@ -1140,7 +1140,7 @@ pub fn visual_graph(
                     "marks/0/geometry".into(),
                 ];
                 nodes.insert(id.into(), node(
-                    id, "animation", "Play the timeline", (timeline, definition),
+                    id, "animation", "Play the timeline", (timeline, definition, column),
                     inputs.clone(), inputs, vec![param.ty.to_string()], None,
                     serde_json::json!({"column":timeline.column,"input_index":column,
                         "period_ms":timeline.period_ms,"symbol":format!("std::geometry::{}", Timeline::SYMBOL),
@@ -1179,7 +1179,7 @@ pub fn visual_graph(
                         id,
                         "brush",
                         &brush.label,
-                        (brush, region),
+                        (brush, region, index),
                         vec![input.clone()],
                         vec![input.clone()],
                         vec!["f64".into()],

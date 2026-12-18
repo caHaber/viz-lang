@@ -356,3 +356,25 @@ fn renaming_the_brushed_region_moves_the_brush_with_it() {
     assert_eq!(spec.brush.as_ref().unwrap().label, "Interval");
     assert_eq!(spec.guides[1].label, "Transect");
 }
+
+// Defect: the brush node hash must change with the position of the guide that
+// holds its region, which the node names as its input.
+#[test]
+fn reordering_guides_changes_the_brush_node_hash() {
+    let node = |regions: &str| {
+        let program = parse(&chart(&format!("{regions} {BRUSH}"))).unwrap();
+        let facts = verify(&program).unwrap().facts;
+        visual_graph(&program, &facts, "trace").unwrap().nodes["interaction/brush"].clone()
+    };
+    let first = node(REGIONS);
+    let moved = node(
+        r#"region "Survey" at x(90.0, 100.0);
+        region "Interval" at x(20.0, 60.0);
+        region "Vertical" at y(-2.0, 2.0);
+        rule "Rule" at x(7.0);"#,
+    );
+    assert_eq!(first.input_nodes, ["interaction/guide/0"]);
+    assert_eq!(moved.input_nodes, ["interaction/guide/1"]);
+    assert_eq!(first.label, moved.label);
+    assert_ne!(first.hash, moved.hash);
+}

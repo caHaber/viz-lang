@@ -226,3 +226,25 @@ fn typed_guide_edits_are_guarded_and_change_only_presentation() {
     assert!(encoded.get("guides").is_none());
     assert_eq!(parse(&render(&plain)).unwrap(), plain);
 }
+
+// Defect: the timeline node hash must change with the position of its time
+// column, which the node reports as its input index.
+#[test]
+fn moving_the_time_column_changes_the_timeline_node_hash() {
+    let node = |params: &str| {
+        let program = parse(&format!(
+            "chart trace({params}) {{
+                missing gap; axes \"Elapsed\", \"Value\"; units \"s\", \"m\";
+                interact select; animate timeline by t every 1000 ms;
+                line(t,y);
+            }}"
+        ))
+        .unwrap();
+        let facts = verify(&program).unwrap().facts;
+        visual_graph(&program, &facts, "trace").unwrap().nodes["interaction/timeline"].clone()
+    };
+    let (first, second) = (node("t:f64,y:f64"), node("y:f64,t:f64"));
+    assert_eq!(first.metadata["input_index"], 0);
+    assert_eq!(second.metadata["input_index"], 1);
+    assert_ne!(first.hash, second.hash);
+}
