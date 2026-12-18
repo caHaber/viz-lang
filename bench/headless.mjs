@@ -18,7 +18,7 @@ const target=resolve(process.env.CARGO_TARGET_DIR||"target")
 const viz=resolve(target,"release/viz")
 const n=Number(positionals[0]||31)
 if(!Number.isInteger(n)||n<1||n>2000)throw Error("Choose 1 through 2000 samples")
-const machine=requireQuiet("Headless benchmark")
+const machine=await requireQuiet("Headless benchmark")
 mkdirSync("target/bench",{recursive:true})
 const dir=mkdtempSync("target/bench/headless-")
 const db=dir+"/library.sqlite"
