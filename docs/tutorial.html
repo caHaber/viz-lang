@@ -29,9 +29,10 @@
   .site-nav{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:0 10px;font-size:16px}
   .site-nav a{padding-block:9px;min-height:44px;display:flex;align-items:center}
 }
-/* Three columns of the six links need 310px, measured with the current page's link in bold. */
-@media(max-width:309px){.site-nav{grid-template-columns:repeat(2,auto)}}
-/* Content styles for the overview, tutorial, playground and architecture pages. */
+/* Three columns of the seven links need 312px in Arial, measured with the current page's link in bold.
+   Helvetica Neue, the first choice where installed, is about 3% wider, so two columns start below 322px. */
+@media(max-width:321px){.site-nav{grid-template-columns:repeat(2,auto)}}
+/* Content styles for the overview, tutorial, playground, architecture and performance pages. */
 *{box-sizing:border-box}
 html{scroll-padding-top:16px}
 body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.55 "Helvetica Neue",Arial,sans-serif}
@@ -135,6 +136,44 @@ figure.diagram figcaption{font-size:14px;color:var(--muted);margin-top:8px}
 .pipeline span{font-size:13px;line-height:1.45;opacity:.9;overflow-wrap:anywhere}
 .pipeline code{font-size:12px}
 .pipeline figcaption{font-size:14px;color:var(--muted);margin-top:10px}
+/* Performance: headline figures, viz-lang plots with HTML labels over the
+   WebGPU canvas, small multiples and right-aligned numbers. */
+.perf-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin:0}
+.perf-summary>div{background:var(--paper);padding:18px 20px 20px;display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:8px;min-width:0}
+.perf-summary dd{margin:0;font:400 clamp(32px,3.4vw,52px)/1 Georgia,serif;letter-spacing:-.04em;color:var(--blue);white-space:nowrap}
+.perf-summary dt{font-size:14px;line-height:1.45;color:var(--muted)}
+.perf-summary-note{font-size:14px;margin:10px 0 clamp(30px,4vw,56px)}
+.perf>section:first-child>h2{margin-top:0}
+.perf-figure{margin:18px 0 10px}
+.perf-plot{position:relative;height:270px;background:var(--paper);box-shadow:inset 0 0 0 1px var(--line);overflow-x:auto;overflow-y:hidden}
+.perf-canvas{position:relative;height:100%}
+/* The layout refuses plots shorter than 240px; the rest leaves room for a sideways scrollbar. */
+.perf-small .perf-plot{height:260px}
+.perf-plot canvas{display:block;width:100%;height:100%}
+/* The WebGPU alert covers the whole plot as a drawn chart does; shorter, the
+   inset frame would show only around its lower part. */
+.perf-plot>[data-webgpu-error]{min-height:100%}
+.perf-detail{display:block;font-weight:400;font-size:14px;color:var(--muted);white-space:normal}
+th .perf-detail{min-width:10em}
+.perf-table code{overflow-wrap:break-word}
+.perf-labels{position:absolute;inset:0;pointer-events:none;font:12px system-ui,sans-serif;color:var(--muted)}
+.perf-labels span{position:absolute;white-space:nowrap;transform:translateY(-50%)}
+.perf-labels .strong{font-weight:600;color:var(--ink)}
+.perf-error{margin:0;padding:1.25rem;font-size:15px}
+.perf-figure figcaption{font-size:14px;color:var(--muted);margin-top:8px}
+.perf-source summary{font-size:14px;cursor:pointer;color:var(--blue);width:max-content}
+.perf-source pre{margin:8px 0 0;background:var(--ink);color:#fff;padding:12px 14px;overflow:auto;font:12.5px/1.6 var(--mono)}
+.prose .perf-source code{background:none;padding:0}
+/* The layout keeps all five bar labels from about 390px a plot, so two sizes
+   side by side need 802px, more than the 720px text column. From 1190px the
+   page has that room beside the column; narrower, the sizes stack. */
+.perf-multiples{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));gap:0 22px}
+@media(min-width:1190px){.perf-multiples{margin-right:-82px}}
+.perf-multiples .perf-figure{margin-top:8px}
+table.perf-table .num{text-align:right;font-variant-numeric:tabular-nums}
+table.perf-table td.num{white-space:nowrap}
+table.perf-table .perf-group th{padding-top:18px;font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink)}
+.perf-where{font-size:14px;color:var(--muted);border-left:3px solid var(--sea);padding-left:14px}
 @media(max-width:1100px){
   .steps{grid-template-columns:repeat(2,minmax(0,1fr))}
   .destinations{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -148,6 +187,7 @@ figure.diagram figcaption{font-size:14px;color:var(--muted);margin-top:8px}
   .with-toc{grid-template-columns:minmax(0,1fr)}
   .toc{position:static}
   .toc ol{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}
+  .perf-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:600px){
   .pipeline ol{grid-template-columns:minmax(0,1fr);gap:8px}
@@ -162,14 +202,17 @@ figure.diagram figcaption{font-size:14px;color:var(--muted);margin-top:8px}
   .actions .btn{flex:1 1 auto}
   table.facts{font-size:14px}
   table.facts th{white-space:normal}
+  th .perf-detail{min-width:8em}
   .toc ol{grid-template-columns:minmax(0,1fr)}
+  .perf-summary>div{padding:14px 14px 16px}
+  .perf-plot{margin-inline:calc(-1*clamp(18px,5vw,88px));box-shadow:inset 0 1px var(--line),inset 0 -1px var(--line)}
 }
 </style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header"><a class="brand" href="./index.html" aria-label="viz-lang overview"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#202d85" d="M1 13 20 2l19 11-19 11z"/><path fill="#de4500" d="M1 18v7l19 11v-7z"/><path fill="#d99e73" d="M39 18v7L20 36v-7z"/></svg>viz-lang</a>
-<nav class="site-nav" aria-label="Site"><a href="./index.html">Overview</a><a href="./tutorial.html" aria-current="page">Tutorial</a><a href="./playground.html">Playground</a><a href="./examples.html">Examples</a><a href="./architecture.html">Architecture</a><a class="external" href="https://github.com/caHaber/viz-lang">GitHub</a></nav></header>
+<nav class="site-nav" aria-label="Site"><a href="./index.html">Overview</a><a href="./tutorial.html" aria-current="page">Tutorial</a><a href="./playground.html">Playground</a><a href="./examples.html">Examples</a><a href="./architecture.html">Architecture</a><a href="./performance.html">Performance</a><a class="external" href="https://github.com/caHaber/viz-lang">GitHub</a></nav></header>
 <main id="main" tabindex="-1">
 <section class="lede">
 <div><small class="tag">Tutorial · about 20 minutes</small><h1>Learn viz-lang in eight steps</h1></div>
@@ -404,6 +447,6 @@ pub chart scaled(hour: f64, level: f64) {
 </div>
 </main>
 <footer class="site-footer"><span>viz-lang · a typed, agent-first visualization language</span>
-<nav aria-label="More"><a href="./index.html">Overview</a><a href="./tutorial.html">Tutorial</a><a href="./playground.html">Playground</a><a href="./examples.html">Examples</a><a href="./architecture.html">Architecture</a><a href="./viz-lang-Studio.html">Plot Studio</a><a href="https://github.com/caHaber/viz-lang/blob/main/docs/syntax.md">Language reference</a><a href="https://github.com/caHaber/viz-lang/blob/main/ROADMAP.md">Roadmap</a></nav></footer>
+<nav aria-label="More"><a href="./index.html">Overview</a><a href="./tutorial.html">Tutorial</a><a href="./playground.html">Playground</a><a href="./examples.html">Examples</a><a href="./architecture.html">Architecture</a><a href="./performance.html">Performance</a><a href="./viz-lang-Studio.html">Plot Studio</a><a href="https://github.com/caHaber/viz-lang/blob/main/docs/syntax.md">Language reference</a><a href="https://github.com/caHaber/viz-lang/blob/main/ROADMAP.md">Roadmap</a></nav></footer>
 </body>
 </html>

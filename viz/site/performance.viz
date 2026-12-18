@@ -1,0 +1,21 @@
+// Charts on the website's performance page. Each row is one value from a
+// committed benchmark report; the page passes the library or operation names
+// as categories, so the first argument is a position in that list.
+
+pub chart download(system: f64, kilobytes: f64) {
+    missing reject;
+    axes "Library", "kB gzip";
+    bar(system, kilobytes) as "Download";
+}
+
+pub chart timing(operation: f64, milliseconds: f64) {
+    missing reject;
+    axes "Operation", "Median ms";
+    bar(operation, milliseconds) as "Median";
+}
+
+pub chart speed(system: f64, milliseconds: f64) {
+    missing reject;
+    axes "Library", "Median ms";
+    bar(system, milliseconds) as "Median";
+}

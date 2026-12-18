@@ -20,6 +20,7 @@ const routes={
   "/gauges":"docs/viz-lang-Gauges.html",
   "/signal":"docs/viz-lang-Signal.html",
   "/instruments":"docs/viz-lang-Instruments.html","/playground.js":"viz/site/playground.js",
+  "/performance.js":"viz/site/performance.js",
   "/gallery-inspect.js":"viz/web/gallery-inspect.js","/dense.js":"viz/web/dense.js",
   "/gallery-dense.js":"viz/web/gallery-dense.js","/gallery-dense-worker.js":"viz/web/gallery-dense-worker.js",
   "/catalogue.js":"viz/web/catalogue.js","/guide":"docs/design.md", "/health":"health"
