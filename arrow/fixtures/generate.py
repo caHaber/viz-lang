@@ -57,10 +57,43 @@ def write_buoys():
                     offset += size
 
 
+def write_utf8_layouts():
+    schema = pa.schema([('species', pa.string()), ('petal_length', pa.float64())])
+    iris = source('viz/examples/iris.json')
+    petal = pa.array([row['petal'] for row in iris], pa.float64())
+    species = [row['species'].encode() for row in iris]
+
+    # Arrow C++ and Rust readers accept a 0-byte offsets buffer for a
+    # zero-length string array, and earlier Arrow Java and Rust writers sent
+    # one. PyArrow's builders always write one zero offset, so build it here.
+    empty = pa.Array.from_buffers(pa.string(), 0, [None, pa.py_buffer(b''), pa.py_buffer(b'')])
+    empty.validate(full=True)
+    assert empty.buffers()[1].size == 0
+    write_stream('iris-empty-batch.arrows', schema, [
+        pa.RecordBatch.from_arrays([empty, pa.array([], pa.float64())], schema=schema),
+        pa.RecordBatch.from_arrays([pa.array(species, pa.string()), petal], schema=schema),
+    ])
+
+    # The bytes under a null slot are undefined. Row 50 stands for a label an
+    # upstream reader marked missing after it failed UTF-8 decoding, so the
+    # slot keeps its Latin-1 bytes.
+    species[50] = 'versicolor según'.encode('latin-1')
+    payload = pa.array(species, pa.binary())
+    validity = pa.array([row != 50 for row in range(len(species))], pa.bool_()).buffers()[1]
+    masked = pa.Array.from_buffers(pa.string(), len(species),
+        [validity, payload.buffers()[1], payload.buffers()[2]], null_count=1)
+    masked.validate(full=True)
+    write_stream('iris-null-species.arrows', schema,
+        [pa.RecordBatch.from_arrays([masked, petal], schema=schema)])
+
+
 args = argparse.ArgumentParser(description=__doc__)
 args.add_argument('--buoy-only', action='store_true', help='write only the two buoy streams')
-if args.parse_args().buoy_only:
-    write_buoys()
+args.add_argument('--utf8-only', action='store_true', help='write only the two Iris string layout streams')
+options = args.parse_args()
+if options.buoy_only or options.utf8_only:
+    if options.buoy_only: write_buoys()
+    if options.utf8_only: write_utf8_layouts()
     raise SystemExit(0)
 
 iris = source('viz/examples/iris.json')
@@ -98,3 +131,4 @@ write_stream('normalized.arrows',ns,[pa.RecordBatch.from_pylist(norm[i:i+512],sc
 (ROOT / 'viz/examples/normalized.json').write_text(json.dumps([[r['x'],r['y'],r['z']] for r in norm],separators=(',',':'))+'\n')
 
 write_buoys()
+write_utf8_layouts()

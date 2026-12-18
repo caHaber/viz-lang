@@ -429,7 +429,10 @@ fn decode_batch<'a>(
         if value_need.is_some_and(|need| need > values.len()) {
             return Err(format!("value buffer too short for {name}"));
         }
-        if *kind == Kind::Utf8 {
+        // Arrow C++ and Rust readers accept a 0-byte offsets buffer for a
+        // zero-length string array, and earlier Arrow Java and Rust writers
+        // sent one. Any other offsets buffer holds rows + 1 offsets.
+        if *kind == Kind::Utf8 && !(rows == 0 && offsets.is_empty()) {
             let offset_need = rows
                 .checked_add(1)
                 .and_then(|x| x.checked_mul(4))
@@ -443,15 +446,20 @@ fn decode_batch<'a>(
             }
             for j in 0..rows {
                 let next = read_i32(offsets, (j + 1) * 4).ok_or("truncated string offsets")?;
+                // Offsets increase through null slots too, but the bytes
+                // under a null slot are undefined and need not be UTF-8.
                 if next < prev || next < 0 || next as usize > values.len() {
                     return Err(format!("invalid string offset for {name}"));
                 }
-                std::str::from_utf8(
-                    values
-                        .get(prev as usize..next as usize)
-                        .ok_or("invalid string range")?,
-                )
-                .map_err(err)?;
+                let valid = validity.is_empty() || validity[j / 8] & (1 << (j % 8)) != 0;
+                if valid {
+                    std::str::from_utf8(
+                        values
+                            .get(prev as usize..next as usize)
+                            .ok_or("invalid string range")?,
+                    )
+                    .map_err(err)?;
+                }
                 prev = next;
             }
         }
