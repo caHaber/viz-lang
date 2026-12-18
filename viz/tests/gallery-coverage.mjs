@@ -50,12 +50,18 @@ try {
   await page.keyboard.press("/")
   assert.equal(await page.evaluate(()=>document.activeElement.id),"find")
   const topic=page.locator("#topic")
+  const shown=()=>page.locator(".example-card:not([hidden]) a[data-example]").evaluateAll(links=>links.map(link=>link.dataset.example))
+  const everyCard=await shown()
+  assert.equal(everyCard.length,all)
+  const reached=new Set()
   for(const choice of await topic.locator("option").evaluateAll(options=>options.map(o=>o.value).filter(Boolean))){
     await topic.selectOption(choice)
     assert.match(await matches.textContent(),/^[1-9]\d* of /,choice)
     assert.notEqual(await matches.textContent(),all+" of "+all)
     assert.equal(new URL(page.url()).searchParams.get("topic"),choice)
+    for(const id of await shown())reached.add(id)
   }
+  assert.deepEqual(everyCard.filter(id=>!reached.has(id)),[],"cards hidden under every topic")
   await topic.selectOption("linked")
   await search.fill("stations")
   assert.equal(await matches.textContent(),"1 of "+all)
