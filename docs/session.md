@@ -68,7 +68,7 @@ Use a lossless JSON client for full-range signed integers. The `compile` operati
 
 ## Test an installed compiler
 
-Run `viz capabilities` or send `{"op":"capabilities"}` to discover features before planning a request. An available generator identifies code in this executable. Device availability, proof status and acceptance of an individual program still need separate checks. The report opens no project and launches no subprocess.
+Run `viz capabilities` or send `{"op":"capabilities"}` to discover features before planning a request. A listed generator can run in this process. Listing `llvm` loads `libLLVM.so.19.1` to read its version, and the report omits `llvm` when that library cannot load. Device availability, proof status and acceptance of an individual program still need separate checks. The report opens no project and launches no subprocess.
 
 Use `viz test --std` or `{"op":"test_std"}` for a quick check of the bundled library. It builds a new checkpoint, inspects every chart graph, emits and validates scalar and WebGPU launch modules, checks supported WGSL, evaluates three histogram boundaries through the interpreter and rejects an invalid call. The report names the checker, definition counts and a digest of the detailed results. No solver, browser, GPU, Cargo or source checkout is needed. It validates module structure. Device dispatch, Wasm execution and solver proofs have separate tests.
 

@@ -393,7 +393,8 @@ def benchmark(args):
         "limits": [
             "Foreign objects receive ELF architecture and symbol inspection only.",
             "Process wall time includes launch, checks, measured work and process exit.",
-            "JIT RSS is for one integrated lab binary containing both backends and their libraries.",
+            "JIT RSS is for one lab binary built with both backends. A process maps libLLVM only after its "
+            "first llvm request, so Cranelift runs exclude that library.",
             "Child wait4 peak RSS can include the launcher before exec. The runner samples its own VmHWM separately.",
             "The C control is compiled once per kernel and relinked for each round. Only AOT execution is comparable.",
             "Compare backend timings within each call mode. The Rust and C harnesses differ.",
