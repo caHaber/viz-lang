@@ -33,7 +33,32 @@ try {
   const errors = []
   page.on("pageerror",e=>errors.push(e.message))
   page.on("console",message=>{if(message.type()==="error")errors.push(message.location().url+" "+message.text())})
-  page.on("requestfailed", request => errors.push(`${request.url()} ${request.failure()?.errorText}`))
+  const failed = []
+  page.on("requestfailed", request => failed.push([request.url(), request.failure()?.errorText]))
+  // When the tab commits a new document, Playwright reports every request the previous document still had in
+  // flight as failed with net::ERR_ABORTED. docs/index.html's head script forwards #compiler and old gallery
+  // links while the index is still arriving, so the index request and its hero image sometimes end that way.
+  // Such a request is not a failure. Any other failed request is, including one that a page still being shown
+  // aborts. Playwright does not mark the failures it reports this way, so a second DevTools session follows the
+  // same requests and notes those a commit left behind.
+  const devtools = await page.context().newCDPSession(page)
+  const mainFrame = (await devtools.send("Page.getFrameTree")).frameTree.frame.id
+  const inFlight = new Map(), committed = new Set(), leftBehind = []
+  devtools.on("Network.requestWillBeSent", ({requestId, loaderId, frameId, request}) => {
+    if (frameId === mainFrame) inFlight.set(requestId, {loaderId, url: request.url})
+  })
+  devtools.on("Network.loadingFinished", ({requestId}) => inFlight.delete(requestId))
+  devtools.on("Network.loadingFailed", ({requestId}) => inFlight.delete(requestId))
+  devtools.on("Page.frameNavigated", ({frame}) => {
+    if (frame.id !== mainFrame) return
+    for (const [requestId, {loaderId, url}] of inFlight) if (committed.has(loaderId)) {
+      leftBehind.push(url)
+      inFlight.delete(requestId)
+    }
+    committed.add(frame.loaderId)
+  })
+  await devtools.send("Network.enable")
+  await devtools.send("Page.enable")
   const compilerFiles=[]
   page.on("request",r=>{if(/\/(?:viz\.wasm|engine\.js|catalogue\.js|normalize\.viz)$/.test(new URL(r.url()).pathname))compilerFiles.push(r.url())})
   await page.goto(address)
@@ -120,8 +145,15 @@ try {
     if(route.startsWith("viz-lang-Atlas"))assert.equal(await page.locator("#gallery").getAttribute("href"),"./examples.html")
     if(route.startsWith("viz-lang-Studio"))assert.equal(await page.getByRole("link",{name:"Examples"}).getAttribute("href"),"./examples.html")
   }
+  // The two sessions deliver their events in no fixed order relative to each other, so they are matched only here.
+  let cancelled = 0
+  for (const url of leftBehind) {
+    const index = failed.findIndex(([failure, error]) => failure === url && error === "net::ERR_ABORTED")
+    if (index >= 0) { failed.splice(index, 1); cancelled++ }
+  }
+  errors.push(...failed.map(([url, error]) => `${url} ${error}`))
   assert.deepEqual(errors, [])
-  console.log(`GitHub Pages subpath checks passed at ${address}`)
+  console.log(`GitHub Pages subpath checks passed at ${address}; ${cancelled} requests ended because the tab left their page`)
 } finally {
   await browser.close()
   if (server) await new Promise(ok => server.close(ok))
