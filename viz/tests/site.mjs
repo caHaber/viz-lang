@@ -155,8 +155,8 @@ try{
   await page.click("#run")
   await page.waitForFunction(()=>document.getElementById("result").textContent.startsWith("Chart"))
   assert.equal(await page.textContent("#result"),["Chart        Linked cloud","Input rows   6",
-    "Target       Wasm · CPU reference · f64","Series       Points  6 points",
-    "Note         Needs WebGPU; no device plan ran."].join("\n"))
+    "Target       Wasm CPU reference · f64","Series       Points  6 points",
+    "Note         Needs WebGPU.","             No device plan ran."].join("\n"))
 
   await page.goto(site+"playground.html?program=gauge")
   await page.waitForFunction(()=>document.getElementById("status").textContent.startsWith("Checked 2 definitions"))

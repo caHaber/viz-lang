@@ -166,8 +166,8 @@ async function prepareChart(source,name,rows){
     if(error.code!=="E_PERFORMANCE")throw error
     const {chart,...reference}=runtime.referenceSample(source,name,rows)
     if(reference.purpose!=="reference_inspection"||reference.device_plan_executed!==false)throw error
-    return {...chart,execution:{name,rows:reference.rows,target:"Wasm · CPU reference",precision:reference.precision,
-      note:"Needs WebGPU; no device plan ran."}}
+    return {...chart,execution:{name,rows:reference.rows,target:"Wasm CPU reference",precision:reference.precision,
+      note:["Needs WebGPU.","No device plan ran."]}}
   }
 }
 
@@ -186,7 +186,8 @@ function showChart(prepared){
     ...execution.dropped===undefined?[]:["Dropped      "+execution.dropped],
     "Target       "+execution.target+" · "+execution.precision,
     ...lines.map(line=>"Series       "+line),
-    ...execution.note?["Note         "+execution.note]:[],
+    // Note lines stay short enough for the result pane on a 390 px phone.
+    ...(execution.note??[]).map((line,i)=>(i?"             ":"Note         ")+line),
   ].join("\n")
   const axes=prepared.axes??[]
   const tables=series.map(s=>{
