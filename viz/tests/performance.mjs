@@ -132,6 +132,8 @@ try{
       for(const chart of charts){
         const plot=plain.locator(`[data-chart="${chart.id}"] .perf-plot`)
         assert.equal(await plot.locator('[role="alert"][data-webgpu-error]').count(),1,`${variant}: ${chart.id}, failure: ${failure}`)
+        const cover=await plot.evaluate(plot=>plot.querySelector("[data-webgpu-error]").offsetHeight-plot.clientHeight)
+        assert.ok(cover>=0,`${variant}: ${chart.id}, failure: ${failure}: the alert leaves ${-cover}px of the plot uncovered`)
         assert.match(await plot.textContent(),/WebGPU required/)
         assert.equal(await plot.locator("canvas").count(),0)
       }
