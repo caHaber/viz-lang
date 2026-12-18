@@ -103,7 +103,7 @@
 
 <section class="step" id="table-verbs" aria-labelledby="table-verbs-title">
 <h2 id="table-verbs-title">Table verbs</h2>
-<p>Two pipelines read the chart's rows. A series pipeline, <code>rows |&gt; filter(test) |&gt; mutate(name = expr) |&gt; mark(...)</code>, keeps rows and adds computed columns for one series; <code>filter</code> and <code>mutate</code> can repeat in any order. A <code>data</code> clause summarizes rows into groups: <code>group_by(column)</code> is optional, <code>summarize</code> names one to sixteen statistics, and <code>arrange(alias)</code> sorts groups by a result. Marks then read <code>group_index</code> and the aliases.</p>
+<p>Two pipelines read the chart's rows. A series pipeline, <code>rows |&gt; filter(test) |&gt; mutate(name = expr) |&gt; mark(...)</code>, keeps rows and adds computed columns for one series. <code>filter</code> comes first and at most once; <code>mutate</code> can repeat, each adding a column with a new name. A <code>data</code> clause summarizes rows into groups: <code>group_by(column)</code> is optional, <code>summarize</code> names one to sixteen statistics, and <code>arrange(alias)</code> sorts groups by a result. Marks then read <code>group_index</code> and the aliases.</p>
 <!--REF_STATISTICS-->
 </section>
 
@@ -140,7 +140,7 @@
 
 <section class="step" id="javascript" aria-labelledby="javascript-title">
 <h2 id="javascript-title">JavaScript API</h2>
-<p>The browser runtime is <code>engine.js</code> beside <code>viz.wasm</code>. <code>createCompiler</code> runs in a window, a worker or Node; drawing needs WebGPU in a browser. <em>Supported</em> entries are the interface to build on. A <em>demo helper</em> serves one example page and may change. <em>Internal</em> entries connect the engine to the module.</p>
+<p>The browser runtime is <code>engine.js</code> beside <code>viz.wasm</code>. <code>createCompiler</code> runs in a window, a worker or Node; drawing needs WebGPU in a browser. <em>Supported</em> entries are the interface to build on. A <em>demo helper</em> serves one example page and may change. <em>Internal</em> entries connect the engine to the module. A signature that starts with <code>async</code> returns a Promise.</p>
 <div class="code"><div class="label"><span>check.mjs</span></div><pre><code>import {createCompiler} from "./engine.js"
 
 const compiler = await createCompiler(new URL("./viz.wasm", import.meta.url))
@@ -169,7 +169,7 @@ console.log(compiler.evaluate(source, "metres", "[250.0]").result) // "2.5"</cod
 
 <section class="step" id="diagnostics" aria-labelledby="diagnostics-title">
 <h2 id="diagnostics-title">Diagnostics</h2>
-<p>A diagnostic is JSON with a <code>code</code> for routing, a <code>message</code>, the <code>definition</code> when known and a one-based <code>location</code> for parse errors. Each example below raises its code when the site's tests run.</p>
+<p>A diagnostic is JSON with a <code>code</code> for routing, a <code>message</code>, the <code>definition</code> when known and a one-based <code>location</code> for parse errors. Each example below raises its code when the site's tests run. Reading data, planning a device, proofs and the checked store raise further codes in the same form.</p>
 <!--REF_DIAGNOSTICS-->
 </section>
 

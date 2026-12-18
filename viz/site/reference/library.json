@@ -6,8 +6,7 @@
       "moduleHeader": true
     },
     "stats": {
-      "summary": "Statistics shared by charts, Wasm and Rust: tick steps, histogram bins, standard deviation and error, quantile interpolation and z-scores.",
-      "moduleHeader": true
+      "summary": "Statistics shared by charts, Wasm and Rust: tick steps, histogram bins, standard deviation and error, quantile interpolation and z-scores."
     },
     "viz": {
       "summary": "Normalization, interpolation and axis-domain helpers for scalar plots.",
@@ -23,8 +22,7 @@
       "summary": "Synthetic velocity fields on a 2 m by 1 m plane for trajectory examples, in metres and seconds."
     },
     "compiler": {
-      "summary": "Policies the compiler runs as checked viz-lang: which definitions lower to the GPU and which numeric guards stay.",
-      "moduleHeader": true
+      "summary": "Policies the compiler runs as checked viz-lang: which definitions lower to the GPU and which numeric guards stay."
     }
   }
 }

@@ -9,8 +9,8 @@
     },
     {
       "name": "kernel",
-      "syntax": "kernel name(param: Type, ...) -> Type { body }",
-      "meaning": "A scalar function the compiler can also emit as a WGSL compute shader. Chart channels can call it.",
+      "syntax": "[pub] kernel name(param: T, ...) -> T {requires expr} {ensures expr} { body }",
+      "meaning": "A scalar function the compiler can also emit as a WGSL compute shader. Chart channels can call it. It takes one or more inputs, and every input and the result share one type, i64 or f64 (E_KERNEL). It cannot declare needs. An i64 kernel can carry requires and ensures; an f64 kernel with contracts fails the check with E_GPU_SUBSET.",
       "example": "kernel ripple(x: f64, y: f64) -> f64 {\n    fmin(x * y, 1.0)\n}"
     },
     {
@@ -269,7 +269,7 @@
     {
       "clause": "link",
       "syntax": "link { projection a, b; histogram c, BINS; [using bin_fn, select_fn[, normalize_fn];] }",
-      "meaning": "Attach a 2D projection and a histogram to one point set. Brushes in either select in all views. Without using, std::links::linked_bin and linked_selected are imported.",
+      "meaning": "Attach a 2D projection and a histogram to one point set. Brushes in either select in all views. Without using, std::links::linked_bin and linked_selected are imported. It needs compute gpu, one scatter3d series over f64 columns and no summary, two different projection channels and 4 to 128 bins (E_LINK).",
       "example": "pub chart c(x: f64, y: f64, z: f64) {\n    missing reject;\n    compute gpu;\n    link {\n        projection x, y;\n        histogram z, 32;\n    }\n    scatter3d(x, y, z);\n}"
     },
     {
@@ -785,6 +785,11 @@
       "source": "pub fn f( -> i64 { 1 }"
     },
     {
+      "code": "E_EMPTY",
+      "when": "The source holds no definitions.",
+      "source": "// Only a comment."
+    },
+    {
       "code": "E_BIND",
       "when": "A variable is used outside the scope that binds it.",
       "source": "pub fn f() -> i64 { x }"
@@ -811,7 +816,7 @@
     },
     {
       "code": "E_TRY",
-      "when": "? is used in a function that does not return Result, or the error types differ.",
+      "when": "? is used in a function that does not return Result, or on a value that is not a Result. A ? whose error type differs from the function's raises E_TYPE.",
       "source": "fn g() -> Result<i64, String> { Ok(1) }\npub fn f() -> i64 { g()? }"
     },
     {
@@ -833,6 +838,11 @@
       "code": "E_SPEC",
       "when": "A specification helper calls an ordinary function or import.",
       "source": "fn g(x: i64) -> i64 { x }\nspec fn s(x: i64) -> bool { g(x) > 0 }"
+    },
+    {
+      "code": "E_KERNEL",
+      "when": "A kernel has no inputs, declares needs, or its inputs and result are not all i64 or all f64.",
+      "source": "kernel scale(x: f64, n: i64) -> f64 {\n    x\n}"
     },
     {
       "code": "E_LAW",
@@ -896,6 +906,31 @@
       "code": "E_INTERACTION",
       "when": "An interaction, guide or animation clause conflicts with the chart or its other clauses.",
       "source": "pub chart c(x: f64, y: f64) {\n    missing reject;\n    callout \"Pinned\" at selection;\n    line(x, y);\n}"
+    },
+    {
+      "code": "E_CHART",
+      "when": "A chart has no scalar columns or is called as a function. viz run on a chart raises it too.",
+      "source": "pub chart c(x: f64, y: f64) {\n    missing reject;\n    line(x, y);\n}\npub fn f(x: f64) -> f64 { c(x, x) }"
+    },
+    {
+      "code": "E_DIAGRAM",
+      "when": "flow, sankey or matrix is combined with compute gpu, a performance block or a grouped summary.",
+      "source": "pub chart c(s: i64, t: i64, w: f64) {\n    missing reject;\n    compute gpu;\n    flow(s, t, w);\n}"
+    },
+    {
+      "code": "E_SUMMARY",
+      "when": "A grouped summary uses quantile in a chart with compute gpu.",
+      "source": "pub chart c(g: String, v: f64) {\n    missing drop;\n    compute gpu;\n    data rows |> group_by(g) |> summarize(q = quantile(v, 0.5));\n    bar(group_index, q);\n}"
+    },
+    {
+      "code": "E_LINK",
+      "when": "A link block is not on one compute gpu scatter3d series over f64 columns without a summary, repeats a projection channel, or asks for fewer than 4 or more than 128 bins.",
+      "source": "pub chart c(x: f64, y: f64, z: f64) {\n    missing reject;\n    link {\n        projection x, y;\n        histogram z, 32;\n    }\n    scatter3d(x, y, z);\n}"
+    },
+    {
+      "code": "E_GPU_SUBSET",
+      "when": "Code the device runs uses what it cannot lower, such as an f64 kernel or helper with requires or ensures.",
+      "source": "pub kernel scale(x: f64) -> f64\n    requires x >= 0.0\n{\n    x * 2.0\n}"
     },
     {
       "code": "E_PERFORMANCE",

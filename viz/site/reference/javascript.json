@@ -245,7 +245,7 @@
       ]
     },
     "replaceHistogramChart": {
-      "signature": "replaceHistogramChart(producer, {canvas, source, name, expectedId, expected, slot=\"primary\", line, signal})",
+      "signature": "async replaceHistogramChart(producer, {canvas, source, name, expectedId, expected, slot=\"primary\", line, signal})",
       "summary": "Replaces the histogram chart in a slot with a newly checked one, only when expected equals the slot's current rendered revision. Resolves to the new handle, and on rejection the error carries a replacement receipt.",
       "status": "study",
       "ops": [
@@ -253,7 +253,7 @@
       ]
     },
     "replaceLinkedChart": {
-      "signature": "replaceLinkedChart(producer, {canvas, source, name, expectedId, expected, slot=\"primary\", line, signal})",
+      "signature": "async replaceLinkedChart(producer, {canvas, source, name, expectedId, expected, slot=\"primary\", line, signal})",
       "summary": "Same replacement as replaceHistogramChart but also allows switching the slot between the histogram and density-line ports, and the receipt reports memory before and after.",
       "status": "study",
       "ops": [
@@ -267,12 +267,12 @@
       "status": "study"
     },
     "device": {
-      "signature": "device()",
+      "signature": "async device()",
       "summary": "Returns a promise for the shared GPUDevice, opening the adapter and device on first call.",
       "status": "core"
     },
     "prepare": {
-      "signature": "prepare(source, name, rows, categories=[], opts={})",
+      "signature": "async prepare(source, name, rows, categories=[], opts={})",
       "summary": "Binds rows to a chart definition, dispatches the checked kernel on WebGPU when the runtime has a device, and returns the chart model with an execution report. opts.resident keeps the projection on the GPU. If the device fails and resident is not requested, it falls back to the Wasm result and records the reason.",
       "status": "core",
       "ops": [
@@ -281,7 +281,7 @@
       ]
     },
     "prepareSnapshot": {
-      "signature": "prepareSnapshot(source, name, json, data_id, opts={})",
+      "signature": "async prepareSnapshot(source, name, json, data_id, opts={})",
       "summary": "Like prepare, but takes the original Studio JSON text and its fingerprint string instead of rows, so numeric identity is preserved.",
       "status": "core",
       "ops": [
@@ -298,7 +298,7 @@
       ]
     },
     "inspectArrow": {
-      "signature": "inspectArrow(input, {sha256=false}={})",
+      "signature": "async inspectArrow(input, {sha256=false}={})",
       "summary": "Reads Arrow IPC bytes, a Blob or a ReadableStream into Wasm and returns the inspection of its schema and batches, with ipc_sha256 when requested.",
       "status": "core",
       "ops": [
@@ -306,7 +306,7 @@
       ]
     },
     "prepareArrow": {
-      "signature": "prepareArrow(source, name, input, categories=[], opts={})",
+      "signature": "async prepareArrow(source, name, input, categories=[], opts={})",
       "summary": "Like prepare, but reads rows from Arrow IPC bytes, a Blob or a ReadableStream instead of row objects.",
       "status": "core",
       "ops": [
@@ -355,7 +355,7 @@
       ]
     },
     "decodeGltf": {
-      "signature": "decodeGltf(bytes)",
+      "signature": "async decodeGltf(bytes)",
       "summary": "Decodes glTF or GLB bytes in Wasm and returns the decoded mesh.",
       "status": "study",
       "ops": [
@@ -662,7 +662,7 @@
   },
   "std": {
     "wasm.compile": {
-      "signature": "std.wasm.compile(source, name)",
+      "signature": "async std.wasm.compile(source, name)",
       "summary": "Compiles a scalar definition to a Wasm module and returns {name, id, parameters, result, module, invoke}. Results are cached for 24 recent (source, name) pairs.",
       "status": "core",
       "ops": [
@@ -670,7 +670,7 @@
       ]
     },
     "gpu.compile": {
-      "signature": "std.gpu.compile(source, name)",
+      "signature": "async std.gpu.compile(source, name)",
       "summary": "Compiles a declared kernel for both Wasm and WebGPU and returns {name, id, parameters, result, abi, proof, map(columns)}. It rejects a definition that is not a kernel.",
       "status": "core",
       "ops": [
