@@ -53,6 +53,7 @@ try{
  await target.selectOption("normalize")
  assert.deepEqual(await colours(target),inkOnPaper("coast"),"Edit definition select")
  const body=page.getByRole("textbox",{name:"Expression",exact:true})
+ assert.deepEqual(await colours(body),inkOnPaper("coast"),"Expression textarea")
  const original=await body.inputValue()
  assert.match(original,/x.*max/)
  await body.fill("unknown_name")
