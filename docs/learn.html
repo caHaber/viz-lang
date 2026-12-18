@@ -37,7 +37,7 @@
    wider, so narrow phones use 15px links and two columns start at 305px. */
 @media(max-width:321px){.site-nav{font-size:15px}}
 @media(max-width:305px){.site-nav{grid-template-columns:repeat(2,auto)}}
-/* Content styles for the overview, tutorial, playground, architecture and performance pages. */
+/* Content styles for the overview, Learn, tutorial, Reference, playground, architecture and performance pages. */
 *{box-sizing:border-box}
 html{scroll-padding-top:16px}
 body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.55 "Helvetica Neue",Arial,sans-serif}
@@ -113,7 +113,7 @@ table.facts th{font-weight:600;white-space:nowrap}
 table.facts thead th{font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border-top:0}
 table.facts code{background:none;padding:0}
 .table-scroll{overflow-x:auto;max-width:100%}
-/* Tutorial and architecture: a contents column beside the article. */
+/* Learn, tutorial, Reference, architecture and performance: a contents column beside the article. */
 .with-toc{display:grid;grid-template-columns:220px minmax(0,1fr);gap:clamp(28px,4vw,72px);align-items:start}
 .toc{position:sticky;top:20px;font-size:14px;border-top:1px solid var(--line);padding-top:14px}
 .toc ol{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:2px}
@@ -447,9 +447,34 @@ pub chart stations(station: String, level: f64) {
 <section class="step" id="kernels" aria-labelledby="kernels-title">
 <small class="tag">Concept 6</small>
 <h2 id="kernels-title">Kernels and devices</h2>
-<p>A <code>kernel</code> is a scalar function the compiler can also emit as a WGSL compute shader, so one definition runs on the CPU and the GPU. <code>compute gpu</code> asks for device computation in a chart. The compiler records where each step ran, at what precision, and why it fell back to the CPU when it did.</p>
-<p>The tutorial walks through this with a tide gauge: <a href="./tutorial.html#kernels">share a kernel</a> between a function and a chart, then <a href="./tutorial.html#placement">choose the device</a> and read the plan. <code>viz wgsl</code> prints the validated shader and <code>viz plan</code> the workgroups and transfer bytes.</p>
-<p class="note">Reference: <a href="./reference.html#decl-kernel">kernel</a>, <a href="./reference.html#clause-compute">compute</a> and <a href="./reference.html#cli">the viz command</a>.</p>
+<p>A <code>kernel</code> is a scalar function the compiler can also emit as a WGSL compute shader, so one definition runs on the CPU and the GPU. Its inputs and its result share one type, <code>i64</code> or <code>f64</code>, and a chart channel can call it.</p>
+<div class="code"><div class="label"><span>kernels.viz</span><a href="./playground.html?program=kernels">Open in the playground →</a></div><pre><code>// A kernel is a scalar function the compiler also emits as a WGSL compute
+// shader. Its inputs and its result share one type, i64 or f64.
+pub kernel knots(metres_per_second: f64) -&gt; f64 {
+    metres_per_second * 1.94384
+}
+
+// compute gpu asks for device computation. viz plan shows where each step runs.
+pub chart wind(hour: f64, speed: f64) {
+    missing reject;
+    compute gpu;
+    title &quot;Wind at the pier&quot;;
+    axes &quot;Hour&quot;, &quot;Speed (kn)&quot;;
+    line(hour, knots(speed)) as &quot;Wind&quot;;
+}</code></pre></div>
+<div class="code"><div class="label"><span>kernels.json</span></div><pre><code>[[0, 3.5], [1, 4.25], [2, 6.0], [3, 7.75], [4, 5.5], [5, 4.0]]</code></pre></div>
+<div class="code shell" data-command="kernels-run"><div class="label">Terminal</div><pre><span class="prompt">$ </span>viz run kernels.viz knots '[10.0]'
+<span class="out">19.4384</span></pre></div>
+<p><code>viz wgsl</code> prints the validated compute shader. An <code>f64</code> kernel runs on the device in <code>f32</code>.</p>
+<div class="code shell" data-command="kernels-wgsl"><div class="label">Terminal · excerpt of the output</div><pre><span class="prompt">$ </span>viz wgsl kernels.viz knots
+<span class="out">…@group(0) @binding(0) var&lt;storage, read&gt; inputs: array&lt;f32&gt;;
+@group(0) @binding(1) var&lt;storage, read_write&gt; output: array&lt;vec4f&gt;;…</span></pre></div>
+<p><code>compute gpu</code> asks for device computation. <code>viz plan</code> lists the passes, the precision, the buffers and the bytes each transfer moves, and the reason when a step stays on the CPU. Here the rows go up once and nothing is read back.</p>
+<div class="code shell" data-command="kernels-plan"><div class="label">Terminal · excerpt of the output</div><pre><span class="prompt">$ </span>viz plan kernels.viz wind kernels.json
+<span class="out">…&quot;passes&quot;:[&quot;project&quot;,&quot;bounds&quot;,&quot;draw&quot;],&quot;precision&quot;:&quot;f32&quot;,&quot;reason&quot;:null,&quot;resident&quot;:true…
+…&quot;transfers&quot;:{&quot;inspection&quot;:0,&quot;metadata&quot;:32,&quot;readback&quot;:0,&quot;upload&quot;:48}…
+…&quot;target&quot;:&quot;webgpu&quot;…</span></pre></div>
+<p class="note">The tutorial goes further with a tide gauge: <a href="./tutorial.html#kernels">share a kernel</a> between a function and a chart, then <a href="./tutorial.html#placement">choose the device</a>. Reference: <a href="./reference.html#decl-kernel">kernel</a>, <a href="./reference.html#clause-compute">compute</a> and <a href="./reference.html#cli">the viz command</a>.</p>
 </section>
 
 <section class="step" id="interaction" aria-labelledby="interaction-title">
@@ -506,10 +531,12 @@ pub chart cloud(x: f64, y: f64, z: f64) {
     }
     scatter3d(x, y, z) as &quot;Points&quot;;
 }</code></pre></div>
+<div class="code"><div class="label"><span>linked.json</span></div><pre><code>[[0.1, 0.2, 0.3], [0.4, 0.1, 0.9], [0.7, 0.8, 0.5], [0.9, 0.6, 0.2], [0.3, 0.5, 0.7], [0.6, 0.3, 0.4]]</code></pre></div>
 <div class="code shell" data-command="linked-plan"><div class="label">Terminal · excerpt of the output</div><pre><span class="prompt">$ </span>viz plan linked.viz cloud linked.json
 <span class="out">…&quot;passes&quot;:[&quot;project&quot;,&quot;bounds&quot;,&quot;linked_histogram&quot;,&quot;draw_linked&quot;]…
 …&quot;transfers&quot;:{&quot;inspection&quot;:272,&quot;metadata&quot;:0,&quot;readback&quot;:0,&quot;upload&quot;:72}…
 …&quot;target&quot;:&quot;webgpu&quot;…</span></pre></div>
+<p>The playground runs no device, so Run there shows the chart's bounded CPU reference of the points and says so.</p>
 <p class="note">Reference: <a href="./reference.html#clause-link">link</a> and <a href="./reference.html#performance">performance requirements</a>.</p>
 </section>
 
@@ -577,6 +604,7 @@ use std::charts::histogram;</code></pre></div>
     bins 24;
     histogram(value) as &quot;Series 1&quot;;
 }</span></pre></div>
+<div class="code"><div class="label"><span>import.json</span></div><pre><code>[[1.2], [1.6], [2.1], [2.3], [2.4], [2.2], [1.9], [1.7], [null], [2.0]]</code></pre></div>
 <div class="code shell" data-command="import-plot"><div class="label">Terminal · excerpt of the output</div><pre><span class="prompt">$ </span>viz plot import.viz histogram import.json
 <span class="out">…&quot;dropped_rows&quot;:1…
 …&quot;series&quot;:[{&quot;name&quot;:&quot;Series 1&quot;,&quot;omitted&quot;:0,&quot;plotted&quot;:9,&quot;submitted&quot;:9}]…</span></pre></div>
@@ -614,7 +642,7 @@ pub fn doubled(level: i64) -&gt; i64 {
 <small class="tag">Concept 13</small>
 <h2 id="store-title">Checked projects</h2>
 <p>A checked store keeps every revision of a program. A change is a JSON proposal against a revision. The store applies it only if the whole program still checks, so a law protects behavior from an edit that breaks it.</p>
-<div class="code"><div class="label"><span>project.viz</span></div><pre><code>pub fn metres(cm: f64) -&gt; f64 {
+<div class="code"><div class="label"><span>project.viz</span><a href="./playground.html?program=project">Open in the playground →</a></div><pre><code>pub fn metres(cm: f64) -&gt; f64 {
     cm / 100.0
 }
 

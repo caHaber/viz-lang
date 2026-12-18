@@ -37,7 +37,7 @@
    wider, so narrow phones use 15px links and two columns start at 305px. */
 @media(max-width:321px){.site-nav{font-size:15px}}
 @media(max-width:305px){.site-nav{grid-template-columns:repeat(2,auto)}}
-/* Content styles for the overview, tutorial, playground, architecture and performance pages. */
+/* Content styles for the overview, Learn, tutorial, Reference, playground, architecture and performance pages. */
 *{box-sizing:border-box}
 html{scroll-padding-top:16px}
 body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.55 "Helvetica Neue",Arial,sans-serif}
@@ -113,7 +113,7 @@ table.facts th{font-weight:600;white-space:nowrap}
 table.facts thead th{font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border-top:0}
 table.facts code{background:none;padding:0}
 .table-scroll{overflow-x:auto;max-width:100%}
-/* Tutorial and architecture: a contents column beside the article. */
+/* Learn, tutorial, Reference, architecture and performance: a contents column beside the article. */
 .with-toc{display:grid;grid-template-columns:220px minmax(0,1fr);gap:clamp(28px,4vw,72px);align-items:start}
 .toc{position:sticky;top:20px;font-size:14px;border-top:1px solid var(--line);padding-top:14px}
 .toc ol{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:2px}
@@ -282,8 +282,8 @@ table.ref code.block{display:block;white-space:pre;overflow-wrap:normal;overflow
     cm / 100.0
 }</code></pre>
 <h3 id="decl-kernel"><code>kernel</code></h3>
-<p class="ref-syntax"><code>kernel name(param: Type, ...) -&gt; Type { body }</code></p>
-<p>A scalar function the compiler can also emit as a WGSL compute shader. Chart channels can call it.</p>
+<p class="ref-syntax"><code>[pub] kernel name(param: T, ...) -&gt; T {requires expr} {ensures expr} { body }</code></p>
+<p>A scalar function the compiler can also emit as a WGSL compute shader. Chart channels can call it. It takes one or more inputs, and every input and the result share one type, i64 or f64 (E_KERNEL). It cannot declare needs. An i64 kernel can carry requires and ensures; an f64 kernel with contracts fails the check with E_GPU_SUBSET.</p>
 <pre class="ref-code"><code>kernel ripple(x: f64, y: f64) -&gt; f64 {
     fmin(x * y, 1.0)
 }</code></pre>
@@ -456,7 +456,7 @@ table.ref code.block{display:block;white-space:pre;overflow-wrap:normal;overflow
 }</code></pre>
 <h3 id="clause-link"><code>link</code></h3>
 <p class="ref-syntax"><code>link { projection a, b; histogram c, BINS; [using bin_fn, select_fn[, normalize_fn];] }</code></p>
-<p>Attach a 2D projection and a histogram to one point set. Brushes in either select in all views. Without using, std::links::linked_bin and linked_selected are imported.</p>
+<p>Attach a 2D projection and a histogram to one point set. Brushes in either select in all views. Without using, std::links::linked_bin and linked_selected are imported. It needs compute gpu, one scatter3d series over f64 columns and no summary, two different projection channels and 4 to 128 bins (E_LINK).</p>
 <pre class="ref-code"><code>pub chart c(x: f64, y: f64, z: f64) {
     missing reject;
     compute gpu;
@@ -559,7 +559,7 @@ table.ref code.block{display:block;white-space:pre;overflow-wrap:normal;overflow
 
 <section class="step" id="table-verbs" aria-labelledby="table-verbs-title">
 <h2 id="table-verbs-title">Table verbs</h2>
-<p>Two pipelines read the chart's rows. A series pipeline, <code>rows |&gt; filter(test) |&gt; mutate(name = expr) |&gt; mark(...)</code>, keeps rows and adds computed columns for one series; <code>filter</code> and <code>mutate</code> can repeat in any order. A <code>data</code> clause summarizes rows into groups: <code>group_by(column)</code> is optional, <code>summarize</code> names one to sixteen statistics, and <code>arrange(alias)</code> sorts groups by a result. Marks then read <code>group_index</code> and the aliases.</p>
+<p>Two pipelines read the chart's rows. A series pipeline, <code>rows |&gt; filter(test) |&gt; mutate(name = expr) |&gt; mark(...)</code>, keeps rows and adds computed columns for one series. <code>filter</code> comes first and at most once; <code>mutate</code> can repeat, each adding a column with a new name. A <code>data</code> clause summarizes rows into groups: <code>group_by(column)</code> is optional, <code>summarize</code> names one to sixteen statistics, and <code>arrange(alias)</code> sorts groups by a result. Marks then read <code>group_index</code> and the aliases.</p>
 <div class="table-scroll" role="region" aria-label="Statistics" tabindex="0"><table class="facts ref">
 <thead><tr><th scope="col">Statistic</th><th scope="col">Call</th><th scope="col">Meaning</th></tr></thead>
 <tbody>
@@ -982,7 +982,7 @@ table.ref code.block{display:block;white-space:pre;overflow-wrap:normal;overflow
 }
 </code></pre></details></dd></div>
 <div id="std-stats-minimum-pair"><dt><code>minimum_pair(f64, f64) -&gt; f64</code></dt>
-<dd><p class="muted"><code>use std::stats::minimum_pair;</code> · runs on rust, wasm, webgpu</p>
+<dd><p>Statistical transforms shared by checked charts, Wasm and Rust. Nonempty groups start with the first retained measure. The reference fold keeps its left argument on a tie, including opposite signed zeros.</p><p class="muted"><code>use std::stats::minimum_pair;</code> · runs on rust, wasm, webgpu</p>
 <details><summary>Source</summary><pre class="ref-code"><code>pub kernel minimum_pair(left: f64, right: f64) -&gt; f64 {
     fmin(left, right)
 }
@@ -1553,7 +1553,7 @@ table.ref code.block{display:block;white-space:pre;overflow-wrap:normal;overflow
 <h4>Functions</h4>
 <dl class="ref-defs">
 <div id="std-compiler-gpu-lowering"><dt><code>gpu_lowering(i64, bool, bool, bool, bool) -&gt; i64</code></dt>
-<dd><p class="muted"><code>use std::compiler::gpu_lowering;</code> · runs on rust, wasm · 1 requires, 1 ensures</p>
+<dd><p>Compiler descriptor classes: 0 = other, 1 = kernel, 2 = chart. Flags describe syntax and types. All combinations are defined, including chart-only flags supplied with another body class and empty parameter lists. Codes: 0 = unsupported, 1 = interactive reference, 2 = reference precision, 3 = integer map, 4 = float map, 5 = integer project, 6 = float project, 7 = float reduce. Keep early rejection and reduction precedence explicit.</p><p class="muted"><code>use std::compiler::gpu_lowering;</code> · runs on rust, wasm · 1 requires, 1 ensures</p>
 <details><summary>Source</summary><pre class="ref-code"><code>pub fn gpu_lowering(body: i64, interaction: bool, summary: bool, explicit: bool, all_i64: bool) -&gt; i64
     requires 0 &lt;= body &amp;&amp; body &lt;= 2
     ensures 0 &lt;= result &amp;&amp; result &lt;= 7
@@ -1739,7 +1739,7 @@ table.ref code.block{display:block;white-space:pre;overflow-wrap:normal;overflow
 
 <section class="step" id="javascript" aria-labelledby="javascript-title">
 <h2 id="javascript-title">JavaScript API</h2>
-<p>The browser runtime is <code>engine.js</code> beside <code>viz.wasm</code>. <code>createCompiler</code> runs in a window, a worker or Node; drawing needs WebGPU in a browser. <em>Supported</em> entries are the interface to build on. A <em>demo helper</em> serves one example page and may change. <em>Internal</em> entries connect the engine to the module.</p>
+<p>The browser runtime is <code>engine.js</code> beside <code>viz.wasm</code>. <code>createCompiler</code> runs in a window, a worker or Node; drawing needs WebGPU in a browser. <em>Supported</em> entries are the interface to build on. A <em>demo helper</em> serves one example page and may change. <em>Internal</em> entries connect the engine to the module. A signature that starts with <code>async</code> returns a Promise.</p>
 <div class="code"><div class="label"><span>check.mjs</span></div><pre><code>import {createCompiler} from "./engine.js"
 
 const compiler = await createCompiler(new URL("./viz.wasm", import.meta.url))
@@ -1799,9 +1799,9 @@ console.log(compiler.evaluate(source, "metres", "[250.0]").result) // "2.5"</cod
 <div class="table-scroll" role="region" aria-label="runtime.std helpers" tabindex="0"><table class="facts ref">
 <thead><tr><th scope="col">Name</th><th scope="col">Status</th><th scope="col">What it does</th></tr></thead>
 <tbody>
-<tr><th scope="row"><code>std.gpu.compile(source, name)</code></th><td><span class="api-status core">Supported</span></td><td>Compiles a declared kernel for both Wasm and WebGPU and returns {name, id, parameters, result, abi, proof, map(columns)}. It rejects a definition that is not a kernel. <span class="muted">Sends <code>compile</code>.</span></td></tr>
+<tr><th scope="row"><code>async std.gpu.compile(source, name)</code></th><td><span class="api-status core">Supported</span></td><td>Compiles a declared kernel for both Wasm and WebGPU and returns {name, id, parameters, result, abi, proof, map(columns)}. It rejects a definition that is not a kernel. <span class="muted">Sends <code>compile</code>.</span></td></tr>
 <tr><th scope="row"><code>async std.gpu.map(source, name, columns)</code></th><td><span class="api-status core">Supported</span></td><td>Compiles the kernel and maps it over equal-length named column arrays, returning {values, execution}. It uses WebGPU when available, proven and in f32/i32 range, and otherwise runs the Wasm version row by row, recording the reason in execution. <span class="muted">Sends <code>compile</code>.</span></td></tr>
-<tr><th scope="row"><code>std.wasm.compile(source, name)</code></th><td><span class="api-status core">Supported</span></td><td>Compiles a scalar definition to a Wasm module and returns {name, id, parameters, result, module, invoke}. Results are cached for 24 recent (source, name) pairs. <span class="muted">Sends <code>compile</code>.</span></td></tr>
+<tr><th scope="row"><code>async std.wasm.compile(source, name)</code></th><td><span class="api-status core">Supported</span></td><td>Compiles a scalar definition to a Wasm module and returns {name, id, parameters, result, module, invoke}. Results are cached for 24 recent (source, name) pairs. <span class="muted">Sends <code>compile</code>.</span></td></tr>
 </tbody></table></div>
 <h3 id="js-runtime">Runtime methods</h3>
 <div class="table-scroll" role="region" aria-label="runtime methods" tabindex="0"><table class="facts ref">
@@ -1810,20 +1810,20 @@ console.log(compiler.evaluate(source, "metres", "[250.0]").result) // "2.5"</cod
 <tr><th scope="row"><code>bind(source, name, rows, categories=[])</code></th><td><span class="api-status core">Supported</span></td><td>Synchronously binds row objects to a chart definition on the CPU path (no dispatch) and returns the chart model. When the chart has selection keys it also attaches the execution report. <span class="muted">Sends <code>prepare</code>.</span></td></tr>
 <tr><th scope="row"><code>compiler</code></th><td><span class="api-status core">Supported</span></td><td>The frozen compiler facade; see the compiler section for its methods.</td></tr>
 <tr><th scope="row"><code>destroy()</code></th><td><span class="api-status core">Supported</span></td><td>Marks the runtime closed and releases retained layouts, volumes, flight scenes, Arrow streams, histogram charts, compaction workspaces, tables and the compute host.</td></tr>
-<tr><th scope="row"><code>device()</code></th><td><span class="api-status core">Supported</span></td><td>Returns a promise for the shared GPUDevice, opening the adapter and device on first call.</td></tr>
+<tr><th scope="row"><code>async device()</code></th><td><span class="api-status core">Supported</span></td><td>Returns a promise for the shared GPUDevice, opening the adapter and device on first call.</td></tr>
 <tr><th scope="row"><code>exportArrow(table, options={})</code></th><td><span class="api-status core">Supported</span></td><td>Encodes a table handle as Arrow IPC bytes and returns a Uint8Array copy. Options may hold only metadata (string map), fields (map of string maps) and batchRows (positive integer). <span class="muted">Sends <code>export_arrow</code>.</span></td></tr>
 <tr><th scope="row"><code>graph(source, name)</code></th><td><span class="api-status core">Supported</span></td><td>Returns the visual graph of a definition. <span class="muted">Sends <code>graph</code>.</span></td></tr>
 <tr><th scope="row"><code>graphFlow(source, name, focus)</code></th><td><span class="api-status core">Supported</span></td><td>Returns the flow of the definition's visual graph, optionally restricted by a focus string. <span class="muted">Sends <code>graph_flow</code>.</span></td></tr>
-<tr><th scope="row"><code>inspectArrow(input, {sha256=false}={})</code></th><td><span class="api-status core">Supported</span></td><td>Reads Arrow IPC bytes, a Blob or a ReadableStream into Wasm and returns the inspection of its schema and batches, with ipc_sha256 when requested. <span class="muted">Sends <code>inspect</code>.</span></td></tr>
+<tr><th scope="row"><code>async inspectArrow(input, {sha256=false}={})</code></th><td><span class="api-status core">Supported</span></td><td>Reads Arrow IPC bytes, a Blob or a ReadableStream into Wasm and returns the inspection of its schema and batches, with ipc_sha256 when requested. <span class="muted">Sends <code>inspect</code>.</span></td></tr>
 <tr><th scope="row"><code>ir(source, name, args)</code></th><td><span class="api-status core">Supported</span></td><td>Returns the numeric IR plan of a definition; with an args array of numbers it evaluates the plan instead. <span class="muted">Sends <code>ir</code>.</span></td></tr>
 <tr><th scope="row"><code>irFlow(source, name)</code></th><td><span class="api-status core">Supported</span></td><td>Returns the numeric IR flow graph of a definition. <span class="muted">Sends <code>ir</code>.</span></td></tr>
 <tr><th scope="row"><code>irTrace(source, name, args)</code></th><td><span class="api-status core">Supported</span></td><td>Evaluates the numeric IR plan with args and returns the step-by-step trace. <span class="muted">Sends <code>ir</code>.</span></td></tr>
 <tr><th scope="row"><code>layout(chart, width, height, ranges)</code></th><td><span class="api-status core">Supported</span></td><td>Lays out a chart at a pixel size and returns the scene with typed arrays triangles, lines and dots plus hits and descriptor data. ranges is [[lo,hi],[lo,hi],[lo,hi]] for resident axes; fixed chart.domains are passed along. <span class="muted">Sends <code>layout</code>.</span></td></tr>
 <tr><th scope="row"><code>memoryBytes()</code></th><td><span class="api-status core">Supported</span></td><td>Returns the current byte length of the Wasm linear memory.</td></tr>
-<tr><th scope="row"><code>prepare(source, name, rows, categories=[], opts={})</code></th><td><span class="api-status core">Supported</span></td><td>Binds rows to a chart definition, dispatches the checked kernel on WebGPU when the runtime has a device, and returns the chart model with an execution report. opts.resident keeps the projection on the GPU. If the device fails and resident is not requested, it falls back to the Wasm result and records the reason. <span class="muted">Sends <code>prepare</code>, <code>finish</code>.</span></td></tr>
-<tr><th scope="row"><code>prepareArrow(source, name, input, categories=[], opts={})</code></th><td><span class="api-status core">Supported</span></td><td>Like prepare, but reads rows from Arrow IPC bytes, a Blob or a ReadableStream instead of row objects. <span class="muted">Sends <code>prepare</code>, <code>finish</code>.</span></td></tr>
+<tr><th scope="row"><code>async prepare(source, name, rows, categories=[], opts={})</code></th><td><span class="api-status core">Supported</span></td><td>Binds rows to a chart definition, dispatches the checked kernel on WebGPU when the runtime has a device, and returns the chart model with an execution report. opts.resident keeps the projection on the GPU. If the device fails and resident is not requested, it falls back to the Wasm result and records the reason. <span class="muted">Sends <code>prepare</code>, <code>finish</code>.</span></td></tr>
+<tr><th scope="row"><code>async prepareArrow(source, name, input, categories=[], opts={})</code></th><td><span class="api-status core">Supported</span></td><td>Like prepare, but reads rows from Arrow IPC bytes, a Blob or a ReadableStream instead of row objects. <span class="muted">Sends <code>prepare</code>, <code>finish</code>.</span></td></tr>
 <tr><th scope="row"><code>async prepareArrowStream(source, name, input, {rows, signal, sha256=false})</code></th><td><span class="api-status core">Supported</span></td><td>Streams an Arrow IPC Response or ReadableStream chunk by chunk into a GPU buffer, projects it there and returns a resident chart. rows must be the exact positive row count, and it throws if the runtime was made with compute &quot;wasm&quot;. Loads stream.js on first use. <span class="muted">Sends <code>arrow_stream_open</code>, <code>arrow_stream_step</code>, <code>arrow_stream_finish</code>, <code>arrow_stream_close</code>.</span></td></tr>
-<tr><th scope="row"><code>prepareSnapshot(source, name, json, data_id, opts={})</code></th><td><span class="api-status core">Supported</span></td><td>Like prepare, but takes the original Studio JSON text and its fingerprint string instead of rows, so numeric identity is preserved. <span class="muted">Sends <code>prepare</code>, <code>finish</code>.</span></td></tr>
+<tr><th scope="row"><code>async prepareSnapshot(source, name, json, data_id, opts={})</code></th><td><span class="api-status core">Supported</span></td><td>Like prepare, but takes the original Studio JSON text and its fingerprint string instead of rows, so numeric identity is preserved. <span class="muted">Sends <code>prepare</code>, <code>finish</code>.</span></td></tr>
 <tr><th scope="row"><code>async prepareTable(source, name, handle, opts={})</code></th><td><span class="api-status core">Supported</span></td><td>Prepares a chart from a table handle, projecting on the GPU and keeping the result resident unless opts.resident is false. Returns the chart model with an execution report. <span class="muted">Sends <code>prepare</code>, <code>finish</code>.</span></td></tr>
 <tr><th scope="row"><code>referenceSample(source, name, rows)</code></th><td><span class="api-status core">Supported</span></td><td>Binds 1 to 4,096 rows to a chart on the CPU in f64 and returns the chart, its links, id and row count. It reports device_plan_executed false and never a device result. <span class="muted">Sends <code>reference_sample</code>.</span></td></tr>
 <tr><th scope="row"><code>std</code></th><td><span class="api-status core">Supported</span></td><td>Frozen standard-library helpers: wasm.compile(source, name), gpu.compile(source, name) and gpu.map(source, name, columns).</td></tr>
@@ -1832,7 +1832,7 @@ console.log(compiler.evaluate(source, "metres", "[250.0]").result) // "2.5"</cod
 <tr><th scope="row"><code>async attachHistogramChart(producer, {canvas, source, name, expectedId, line, slot=&quot;primary&quot;}={})</code></th><td><span class="api-status study">Demo helper</span></td><td>Creates a histogram consumer chart on a canvas for a linked producer chart and returns its handle. The slot is &quot;primary&quot; or &quot;secondary&quot;, and an occupied slot throws. <span class="muted">Sends <code>histogram_chart</code>.</span></td></tr>
 <tr><th scope="row"><code>compare(source, spec)</code></th><td><span class="api-status study">Demo helper</span></td><td>Runs a comparison spec against the checked source and returns the comparison result. <span class="muted">Sends <code>compare</code>.</span></td></tr>
 <tr><th scope="row"><code>async contours(spec, values)</code></th><td><span class="api-status study">Demo helper</span></td><td>Sends one plane of up to 128 x 128 Float32 samples with a contour spec and returns the result with segments as an array of [x0,y0,x1,y1] rows copied out of Wasm memory. With contourFormat &quot;json&quot; the segments come back as JSON instead. <span class="muted">Sends <code>contours</code>.</span></td></tr>
-<tr><th scope="row"><code>decodeGltf(bytes)</code></th><td><span class="api-status study">Demo helper</span></td><td>Decodes glTF or GLB bytes in Wasm and returns the decoded mesh. <span class="muted">Sends <code>decode_gltf</code>.</span></td></tr>
+<tr><th scope="row"><code>async decodeGltf(bytes)</code></th><td><span class="api-status study">Demo helper</span></td><td>Decodes glTF or GLB bytes in Wasm and returns the decoded mesh. <span class="muted">Sends <code>decode_gltf</code>.</span></td></tr>
 <tr><th scope="row"><code>evaluatePair(source, name, fixture_json)</code></th><td><span class="api-status study">Demo helper</span></td><td>Evaluates a definition against a comparison fixture given as the original JSON string and returns {checker, evidence, comparison, datasets}. <span class="muted">Sends <code>evaluate_pair</code>.</span></td></tr>
 <tr><th scope="row"><code>flightPlan(raw, spec_json)</code></th><td><span class="api-status study">Demo helper</span></td><td>Sends the original flight JSON string and a flight-plan JSON string to the checker and returns its result. Both must be strings and raw is limited to 1 MiB. <span class="muted">Sends <code>flight_plan</code>.</span></td></tr>
 <tr><th scope="row"><code>flightScene(raw, expected_frame=null)</code></th><td><span class="api-status study">Demo helper</span></td><td>Checks a flight JSON string and opens a scene handle in Wasm (at most eight open). The frozen handle has the scene metadata, timeline, raw, project(chart), sample(elapsed, climb=false) and destroy(); sample reads one pose without a JSON request. <span class="muted">Sends <code>flight_open</code>, <code>flight_project</code>.</span></td></tr>
@@ -1848,8 +1848,8 @@ console.log(compiler.evaluate(source, "metres", "[250.0]").result) // "2.5"</cod
 <tr><th scope="row"><code>orbit(day, {elements, path}={})</code></th><td><span class="api-status study">Demo helper</span></td><td>Samples an orbit at day, using the built-in Moon elements unless elements is given. With path (a count) it also returns sampled path points and the elements. <span class="muted">Sends <code>orbit</code>.</span></td></tr>
 <tr><th scope="row"><code>planet()</code></th><td><span class="api-status study">Demo helper</span></td><td>Returns the planet WGSL shader with its uniform size (160 bytes), texture coordinate convention and frame. <span class="muted">Sends <code>planet</code>.</span></td></tr>
 <tr><th scope="row"><code>async prepareLinkedCompaction(chart, {sourceIndex=false, sourceGrid=null}={})</code></th><td><span class="api-status study">Demo helper</span></td><td>Builds a compaction workspace over a live checked linked chart prepared by this runtime and returns it. Throws if the chart is not a live uncounted linked chart. Loads compact.js on first use. <span class="muted">Sends <code>linked_compaction</code>.</span></td></tr>
-<tr><th scope="row"><code>replaceHistogramChart(producer, {canvas, source, name, expectedId, expected, slot=&quot;primary&quot;, line, signal})</code></th><td><span class="api-status study">Demo helper</span></td><td>Replaces the histogram chart in a slot with a newly checked one, only when expected equals the slot's current rendered revision. Resolves to the new handle, and on rejection the error carries a replacement receipt. <span class="muted">Sends <code>histogram_chart</code>.</span></td></tr>
-<tr><th scope="row"><code>replaceLinkedChart(producer, {canvas, source, name, expectedId, expected, slot=&quot;primary&quot;, line, signal})</code></th><td><span class="api-status study">Demo helper</span></td><td>Same replacement as replaceHistogramChart but also allows switching the slot between the histogram and density-line ports, and the receipt reports memory before and after. <span class="muted">Sends <code>histogram_chart</code>, <code>projection_density</code>.</span></td></tr>
+<tr><th scope="row"><code>async replaceHistogramChart(producer, {canvas, source, name, expectedId, expected, slot=&quot;primary&quot;, line, signal})</code></th><td><span class="api-status study">Demo helper</span></td><td>Replaces the histogram chart in a slot with a newly checked one, only when expected equals the slot's current rendered revision. Resolves to the new handle, and on rejection the error carries a replacement receipt. <span class="muted">Sends <code>histogram_chart</code>.</span></td></tr>
+<tr><th scope="row"><code>async replaceLinkedChart(producer, {canvas, source, name, expectedId, expected, slot=&quot;primary&quot;, line, signal})</code></th><td><span class="api-status study">Demo helper</span></td><td>Same replacement as replaceHistogramChart but also allows switching the slot between the histogram and density-line ports, and the receipt reports memory before and after. <span class="muted">Sends <code>histogram_chart</code>, <code>projection_density</code>.</span></td></tr>
 <tr><th scope="row"><code>ridgeProfile(spec)</code></th><td><span class="api-status study">Demo helper</span></td><td>Sends a ridge-profile request object and returns the checked profile. <span class="muted">Sends <code>ridge_profile</code>.</span></td></tr>
 <tr><th scope="row"><code>signalLag(input, spec)</code></th><td><span class="api-status study">Demo helper</span></td><td>Sends a signal input and request and returns the lag result from the checker. <span class="muted">Sends <code>signal_lag</code>.</span></td></tr>
 <tr><th scope="row"><code>sphere(points)</code></th><td><span class="api-status study">Demo helper</span></td><td>Converts [longitude, latitude] degree pairs (at most 1,048,576) to unit-sphere vectors. <span class="muted">Sends <code>sphere</code>.</span></td></tr>
@@ -1962,17 +1962,18 @@ console.log(compiler.evaluate(source, "metres", "[250.0]").result) // "2.5"</cod
 
 <section class="step" id="diagnostics" aria-labelledby="diagnostics-title">
 <h2 id="diagnostics-title">Diagnostics</h2>
-<p>A diagnostic is JSON with a <code>code</code> for routing, a <code>message</code>, the <code>definition</code> when known and a one-based <code>location</code> for parse errors. Each example below raises its code when the site's tests run.</p>
+<p>A diagnostic is JSON with a <code>code</code> for routing, a <code>message</code>, the <code>definition</code> when known and a one-based <code>location</code> for parse errors. Each example below raises its code when the site's tests run. Reading data, planning a device, proofs and the checked store raise further codes in the same form.</p>
 <div class="table-scroll" role="region" aria-label="Diagnostics" tabindex="0"><table class="facts ref">
 <thead><tr><th scope="col">Code</th><th scope="col">Raised when</th><th scope="col">Example</th></tr></thead>
 <tbody>
 <tr><th scope="row"><code>E_PARSE</code></th><td>The text is not valid syntax, a name is reserved or a literal is out of range.</td><td><code class="block">pub fn f( -&gt; i64 { 1 }</code></td></tr>
+<tr><th scope="row"><code>E_EMPTY</code></th><td>The source holds no definitions.</td><td><code class="block">// Only a comment.</code></td></tr>
 <tr><th scope="row"><code>E_BIND</code></th><td>A variable is used outside the scope that binds it.</td><td><code class="block">pub fn f() -&gt; i64 { x }</code></td></tr>
 <tr><th scope="row"><code>E_UNKNOWN</code></th><td>A call names no definition, built-in or import.</td><td><code class="block">pub fn f() -&gt; i64 { g() }</code></td></tr>
 <tr><th scope="row"><code>E_TYPE</code></th><td>A value has a different type from the one expected.</td><td><code class="block">pub fn f() -&gt; i64 { 1.0 }</code></td></tr>
 <tr><th scope="row"><code>E_ARITY</code></th><td>A call passes the wrong number of arguments.</td><td><code class="block">pub fn f() -&gt; f64 { fmin(1.0) }</code></td></tr>
 <tr><th scope="row"><code>E_INFER</code></th><td>Ok or Err appears where no Result type is expected.</td><td><code class="block">pub fn f() -&gt; i64 { let r = Ok(1); 2 }</code></td></tr>
-<tr><th scope="row"><code>E_TRY</code></th><td>? is used in a function that does not return Result, or the error types differ.</td><td><code class="block">fn g() -&gt; Result&lt;i64, String&gt; { Ok(1) }
+<tr><th scope="row"><code>E_TRY</code></th><td>? is used in a function that does not return Result, or on a value that is not a Result. A ? whose error type differs from the function's raises E_TYPE.</td><td><code class="block">fn g() -&gt; Result&lt;i64, String&gt; { Ok(1) }
 pub fn f() -&gt; i64 { g()? }</code></td></tr>
 <tr><th scope="row"><code>E_EFFECT</code></th><td>A caller does not declare a capability its callee needs.</td><td><code class="block">rust fn r(x: i64) -&gt; i64 needs [Io] = crate::r;
 pub fn f(x: i64) -&gt; i64 { r(x) }</code></td></tr>
@@ -1981,6 +1982,9 @@ pub fn f(x: i64) -&gt; i64 { r(x) }</code></td></tr>
 pub fn f() -&gt; bool { a() }</code></td></tr>
 <tr><th scope="row"><code>E_SPEC</code></th><td>A specification helper calls an ordinary function or import.</td><td><code class="block">fn g(x: i64) -&gt; i64 { x }
 spec fn s(x: i64) -&gt; bool { g(x) &gt; 0 }</code></td></tr>
+<tr><th scope="row"><code>E_KERNEL</code></th><td>A kernel has no inputs, declares needs, or its inputs and result are not all i64 or all f64.</td><td><code class="block">kernel scale(x: f64, n: i64) -&gt; f64 {
+    x
+}</code></td></tr>
 <tr><th scope="row"><code>E_LAW</code></th><td>A law found a counterexample; details.inputs names it.</td><td><code class="block">law wrong(n: i64 in 0..=3) { n &lt; 3 }</code></td></tr>
 <tr><th scope="row"><code>E_LIMIT</code></th><td>A dependency path, law domain or evaluation budget exceeds its limit.</td><td><code class="block">law big(a: i64 in 0..=1000, b: i64 in 0..=1000) { a + b &gt;= 0 }</code></td></tr>
 <tr><th scope="row"><code>E_ARG</code></th><td>A JSON argument does not match the parameter type.</td><td><code class="block">pub fn f(x: i64) -&gt; i64 { x }</code> <span class="muted">called as</span> <code>viz run FILE f '[1.5]'</code></td></tr>
@@ -2011,6 +2015,35 @@ spec fn s(x: i64) -&gt; bool { g(x) &gt; 0 }</code></td></tr>
     missing reject;
     callout &quot;Pinned&quot; at selection;
     line(x, y);
+}</code></td></tr>
+<tr><th scope="row"><code>E_CHART</code></th><td>A chart has no scalar columns or is called as a function. viz run on a chart raises it too.</td><td><code class="block">pub chart c(x: f64, y: f64) {
+    missing reject;
+    line(x, y);
+}
+pub fn f(x: f64) -&gt; f64 { c(x, x) }</code></td></tr>
+<tr><th scope="row"><code>E_DIAGRAM</code></th><td>flow, sankey or matrix is combined with compute gpu, a performance block or a grouped summary.</td><td><code class="block">pub chart c(s: i64, t: i64, w: f64) {
+    missing reject;
+    compute gpu;
+    flow(s, t, w);
+}</code></td></tr>
+<tr><th scope="row"><code>E_SUMMARY</code></th><td>A grouped summary uses quantile in a chart with compute gpu.</td><td><code class="block">pub chart c(g: String, v: f64) {
+    missing drop;
+    compute gpu;
+    data rows |&gt; group_by(g) |&gt; summarize(q = quantile(v, 0.5));
+    bar(group_index, q);
+}</code></td></tr>
+<tr><th scope="row"><code>E_LINK</code></th><td>A link block is not on one compute gpu scatter3d series over f64 columns without a summary, repeats a projection channel, or asks for fewer than 4 or more than 128 bins.</td><td><code class="block">pub chart c(x: f64, y: f64, z: f64) {
+    missing reject;
+    link {
+        projection x, y;
+        histogram z, 32;
+    }
+    scatter3d(x, y, z);
+}</code></td></tr>
+<tr><th scope="row"><code>E_GPU_SUBSET</code></th><td>Code the device runs uses what it cannot lower, such as an f64 kernel or helper with requires or ensures.</td><td><code class="block">pub kernel scale(x: f64) -&gt; f64
+    requires x &gt;= 0.0
+{
+    x * 2.0
 }</code></td></tr>
 <tr><th scope="row"><code>E_PERFORMANCE</code></th><td>A performance block asks for something the chart or its device plan cannot meet.</td><td><code class="block">pub chart c(x: f64, y: f64) {
     missing reject;
