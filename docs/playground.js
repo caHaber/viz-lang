@@ -34,8 +34,11 @@ function load(id,push){
   $("source").value=current.source
   $("file-name").textContent=current.file
   $("rows").value=current.data??""
-  $("tutorial-link").hidden=!current.step
-  if(current.step)$("tutorial-link").href="./tutorial.html#"+current.step
+  // A program from the tutorial or the Learn page links back to its section.
+  const section=current.step?["./tutorial.html#"+current.step,"Tutorial step"]:
+    current.learn?["./learn.html#"+current.learn,"Learn section"]:null
+  $("tutorial-link").hidden=!section
+  if(section)[$("tutorial-link").href,$("tutorial-link").textContent]=section
   const url=new URL(location.href)
   url.searchParams.set("program",current.id)
   if(push&&url.href!==location.href)history.replaceState(null,"",url)
@@ -133,8 +136,7 @@ async function run(){
   try{
     if(definition.kind==="chart"){
       const rows=JSON.parse($("rows").value||"[]")
-      const prepared=await runtime.prepare(source,name,rows)
-      showChart(prepared)
+      showChart(await prepareChart(source,name,rows))
       return
     }
     const args=$("arguments").value
@@ -155,6 +157,20 @@ async function run(){
   }
 }
 
+// The playground runs no device. A chart whose performance contract or link
+// block needs one is refused on the Wasm path with E_PERFORMANCE, so it is
+// shown as the compiler's bounded CPU reference, labelled as such.
+async function prepareChart(source,name,rows){
+  try{return await runtime.prepare(source,name,rows)}
+  catch(error){
+    if(error.code!=="E_PERFORMANCE")throw error
+    const {chart,...reference}=runtime.referenceSample(source,name,rows)
+    if(reference.purpose!=="reference_inspection"||reference.device_plan_executed!==false)throw error
+    return {...chart,execution:{name,rows:reference.rows,target:"Wasm CPU reference",precision:reference.precision,
+      note:["Needs WebGPU.","No device plan ran."]}}
+  }
+}
+
 function showChart(prepared){
   const series=prepared.series??[]
   // A null point is a break in the line, such as a missing reading.
@@ -166,9 +182,12 @@ function showChart(prepared){
   $("result").textContent=[
     "Chart        "+(prepared.title??execution.name),
     "Input rows   "+(execution.rows??"?"),
-    "Dropped      "+(execution.dropped??0),
+    // The reference inspection does not report dropped rows.
+    ...execution.dropped===undefined?[]:["Dropped      "+execution.dropped],
     "Target       "+execution.target+" · "+execution.precision,
     ...lines.map(line=>"Series       "+line),
+    // Note lines stay short enough for the result pane on a 390 px phone.
+    ...(execution.note??[]).map((line,i)=>(i?"             ":"Note         ")+line),
   ].join("\n")
   const axes=prepared.axes??[]
   const tables=series.map(s=>{

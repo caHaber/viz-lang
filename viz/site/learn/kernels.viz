@@ -1,0 +1,14 @@
+// A kernel is a scalar function the compiler also emits as a WGSL compute
+// shader. Its inputs and its result share one type, i64 or f64.
+pub kernel knots(metres_per_second: f64) -> f64 {
+    metres_per_second * 1.94384
+}
+
+// compute gpu asks for device computation. viz plan shows where each step runs.
+pub chart wind(hour: f64, speed: f64) {
+    missing reject;
+    compute gpu;
+    title "Wind at the pier";
+    axes "Hour", "Speed (kn)";
+    line(hour, knots(speed)) as "Wind";
+}

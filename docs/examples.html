@@ -29,11 +29,11 @@
   .site-header .brand svg{width:24px;height:24px}
   .site-nav{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:0 10px;font-size:16px}
   .site-nav a{padding-block:9px;min-height:44px;display:flex;align-items:center}
-  /* GitHub moves to the brand row, so the six pages take two rows and a filtered gallery result
+  /* GitHub moves to the brand row, so the six section links take two rows and a filtered gallery result
      on a 320 by 730 phone starts in the first screen. */
   .site-nav .external{position:absolute;top:8px;right:clamp(18px,5vw,88px)}
 }
-/* Three columns of the six pages need a 313px viewport at 16px and 297px at 15px in Arial, measured
+/* Three columns of the six section links need a 313px viewport at 16px and 297px at 15px in Arial, measured
    with the current page's link in bold. Helvetica Neue, the first choice where installed, is about 3%
    wider, so narrow phones use 15px links and two columns start at 305px. */
 @media(max-width:321px){.site-nav{font-size:15px}}
@@ -170,7 +170,7 @@ a[data-example]{scroll-margin-block:14px}
 <body>
 <a class="skip" href="#main">Skip to examples</a>
 <header class="site-header"><a class="brand" href="./index.html" aria-label="viz-lang overview"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#202d85" d="M1 13 20 2l19 11-19 11z"/><path fill="#de4500" d="M1 18v7l19 11v-7z"/><path fill="#d99e73" d="M39 18v7L20 36v-7z"/></svg>viz-lang</a>
-<nav class="site-nav" aria-label="Site"><a href="./index.html">Overview</a><a href="./tutorial.html">Tutorial</a><a href="./playground.html">Playground</a><a href="./examples.html" aria-current="page">Examples</a><a href="./architecture.html">Architecture</a><a href="./performance.html">Performance</a><a class="external" href="https://github.com/caHaber/viz-lang">GitHub</a></nav></header>
+<nav class="site-nav" aria-label="Site"><a href="./learn.html">Learn</a><a href="./reference.html">Reference</a><a href="./playground.html">Playground</a><a href="./examples.html" aria-current="page">Examples</a><a href="./architecture.html">Architecture</a><a href="./performance.html">Performance</a><a class="external" href="https://github.com/caHaber/viz-lang">GitHub</a></nav></header>
 <main id="main" tabindex="-1">
 <nav class="gallery-nav" aria-label="Gallery"><a href="#studies">Field studies</a><a href="#charts">Chart examples</a><a href="#projects">Projects</a><a href="#standard">Standard charts</a><a href="#library">Library</a><a class="studio-link" href="./viz-lang-Studio.html">Plot Studio</a></nav>
 <section class="lede"><h1>Examples</h1><p>Every example is a viz-lang program. Open one to explore it live, or choose Details for its checked source and data. Live views run locally and require WebGPU.</p></section>
@@ -355,7 +355,7 @@ a[data-example]{scroll-margin-block:14px}
 <p class="more"><a href="https://github.com/caHaber/viz-lang/blob/main/docs/design.md">Read the language principles</a><a href="./viz-lang-Plan.html">Open the project plan</a><a href="./data/normalized.arrows" download>Download Arrow sample ↓</a></p>
 </main>
 <footer class="site-footer"><span>viz-lang · a typed, agent-first visualization language</span>
-<nav aria-label="More"><a href="./index.html">Overview</a><a href="./tutorial.html">Tutorial</a><a href="./playground.html">Playground</a><a href="./examples.html">Examples</a><a href="./architecture.html">Architecture</a><a href="./performance.html">Performance</a><a href="./viz-lang-Studio.html">Plot Studio</a><a href="https://github.com/caHaber/viz-lang/blob/main/docs/syntax.md">Language reference</a><a href="https://github.com/caHaber/viz-lang/blob/main/ROADMAP.md">Roadmap</a></nav></footer>
+<nav aria-label="More"><a href="./index.html">Overview</a><a href="./learn.html">Learn</a><a href="./tutorial.html">Tutorial</a><a href="./reference.html">Reference</a><a href="./playground.html">Playground</a><a href="./examples.html">Examples</a><a href="./architecture.html">Architecture</a><a href="./performance.html">Performance</a><a href="./viz-lang-Studio.html">Plot Studio</a><a href="https://github.com/caHaber/viz-lang/blob/main/ROADMAP.md">Roadmap</a></nav></footer>
 <dialog id="example-inspector" aria-labelledby="inspect-title">
   <div class="inspect-head">
     <div><small id="inspect-category">Example details</small><h2 id="inspect-title" tabindex="-1">Example details</h2></div>

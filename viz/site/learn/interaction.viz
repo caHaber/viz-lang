@@ -1,0 +1,16 @@
+// Pin an observation, play the readings in order and mark a survey window.
+pub chart harbor_watch(minute: f64, level: f64) {
+    missing gap;
+    title "Harbor level";
+    axes "Minutes", "Level";
+    units "min", "m";
+    interact select;
+    interact brush "Survey" step 5.0;
+    rule "Reference" at y(2.0);
+    region "Survey" at x(10.0, 20.0);
+    callout "Level" at selection;
+    callout "Start" at mark(0, 0);
+    animate timeline by minute every 500 ms;
+    animate selection 180 ms smoothstep;
+    line(minute, level) as "Gauge";
+}

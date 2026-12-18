@@ -1,0 +1,11 @@
+// One row per station: the median level and the spread between quartiles.
+pub chart stations(station: String, level: f64) {
+    missing drop;
+    title "Typical level by station";
+    axes "Station", "Level (m)";
+    data rows
+        |> group_by(station)
+        |> summarize(middle = median(level), low = q1(level), high = q3(level), n = count())
+        |> arrange(middle);
+    interval(group_index, middle, (high - low) / 2.0) as "Median ± half IQR";
+}

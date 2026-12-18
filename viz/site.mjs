@@ -27,6 +27,7 @@ writeFileSync(proof,attachStudyLinks(portable.replace("<!--GALLERY_NAV-->",nav),
 script("pages")
 script("tests/gallery-sources")
 script("tests/tutorial")
+script("tests/api-reference")
 if(process.argv[2]!=="--stage"){
   script("tests/gallery-charts")
   script("tests/gallery")

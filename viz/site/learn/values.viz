@@ -1,0 +1,13 @@
+// A reading arrives in whole centimetres and may be invalid.
+fn metres(cm: i64) -> Result<f64, String> {
+    if cm < 0 { Err("negative reading") } else { Ok(to_float(cm) / 100.0) }
+}
+
+pub fn depth_band(cm: i64) -> Result<String, String> {
+    let depth = metres(cm)?;
+    if depth >= 2.0 { Ok("deep") } else if depth >= 0.5 { Ok("wading") } else { Ok("shallow") }
+}
+
+pub fn spread(a: f64, b: f64) -> f64 {
+    a - b |> fabs() |> fmin(10.0)
+}

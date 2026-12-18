@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!--SITE_HEAD-->
+</head>
+<body>
+<!--SITE_HEADER-->
+<main id="main" tabindex="-1">
+<section class="lede">
+<div><small class="tag">Learn · read in order</small><h1>Learn viz-lang</h1></div>
+<div><p class="lead">What viz-lang is, a first chart, the ideas the language rests on, then one section per concept with a program you can run. The project's tests check every program and command on this page against the compiler.</p>
+<div class="actions"><a class="btn" href="#first-chart">Write a first chart</a><a class="btn quiet" href="./tutorial.html">Take the eight-step tutorial</a></div></div>
+</section>
+<div class="with-toc">
+<nav class="toc" aria-label="Learn sections"><small>Start</small><ol>
+<li><a href="#what">What viz-lang is</a></li>
+<li><a href="#first-chart">A first chart</a></li>
+<li><a href="#ideas">Core ideas</a></li>
+</ol><small>Concepts</small><ol>
+<li><a href="#values">Values and types</a></li>
+<li><a href="#contracts">Contracts and laws</a></li>
+<li><a href="#charts">Marks and series</a></li>
+<li><a href="#pipelines">Row pipelines</a></li>
+<li><a href="#summaries">Grouped summaries</a></li>
+<li><a href="#kernels">Kernels and devices</a></li>
+<li><a href="#interaction">Interaction and guides</a></li>
+<li><a href="#linked">Linked views</a></li>
+<li><a href="#layers">Facets and bands</a></li>
+<li><a href="#shapes">Surfaces and diagrams</a></li>
+<li><a href="#library">The standard library</a></li>
+<li><a href="#rust">Calling Rust</a></li>
+<li><a href="#store">Checked projects</a></li>
+</ol><small>Then</small><ol>
+<li><a href="#next">Where to go next</a></li>
+</ol></nav>
+<article class="prose">
+<section class="step" id="what" aria-labelledby="what-title">
+<small class="tag">Start</small>
+<h2 id="what-title">What viz-lang is</h2>
+<p>viz-lang is a small, typed language for charts and the calculations behind them. You write functions, kernels and charts in <code>.viz</code> files. The compiler checks types, contracts and finite laws, then compiles the program to WebAssembly for the CPU and to WGSL compute shaders for WebGPU. Charts are drawn with WebGPU in the browser.</p>
+<p>It is built for people and for agents. A checked program can be inspected as data: its definitions, dependencies, editable fields and device plan. An edit is a proposal that the compiler checks before anything changes.</p>
+<p>You can use it in two ways.</p>
+<ul>
+<li><strong>In your browser.</strong> Each program below has an <em>Open in the playground</em> link. The <a href="./playground.html">playground</a> runs the same compiler as WebAssembly, so nothing needs installing.</li>
+<li><strong>With the <code>viz</code> command.</strong> Build it from a checkout with stable Rust, put <code>target/release/viz</code> on your <code>PATH</code> and save each file into an empty folder.</li>
+</ul>
+<div class="code shell"><div class="label">Terminal</div><pre><span class="prompt">$ </span>cargo build --locked --release --bin viz</pre></div>
+<p>Commands print JSON. A failing command exits with a nonzero status and writes a JSON diagnostic to standard error.</p>
+</section>
+
+<section class="step" id="first-chart" aria-labelledby="first-chart-title">
+<small class="tag">Start</small>
+<h2 id="first-chart-title">A first chart</h2>
+<p>A chart names its columns and their types, says what to do with missing values, and draws marks. This one plots a harbor's water level each hour. The reading at hour 3 is missing.</p>
+<!--FILE first-chart.viz-->
+<p>Data is JSON: an array of rows in column order, or objects with the column names.</p>
+<!--FILE first-chart.json-->
+<p><code>viz plot</code> checks the data against the chart and reports what it would draw. Under <code>missing gap</code> the null leaves a break: five of six readings are plotted.</p>
+<!--RUN harbor-plot-->
+<p><code>viz web</code> writes one standalone HTML file that draws the chart with WebGPU. Open it in a browser with WebGPU enabled; without it, the page shows why it cannot draw.</p>
+<!--RUN harbor-web-->
+</section>
+
+<section class="step" id="ideas" aria-labelledby="ideas-title">
+<small class="tag">Start</small>
+<h2 id="ideas-title">Core ideas</h2>
+<ul>
+<li><strong>Everything is typed.</strong> Columns, parameters and results have explicit types: <code>i64</code>, <code>f64</code>, <code>bool</code>, <code>String</code> and <code>Result</code>. There are no implicit conversions.</li>
+<li><strong>Charts are definitions.</strong> A chart is checked like a function. Its marks call checked functions, and the standard library's charts are ordinary viz-lang you can read and import.</li>
+<li><strong>Claims are checked.</strong> Contracts run on every call, and laws run over every input in a finite domain when you check the file. Arithmetic that overflows or divides by zero stops with a diagnostic instead of returning a wrong number.</li>
+<li><strong>Missing data is a decision.</strong> Every chart chooses <code>reject</code>, <code>drop</code> or <code>gap</code>.</li>
+<li><strong>Placement is visible.</strong> The compiler says what runs on the CPU, what runs on the GPU, and how many bytes move between them.</li>
+<li><strong>Edits are proposals.</strong> In a checked project, a change applies only if the whole program still checks.</li>
+</ul>
+<p>The <a href="./reference.html">reference</a> lists every construct. Each concept below links to its entry.</p>
+</section>
+
+<section class="step" id="values" aria-labelledby="values-title">
+<small class="tag">Concept 1</small>
+<h2 id="values-title">Values and types</h2>
+<p>A function body is an expression. <code>if</code> is an expression too and always has an <code>else</code>. A <code>Result</code> carries either a value or an error, and <code>?</code> returns the error early. The pipe <code>|&gt;</code> passes everything on its left as the first argument of the next call.</p>
+<!--FILE values.viz-->
+<p>Pass arguments as a JSON array. A <code>Result</code> prints as an object with <code>Ok</code> or <code>Err</code>.</p>
+<!--RUN values-ok-->
+<!--RUN values-err-->
+<p>In <code>spread</code>, the pipe takes <code>a - b</code> whole, then caps the distance at 10.</p>
+<!--RUN values-pipe-->
+<p class="note">Reference: <a href="./reference.html#types">types</a>, <a href="./reference.html#operators">operators</a> and <a href="./reference.html#builtins">built-in functions</a>.</p>
+</section>
+
+<section class="step" id="contracts" aria-labelledby="contracts-title">
+<small class="tag">Concept 2</small>
+<h2 id="contracts-title">Contracts and laws</h2>
+<p><code>requires</code> states what a caller must pass and <code>ensures</code> what the result promises, read as <code>result</code>. A <code>spec fn</code> states a rule once for contracts and laws. A <code>law</code> runs over every combination of its bounded inputs when you check the file.</p>
+<!--FILE contracts.viz-->
+<!--RUN contracts-check-->
+<!--RUN contracts-run-->
+<p>A call that breaks a precondition fails before the body runs.</p>
+<!--RUN contracts-reject-->
+<p class="note">A law covers its declared domain only. <code>viz prove</code> can prove a contract for every input with the optional Z3 solver. Reference: <a href="./reference.html#contracts">contracts and laws</a>.</p>
+</section>
+
+<section class="step" id="charts" aria-labelledby="charts-title">
+<small class="tag">Concept 3</small>
+<h2 id="charts-title">Marks and series</h2>
+<p>A mark is a call whose arguments are channels, such as <code>x</code> and <code>y</code>. Each mark is a series, named with <code>as</code>. <code>when</code> keeps the rows that pass a test. A chart has up to four series of one mark kind; <code>points</code> is another spelling of <code>scatter</code>.</p>
+<!--FILE marks.viz-->
+<!--FILE marks.json-->
+<!--RUN marks-plot-->
+<p class="note">Fifteen marks exist, from <code>line</code> and <code>bar</code> to <code>surface</code> and <code>sankey</code>. Reference: <a href="./reference.html#marks">marks</a>, <a href="./reference.html#chart-clauses">chart clauses</a> and <a href="./reference.html#missing">missing values</a>.</p>
+</section>
+
+<section class="step" id="pipelines" aria-labelledby="pipelines-title">
+<small class="tag">Concept 4</small>
+<h2 id="pipelines-title">Row pipelines</h2>
+<p>A series can start from <code>rows</code> and pass through table verbs. <code>filter</code> keeps rows, and <code>mutate</code> adds a computed column that the mark can read. A channel can call your own functions.</p>
+<!--FILE pipeline.viz-->
+<!--FILE pipeline.json-->
+<p>The plot names <code>metres</code> as a dependency of the chart. The filter removes the negative raw reading.</p>
+<!--RUN pipeline-plot-->
+<p class="note">Reference: <a href="./reference.html#table-verbs">table verbs</a>.</p>
+</section>
+
+<section class="step" id="summaries" aria-labelledby="summaries-title">
+<small class="tag">Concept 5</small>
+<h2 id="summaries-title">Grouped summaries</h2>
+<p>A <code>data</code> clause turns rows into one row per group. <code>summarize</code> names each statistic, and the marks read those names plus <code>group_index</code>. <code>missing drop</code> removes the incomplete row first.</p>
+<!--FILE summary.viz-->
+<!--FILE summary.json-->
+<!--RUN summary-plot-->
+<p class="note">Eleven statistics are available, from <code>count</code> to <code>quantile</code>. Reference: <a href="./reference.html#table-verbs">table verbs</a>.</p>
+</section>
+
+<section class="step" id="kernels" aria-labelledby="kernels-title">
+<small class="tag">Concept 6</small>
+<h2 id="kernels-title">Kernels and devices</h2>
+<p>A <code>kernel</code> is a scalar function the compiler can also emit as a WGSL compute shader, so one definition runs on the CPU and the GPU. Its inputs and its result share one type, <code>i64</code> or <code>f64</code>, and a chart channel can call it.</p>
+<!--FILE kernels.viz-->
+<!--FILE kernels.json-->
+<!--RUN kernels-run-->
+<p><code>viz wgsl</code> prints the validated compute shader. An <code>f64</code> kernel runs on the device in <code>f32</code>.</p>
+<!--RUN kernels-wgsl-->
+<p><code>compute gpu</code> asks for device computation. <code>viz plan</code> lists the passes, the precision, the buffers and the bytes each transfer moves, and the reason when a step stays on the CPU. Here the rows go up once and nothing is read back.</p>
+<!--RUN kernels-plan-->
+<p class="note">The tutorial goes further with a tide gauge: <a href="./tutorial.html#kernels">share a kernel</a> between a function and a chart, then <a href="./tutorial.html#placement">choose the device</a>. Reference: <a href="./reference.html#decl-kernel">kernel</a>, <a href="./reference.html#clause-compute">compute</a> and <a href="./reference.html#cli">the viz command</a>.</p>
+</section>
+
+<section class="step" id="interaction" aria-labelledby="interaction-title">
+<small class="tag">Concept 7</small>
+<h2 id="interaction-title">Interaction and guides</h2>
+<p>Selection, brushing, annotation and animation are clauses, so the compiler checks them. <code>interact select</code> lets a person pin an observation with a pointer, the keyboard or touch. A <code>rule</code> marks a value and a <code>region</code> a span; <code>interact brush</code> lets a person move a region. A <code>callout</code> labels a fixed mark or the selection. <code>animate timeline</code> plays the readings in order.</p>
+<!--FILE interaction.viz-->
+<!--FILE interaction.json-->
+<!--RUN interaction-plot-->
+<p>The clauses become guarded fields that an editor or agent can change without rewriting text.</p>
+<!--RUN interaction-fields-->
+<p class="note">Reference: <a href="./reference.html#interaction">interaction, guides and animation</a>.</p>
+</section>
+
+<section class="step" id="linked" aria-labelledby="linked-title">
+<small class="tag">Concept 8</small>
+<h2 id="linked-title">Linked views</h2>
+<p>A <code>link</code> block draws one point set three ways: the 3D cloud, a 2D projection and a histogram. A brush in either view selects in all of them. A <code>performance</code> block states what the device plan must meet; here the data stays on the GPU and nothing is read back.</p>
+<!--FILE linked.viz-->
+<!--FILE linked.json-->
+<!--RUN linked-plan-->
+<p>The playground runs no device, so Run there shows the chart's bounded CPU reference of the points and says so.</p>
+<p class="note">Reference: <a href="./reference.html#clause-link">link</a> and <a href="./reference.html#performance">performance requirements</a>.</p>
+</section>
+
+<section class="step" id="layers" aria-labelledby="layers-title">
+<small class="tag">Concept 9</small>
+<h2 id="layers-title">Facets and bands</h2>
+<p><code>facet by(column)</code> draws one panel per value of a text column, up to four, on shared axes. <code>uncertainty(lower, upper)</code> draws a band around the line. Both work on a single line series, as does <code>sample minmax(budget)</code> for long series.</p>
+<!--FILE layers.viz-->
+<!--FILE layers.json-->
+<!--RUN layers-plot-->
+<p class="note">Reference: <a href="./reference.html#clause-facet">facet</a>, <a href="./reference.html#clause-uncertainty">uncertainty</a> and <a href="./reference.html#clause-sample">sample</a>.</p>
+</section>
+
+<section class="step" id="shapes" aria-labelledby="shapes-title">
+<small class="tag">Concept 10</small>
+<h2 id="shapes-title">Surfaces and diagrams</h2>
+<p>Three-channel marks draw surfaces, paths, clouds and columns in 3D, or diagrams between numbered nodes. A channel can call a kernel, as <code>surface</code> does here.</p>
+<!--FILE shapes.viz-->
+<!--RUN shapes-check-->
+<!--FILE shapes.json-->
+<!--RUN shapes-plot-->
+<p class="note">Reference: <a href="./reference.html#marks">marks</a>.</p>
+</section>
+
+<section class="step" id="library" aria-labelledby="library-title">
+<small class="tag">Concept 11</small>
+<h2 id="library-title">The standard library</h2>
+<p>The library is checked viz-lang: charts, kernels and statistics you import by name. <code>use</code> brings in the definition and everything it calls, and the compiler treats it like your own code.</p>
+<!--FILE import.viz-->
+<p><code>viz fmt</code> prints the imported chart as source, so you can read exactly what you are using.</p>
+<!--RUN import-fmt-->
+<!--FILE import.json-->
+<!--RUN import-plot-->
+<p class="note">Reference: <a href="./reference.html#library">every library definition</a>.</p>
+</section>
+
+<section class="step" id="rust" aria-labelledby="rust-title">
+<small class="tag">Concept 12</small>
+<h2 id="rust-title">Calling Rust</h2>
+<p>A <code>rust fn</code> imports a Rust function and names the capabilities it needs. Every caller declares them too, so effects are visible in signatures. Pure functions in the same file still run in the interpreter.</p>
+<!--FILE rust.viz-->
+<!--RUN rust-check-->
+<p>The interpreter runs only pure viz-lang, so a function that needs a capability runs in generated Rust instead.</p>
+<!--RUN rust-effect-->
+<!--RUN rust-emit-->
+<p class="note">Reference: <a href="./reference.html#rust">Rust imports and capabilities</a>.</p>
+</section>
+
+<section class="step" id="store" aria-labelledby="store-title">
+<small class="tag">Concept 13</small>
+<h2 id="store-title">Checked projects</h2>
+<p>A checked store keeps every revision of a program. A change is a JSON proposal against a revision. The store applies it only if the whole program still checks, so a law protects behavior from an edit that breaks it.</p>
+<!--FILE project.viz-->
+<!--RUN store-init-->
+<p>This proposal reads millimetres instead of centimetres. The law <code>one_metre</code> catches it.</p>
+<!--FILE breaking-edit.json-->
+<!--RUN store-break-->
+<p>This one changes the arithmetic but keeps the meaning. The preview lists what it affects, and applying it publishes revision 2.</p>
+<!--FILE edit.json-->
+<!--RUN store-preview-->
+<!--RUN store-apply-->
+<!--RUN store-eval-->
+<p>A proposal is tied to the revision it read. Sending it again after the head moved fails instead of overwriting newer work.</p>
+<!--RUN store-stale-->
+<!--RUN store-export-->
+<p class="note">Reference: <a href="./reference.html#cli">store commands</a>.</p>
+</section>
+
+<section class="step" id="next" aria-labelledby="next-title">
+<small class="tag">Then</small>
+<h2 id="next-title">Where to go next</h2>
+<ul>
+<li><a href="./tutorial.html">The tutorial</a> builds one tide-gauge program in eight steps, including kernels and device placement.</li>
+<li><a href="./reference.html">The reference</a> lists every clause, mark, library definition, command and JavaScript entry point.</li>
+<li><a href="./playground.html">The playground</a> checks, runs and compiles your own programs in the browser.</li>
+<li><a href="./examples.html">The examples</a> show larger charts with their source.</li>
+</ul>
+</section>
+</article>
+</div>
+</main>
+<!--SITE_FOOTER-->
+</body>
+</html>

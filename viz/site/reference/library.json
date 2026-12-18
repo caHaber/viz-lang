@@ -1,0 +1,28 @@
+{
+  "about": "One sentence for each standard-library module on the Reference page. The definitions, signatures and imports come from the compiler's catalog in viz.wasm; viz/tests/api-reference.mjs fails when a module here is missing from the catalog or a catalog module has no sentence. moduleHeader marks a module whose first source comment block describes the module rather than the definition below it.",
+  "modules": {
+    "charts": {
+      "summary": "Named charts with typed columns, ready to import and bind to your own data.",
+      "moduleHeader": true
+    },
+    "stats": {
+      "summary": "Statistics shared by charts, Wasm and Rust: tick steps, histogram bins, standard deviation and error, quantile interpolation and z-scores."
+    },
+    "viz": {
+      "summary": "Normalization, interpolation and axis-domain helpers for scalar plots.",
+      "moduleHeader": true
+    },
+    "geometry": {
+      "summary": "Periodic waves, easing curves, isolines, lighting and shapes used by 3D charts and animation."
+    },
+    "links": {
+      "summary": "Binning and selection helpers that link blocks use to tie a projection and a histogram to one point set."
+    },
+    "flow": {
+      "summary": "Synthetic velocity fields on a 2 m by 1 m plane for trajectory examples, in metres and seconds."
+    },
+    "compiler": {
+      "summary": "Policies the compiler runs as checked viz-lang: which definitions lower to the GPU and which numeric guards stay."
+    }
+  }
+}

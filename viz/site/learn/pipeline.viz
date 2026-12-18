@@ -1,0 +1,11 @@
+fn metres(cm: f64) -> f64 { cm / 100.0 }
+
+// Each rows pipeline is one series. filter comes first; mutate names a column.
+pub chart calibrated(hour: f64, raw_cm: f64, offset_cm: f64) {
+    missing reject;
+    axes "Hour", "Level";
+    units "h", "m";
+    rows |> filter(raw_cm > 0.0)
+         |> mutate(level = raw_cm + offset_cm |> metres())
+         |> line(hour, level) as "Calibrated";
+}

@@ -26,6 +26,7 @@ viz-lang is an independent, agent-first visualization language. Keep the executa
 ## Workflows
 
 - The Rust workspace is the compiler and native toolchain. The checked standard library lives in `compiler/std`. Browser host code is in `viz/web`. Generated Pages files in `docs` come from `npm --prefix viz run site`. Edit the source, regenerate and check the built site.
+- The site's Learn and Reference pages are the source-of-truth documentation. A change to the language, its standard library, the `viz` command or the JavaScript and Wasm interfaces updates `viz/site/learn` and `viz/site/reference` in the same change, regenerates the pages and passes `node viz/tests/api-reference.mjs` and `node viz/tests/tutorial.mjs`.
 - Use a fresh database under `target/` for CLI experiments. Keep personal stores, raw logs, secrets, machine paths, dependency caches and build products outside Git. Public demos intentionally include their compiler and example assets.
 - Start with focused tests. Run the affected native, Wasm, browser or GPU checks from the handoff before describing a change as verified. For hot paths, compare measurements on the same machine and explain any changed workload.
 - Independent agents can use separate file scopes, with a single integration pass for generated outputs. Use smaller models for bounded work when available. Keep the handoff accurate when project commands, guarantees or priorities change.

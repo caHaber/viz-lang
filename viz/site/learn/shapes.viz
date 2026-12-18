@@ -1,0 +1,16 @@
+// A surface over a grid and a flow between numbered nodes.
+kernel ripple(x: f64, y: f64) -> f64 {
+    fmin(x * y, 1.0)
+}
+
+pub chart terrain(x: f64, y: f64) {
+    missing reject;
+    axes "East", "North", "Height";
+    surface(x, y, ripple(x, y)) as "Terrain";
+}
+
+pub chart transfers(source: f64, target: f64, count: f64) {
+    missing reject;
+    title "Station transfers";
+    sankey(source, target, count) as "Transfers";
+}

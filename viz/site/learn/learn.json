@@ -1,0 +1,533 @@
+{
+  "about": "Every program and command shown on the Learn page, and the programs it adds to the playground. viz/tests/tutorial.mjs checks this manifest the same way as the tutorial's: the bundled compiler checks each program and reproduces each scalar result, and with VIZ_BIN set each command runs in a fresh scratch folder, in this order. A command either prints exactly stdout, prints text containing every contains entry, or exits with status exit and writes every stderr entry to standard error. charts counts the plotted points of each series; reference marks a chart whose performance contract needs a device, which the playground and the check read through the bounded CPU reference instead.",
+  "commands": {
+    "harbor-plot": {
+      "args": [
+        "plot",
+        "first-chart.viz",
+        "harbor",
+        "first-chart.json"
+      ],
+      "contains": [
+        "\"series\":[{\"name\":\"Level\",\"omitted\":1,\"plotted\":5,\"submitted\":6}]",
+        "\"title\":\"Harbor tide\""
+      ]
+    },
+    "harbor-web": {
+      "args": [
+        "web",
+        "first-chart.viz",
+        "harbor",
+        "first-chart.json",
+        "harbor.html"
+      ],
+      "contains": [
+        "\"name\":\"harbor\",\"output\":\"harbor.html\""
+      ],
+      "writes": "harbor.html"
+    },
+    "values-ok": {
+      "args": [
+        "run",
+        "values.viz",
+        "depth_band",
+        "[250]"
+      ],
+      "stdout": "{\"Ok\":\"deep\"}"
+    },
+    "values-err": {
+      "args": [
+        "run",
+        "values.viz",
+        "depth_band",
+        "[-5]"
+      ],
+      "stdout": "{\"Err\":\"negative reading\"}"
+    },
+    "values-pipe": {
+      "args": [
+        "run",
+        "values.viz",
+        "spread",
+        "[1.5, 14.0]"
+      ],
+      "stdout": "10.0"
+    },
+    "contracts-check": {
+      "args": [
+        "check",
+        "contracts.viz"
+      ],
+      "contains": [
+        "\"checked\":[\"within\",\"clamp\",\"keeps_inside_values\"]",
+        "\"laws\":{\"keeps_inside_values\":{\"cases\":202"
+      ]
+    },
+    "contracts-run": {
+      "args": [
+        "run",
+        "contracts.viz",
+        "clamp",
+        "[55, -10, 40]"
+      ],
+      "stdout": "40"
+    },
+    "contracts-reject": {
+      "args": [
+        "run",
+        "contracts.viz",
+        "clamp",
+        "[5, 3, 1]"
+      ],
+      "exit": 1,
+      "stderr": [
+        "{\"code\":\"E_REQUIRES\",\"definition\":\"clamp\",\"message\":\"requires clause 1 failed\"}"
+      ]
+    },
+    "marks-plot": {
+      "args": [
+        "plot",
+        "marks.viz",
+        "readings",
+        "marks.json"
+      ],
+      "contains": [
+        "\"series\":[{\"name\":\"Checked\",\"omitted\":2,\"plotted\":4,\"submitted\":6},{\"name\":\"Unchecked\",\"omitted\":4,\"plotted\":2,\"submitted\":6}]"
+      ]
+    },
+    "pipeline-plot": {
+      "args": [
+        "plot",
+        "pipeline.viz",
+        "calibrated",
+        "pipeline.json"
+      ],
+      "contains": [
+        "\"dependencies\":{\"metres\":",
+        "\"series\":[{\"name\":\"Calibrated\",\"omitted\":1,\"plotted\":4,\"submitted\":5}]"
+      ]
+    },
+    "summary-plot": {
+      "args": [
+        "plot",
+        "summary.viz",
+        "stations",
+        "summary.json"
+      ],
+      "contains": [
+        "\"series\":[{\"name\":\"Median ± half IQR\",\"omitted\":0,\"plotted\":2,\"submitted\":2}]",
+        "\"dropped_rows\":1,\"group_counts\":[4,4],\"groups\":[\"Lagoon\",\"North Jetty\"]"
+      ]
+    },
+    "kernels-run": {
+      "args": [
+        "run",
+        "kernels.viz",
+        "knots",
+        "[10.0]"
+      ],
+      "stdout": "19.4384"
+    },
+    "kernels-wgsl": {
+      "args": [
+        "wgsl",
+        "kernels.viz",
+        "knots"
+      ],
+      "contains": [
+        "@group(0) @binding(0) var<storage, read> inputs: array<f32>;\n@group(0) @binding(1) var<storage, read_write> output: array<vec4f>;"
+      ]
+    },
+    "kernels-plan": {
+      "args": [
+        "plan",
+        "kernels.viz",
+        "wind",
+        "kernels.json"
+      ],
+      "contains": [
+        "\"passes\":[\"project\",\"bounds\",\"draw\"],\"precision\":\"f32\",\"reason\":null,\"resident\":true",
+        "\"transfers\":{\"inspection\":0,\"metadata\":32,\"readback\":0,\"upload\":48}",
+        "\"target\":\"webgpu\""
+      ]
+    },
+    "interaction-plot": {
+      "args": [
+        "plot",
+        "interaction.viz",
+        "harbor_watch",
+        "interaction.json"
+      ],
+      "contains": [
+        "\"select\":true,\"timeline\":{\"column\":\"minute\",\"period_ms\":500}",
+        "\"timeline\":{\"duration\":30.0,\"frames\":7,\"gaps\":1,\"period_ms\":500}"
+      ]
+    },
+    "interaction-fields": {
+      "args": [
+        "fields",
+        "interaction.viz",
+        "harbor_watch"
+      ],
+      "contains": [
+        "\"id\":\"interaction/brush/step\"",
+        "\"id\":\"interaction/guide/1/end\""
+      ]
+    },
+    "linked-plan": {
+      "args": [
+        "plan",
+        "linked.viz",
+        "cloud",
+        "linked.json"
+      ],
+      "contains": [
+        "\"passes\":[\"project\",\"bounds\",\"linked_histogram\",\"draw_linked\"]",
+        "\"transfers\":{\"inspection\":272,\"metadata\":0,\"readback\":0,\"upload\":72}",
+        "\"target\":\"webgpu\""
+      ]
+    },
+    "layers-plot": {
+      "args": [
+        "plot",
+        "layers.viz",
+        "station_bands",
+        "layers.json"
+      ],
+      "contains": [
+        "\"series\":[{\"name\":\"Level\",\"omitted\":0,\"plotted\":6,\"submitted\":6}]"
+      ]
+    },
+    "shapes-check": {
+      "args": [
+        "check",
+        "shapes.viz"
+      ],
+      "stdout": "{\"checked\":[\"ripple\",\"terrain\",\"transfers\"],\"laws\":{},\"proofs\":{\"checked_only\":[\"ripple\"],\"proved\":{}},\"rust_imports\":[]}"
+    },
+    "shapes-plot": {
+      "args": [
+        "plot",
+        "shapes.viz",
+        "transfers",
+        "shapes.json"
+      ],
+      "contains": [
+        "\"kind\":\"sankey\"",
+        "\"series\":[{\"name\":\"Transfers\",\"omitted\":0,\"plotted\":3,\"submitted\":3}]"
+      ]
+    },
+    "import-fmt": {
+      "args": [
+        "fmt",
+        "import.viz"
+      ],
+      "stdout": "pub chart histogram(value: f64) {\n    missing drop;\n    axes \"Value\", \"Count\";\n    bins 24;\n    histogram(value) as \"Series 1\";\n}"
+    },
+    "import-plot": {
+      "args": [
+        "plot",
+        "import.viz",
+        "histogram",
+        "import.json"
+      ],
+      "contains": [
+        "\"dropped_rows\":1",
+        "\"series\":[{\"name\":\"Series 1\",\"omitted\":0,\"plotted\":9,\"submitted\":9}]"
+      ]
+    },
+    "rust-check": {
+      "args": [
+        "check",
+        "rust.viz"
+      ],
+      "stdout": "{\"checked\":[\"read_offset\",\"corrected\",\"doubled\"],\"laws\":{},\"proofs\":{\"checked_only\":[],\"proved\":{}},\"rust_imports\":[\"read_offset\"]}"
+    },
+    "rust-effect": {
+      "args": [
+        "run",
+        "rust.viz",
+        "corrected",
+        "[1, 5]"
+      ],
+      "exit": 1,
+      "stderr": [
+        "\"code\":\"E_EFFECT\"",
+        "\"message\":\"the interpreter only runs pure viz-lang code\""
+      ]
+    },
+    "rust-emit": {
+      "args": [
+        "emit",
+        "rust.viz"
+      ],
+      "contains": [
+        "pub fn corrected(",
+        "self::read_offset(",
+        "pub fn doubled("
+      ]
+    },
+    "store-init": {
+      "args": [
+        "--db",
+        "project.sqlite",
+        "init",
+        "project.viz"
+      ],
+      "contains": [
+        "\"committed\":1",
+        "\"laws\":{\"one_metre\":{\"cases\":1"
+      ]
+    },
+    "store-break": {
+      "args": [
+        "--db",
+        "project.sqlite",
+        "preview",
+        "breaking-edit.json"
+      ],
+      "exit": 1,
+      "stderr": [
+        "{\"code\":\"E_LAW\",\"definition\":\"one_metre\""
+      ]
+    },
+    "store-preview": {
+      "args": [
+        "--db",
+        "project.sqlite",
+        "preview",
+        "edit.json"
+      ],
+      "contains": [
+        "\"affected\":[\"metres\",\"one_metre\"]",
+        "\"edited\":[\"metres\"]"
+      ]
+    },
+    "store-apply": {
+      "args": [
+        "--db",
+        "project.sqlite",
+        "apply",
+        "edit.json"
+      ],
+      "contains": [
+        "\"committed\":2",
+        "\"head_before\":1"
+      ]
+    },
+    "store-eval": {
+      "args": [
+        "--db",
+        "project.sqlite",
+        "eval",
+        "metres",
+        "[250.0]"
+      ],
+      "stdout": "2.5"
+    },
+    "store-stale": {
+      "args": [
+        "--db",
+        "project.sqlite",
+        "apply",
+        "edit.json"
+      ],
+      "exit": 1,
+      "stderr": [
+        "\"code\":\"E_STALE\"",
+        "\"message\":\"assumption changed since revision 1 (head 2)\""
+      ]
+    },
+    "store-export": {
+      "args": [
+        "--db",
+        "project.sqlite",
+        "export"
+      ],
+      "stdout": "pub fn metres(cm: f64) -> f64 {\n    cm * 0.01\n}\n\nlaw one_metre() {\n    metres(100.0) == 1.0\n}"
+    }
+  },
+  "charts": {
+    "first-chart.viz": {
+      "chart": "harbor",
+      "data": "first-chart.json",
+      "series": {
+        "Level": 5
+      }
+    },
+    "marks.viz": {
+      "chart": "readings",
+      "data": "marks.json",
+      "series": {
+        "Checked": 4,
+        "Unchecked": 2
+      }
+    },
+    "pipeline.viz": {
+      "chart": "calibrated",
+      "data": "pipeline.json",
+      "series": {
+        "Calibrated": 4
+      }
+    },
+    "summary.viz": {
+      "chart": "stations",
+      "data": "summary.json",
+      "series": {
+        "Median ± half IQR": 2
+      }
+    },
+    "kernels.viz": {
+      "chart": "wind",
+      "data": "kernels.json",
+      "series": {
+        "Wind": 6
+      }
+    },
+    "interaction.viz": {
+      "chart": "harbor_watch",
+      "data": "interaction.json",
+      "series": {
+        "Gauge": 6
+      }
+    },
+    "linked.viz": {
+      "chart": "cloud",
+      "data": "linked.json",
+      "series": {
+        "Points": 6
+      },
+      "reference": true
+    },
+    "layers.viz": {
+      "chart": "station_bands",
+      "data": "layers.json",
+      "series": {
+        "Level": 6
+      }
+    },
+    "import.viz": {
+      "chart": "histogram",
+      "data": "import.json",
+      "series": {
+        "Series 1": 9
+      }
+    }
+  },
+  "playground": [
+    {
+      "id": "harbor",
+      "label": "Learn · A first chart",
+      "file": "first-chart.viz",
+      "data": "first-chart.json",
+      "learn": "first-chart",
+      "select": "harbor"
+    },
+    {
+      "id": "values",
+      "label": "Learn · Values and types",
+      "file": "values.viz",
+      "learn": "values",
+      "select": "depth_band",
+      "args": "[250]"
+    },
+    {
+      "id": "contracts",
+      "label": "Learn · Contracts and laws",
+      "file": "contracts.viz",
+      "learn": "contracts",
+      "select": "clamp",
+      "args": "[55, -10, 40]"
+    },
+    {
+      "id": "marks",
+      "label": "Learn · Marks and series",
+      "file": "marks.viz",
+      "data": "marks.json",
+      "learn": "charts",
+      "select": "readings"
+    },
+    {
+      "id": "pipeline",
+      "label": "Learn · Row pipelines",
+      "file": "pipeline.viz",
+      "data": "pipeline.json",
+      "learn": "pipelines",
+      "select": "calibrated"
+    },
+    {
+      "id": "summary",
+      "label": "Learn · Grouped summaries",
+      "file": "summary.viz",
+      "data": "summary.json",
+      "learn": "summaries",
+      "select": "stations"
+    },
+    {
+      "id": "kernels",
+      "label": "Learn · Kernels and devices",
+      "file": "kernels.viz",
+      "data": "kernels.json",
+      "learn": "kernels",
+      "select": "knots",
+      "args": "[10.0]"
+    },
+    {
+      "id": "interaction",
+      "label": "Learn · Interaction and guides",
+      "file": "interaction.viz",
+      "data": "interaction.json",
+      "learn": "interaction",
+      "select": "harbor_watch"
+    },
+    {
+      "id": "linked",
+      "label": "Learn · Linked views",
+      "file": "linked.viz",
+      "data": "linked.json",
+      "learn": "linked",
+      "select": "cloud"
+    },
+    {
+      "id": "layers",
+      "label": "Learn · Facets and bands",
+      "file": "layers.viz",
+      "data": "layers.json",
+      "learn": "layers",
+      "select": "station_bands"
+    },
+    {
+      "id": "shapes",
+      "label": "Learn · Surfaces and diagrams",
+      "file": "shapes.viz",
+      "data": "shapes.json",
+      "learn": "shapes",
+      "select": "ripple",
+      "args": "[0.5, 0.8]"
+    },
+    {
+      "id": "import",
+      "label": "Learn · The standard library",
+      "file": "import.viz",
+      "data": "import.json",
+      "learn": "library",
+      "select": "histogram"
+    },
+    {
+      "id": "rust",
+      "label": "Learn · Calling Rust",
+      "file": "rust.viz",
+      "learn": "rust",
+      "select": "doubled",
+      "args": "[21]"
+    },
+    {
+      "id": "project",
+      "label": "Learn · Checked projects",
+      "file": "project.viz",
+      "learn": "store",
+      "select": "metres",
+      "args": "[250.0]"
+    }
+  ]
+}

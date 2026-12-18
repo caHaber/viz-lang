@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!--SITE_HEAD-->
+</head>
+<body>
+<!--SITE_HEADER-->
+<main id="main" tabindex="-1">
+<section class="lede">
+<div><small class="tag">Reference</small><h1>viz-lang reference</h1></div>
+<div><p class="lead">Every construct, chart clause, mark, library definition, command and JavaScript entry point that exists in this build. The project's tests compare this page with the compiler, the standard library, the <code>viz</code> command and the browser runtime, and fail when they disagree.</p>
+<p class="note">New to viz-lang? Start with <a href="./learn.html">Learn</a>. Anything marked <em>not built yet</em> is planned in the <a href="https://github.com/caHaber/viz-lang/blob/main/ROADMAP.md">roadmap</a> and does not work today.</p></div>
+</section>
+<div class="with-toc">
+<nav class="toc" aria-label="Reference sections"><small>Language</small><ol>
+<li><a href="#declarations">Declarations</a></li>
+<li><a href="#types">Types and values</a></li>
+<li><a href="#names">Names</a></li>
+<li><a href="#operators">Operators and expressions</a></li>
+<li><a href="#builtins">Built-in functions</a></li>
+<li><a href="#contracts">Contracts and laws</a></li>
+<li><a href="#rust">Rust imports</a></li>
+</ol><small>Charts</small><ol>
+<li><a href="#chart-clauses">Chart clauses</a></li>
+<li><a href="#marks">Marks</a></li>
+<li><a href="#missing">Missing values</a></li>
+<li><a href="#table-verbs">Table verbs</a></li>
+<li><a href="#interaction">Interaction and animation</a></li>
+<li><a href="#performance">Performance</a></li>
+<li><a href="#scales">Scales and axes</a></li>
+</ol><small>Library and tools</small><ol>
+<li><a href="#library">Standard library</a></li>
+<li><a href="#cli">The viz command</a></li>
+<li><a href="#javascript">JavaScript API</a></li>
+<li><a href="#wasm">WebAssembly interface</a></li>
+<li><a href="#diagnostics">Diagnostics</a></li>
+<li><a href="#limits">Limits</a></li>
+</ol></nav>
+<article class="prose reference">
+<section class="step" id="declarations" aria-labelledby="declarations-title">
+<small class="tag">Language</small>
+<h2 id="declarations-title">Declarations</h2>
+<p>A source file is a list of declarations in any order. The compiler resolves every name before it checks anything. Comments start with <code>//</code>; <code>viz fmt</code> discards them.</p>
+<!--REF_DECLARATIONS-->
+</section>
+
+<section class="step" id="types" aria-labelledby="types-title">
+<h2 id="types-title">Types and values</h2>
+<p>Every parameter and result has an explicit type. There are no implicit conversions; use <code>to_float</code> to turn an <code>i64</code> into an <code>f64</code>.</p>
+<!--REF_TYPES-->
+<p>Integer literals are <code>i64</code>; a literal with a decimal point or exponent is <code>f64</code>. A function body is a block: <code>let</code> bindings followed by the value it returns. <code>if</code> always needs an <code>else</code>, and <code>else if</code> chains are allowed.</p>
+</section>
+
+<section class="step" id="names" aria-labelledby="names-title">
+<h2 id="names-title">Names</h2>
+<p>Names are ASCII identifiers. These words are reserved by viz-lang and cannot name a definition, parameter or binding:</p>
+<!--REF_RESERVED-->
+<p>Rust keywords such as <code>fn</code>, <code>let</code>, <code>match</code> and <code>type</code> are reserved too.</p>
+</section>
+
+<section class="step" id="operators" aria-labelledby="operators-title">
+<h2 id="operators-title">Operators and expressions</h2>
+<p>Binary operators group from left to right, except that a comparison inside another needs parentheses. Both operands of arithmetic and ordering must have the same type.</p>
+<!--REF_OPERATORS-->
+<p>The pipe <code>a |&gt; f(b)</code> means <code>f(a, b)</code>. Its right side must be a named call, optionally followed by <code>?</code>.</p>
+</section>
+
+<section class="step" id="builtins" aria-labelledby="builtins-title">
+<h2 id="builtins-title">Built-in functions</h2>
+<p>Built-ins can be called from any function, kernel or chart channel. The compiler evaluates each example below when the site's tests run.</p>
+<!--REF_BUILTINS-->
+</section>
+
+<section class="step" id="contracts" aria-labelledby="contracts-title">
+<h2 id="contracts-title">Contracts and laws</h2>
+<p><code>requires</code> clauses run before a function body and <code>ensures</code> clauses after it, reading the returned value as <code>result</code>. Both must be <code>bool</code> and cannot use <code>?</code>. A failure is <code>E_REQUIRES</code> or <code>E_ENSURES</code>.</p>
+<p>A <code>law</code> runs when the program is checked. It tries every combination of its inputs, varying the last parameter fastest, and stops at the first counterexample with <code>E_LAW</code>. A law shows its predicate holds over the declared domain only. <code>viz prove</code> can prove a contract on pure <code>i64</code> and <code>bool</code> functions for every input with the Z3 solver, which is a separate, optional tool.</p>
+</section>
+
+<section class="step" id="rust" aria-labelledby="rust-title">
+<h2 id="rust-title">Rust imports and capabilities</h2>
+<p>A <code>rust fn</code> names a Rust function by a qualified path such as <code>crate::read</code>, <code>super::read</code> or <code>num_traits::clamp</code>, and lists the capabilities it needs. Every caller must declare at least the capabilities of each function it calls, even under a condition, or checking fails with <code>E_EFFECT</code>. Capabilities are labels your project chooses; the compiler checks how they spread and trusts the Rust side. Only pure viz-lang code runs in the interpreter, laws and contracts, so a function that needs a capability runs only in generated Rust.</p>
+</section>
+
+<section class="step" id="chart-clauses" aria-labelledby="chart-clauses-title">
+<small class="tag">Charts</small>
+<h2 id="chart-clauses-title">Chart clauses</h2>
+<p>A chart body is a list of clauses and at least one mark. Callouts, rules and regions can repeat. The compiler checks every example below.</p>
+<!--REF_CLAUSES-->
+</section>
+
+<section class="step" id="marks" aria-labelledby="marks-title">
+<h2 id="marks-title">Marks</h2>
+<p>A mark is a call whose arguments are channels. Each channel is an expression over the chart's columns and may call checked functions and kernels. A chart uses one mark kind.</p>
+<!--REF_MARKS-->
+</section>
+
+<section class="step" id="missing" aria-labelledby="missing-title">
+<h2 id="missing-title">Missing values</h2>
+<p>Every chart chooses how it treats a <code>null</code> in its data. Filtering is separate: a <code>filter</code> or <code>when</code> removes rows for one series.</p>
+<!--REF_MISSING-->
+</section>
+
+<section class="step" id="table-verbs" aria-labelledby="table-verbs-title">
+<h2 id="table-verbs-title">Table verbs</h2>
+<p>Two pipelines read the chart's rows. A series pipeline, <code>rows |&gt; filter(test) |&gt; mutate(name = expr) |&gt; mark(...)</code>, keeps rows and adds computed columns for one series. <code>filter</code> comes first and at most once; <code>mutate</code> can repeat, each adding a column with a new name. A <code>data</code> clause summarizes rows into groups: <code>group_by(column)</code> is optional, <code>summarize</code> names one to sixteen statistics, and <code>arrange(alias)</code> sorts groups by a result. Marks then read <code>group_index</code> and the aliases.</p>
+<!--REF_STATISTICS-->
+</section>
+
+<section class="step" id="interaction" aria-labelledby="interaction-title">
+<h2 id="interaction-title">Interaction, guides and animation</h2>
+<p>Selection, brushes, callouts, rules, regions and animation are clauses, so the compiler checks them like the rest of the chart. They work with pointer, keyboard and touch, and the browser settles motion at once when reduced motion is requested.</p>
+<!--REF_INTERACTIONS-->
+</section>
+
+<section class="step" id="performance" aria-labelledby="performance-title">
+<h2 id="performance-title">Performance requirements</h2>
+<p>A <code>performance</code> block states what the chart's device plan must meet. Checking fails with <code>E_PERFORMANCE</code> when the chart cannot meet it, and planning against data fails when the plan's transfers or storage exceed a bound.</p>
+<!--REF_PERFORMANCE-->
+</section>
+
+<section class="step" id="scales" aria-labelledby="scales-title">
+<h2 id="scales-title">Scales and axes</h2>
+<!--REF_SCALES-->
+</section>
+
+<section class="step" id="library" aria-labelledby="library-title">
+<small class="tag">Library and tools</small>
+<h2 id="library-title">Standard library</h2>
+<p>The standard library is <!--REF_LIBRARY_COUNT--> checked viz-lang definitions compiled into the compiler. Import one with its <code>use</code> line; the import brings in everything the definition calls. <code>viz std</code> prints the same catalog as JSON. <!--REF_LIBRARY_TARGETS--></p>
+<ul class="ref-modules"><!--REF_LIBRARY_TOC--></ul>
+<!--REF_LIBRARY-->
+</section>
+
+<section class="step" id="cli" aria-labelledby="cli-title">
+<h2 id="cli-title">The <code>viz</code> command</h2>
+<p>These tables are generated from <code>viz --help</code>. Commands print JSON unless noted. A failing command exits with a nonzero status and writes a JSON diagnostic to standard error.</p>
+<!--REF_CLI-->
+</section>
+
+<section class="step" id="javascript" aria-labelledby="javascript-title">
+<h2 id="javascript-title">JavaScript API</h2>
+<p>The browser runtime is <code>engine.js</code> beside <code>viz.wasm</code>. <code>createCompiler</code> runs in a window, a worker or Node; drawing needs WebGPU in a browser. <em>Supported</em> entries are the interface to build on. A <em>demo helper</em> serves one example page and may change. <em>Internal</em> entries connect the engine to the module. A signature that starts with <code>async</code> returns a Promise.</p>
+<div class="code"><div class="label"><span>check.mjs</span></div><pre><code>import {createCompiler} from "./engine.js"
+
+const compiler = await createCompiler(new URL("./viz.wasm", import.meta.url))
+const source = "pub fn metres(cm: f64) -&gt; f64 { cm / 100.0 }"
+compiler.check(source)
+console.log(compiler.evaluate(source, "metres", "[250.0]").result) // "2.5"</code></pre></div>
+<h3 id="js-exports">Module exports</h3>
+<!--REF_JS_EXPORTS-->
+<h3 id="js-options"><code>createRuntime</code> options</h3>
+<!--REF_JS_OPTIONS-->
+<h3 id="js-compiler"><code>runtime.compiler</code></h3>
+<p>Every method sends one request to the module and returns its parsed reply, or throws a <code>ChartError</code> carrying the diagnostic's <code>code</code>.</p>
+<!--REF_JS_COMPILER-->
+<h3 id="js-std"><code>runtime.std</code></h3>
+<!--REF_JS_STD-->
+<h3 id="js-runtime">Runtime methods</h3>
+<!--REF_JS_RUNTIME-->
+</section>
+
+<section class="step" id="wasm" aria-labelledby="wasm-title">
+<h2 id="wasm-title">WebAssembly interface</h2>
+<p><code>viz.wasm</code> needs no imports. To send a request, call <code>reserve(length)</code>, write the UTF-8 JSON request at the returned address, call <code>execute()</code> and read <code>response_len()</code> bytes at the address it returns. The reply is <code>{"ok": …}</code> or <code>{"error": {"code", "message", …}}</code>. A request is a JSON object whose <code>op</code> names one of the <!--REF_WASM_OP_COUNT--> operations below.</p>
+<!--REF_WASM_EXPORTS-->
+<!--REF_WASM_OPS-->
+</section>
+
+<section class="step" id="diagnostics" aria-labelledby="diagnostics-title">
+<h2 id="diagnostics-title">Diagnostics</h2>
+<p>A diagnostic is JSON with a <code>code</code> for routing, a <code>message</code>, the <code>definition</code> when known and a one-based <code>location</code> for parse errors. Each example below raises its code when the site's tests run. Reading data, planning a device, proofs and the checked store raise further codes in the same form.</p>
+<!--REF_DIAGNOSTICS-->
+</section>
+
+<section class="step" id="limits" aria-labelledby="limits-title">
+<h2 id="limits-title">Limits</h2>
+<!--REF_LIMITS-->
+</section>
+</article>
+</div>
+</main>
+<!--SITE_FOOTER-->
+</body>
+</html>

@@ -1,0 +1,951 @@
+{
+  "about": "Hand-written facts about the language that the Reference page renders. viz/tests/api-reference.mjs checks every list here against the bundled compiler: closed sets are compared with what the compiler enumerates or names in its diagnostics, every example must check, and every expected result must match the interpreter.",
+  "declarations": [
+    {
+      "name": "fn",
+      "syntax": "[pub] fn name(param: Type, ...) -> Type [needs [Capability, ...]] {requires expr} {ensures expr} { body }",
+      "meaning": "A function. pub exposes it in generated Rust; the CLI can run private functions too. Without needs it is pure.",
+      "example": "pub fn metres(cm: f64) -> f64 {\n    cm / 100.0\n}"
+    },
+    {
+      "name": "kernel",
+      "syntax": "[pub] kernel name(param: T, ...) -> T {requires expr} {ensures expr} { body }",
+      "meaning": "A scalar function the compiler can also emit as a WGSL compute shader. Chart channels can call it. It takes one or more inputs, and every input and the result share one type, i64 or f64 (E_KERNEL). It cannot declare needs. An i64 kernel can carry requires and ensures; an f64 kernel with contracts fails the check with E_GPU_SUBSET.",
+      "example": "kernel ripple(x: f64, y: f64) -> f64 {\n    fmin(x * y, 1.0)\n}"
+    },
+    {
+      "name": "spec fn",
+      "syntax": "spec fn name(param: Type, ...) -> Type {requires expr} {ensures expr} { body }",
+      "meaning": "A specification helper shared by contracts and laws. It cannot declare needs or call ordinary functions or Rust imports. Changing one is a requirements change in the checked store.",
+      "example": "spec fn within(x: i64, lo: i64, hi: i64) -> bool {\n    lo <= x && x <= hi\n}"
+    },
+    {
+      "name": "law",
+      "syntax": "law name(param: i64 in low..=high | param: bool, ...) { predicate }",
+      "meaning": "A boolean check run over every combination of its bounded inputs when the program is checked. It is never callable.",
+      "example": "law truncates(n: i64 in -10..=10) {\n    (n / 2) * 2 + n % 2 == n\n}"
+    },
+    {
+      "name": "rust fn",
+      "syntax": "rust fn name(param: Type, ...) -> Type needs [Capability, ...] = crate::path::item;",
+      "meaning": "An import of a Rust function with a qualified path and at least one capability. Callers must declare its capabilities. Only generated Rust can call it.",
+      "example": "rust fn read_offset(station: i64) -> i64 needs [Sensors] = crate::sensors::offset;"
+    },
+    {
+      "name": "chart",
+      "syntax": "[pub] chart name(column: Type, ...) { clause; ... mark(...) [as \"Series\"] [when expr]; }",
+      "meaning": "A chart over typed columns. It must choose a missing-value policy and declare at least one mark.",
+      "example": "pub chart tide(hour: f64, level: f64) {\n    missing gap;\n    line(hour, level) as \"Level\";\n}"
+    },
+    {
+      "name": "use",
+      "syntax": "use std::module::name;",
+      "meaning": "Import one standard-library definition with everything it calls.",
+      "example": "use std::viz::unit_interval;"
+    }
+  ],
+  "types": [
+    {
+      "name": "i64",
+      "meaning": "Signed 64-bit integer. Overflow, a zero divisor and i64::MIN / -1 trap. Division truncates toward zero."
+    },
+    {
+      "name": "f64",
+      "meaning": "Finite binary64 number. A result that is infinite or NaN traps; the sign of zero is kept."
+    },
+    {
+      "name": "bool",
+      "meaning": "true or false, with no conversion to or from integers."
+    },
+    {
+      "name": "String",
+      "meaning": "A Rust-style quoted or raw string literal."
+    },
+    {
+      "name": "Result<T, E>",
+      "meaning": "Ok(value) or Err(error). The ? operator returns an Err early; error types must match exactly. Nesting is limited to 16 levels."
+    }
+  ],
+  "reserved": [
+    "chart",
+    "kernel",
+    "when",
+    "rust",
+    "spec",
+    "law",
+    "needs",
+    "requires",
+    "ensures",
+    "result",
+    "Ok",
+    "Err",
+    "gen",
+    "to_float",
+    "sqrt",
+    "fabs",
+    "floor",
+    "ceil",
+    "fmin",
+    "fmax"
+  ],
+  "builtins": [
+    {
+      "name": "to_float",
+      "inputs": "i64",
+      "meaning": "Convert to f64. Integers beyond 2^53 in magnitude may round.",
+      "call": "to_float(3)",
+      "result": "3.0"
+    },
+    {
+      "name": "sqrt",
+      "inputs": "f64",
+      "meaning": "Square root. A negative input traps.",
+      "call": "sqrt(2.25)",
+      "result": "1.5"
+    },
+    {
+      "name": "fabs",
+      "inputs": "f64",
+      "meaning": "Absolute value.",
+      "call": "fabs(-2.5)",
+      "result": "2.5"
+    },
+    {
+      "name": "floor",
+      "inputs": "f64",
+      "meaning": "Round toward negative infinity.",
+      "call": "floor(-1.5)",
+      "result": "-2.0"
+    },
+    {
+      "name": "ceil",
+      "inputs": "f64",
+      "meaning": "Round toward positive infinity.",
+      "call": "ceil(-1.5)",
+      "result": "-1.0"
+    },
+    {
+      "name": "fmin",
+      "inputs": "f64, f64",
+      "meaning": "The smaller operand, the first on a tie.",
+      "call": "fmin(2.0, 3.0)",
+      "result": "2.0"
+    },
+    {
+      "name": "fmax",
+      "inputs": "f64, f64",
+      "meaning": "The larger operand, the first on a tie.",
+      "call": "fmax(2.0, 3.0)",
+      "result": "3.0"
+    }
+  ],
+  "operators": [
+    {
+      "binding": "Postfix",
+      "operators": "?",
+      "meaning": "Unwrap an Ok or return the Err from the enclosing function"
+    },
+    {
+      "binding": "Prefix",
+      "operators": "- !",
+      "meaning": "Negate a number or invert a bool"
+    },
+    {
+      "binding": "Multiplication",
+      "operators": "* / %",
+      "meaning": "Two numbers of the same type"
+    },
+    {
+      "binding": "Addition",
+      "operators": "+ -",
+      "meaning": "Two numbers of the same type"
+    },
+    {
+      "binding": "Comparison",
+      "operators": "== != < <= > >=",
+      "meaning": "Equality for any matching types, ordering for numbers. Parenthesize a comparison inside another"
+    },
+    {
+      "binding": "Conjunction",
+      "operators": "&&",
+      "meaning": "The right side runs only when the left is true"
+    },
+    {
+      "binding": "Disjunction",
+      "operators": "||",
+      "meaning": "The right side runs only when the left is false"
+    },
+    {
+      "binding": "Pipeline",
+      "operators": "|>",
+      "meaning": "Pass the whole expression on its left as the first argument of the named call after it"
+    }
+  ],
+  "expressions": [
+    {
+      "expression": "1 + 2 * 3",
+      "result": "7",
+      "shows": "Multiplication binds tighter than addition"
+    },
+    {
+      "expression": "10 - 4 - 3",
+      "result": "3",
+      "shows": "Operators group to the left"
+    },
+    {
+      "expression": "-7 / 2",
+      "result": "-3",
+      "shows": "Integer division truncates toward zero"
+    },
+    {
+      "expression": "-7 % 2",
+      "result": "-1",
+      "shows": "The remainder takes the sign of the dividend"
+    },
+    {
+      "expression": "true || false && false",
+      "result": "true",
+      "shows": "&& binds tighter than ||"
+    },
+    {
+      "expression": "2.0 - 5.0 |> fabs()",
+      "result": "3.0",
+      "shows": "A pipe takes the whole expression on its left"
+    },
+    {
+      "expression": "if 3 > 2 { 1 } else { 0 }",
+      "result": "1",
+      "shows": "if is an expression and needs an else"
+    },
+    {
+      "expression": "{ let a = 2; let b = a * a; b + 1 }",
+      "result": "5",
+      "shows": "A block binds names and ends in its value"
+    }
+  ],
+  "chartClauses": [
+    {
+      "clause": "missing",
+      "syntax": "missing reject; | missing drop; | missing gap;",
+      "meaning": "Required. How a null value is treated: fail, remove the row, or leave a break in each series.",
+      "example": "pub chart c(x: f64, y: f64) {\n    missing gap;\n    line(x, y);\n}"
+    },
+    {
+      "clause": "title",
+      "syntax": "title \"Text\";",
+      "meaning": "A single-line title of up to 256 bytes.",
+      "example": "pub chart c(x: f64, y: f64) {\n    missing reject;\n    title \"Harbor tide\";\n    line(x, y);\n}"
+    },
+    {
+      "clause": "axes",
+      "syntax": "axes \"X\"[, \"Y\"[, \"Z\"]];",
+      "meaning": "Axis labels in channel order.",
+      "example": "pub chart c(x: f64, y: f64) {\n    missing reject;\n    axes \"Hour\", \"Level\";\n    line(x, y);\n}"
+    },
+    {
+      "clause": "units",
+      "syntax": "units \"x unit\", \"y unit\"[, \"z unit\"];",
+      "meaning": "One nonempty unit label per axis, with an axes label for each. Only interval, line, area, scatter, surface, line3d, scatter3d and bar3d accept units, and not with a grouped summary. Paired plots share a scale only when their units match exactly.",
+      "example": "pub chart c(x: f64, y: f64) {\n    missing reject;\n    axes \"Hour\", \"Level\";\n    units \"h\", \"m\";\n    line(x, y);\n}"
+    },
+    {
+      "clause": "compute",
+      "syntax": "compute gpu;",
+      "meaning": "Request device computation. The plan falls back to reference evaluation and says why when the request cannot be met.",
+      "example": "pub chart c(x: f64, y: f64) {\n    missing reject;\n    compute gpu;\n    scatter(x, y);\n}"
+    },
+    {
+      "clause": "bins",
+      "syntax": "bins N;",
+      "meaning": "Histogram bin count from 1 through 200. The default is 12. Only histogram accepts it.",
+      "example": "pub chart c(v: f64) {\n    missing drop;\n    bins 24;\n    histogram(v);\n}"
+    },
+    {
+      "clause": "data",
+      "syntax": "data rows [|> group_by(column)] |> summarize(alias = statistic(column), ...) [|> arrange(alias)];",
+      "meaning": "Summarize rows into one row per group. Marks then read group_index and the aliases. See Table verbs.",
+      "example": "pub chart c(group: String, v: f64) {\n    missing drop;\n    data rows |> group_by(group) |> summarize(center = mean(v), spread = sd(v)) |> arrange(center);\n    interval(group_index, center, spread);\n}"
+    },
+    {
+      "clause": "link",
+      "syntax": "link { projection a, b; histogram c, BINS; [using bin_fn, select_fn[, normalize_fn];] }",
+      "meaning": "Attach a 2D projection and a histogram to one point set. Brushes in either select in all views. Without using, std::links::linked_bin and linked_selected are imported. It needs compute gpu, one scatter3d series over f64 columns and no summary, two different projection channels and 4 to 128 bins (E_LINK).",
+      "example": "pub chart c(x: f64, y: f64, z: f64) {\n    missing reject;\n    compute gpu;\n    link {\n        projection x, y;\n        histogram z, 32;\n    }\n    scatter3d(x, y, z);\n}"
+    },
+    {
+      "clause": "facet",
+      "syntax": "facet by(column);",
+      "meaning": "One panel per value of an input String column, at most four, ordered by first appearance. Needs one line series and no summary, sampling, GPU compute, link or performance block. Panels share domains.",
+      "example": "pub chart c(station: String, x: f64, y: f64) {\n    missing gap;\n    facet by(station);\n    line(x, y);\n}"
+    },
+    {
+      "clause": "uncertainty",
+      "syntax": "uncertainty(lower, upper);",
+      "meaning": "A band around one line. Needs one line series and no GPU compute, link or performance block. Every visible point needs finite lower ≤ center ≤ upper in the y unit.",
+      "example": "pub chart c(x: f64, y: f64, lo: f64, hi: f64) {\n    missing gap;\n    uncertainty(lo, hi);\n    line(x, y);\n}"
+    },
+    {
+      "clause": "sample",
+      "syntax": "sample minmax(BUDGET);",
+      "meaning": "Envelope sampling for one line: keep each bucket's minimum and maximum within a budget of 1 through 50,000. Needs an f64 input and no facets, summary, link, GPU compute or performance block.",
+      "example": "pub chart c(x: f64, y: f64) {\n    missing gap;\n    sample minmax(2048);\n    line(x, y);\n}"
+    },
+    {
+      "clause": "performance",
+      "syntax": "performance { resident gpu; max_readback N.bytes; max_upload N.bytes; max_storage N.bytes; max_allocations N; complexity linear; }",
+      "meaning": "Requirements the device plan must meet, or the chart fails to check against its data. See Performance clauses.",
+      "example": "pub chart c(x: f64, y: f64) {\n    missing reject;\n    compute gpu;\n    performance {\n        resident gpu;\n        max_readback 0.bytes;\n    }\n    scatter(x, y);\n}"
+    },
+    {
+      "clause": "interaction",
+      "syntax": "interact …; callout …; rule …; region …; animate …;",
+      "meaning": "Selection, brushing, annotation and animation on materialized scatter, line, area, bar and interval charts with missing reject or missing gap. See Interaction, guides and animation.",
+      "example": "pub chart c(x: f64, y: f64) {\n    missing reject;\n    interact select;\n    callout \"Pinned\" at selection;\n    line(x, y);\n}"
+    },
+    {
+      "clause": "mark",
+      "syntax": "[rows |> filter(test) |> mutate(name = expr) ... |>] mark(channel, ...) [as \"Series\"] [when test];",
+      "meaning": "One series. Up to four series of one mark kind per chart; some kinds allow one. A filter or when keeps only rows that pass.",
+      "example": "pub chart c(x: f64, y: f64, ok: bool) {\n    missing reject;\n    rows |> filter(ok) |> mutate(y2 = y * 2.0) |> line(x, y2) as \"Doubled\";\n    line(x, y) as \"Raw\" when !ok;\n}"
+    }
+  ],
+  "marks": [
+    {
+      "name": "line",
+      "channels": [
+        "x",
+        "y"
+      ],
+      "single": false,
+      "spatial": false,
+      "diagram": false,
+      "meaning": "Points joined into a line. Under missing gap, a null breaks the line."
+    },
+    {
+      "name": "area",
+      "channels": [
+        "x",
+        "y"
+      ],
+      "single": false,
+      "spatial": false,
+      "diagram": false,
+      "meaning": "A filled area under a line."
+    },
+    {
+      "name": "bar",
+      "channels": [
+        "x",
+        "y"
+      ],
+      "single": false,
+      "spatial": false,
+      "diagram": false,
+      "meaning": "A bar at each x with height y."
+    },
+    {
+      "name": "scatter",
+      "channels": [
+        "x",
+        "y"
+      ],
+      "single": false,
+      "spatial": false,
+      "diagram": false,
+      "meaning": "One dot per row. points is another spelling of scatter.",
+      "aliases": [
+        "points"
+      ]
+    },
+    {
+      "name": "donut",
+      "channels": [
+        "x",
+        "y"
+      ],
+      "single": true,
+      "spatial": false,
+      "diagram": false,
+      "meaning": "Proportions of a whole: x is the category and y its value."
+    },
+    {
+      "name": "histogram",
+      "channels": [
+        "x"
+      ],
+      "single": true,
+      "spatial": false,
+      "diagram": false,
+      "meaning": "Counts of one value in bins. Set the count with bins."
+    },
+    {
+      "name": "interval",
+      "channels": [
+        "x",
+        "y",
+        "z"
+      ],
+      "single": false,
+      "spatial": false,
+      "diagram": false,
+      "meaning": "A center y at x with a half-width z, as in a mean ± a spread."
+    },
+    {
+      "name": "heatmap",
+      "channels": [
+        "x",
+        "y",
+        "z"
+      ],
+      "single": true,
+      "spatial": false,
+      "diagram": false,
+      "meaning": "Cells on an x and y grid colored by z."
+    },
+    {
+      "name": "surface",
+      "channels": [
+        "x",
+        "y",
+        "z"
+      ],
+      "single": true,
+      "spatial": true,
+      "diagram": false,
+      "meaning": "A 3D surface with height z over x and y."
+    },
+    {
+      "name": "line3d",
+      "channels": [
+        "x",
+        "y",
+        "z"
+      ],
+      "single": false,
+      "spatial": true,
+      "diagram": false,
+      "meaning": "A path through 3D points."
+    },
+    {
+      "name": "scatter3d",
+      "channels": [
+        "x",
+        "y",
+        "z"
+      ],
+      "single": false,
+      "spatial": true,
+      "diagram": false,
+      "meaning": "One point per row in 3D, and the point set a link block attaches views to."
+    },
+    {
+      "name": "bar3d",
+      "channels": [
+        "x",
+        "y",
+        "z"
+      ],
+      "single": false,
+      "spatial": true,
+      "diagram": false,
+      "meaning": "Columns of height z standing on x and y."
+    },
+    {
+      "name": "flow",
+      "channels": [
+        "source",
+        "target",
+        "weight"
+      ],
+      "single": true,
+      "spatial": false,
+      "diagram": true,
+      "meaning": "Directed weighted edges between zero-based node IDs, feedback allowed. Node labels come from one dictionary."
+    },
+    {
+      "name": "sankey",
+      "channels": [
+        "source",
+        "target",
+        "weight"
+      ],
+      "single": true,
+      "spatial": false,
+      "diagram": true,
+      "meaning": "Directed edges between zero-based node IDs with widths from the nonnegative weight."
+    },
+    {
+      "name": "matrix",
+      "channels": [
+        "source",
+        "target",
+        "weight"
+      ],
+      "single": true,
+      "spatial": false,
+      "diagram": true,
+      "meaning": "An adjacency matrix with sources down the rows and targets across the columns, shaded by weight."
+    }
+  ],
+  "missing": [
+    {
+      "name": "reject",
+      "meaning": "A null value fails the chart with a diagnostic naming the row and column."
+    },
+    {
+      "name": "drop",
+      "meaning": "A row with a null value is removed before any statistic or mark."
+    },
+    {
+      "name": "gap",
+      "meaning": "A null value leaves a break in each series it affects; other series keep the row."
+    }
+  ],
+  "statistics": [
+    {
+      "name": "count",
+      "syntax": "count()",
+      "meaning": "Rows in the group."
+    },
+    {
+      "name": "sum",
+      "syntax": "sum(column)",
+      "meaning": "Sum of the values."
+    },
+    {
+      "name": "mean",
+      "syntax": "mean(column)",
+      "meaning": "Arithmetic mean."
+    },
+    {
+      "name": "min",
+      "syntax": "min(column)",
+      "meaning": "Smallest value."
+    },
+    {
+      "name": "max",
+      "syntax": "max(column)",
+      "meaning": "Largest value."
+    },
+    {
+      "name": "median",
+      "syntax": "median(column)",
+      "meaning": "The 0.5 quantile."
+    },
+    {
+      "name": "q1",
+      "syntax": "q1(column)",
+      "meaning": "The 0.25 quantile."
+    },
+    {
+      "name": "q3",
+      "syntax": "q3(column)",
+      "meaning": "The 0.75 quantile."
+    },
+    {
+      "name": "quantile",
+      "syntax": "quantile(column, p)",
+      "meaning": "The type-7 quantile at a constant probability p from 0 through 1, computed on the CPU."
+    },
+    {
+      "name": "sd",
+      "syntax": "sd(column)",
+      "meaning": "Sample standard deviation. Needs two values per group."
+    },
+    {
+      "name": "se",
+      "syntax": "se(column)",
+      "meaning": "Standard error of the mean. Needs two values per group."
+    }
+  ],
+  "interactions": [
+    {
+      "keyword": "interact select",
+      "syntax": "interact select [by column];",
+      "meaning": "One pinned mark per chart, chosen by pointer, keyboard or touch. by names a unique String or i64 key column that keeps the pin through data updates.",
+      "example": "pub chart c(x: f64, y: f64) {\n    missing reject;\n    interact select;\n    scatter(x, y);\n}"
+    },
+    {
+      "keyword": "interact brush",
+      "syntax": "interact brush \"Region\" step S;",
+      "meaning": "Let a person move the ends of the named x region in steps of S x units.",
+      "example": "pub chart c(x: f64, y: f64) {\n    missing reject;\n    region \"Window\" at x(10.0, 20.0);\n    interact brush \"Window\" step 5.0;\n    line(x, y);\n}"
+    },
+    {
+      "keyword": "callout",
+      "syntax": "callout \"Label\" at mark(series, index); | callout \"Label\" at selection;",
+      "meaning": "A label fixed to a zero-based series and observation slot, or following the selection. Up to eight per chart.",
+      "example": "pub chart c(x: f64, y: f64) {\n    missing reject;\n    interact select;\n    callout \"First\" at mark(0, 0);\n    callout \"Pinned\" at selection;\n    line(x, y);\n}"
+    },
+    {
+      "keyword": "rule",
+      "syntax": "rule \"Label\" at x(value); | rule \"Label\" at y(value);",
+      "meaning": "A reference line at a literal coordinate in the axis units. Up to four guides per chart.",
+      "example": "pub chart c(x: f64, y: f64) {\n    missing reject;\n    rule \"Target\" at y(2.0);\n    line(x, y);\n}"
+    },
+    {
+      "keyword": "region",
+      "syntax": "region \"Label\" at x(start, end); | region \"Label\" at y(start, end);",
+      "meaning": "A shaded span with strictly increasing bounds. It never changes the data or the domain.",
+      "example": "pub chart c(x: f64, y: f64) {\n    missing gap;\n    region \"Offline\" at x(30.0, 45.0);\n    line(x, y);\n}"
+    },
+    {
+      "keyword": "animate selection",
+      "syntax": "animate selection D ms easing;",
+      "meaning": "Move the selection indicator and its label over 1 through 10,000 ms.",
+      "example": "pub chart c(x: f64, y: f64) {\n    missing reject;\n    interact select;\n    animate selection 180 ms smoothstep;\n    line(x, y);\n}"
+    },
+    {
+      "keyword": "animate update",
+      "syntax": "animate update D ms easing;",
+      "meaning": "Move keyed scatter marks between data snapshots over 1 through 10,000 ms. Needs interact select by a key.",
+      "example": "pub chart c(id: String, x: f64, y: f64) {\n    missing gap;\n    interact select by id;\n    animate update 700 ms linear;\n    scatter(x, y);\n}"
+    },
+    {
+      "keyword": "animate timeline",
+      "syntax": "animate timeline by column every P ms;",
+      "meaning": "Play one original observation every 16 through 60,000 ms, in the order of a strictly increasing f64 x column. Needs selection and one line or scatter series.",
+      "example": "pub chart c(t: f64, y: f64) {\n    missing gap;\n    interact select;\n    animate timeline by t every 500 ms;\n    line(t, y);\n}"
+    }
+  ],
+  "easings": [
+    {
+      "name": "linear",
+      "definition": "std::geometry::ease_linear"
+    },
+    {
+      "name": "smoothstep",
+      "definition": "std::geometry::ease_smoothstep"
+    }
+  ],
+  "guideAxes": [
+    "x",
+    "y"
+  ],
+  "calloutAnchors": [
+    "mark(series, index)",
+    "selection"
+  ],
+  "performance": [
+    {
+      "clause": "resident gpu",
+      "meaning": "Keep the chart's buffers on the device between redraws. Needs compute gpu, one line, scatter, line3d, scatter3d or surface series and no summary."
+    },
+    {
+      "clause": "max_readback N.bytes",
+      "meaning": "Bound automatic copies from the device to the host."
+    },
+    {
+      "clause": "max_upload N.bytes",
+      "meaning": "Bound copies from the host to the device."
+    },
+    {
+      "clause": "max_storage N.bytes",
+      "meaning": "Bound the plan's storage buffer bytes."
+    },
+    {
+      "clause": "max_allocations N",
+      "meaning": "Bound the plan's storage buffers: at least 3 for a resident chart, 4 with a link block. Device, driver, uniform and framebuffer memory are not counted."
+    },
+    {
+      "clause": "complexity linear",
+      "meaning": "Require work proportional to the row count. Grouped or aggregated charts are rejected."
+    }
+  ],
+  "limits": [
+    {
+      "resource": "Source file",
+      "limit": "1 MiB and 100,000 token trees"
+    },
+    {
+      "resource": "Parameters",
+      "limit": "32 per function or import, 16 per law"
+    },
+    {
+      "resource": "Nesting",
+      "limit": "32 delimiter groups, 16 nested Result types, 48 expression levels, 48 definitions on a dependency path"
+    },
+    {
+      "resource": "Law domain",
+      "limit": "100,000 input combinations per law"
+    },
+    {
+      "resource": "Interpreter",
+      "limit": "96 nested evaluations and 10 million expression steps per call or per law"
+    },
+    {
+      "resource": "Series",
+      "limit": "4 per chart, 1 for histogram, heatmap, donut, surface, flow, sankey and matrix",
+      "rejects": [
+        {
+          "source": "pub chart c(x: f64, y: f64) {\n    missing reject;\n    line(x, y) as \"a\";\n    line(x, y + 1.0) as \"b\";\n    line(x, y + 2.0) as \"c\";\n    line(x, y + 3.0) as \"d\";\n    line(x, y + 4.0) as \"e\";\n}",
+          "code": "E_PARSE",
+          "message": "too many series for this chart kind"
+        },
+        {
+          "source": "pub chart c(x: f64, y: f64) {\n    missing reject;\n    line(x, y);\n    scatter(x, y);\n}",
+          "code": "E_PARSE",
+          "message": "use one mark kind per chart"
+        }
+      ]
+    },
+    {
+      "resource": "Labels",
+      "limit": "Titles, axes, units and series names up to 256 bytes on one line; callout and guide labels 1–96 characters",
+      "rejects": [
+        {
+          "source": "pub chart c(x: f64, y: f64) {\n    missing reject;\n    title \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\";\n    line(x, y);\n}",
+          "code": "E_PARSE",
+          "message": "expected a nonempty single-line label of up to 256 bytes"
+        },
+        {
+          "source": "pub chart c(x: f64, y: f64) {\n    missing reject;\n    callout \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\" at mark(0, 0);\n    line(x, y);\n}",
+          "code": "E_INTERACTION",
+          "message": "callout labels need 1 through 96 non-control characters"
+        }
+      ]
+    },
+    {
+      "resource": "Summaries",
+      "limit": "1–16 named statistics",
+      "rejects": [
+        {
+          "source": "pub chart c(g: String, v: f64) {\n    missing drop;\n    data rows |> group_by(g) |> summarize(a0 = mean(v), a1 = mean(v), a2 = mean(v), a3 = mean(v), a4 = mean(v), a5 = mean(v), a6 = mean(v), a7 = mean(v), a8 = mean(v), a9 = mean(v), a10 = mean(v), a11 = mean(v), a12 = mean(v), a13 = mean(v), a14 = mean(v), a15 = mean(v), a16 = mean(v));\n    bar(group_index, a0);\n}",
+          "code": "E_PARSE",
+          "message": "expected 1–16 named summary fields"
+        }
+      ]
+    },
+    {
+      "resource": "Histogram bins",
+      "limit": "1 through 200, 12 by default",
+      "rejects": [
+        {
+          "source": "pub chart c(v: f64) {\n    missing drop;\n    bins 201;\n    histogram(v);\n}",
+          "code": "E_PARSE",
+          "message": "bins must be in 1..=200"
+        }
+      ]
+    },
+    {
+      "resource": "Animation",
+      "limit": "1 through 10,000 ms per transition; a timeline step every 16 through 60,000 ms",
+      "rejects": [
+        {
+          "source": "pub chart c(x: f64, y: f64) {\n    missing reject;\n    interact select;\n    animate selection 10001 ms linear;\n    line(x, y);\n}",
+          "code": "E_INTERACTION",
+          "message": "selection animation duration must be 1 through 10000 ms"
+        },
+        {
+          "source": "pub chart c(x: f64, y: f64) {\n    missing reject;\n    interact select;\n    animate timeline by x every 15 ms;\n    line(x, y);\n}",
+          "code": "E_INTERACTION",
+          "message": "timeline period must be 16 through 60000 ms"
+        }
+      ]
+    },
+    {
+      "resource": "Facets",
+      "limit": "4 panels"
+    },
+    {
+      "resource": "Callouts and guides",
+      "limit": "8 callouts and 4 rules or regions per chart; a brush moves one of the regions",
+      "rejects": [
+        {
+          "source": "pub chart c(x: f64, y: f64) {\n    missing reject;\n    callout \"c0\" at mark(0, 0);\n    callout \"c1\" at mark(0, 1);\n    callout \"c2\" at mark(0, 2);\n    callout \"c3\" at mark(0, 3);\n    callout \"c4\" at mark(0, 4);\n    callout \"c5\" at mark(0, 5);\n    callout \"c6\" at mark(0, 6);\n    callout \"c7\" at mark(0, 7);\n    callout \"c8\" at mark(0, 8);\n    line(x, y);\n}",
+          "code": "E_INTERACTION",
+          "message": "a chart may declare up to eight callouts"
+        },
+        {
+          "source": "pub chart c(x: f64, y: f64) {\n    missing reject;\n    rule \"a\" at y(0.0);\n    rule \"b\" at y(1.0);\n    rule \"c\" at y(2.0);\n    rule \"d\" at y(3.0);\n    rule \"e\" at y(4.0);\n    line(x, y);\n}",
+          "code": "E_INTERACTION",
+          "message": "a chart may declare up to four guides"
+        }
+      ]
+    }
+  ],
+  "rustKeywords": [
+    "fn",
+    "let",
+    "if",
+    "else",
+    "pub",
+    "use",
+    "true",
+    "false",
+    "match",
+    "struct",
+    "type",
+    "loop"
+  ],
+  "diagnostics": [
+    {
+      "code": "E_PARSE",
+      "when": "The text is not valid syntax, a name is reserved or a literal is out of range.",
+      "source": "pub fn f( -> i64 { 1 }"
+    },
+    {
+      "code": "E_EMPTY",
+      "when": "The source holds no definitions.",
+      "source": "// Only a comment."
+    },
+    {
+      "code": "E_BIND",
+      "when": "A variable is used outside the scope that binds it.",
+      "source": "pub fn f() -> i64 { x }"
+    },
+    {
+      "code": "E_UNKNOWN",
+      "when": "A call names no definition, built-in or import.",
+      "source": "pub fn f() -> i64 { g() }"
+    },
+    {
+      "code": "E_TYPE",
+      "when": "A value has a different type from the one expected.",
+      "source": "pub fn f() -> i64 { 1.0 }"
+    },
+    {
+      "code": "E_ARITY",
+      "when": "A call passes the wrong number of arguments.",
+      "source": "pub fn f() -> f64 { fmin(1.0) }"
+    },
+    {
+      "code": "E_INFER",
+      "when": "Ok or Err appears where no Result type is expected.",
+      "source": "pub fn f() -> i64 { let r = Ok(1); 2 }"
+    },
+    {
+      "code": "E_TRY",
+      "when": "? is used in a function that does not return Result, or on a value that is not a Result. A ? whose error type differs from the function's raises E_TYPE.",
+      "source": "fn g() -> Result<i64, String> { Ok(1) }\npub fn f() -> i64 { g()? }"
+    },
+    {
+      "code": "E_EFFECT",
+      "when": "A caller does not declare a capability its callee needs.",
+      "source": "rust fn r(x: i64) -> i64 needs [Io] = crate::r;\npub fn f(x: i64) -> i64 { r(x) }"
+    },
+    {
+      "code": "E_CYCLE",
+      "when": "Definitions call each other recursively.",
+      "source": "pub fn f(x: i64) -> i64 { f(x) }"
+    },
+    {
+      "code": "E_LAW_CALL",
+      "when": "Code calls a law as if it were a function.",
+      "source": "law a() { true }\npub fn f() -> bool { a() }"
+    },
+    {
+      "code": "E_SPEC",
+      "when": "A specification helper calls an ordinary function or import.",
+      "source": "fn g(x: i64) -> i64 { x }\nspec fn s(x: i64) -> bool { g(x) > 0 }"
+    },
+    {
+      "code": "E_KERNEL",
+      "when": "A kernel has no inputs, declares needs, or its inputs and result are not all i64 or all f64.",
+      "source": "kernel scale(x: f64, n: i64) -> f64 {\n    x\n}"
+    },
+    {
+      "code": "E_LAW",
+      "when": "A law found a counterexample; details.inputs names it.",
+      "source": "law wrong(n: i64 in 0..=3) { n < 3 }"
+    },
+    {
+      "code": "E_LIMIT",
+      "when": "A dependency path, law domain or evaluation budget exceeds its limit.",
+      "source": "law big(a: i64 in 0..=1000, b: i64 in 0..=1000) { a + b >= 0 }"
+    },
+    {
+      "code": "E_ARG",
+      "when": "A JSON argument does not match the parameter type.",
+      "source": "pub fn f(x: i64) -> i64 { x }",
+      "call": "f",
+      "arguments": "[1.5]"
+    },
+    {
+      "code": "E_TRAP",
+      "when": "Arithmetic overflowed, divided by zero or produced a non-finite number.",
+      "source": "pub fn f(x: i64) -> i64 { 10 / x }",
+      "call": "f",
+      "arguments": "[0]"
+    },
+    {
+      "code": "E_REQUIRES",
+      "when": "A caller broke a requires clause.",
+      "source": "pub fn f(x: i64) -> i64 requires x > 0 { x }",
+      "call": "f",
+      "arguments": "[0]"
+    },
+    {
+      "code": "E_ENSURES",
+      "when": "A body broke its ensures clause.",
+      "source": "pub fn f(x: i64) -> i64 ensures result > 0 { x }",
+      "call": "f",
+      "arguments": "[0]"
+    },
+    {
+      "code": "E_UNITS",
+      "when": "Units are missing axis labels or are set on a chart kind without numeric axes.",
+      "source": "pub chart c(x: f64, y: f64) {\n    missing reject;\n    units \"h\", \"m\";\n    line(x, y);\n}"
+    },
+    {
+      "code": "E_FACET",
+      "when": "A facet is not on one line series over an input String column.",
+      "source": "pub chart c(s: i64, x: f64, y: f64) {\n    missing gap;\n    facet by(s);\n    line(x, y);\n}"
+    },
+    {
+      "code": "E_UNCERTAINTY",
+      "when": "An uncertainty band is not on one line series.",
+      "source": "pub chart c(x: f64, y: f64, lo: f64, hi: f64) {\n    missing gap;\n    uncertainty(lo, hi);\n    scatter(x, y);\n}"
+    },
+    {
+      "code": "E_SAMPLE",
+      "when": "Sampling is not on one line series or its budget is out of range.",
+      "source": "pub chart c(x: f64, y: f64) {\n    missing gap;\n    sample minmax(16);\n    scatter(x, y);\n}"
+    },
+    {
+      "code": "E_INTERACTION",
+      "when": "An interaction, guide or animation clause conflicts with the chart or its other clauses.",
+      "source": "pub chart c(x: f64, y: f64) {\n    missing reject;\n    callout \"Pinned\" at selection;\n    line(x, y);\n}"
+    },
+    {
+      "code": "E_CHART",
+      "when": "A chart has no scalar columns or is called as a function. viz run on a chart raises it too.",
+      "source": "pub chart c(x: f64, y: f64) {\n    missing reject;\n    line(x, y);\n}\npub fn f(x: f64) -> f64 { c(x, x) }"
+    },
+    {
+      "code": "E_DIAGRAM",
+      "when": "flow, sankey or matrix is combined with compute gpu, a performance block or a grouped summary.",
+      "source": "pub chart c(s: i64, t: i64, w: f64) {\n    missing reject;\n    compute gpu;\n    flow(s, t, w);\n}"
+    },
+    {
+      "code": "E_SUMMARY",
+      "when": "A grouped summary uses quantile in a chart with compute gpu.",
+      "source": "pub chart c(g: String, v: f64) {\n    missing drop;\n    compute gpu;\n    data rows |> group_by(g) |> summarize(q = quantile(v, 0.5));\n    bar(group_index, q);\n}"
+    },
+    {
+      "code": "E_LINK",
+      "when": "A link block is not on one compute gpu scatter3d series over f64 columns without a summary, repeats a projection channel, or asks for fewer than 4 or more than 128 bins.",
+      "source": "pub chart c(x: f64, y: f64, z: f64) {\n    missing reject;\n    link {\n        projection x, y;\n        histogram z, 32;\n    }\n    scatter3d(x, y, z);\n}"
+    },
+    {
+      "code": "E_GPU_SUBSET",
+      "when": "Code the device runs uses what it cannot lower, such as an f64 kernel or helper with requires or ensures.",
+      "source": "pub kernel scale(x: f64) -> f64\n    requires x >= 0.0\n{\n    x * 2.0\n}"
+    },
+    {
+      "code": "E_PERFORMANCE",
+      "when": "A performance block asks for something the chart or its device plan cannot meet.",
+      "source": "pub chart c(x: f64, y: f64) {\n    missing reject;\n    performance {\n        resident gpu;\n    }\n    line(x, y);\n}"
+    }
+  ],
+  "scales": {
+    "status": "Scales are not a construct of the language yet. Shared scales across independent plots are planned in the roadmap.",
+    "facts": [
+      "A numeric axis takes its domain from the data the chart draws. std::viz::cartesian_domain_endpoint widens a flat 2D domain and std::viz::spatial_domain_endpoint a flat 3D one.",
+      "std::viz::axis_fraction places a value inside its domain, clipped to the plot.",
+      "Tick steps come from std::stats::cartesian_tick_step on the 1, 2, 2.5, 5, 10 ladder, and from std::stats::spatial_tick_step in 3D.",
+      "Facet panels share one domain.",
+      "units label the axes. Two paired plots share a scale only when their units match exactly."
+    ]
+  }
+}

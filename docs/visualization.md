@@ -1,5 +1,7 @@
 # Charts and compute
 
+The [site reference](https://cahaber.github.io/viz-lang/reference.html#chart-clauses) lists every chart clause, mark, statistic and interaction, checked against the compiler. This page explains how charts compute and draw.
+
 A `chart` takes typed columns. The runtime binds every column to the same row count and validates data against the declaration. A mark is a call whose arguments are visual channels. The name after `as` identifies a series. The expression in each channel can call a checked helper.
 
 ```viz

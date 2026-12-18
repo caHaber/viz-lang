@@ -28,16 +28,16 @@
   .site-header .brand svg{width:24px;height:24px}
   .site-nav{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:0 10px;font-size:16px}
   .site-nav a{padding-block:9px;min-height:44px;display:flex;align-items:center}
-  /* GitHub moves to the brand row, so the six pages take two rows and a filtered gallery result
+  /* GitHub moves to the brand row, so the six section links take two rows and a filtered gallery result
      on a 320 by 730 phone starts in the first screen. */
   .site-nav .external{position:absolute;top:8px;right:clamp(18px,5vw,88px)}
 }
-/* Three columns of the six pages need a 313px viewport at 16px and 297px at 15px in Arial, measured
+/* Three columns of the six section links need a 313px viewport at 16px and 297px at 15px in Arial, measured
    with the current page's link in bold. Helvetica Neue, the first choice where installed, is about 3%
    wider, so narrow phones use 15px links and two columns start at 305px. */
 @media(max-width:321px){.site-nav{font-size:15px}}
 @media(max-width:305px){.site-nav{grid-template-columns:repeat(2,auto)}}
-/* Content styles for the overview, tutorial, playground, architecture and performance pages. */
+/* Content styles for the overview, Learn, tutorial, Reference, playground, architecture and performance pages. */
 *{box-sizing:border-box}
 html{scroll-padding-top:16px}
 body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.55 "Helvetica Neue",Arial,sans-serif}
@@ -113,12 +113,15 @@ table.facts th{font-weight:600;white-space:nowrap}
 table.facts thead th{font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border-top:0}
 table.facts code{background:none;padding:0}
 .table-scroll{overflow-x:auto;max-width:100%}
-/* Tutorial and architecture: a contents column beside the article. */
+/* Learn, tutorial, Reference, architecture and performance: a contents column beside the article. */
 .with-toc{display:grid;grid-template-columns:220px minmax(0,1fr);gap:clamp(28px,4vw,72px);align-items:start}
 .toc{position:sticky;top:20px;font-size:14px;border-top:1px solid var(--line);padding-top:14px}
 .toc ol{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:2px}
 .toc a{display:block;padding:6px 0;text-decoration:none;color:var(--muted)}
 .toc a:hover{color:var(--orange)}
+.toc ol+small{display:block;margin-top:18px}
+/* Learn and Reference list more sections than a short window holds. */
+@media(min-width:901px){.toc{max-height:calc(100vh - 40px);overflow-y:auto}}
 .step{border-top:1px solid var(--line);padding-top:8px;margin-top:48px}
 .step:first-of-type{margin-top:8px}
 .step>h2{margin:10px 0 14px}
@@ -179,6 +182,24 @@ table.perf-table .num{text-align:right;font-variant-numeric:tabular-nums}
 table.perf-table td.num{white-space:nowrap}
 table.perf-table .perf-group th{padding-top:18px;font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink)}
 .perf-where{font-size:14px;color:var(--muted);border-left:3px solid var(--sea);padding-left:14px}
+/* Reference: syntax lines, checked examples and generated tables. */
+.reference :is(h2,h3) code{font-size:inherit;background:none;padding:0}
+.ref-syntax code{display:block;white-space:pre-wrap;overflow-wrap:anywhere;padding:8px 10px}
+pre.ref-code{background:var(--ink);color:#fff;margin:10px 0 18px;padding:12px 14px;overflow:auto;font:13px/1.6 var(--mono);tab-size:4}
+table.ref th[scope=row]{white-space:normal;min-width:7em}
+table.ref code{overflow-wrap:anywhere}
+table.ref code.block{display:block;white-space:pre;overflow-wrap:normal;overflow-x:auto;font-size:12.5px;line-height:1.5}
+.ref-modules{display:flex;flex-wrap:wrap;gap:4px 18px;list-style:none;padding:0}
+.ref-module h4{margin:22px 0 4px;font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.ref-defs{margin:0 0 24px}
+.ref-defs>div{border-top:1px solid var(--line);padding:10px 0}
+.ref-defs dt code{font-weight:600;overflow-wrap:anywhere}
+.ref-defs dd{margin:4px 0 0}
+.ref-defs dd p{margin:4px 0;font-size:15px}
+.ref-defs summary{font-size:14px;cursor:pointer;color:var(--blue);width:max-content}
+.api-status{font:500 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;color:var(--muted)}
+.api-status.core{color:var(--blue)}
+.status{border-left:3px solid var(--orange);padding-left:14px}
 @media(max-width:1100px){
   .steps{grid-template-columns:repeat(2,minmax(0,1fr))}
   .destinations{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -217,7 +238,7 @@ table.perf-table .perf-group th{padding-top:18px;font:500 11px var(--mono);lette
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header"><a class="brand" href="./index.html" aria-label="viz-lang overview"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#202d85" d="M1 13 20 2l19 11-19 11z"/><path fill="#de4500" d="M1 18v7l19 11v-7z"/><path fill="#d99e73" d="M39 18v7L20 36v-7z"/></svg>viz-lang</a>
-<nav class="site-nav" aria-label="Site"><a href="./index.html">Overview</a><a href="./tutorial.html">Tutorial</a><a href="./playground.html">Playground</a><a href="./examples.html">Examples</a><a href="./architecture.html">Architecture</a><a href="./performance.html" aria-current="page">Performance</a><a class="external" href="https://github.com/caHaber/viz-lang">GitHub</a></nav></header>
+<nav class="site-nav" aria-label="Site"><a href="./learn.html">Learn</a><a href="./reference.html">Reference</a><a href="./playground.html">Playground</a><a href="./examples.html">Examples</a><a href="./architecture.html">Architecture</a><a href="./performance.html" aria-current="page">Performance</a><a class="external" href="https://github.com/caHaber/viz-lang">GitHub</a></nav></header>
 <main id="main" tabindex="-1">
 <section class="lede">
 <div><small class="tag">Performance</small><h1>How fast viz-lang is</h1></div>
@@ -344,7 +365,7 @@ table.perf-table .perf-group th{padding-top:18px;font:500 11px var(--mono);lette
 </div>
 </main>
 <footer class="site-footer"><span>viz-lang · a typed, agent-first visualization language</span>
-<nav aria-label="More"><a href="./index.html">Overview</a><a href="./tutorial.html">Tutorial</a><a href="./playground.html">Playground</a><a href="./examples.html">Examples</a><a href="./architecture.html">Architecture</a><a href="./performance.html">Performance</a><a href="./viz-lang-Studio.html">Plot Studio</a><a href="https://github.com/caHaber/viz-lang/blob/main/docs/syntax.md">Language reference</a><a href="https://github.com/caHaber/viz-lang/blob/main/ROADMAP.md">Roadmap</a></nav></footer>
+<nav aria-label="More"><a href="./index.html">Overview</a><a href="./learn.html">Learn</a><a href="./tutorial.html">Tutorial</a><a href="./reference.html">Reference</a><a href="./playground.html">Playground</a><a href="./examples.html">Examples</a><a href="./architecture.html">Architecture</a><a href="./performance.html">Performance</a><a href="./viz-lang-Studio.html">Plot Studio</a><a href="https://github.com/caHaber/viz-lang/blob/main/ROADMAP.md">Roadmap</a></nav></footer>
 <script type="application/json" id="performance-data">{"charts":[{"id":"size","name":"download","source":"// Charts on the website's performance page. Each row is one value from a\n// committed benchmark report; the page passes the library or operation names\n// as categories, so the first argument is a position in that list.\n\npub chart download(system: f64, kilobytes: f64) {\n    missing reject;\n    axes \"Library\", \"kB gzip\";\n    bar(system, kilobytes) as \"Download\";\n}\n\npub chart timing(operation: f64, milliseconds: f64) {\n    missing reject;\n    axes \"Operation\", \"Median ms\";\n    bar(operation, milliseconds) as \"Median\";\n}\n\npub chart speed(system: f64, milliseconds: f64) {\n    missing reject;\n    axes \"Library\", \"Median ms\";\n    bar(system, milliseconds) as \"Median\";\n}\n","rows":[{"system":0,"kilobytes":1002.799},{"system":1,"kilobytes":180.523},{"system":2,"kilobytes":369.08},{"system":3,"kilobytes":1492.939},{"system":4,"kilobytes":75.146}],"categories":["viz-lang","Vega","ECharts","Plotly","Chart.js"],"label":"Bar chart of download size, gzip: viz-lang 1,003 kB, Vega 181 kB, ECharts 369 kB, Plotly.js 1,493 kB, Chart.js 75 kB"},{"id":"language-warm","name":"timing","source":"// Charts on the website's performance page. Each row is one value from a\n// committed benchmark report; the page passes the library or operation names\n// as categories, so the first argument is a position in that list.\n\npub chart download(system: f64, kilobytes: f64) {\n    missing reject;\n    axes \"Library\", \"kB gzip\";\n    bar(system, kilobytes) as \"Download\";\n}\n\npub chart timing(operation: f64, milliseconds: f64) {\n    missing reject;\n    axes \"Operation\", \"Median ms\";\n    bar(operation, milliseconds) as \"Median\";\n}\n\npub chart speed(system: f64, milliseconds: f64) {\n    missing reject;\n    axes \"Library\", \"Median ms\";\n    bar(system, milliseconds) as \"Median\";\n}\n","rows":[{"operation":0,"milliseconds":0.0198},{"operation":1,"milliseconds":0.0305},{"operation":2,"milliseconds":0.3133},{"operation":3,"milliseconds":0.8271},{"operation":4,"milliseconds":1.8544}],"categories":["Terrain","Braid","Library","Preview","Edit"],"label":"Bar chart, in a running compiler: Terrain 0.0198 ms, Braid 0.0305 ms, Library 0.313 ms, Preview 0.827 ms, Edit 1.85 ms"},{"id":"language-cli","name":"timing","source":"// Charts on the website's performance page. Each row is one value from a\n// committed benchmark report; the page passes the library or operation names\n// as categories, so the first argument is a position in that list.\n\npub chart download(system: f64, kilobytes: f64) {\n    missing reject;\n    axes \"Library\", \"kB gzip\";\n    bar(system, kilobytes) as \"Download\";\n}\n\npub chart timing(operation: f64, milliseconds: f64) {\n    missing reject;\n    axes \"Operation\", \"Median ms\";\n    bar(operation, milliseconds) as \"Median\";\n}\n\npub chart speed(system: f64, milliseconds: f64) {\n    missing reject;\n    axes \"Library\", \"Median ms\";\n    bar(system, milliseconds) as \"Median\";\n}\n","rows":[{"operation":0,"milliseconds":2.3181},{"operation":1,"milliseconds":13.9761},{"operation":2,"milliseconds":73.7189},{"operation":3,"milliseconds":25.6127}],"categories":["Terrain","Braid","Library","Preview"],"label":"Bar chart, in a fresh viz process: Terrain 2.32 ms, Braid 14.0 ms, Library 73.7 ms, Preview 25.6 ms"}]}</script>
 <script type="module" src="./performance.js"></script>
 </body>

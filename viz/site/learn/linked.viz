@@ -1,0 +1,19 @@
+// One point set drawn three ways: a 3D cloud, a projection of x and y,
+// and a histogram of z. A brush in either companion selects in all three.
+pub chart cloud(x: f64, y: f64, z: f64) {
+    compute gpu;
+    missing reject;
+    title "Linked cloud";
+    axes "X", "Y", "Z";
+    link {
+        projection x, y;
+        histogram z, 32;
+    }
+    performance {
+        resident gpu;
+        max_readback 0.bytes;
+        max_allocations 4;
+        complexity linear;
+    }
+    scatter3d(x, y, z) as "Points";
+}

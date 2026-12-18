@@ -1,0 +1,9 @@
+// Two series of one mark kind. when keeps the rows that pass a test.
+pub chart readings(hour: f64, level: f64, checked: bool) {
+    missing reject;
+    title "Gauge readings";
+    axes "Hour", "Level";
+    units "h", "m";
+    points(hour, level) as "Checked" when checked;
+    scatter(hour, level) as "Unchecked" when !checked;
+}

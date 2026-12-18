@@ -1,0 +1,2 @@
+// Reuse a checked chart from the standard library, with everything it calls.
+use std::charts::histogram;
