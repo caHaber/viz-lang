@@ -11,6 +11,9 @@ const reports=repository+"/blob/main/bench/reference/performance/"
 // The reference layout path that the chart speed benchmark times refuses
 // more rows than this (viz/src/dense.rs).
 const referenceRowLimit=50000
+// The scatter sizes the chart speed comparison is planned for. The page
+// lists each one without a committed report as not measured yet.
+const plannedSpeedRows=[10000,referenceRowLimit]
 
 const names={viz:"viz-lang",...Object.fromEntries(Object.entries(libraries).map(([id,library])=>[id,library.name]))}
 const barNames={...names,...Object.fromEntries(Object.entries(libraries).map(([id,library])=>[id,library.short??library.name]))}
@@ -195,11 +198,8 @@ function speedCommands(speed){
 }
 
 function methodSection(data){
-  const speedNote=data.speed.length?"":
-    `<p><strong>Chart speed is not published yet.</strong> Timing viz-lang against other libraries needs a computer whose browser has a hardware WebGPU adapter. The Raspberry Pi that timed the language has none, and the benchmark refuses a software adapter. Those timings appear on this page once their reports are committed.</p>`
   return `<section id="method" aria-labelledby="method-title">
 <h2 id="method-title">Method</h2>
-${speedNote}
 <h3>Why these libraries</h3>
 <p>Vega is a declarative grammar of graphics, the closest design to viz-lang's chart blocks. ECharts is a widely used library with a large-data mode for Canvas. Plotly.js draws its <code>scattergl</code> traces with WebGL, the nearest GPU-drawn alternative. Chart.js is a small, popular Canvas library. Together they cover a declarative grammar, Canvas, WebGL and a general-purpose library.</p>
 <h3 id="sizes">Why chart speed stops at ${grouped.format(referenceRowLimit)} points</h3>
@@ -238,7 +238,33 @@ function summary(data){
   return `<dl class="perf-summary">
 ${tiles.map(([value,text])=>`<div><dt>${text}</dt><dd>${value}</dd></div>`).join("\n")}
 </dl>
-<p class="perf-summary-note muted">Language timings are medians measured on ${machineName(data.language.environment)}.</p>`
+<p class="perf-summary-note muted">Language timings are medians measured on ${machineName(data.language.environment)}.</p>
+${status(data)}`
+}
+
+// What the committed reports cover and what they do not cover yet, stated
+// before any section so a missing comparison is never read as a slow one.
+function status(data){
+  const others=list(Object.values(libraries).map(library=>library.name))
+  const timed=new Set(data.speed.map(report=>report.fixture.rows))
+  const missing=plannedSpeedRows.filter(rows=>!timed.has(rows))
+  const measured=[
+    `<a href="#language">Checking and previewing programs</a>, in a running compiler and in a fresh <code>viz</code> process, on ${machineName(data.language.environment)}, ${day(data.language.generatedAt)}.`,
+    `<a href="#size">Download size</a> of viz-lang, ${others}, ${day(data.sizes.generatedAt)}.`,
+    ...data.speed.map(report=>`<a href="#speed">Chart speed</a> against ${others} at ${grouped.format(report.fixture.rows)} points, on ${machineName(report.environment)}, ${day(report.generatedAt)}.`),
+  ]
+  const pending=[
+    ...(missing.length?[`Chart speed against ${others} at ${list(missing.map(rows=>grouped.format(rows)))} points. It needs a quiet computer whose browser has a hardware WebGPU adapter. The Raspberry Pi that timed the language has none, and no such run is committed yet.`]:[]),
+    `Chart speed at 100,000 and 1,000,000 points. viz-lang's reference layout path stops at ${grouped.format(referenceRowLimit)} points, so these wait for a resident GPU path (<a href="#sizes">why</a>).`,
+  ]
+  const column=(title,items)=>`<div><h2>${title}</h2>
+<ul>
+${items.map(item=>`<li>${item}</li>`).join("\n")}
+</ul></div>`
+  return `<div class="perf-status">
+${column("Measured",measured)}
+${column("Not measured yet",pending)}
+</div>`
 }
 
 export function renderPerformance(data=loadPerformance()){

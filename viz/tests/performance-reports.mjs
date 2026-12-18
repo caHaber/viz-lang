@@ -5,9 +5,10 @@
 // numbers. Chart speed appears only for the sizes whose hardware reports are
 // committed.
 import assert from "node:assert/strict"
-import {mkdtempSync,readFileSync,rmSync,unlinkSync,writeFileSync} from "node:fs"
+import {mkdtempSync,readdirSync,readFileSync,rmSync,unlinkSync,writeFileSync} from "node:fs"
 import {tmpdir} from "node:os"
 import {join} from "node:path"
+import {fileURLToPath} from "node:url"
 import {languageFile,languageMetrics,loadPerformance,reportsFolder,sizesFile,speedStages} from "../../bench/site-performance.mjs"
 import {renderPerformance} from "../site/performance.mjs"
 import {publishable,quiet,reportsWith,scatterFile,softwareRun,softwareRuns} from "./performance-fixture.mjs"
@@ -68,8 +69,8 @@ try{
   }))))).join("\n")
   assert.match(measuredOn(unread),/% of one core, CPU at most \d+\.\d °C\.<\/p>$/)
   assert.doesNotMatch(measuredOn(unread),/clock|memory free|null/)
-  const language=read(reportsFolder.pathname,languageFile)
-  const sizes=read(reportsFolder.pathname,sizesFile)
+  const language=read(fileURLToPath(reportsFolder),languageFile)
+  const sizes=read(fileURLToPath(reportsFolder),sizesFile)
 
   // Language metrics: each table row and each bar is its report's median.
   for(const [group,heading] of [["warm","<h3>In a running compiler</h3>"],["cli","<h3>In a fresh viz process</h3>"]]){
@@ -103,11 +104,41 @@ try{
   shows(tiles[2],language.metrics["cli.check.terrain"].median_ms,"fresh process tile")
   shows(tiles[3],sizes.systems[0].gzipBytes/1000,"download tile")
 
-  // Without a committed scatter report there is no chart speed section and no speed number.
-  if(!data.speed.length){
-    assert.doesNotMatch(html,/id="speed"|href="#speed"|Warm recolor|Warm brush/)
-    assert.match(html,/Chart speed is not published yet/)
-  }
+  // The page states plainly, before any section, which timings are measured
+  // and which are not yet, so a comparison that was never run is not read as
+  // missing data or as a slow result. Without a scatter report there is no
+  // chart speed section and no speed number.
+  const unsped=Object.values(renderPerformance(loadPerformance(variant(folder=>{
+    for(const file of readdirSync(folder))if(/^scatter-\d+\.json$/.test(file))unlinkSync(join(folder,file))
+  })))).join("\n")
+  assert.doesNotMatch(unsped,/id="speed"|href="#speed"|Warm recolor|Warm brush/)
+  const others="Vega, ECharts, Plotly.js and Chart.js"
+  const beyond="Chart speed at 100,000 and 1,000,000 points. viz-lang's reference layout path stops at 50,000 points, so these wait for a resident GPU path (why)."
+  const status=html=>Object.fromEntries(["Measured","Not measured yet"].map(title=>{
+    const items=html.match(new RegExp(`<div><h2>${title}</h2>\\s*<ul>([^]*?)</ul></div>`))
+    assert.ok(items,title+" list")
+    return [title,[...items[1].matchAll(/<li>([^]*?)<\/li>/g)].map(([,item])=>item.replace(/<[^>]+>/g,""))]
+  }))
+  assert.ok(slots["<!--PERFORMANCE_SUMMARY-->"].includes('<div class="perf-status">'),"the lists come before every section")
+  const day=iso=>new Date(iso).toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric",timeZone:"UTC"})
+  assert.deepEqual(status(unsped),{
+    "Measured":[
+      `Checking and previewing programs, in a running compiler and in a fresh viz process, on ${language.environment.model}, ${day(language.generatedAt)}.`,
+      `Download size of viz-lang, ${others}, ${day(sizes.generatedAt)}.`],
+    "Not measured yet":[
+      `Chart speed against ${others} at 10,000 and 50,000 points. It needs a quiet computer whose browser has a hardware WebGPU adapter. The Raspberry Pi that timed the language has none, and no such run is committed yet.`,
+      beyond],
+  })
+  // A committed 10,000-point run moves that size to the measured list and
+  // leaves 50,000 points not measured yet.
+  const tenThousand=publishable()
+  tenThousand.fixture.rows=10000
+  const partial=status(Object.values(renderPerformance(loadPerformance(reportsWith(join(scratch,"partial"),[tenThousand])))).join("\n"))
+  assert.equal(partial["Measured"].at(-1),
+    `Chart speed against ${others} at 10,000 points, on ${tenThousand.environment.model??tenThousand.environment.cpu}, ${day(tenThousand.generatedAt)}.`)
+  assert.deepEqual(partial["Not measured yet"],[
+    `Chart speed against ${others} at 50,000 points. It needs a quiet computer whose browser has a hardware WebGPU adapter. The Raspberry Pi that timed the language has none, and no such run is committed yet.`,
+    beyond])
   // The method says why the comparison stops at 50,000 points, with or without speed reports.
   assert.match(html,/refuses more than 50,000 row-series pairs \(<code>viz\/src\/dense\.rs<\/code>\)/)
 
