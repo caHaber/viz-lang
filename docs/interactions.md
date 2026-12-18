@@ -67,6 +67,20 @@ Rules and regions do not expand the domain. The scene includes the original coor
 
 Find the exact fields with `viz fields viz/examples/tide_window.viz tide_window`. Each indexed guide field binds its hash to the current guide. Reordering two guides invalidates a stale coordinate proposal. A successful edit changes the presentation dependency group. It leaves the original observations and layout domain intact.
 
+### Brush a region
+
+`interact brush "Window" step 5.0;` lets a person move the ends of one x-axis region. The brush names exactly one region by its label and declares a finite positive step in x units. The step must span at least one f64 gap inward from each end of the region. Like other guides, a brush needs a materialized reference line or scatter with `missing reject` or `missing gap`.
+
+Dragging an end snaps it to the nearest admissible tick, and an exact tie keeps the lower coordinate. Arrow and page keys move an end by whole steps and pass a position held by a sibling region. A proposal keeps original data coordinates, even when the region is clipped, and cannot repeat a sibling region's bounds. Source changes only when an edit is applied.
+
+`viz fields viz/examples/gauges.viz jetty` lists `interaction/brush/label`, which offers the chart's x regions, and `interaction/brush/step`. Each field binds its hash to the current brush and region. Renaming the brushed region through its guide label moves the brush with it.
+
+```sh
+cargo test --locked -p viz-lang-compiler --test guide_brush
+cargo test --locked -p viz-runtime --test brush
+VIZ_BIN=target/debug/viz node viz/tests/run.mjs guide-brush guide-editor
+```
+
 ## Follow a station through a data update
 
 [Buoy Watch](https://cahaber.github.io/viz-lang/viz-lang-Buoys.html) has four synthetic snapshots of six fictional stations. Begin with North Jetty pinned. At 09:00 UTC the station moves from row 2 to row 5 while both readings hold steady. At 12:00 the readings change. Harbor Outer has a gap. At 15:00 North Jetty is absent and the pin clears. Harbor Outer reappears at its reported position.

@@ -258,7 +258,7 @@
   <section class="arch-progress" aria-labelledby="progress-title">
     <h2 id="progress-title">What works today</h2>
     <div class="arch-cases">
-      <article><small>Checked library</small><h3 id="architectureLibrary">Typed definitions</h3><p>Two checked <code>.viz</code> functions pick GPU routes and decide which arithmetic operations need finite checks. Rust still parses source, verifies the program and schedules device work.</p><a data-arch-link href="#dependencies">Explore module calls →</a></article>
+      <article><small>Checked library</small><h3 id="architectureLibrary">Typed definitions</h3><p>Three checked <code>.viz</code> functions pick GPU routes, carry known zero and unit operands through arithmetic and decide which operations need finite checks. Rust still parses source, verifies the program and schedules device work.</p><a data-arch-link href="#dependencies">Explore module calls →</a></article>
       <article><small>Data movement</small><h3>Resident brushing</h3><p>WebGPU keeps coordinates and counts on the device through brushes and chart replacements. Reading a value is a separate action. If WebGPU is unavailable, plots show a warning.</p><a id="architectureBraid" href="/studio#braid">Brush a million points →</a></article>
       <article><small>Evidence</small><h3>Measured boundaries</h3><p>A solver proof covers its stated domain. Runtime guards handle unsupported values. Image checks and benchmarks describe particular inputs and devices.</p><a href="https://github.com/caHaber/viz-lang/blob/main/docs/local-performance.md">See the Pi measurements ↗</a></article>
     </div>

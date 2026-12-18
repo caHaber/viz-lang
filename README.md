@@ -20,7 +20,7 @@ The [compiler roadmap](ROADMAP.md#6-direct-compilation-and-compiler-independence
 
 Open [Architecture and goals](http://127.0.0.1:4173/architecture) to follow the compiler and review cycle, inspect a Sankey of selected rows or examine a dependency matrix. Each [diagram](docs/diagrams.md) includes editable .viz source and data, keyboard navigation and SVG export.
 
-A checkout includes the prebuilt examples. Search the [gallery](viz/docs/gallery.md) by name, topic or interaction, follow a dependency through the library, and try numeric functions in both the interpreter and generated Wasm. Studio includes [comparison across two independent tables](viz/docs/comparison.md) and [project snapshot editing](viz/docs/studio-edits.md). With Node installed, run the following from the repository root and open [the gallery](http://127.0.0.1:4173/examples). Use a WebGPU-enabled browser for resident charts. The planetary atlas has a software mode.
+A checkout includes the prebuilt examples. Search the [gallery](viz/docs/gallery.md) by name, topic or interaction, follow a dependency through the library, and try numeric functions in both the interpreter and generated Wasm. Studio includes [comparison across two independent tables](viz/docs/comparison.md) and [project snapshot editing](viz/docs/studio-edits.md). With Node installed, run the following from the repository root and open [the gallery](http://127.0.0.1:4173/examples). Use a WebGPU-enabled browser for every live chart, including the planetary atlas. Without WebGPU each plot shows an error while source, checks and tables stay available.
 
 ```sh
 node viz/serve.mjs

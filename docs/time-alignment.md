@@ -8,7 +8,7 @@ Drag either plot’s interval handles or focus a handle and use the arrow keys t
 
 ## Reproduce a measurement
 
-Save the [.viz program](../viz/examples/gauges.viz) and [request](../viz/examples/gauges.json) together. The live example also offers the current program, request and report under **Inspect or replay this measurement**. Both charts declare `interact brush "Interval" step 1.0;` against the editable [region](interactions.md#mark-a-threshold-or-interval). The page uses compiler field IDs and hashes to check both updated bounds before applying them. The measurement evaluates the same interval against the original records.
+Save the [.viz program](../viz/examples/gauges.viz) and [request](../viz/examples/gauges.json) together. The live example also offers the current program, request and report under **Inspect or replay this measurement**. Both charts declare [`interact brush "Interval" step 1.0;`](interactions.md#brush-a-region) against the editable [region](interactions.md#mark-a-threshold-or-interval). The page uses compiler field IDs and hashes to check both updated bounds before applying them. The measurement evaluates the same interval against the original records.
 
 ```sh
 viz check gauges.viz

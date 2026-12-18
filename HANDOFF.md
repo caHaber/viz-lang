@@ -2,26 +2,29 @@
 
 [Website](https://cahaber.github.io/viz-lang/) · [Examples](https://cahaber.github.io/viz-lang/examples.html) · [Architecture and goals](https://cahaber.github.io/viz-lang/viz-lang-Architecture.html) · [Vision and priorities](ROADMAP.md) · [Design](docs/design.md) · [Source research](docs/research/links.md) · [Agent instructions](AGENTS.md)
 
-## Paused on 16 December 2026
+## Checkpoint promoted to main
 
-Development and test jobs stopped at the user's request. The last published code on `main` was `4451255`. The [checkpoint branch](https://github.com/caHaber/viz-lang/tree/checkpoint/2026-12-16) preserves the newer work in six commits. **Start with the first commit.** The Pi gallery serves a separate snapshot of that 94-study preview. Later commits contain experimental sources and tests. Their bundled site, embedded Wasm and bootstrap manifest still belong to the first commit. Keep the preview separate from GitHub Pages until verification finishes.
+The work preserved on the `checkpoint/2026-12-16` branch is now on `main`. It adds the 95-study preview with timeline playback, tide gaps, rule and region guides, the finite-result and operand-class policies, the optional cache, the optional native JIT and object CLI, installed library checks, session preview and device operations, keyed Arrow comparison, cross-port consumer replacement, time alignment with the Gauges study, the named x-region brush, the reorganized website and the performance page. The bundled site, `docs/viz.wasm` and the bootstrap manifest were regenerated from the promoted sources.
 
-| Commit in order | What to resume |
-| --- | --- |
-| [`d96d45b`](https://github.com/caHaber/viz-lang/commit/d96d45b75b5f2a0f788677b28b0f1d9e5bb84bb7) | Preview with timeline playback, tide gaps, rule and region guides, finite-result policy, optional cache, native JIT and object CLI. Finish the feature-enabled release tests first. |
-| `b88846f` | Installed library checks and capabilities, session preview and device operations, keyed Arrow comparison, linked consumer changes, time alignment and Gauges. Rerun CLI and browser integration. |
-| `0e2827c` | Numeric facts in checked source and an architecture trace. Verify the additional 54 cases and measure this revision before applying the next one. |
-| `05c2393` | Interpreter argument frame reuse. Run `cargo test --locked -p viz-lang-compiler --lib reused_policy_frame` and compare startup and trap behavior. Keep only if justified. |
-| `ec1760b`, `f426743` | Named x-region brush, native and Wasm snapping, browser sliders, linked Gauges, precision and sibling-region collision guards. Review together. Tests and Studio promotion remain open. |
+### Checks on the promoted candidate
 
-### First restart
+These results describe the candidate as promoted. Rerun the affected checks after newer changes.
 
-Use a separate worktree with its own Cargo target directory. Sharing build outputs across checkouts previously reused incompatible Arrow and GPU libraries. Keep the original checkout available for the remaining [acceptance tests](ROADMAP.md#checkpoint-acceptance-order).
+- `cargo fmt --all -- --check` and both Clippy commands with `-D warnings` passed. `cargo test --workspace --locked --no-fail-fast -- --include-ignored` passed on a Raspberry Pi 5 with Z3 4.13.3 and the V3D Vulkan adapter. The optional native tests passed with both generators: `cargo test --locked --features native-cranelift,native-llvm --test capabilities --test session_native` and the CPU lab's tests.
+- `npm --prefix viz run site` rebuilt the pages, gallery data and `docs/viz.wasm`. A CLI rebuilt on that image exported HTML with `viz web` and no `VIZ_WASM` override, and `npm --prefix viz run test:installed` matched its library report with the Wasm compiler's. The library check covered 74 definitions, 20 chart graphs and 54 Wasm modules. The bootstrap comparison matched 48 routing, 36 finite-result and 54 operand-class decisions. The reviewed manifest diff adds the operand-class policy and otherwise changes only the checker, source and canonical identities.
+- Under Xvfb with Chromium's SwiftShader WebGPU adapter, the full browser suite of 124 regressions passed. The gallery journey loaded all 95 studies on desktop and phone. `node viz/tests/webgpu-required.mjs --exhaustive` passed 70 cases: a missing API, adapter, device and surface, and a lost device, on each of 14 surfaces. Drawing on a hardware adapter is outside these runs.
+- The interpreter argument frame reuse from the checkpoint was removed. Three paired rounds on the Pi measured a saving of 0.07 to 0.08 ms for each fresh native `viz ir` or `viz wgsl` process, about 2 percent, and 0.14 to 0.42 ms for the first numeric request of a fresh Wasm compiler. Later requests and all outputs were unchanged. The gain occurs once per process and did not justify a second interpreter entry point with its own frame, fuel and result rules.
+- The previews in `docs/preview` remain the committed captures, including the hardware WebGPU capture of Gauges. The site build recaptures every preview, and this run's SwiftShader captures were discarded. Recapture previews on a hardware WebGPU adapter.
+
+### Still open
+
+The [remaining checks](ROADMAP.md#after-the-checkpoint) need hardware WebGPU, a second physical machine or new work. Follow the distribution checks in [the native guide](docs/native.md). Run `session_disk` with both optional features enabled, the isolated native session benchmark and the x86-64 object harness, and measure the default binary with `bench/session_cache.py`. Repeat the paired `bench/numeric_guard.mjs` measurement of the finite-result policy after cooldown before drawing timing conclusions. The 32-operation unit-factor fixture shrank from 1,045 to 403 Wasm bytes and the dynamic case stayed at 821 bytes, but the earlier run reached the Pi's thermal cap. Repeat `bench/playback.mjs` without CPU throttling for latency.
+
+### First checks after cloning
+
+Use a separate Cargo target directory for each checkout. Sharing build outputs across checkouts previously reused incompatible Arrow and GPU libraries.
 
 ```sh
-git fetch origin checkpoint/2026-12-16
-git worktree add -b resume-preview ../viz-preview d96d45b75b5f2a0f788677b28b0f1d9e5bb84bb7
-cd ../viz-preview
 unset CARGO_TARGET_DIR
 cargo build --locked --bin viz
 npm --prefix viz ci
@@ -30,14 +33,7 @@ npm --prefix viz run test:library
 npm --prefix viz run test:bootstrap
 ```
 
-Use the setup and platform dependencies below. Follow the distribution checks in [the preview's native guide](https://github.com/caHaber/viz-lang/blob/d96d45b75b5f2a0f788677b28b0f1d9e5bb84bb7/docs/native.md). Run `session_native` and `session_disk` with both features enabled, the isolated native session benchmark, and the x86-64 object harness. Also measure the default binary with `bench/session_cache.py`. The CPU lab's seven release tests passed separately. The optional CLI release build stopped on stale dependencies, and its clean rerun had not started. The full browser run on an older checkout was interrupted. Rerun workspace tests including ignored checks, Clippy, the full browser suite and the gallery journey on the actual candidate.
-
-### Evidence at pause
-
-- The preview passed 114 native gallery commands across 94 records, 112 checked programs, 104 asset digests and nine typed streams. Desktop and phone navigation, Pages subpaths, architecture, guide editing and offline timeline playback passed focused checks. WebGPU absence and device loss were checked on 13 surfaces. Adapter, device and surface setup failures each covered four cases. Positive browser checks used Chromium with SwiftShader. Keep the text warning on missing or lost WebGPU.
-- The default CLI passed isolated Linux ARM64 checks. The preview library check covered 73 definitions, 20 chart graphs and 53 Wasm modules. The native and Wasm compiler policy comparison matched 48 routing decisions and 36 finite-result decisions. These checks leave full compiler self-hosting open.
-- The 32-operation unit-factor fixture shrank from 1,045 to 403 Wasm bytes. The dynamic case stayed at 821 bytes. Fresh compilation appeared slower and the Pi reached its thermal cap. Repeat the paired `bench/numeric_guard.mjs` measurements after cooldown before drawing timing conclusions. Playback seeks made no additional WebGPU calls in the measured run. Repeat `bench/playback.mjs` without CPU throttling for latency.
-- In the next commit, focused keyed Arrow, time alignment, mixed consumer and replacement tests passed in isolation. The full CLI run stopped during gallery queries after a numeric JSON expectation was corrected. The later compiler and brush commits still need execution. No raw logs, build caches or local task scripts are required to recover the changes.
+Use the setup and platform dependencies below.
 
 ## Start in a fresh conversation
 
@@ -55,15 +51,15 @@ All live plots require WebGPU. If a device cannot start or is lost, show the war
 
 Use the [session data review](docs/session.md#compare-pinned-inputs) with the two original JSON inputs. The same Rust code backs Wasm and Studio. Diffs count changed slots and distinct category keys, with at most eight indices in each list. They exclude cell contents. Preserve the draft and block transfer on every data identity change, even if review is unavailable. Keep the tests in `viz/tests/data_revision.rs`, `tests/session.rs`, `viz/tests/data-revision.mjs` and `viz/tests/studio-revision.mjs` together.
 
-For [pinned Arrow streams](docs/session.md#compare-arrow-streams) run `viz session` with `review_arrow`, or open [the buoy review](http://127.0.0.1:4173/studio?reviewArrow=sample#envelope). Compare the original IPC bytes by position across batches. An unavailable comparison never establishes input equivalence. Keep checks and explicit file operations usable when WebGPU is absent. Typed inputs should be generated on demand in this case.
+For [pinned Arrow streams](docs/session.md#compare-arrow-streams) run `viz session` with `review_arrow`, or open [the buoy review](http://127.0.0.1:4173/studio?reviewArrow=sample#envelope). Without a key it compares the original IPC bytes by position across batches. With a [key field](docs/session.md#match-rows-by-an-exact-key) it matches rows by an exact `i32`, `i64` or UTF-8 value and rejects missing, null, duplicate or incompatible keys. Run `cargo test --locked --test session_keyed_arrow` and `VIZ_BIN=target/debug/viz node viz/tests/run.mjs arrow-keyed arrow-keyed-ui` after changing either path. An unavailable comparison never establishes input equivalence. Keep checks and explicit file operations usable when WebGPU is absent. Typed inputs should be generated on demand in this case.
 
 ## Compiler self-hosting
 
-The [finite-result policy](docs/compiler-policy.md#finite-results-in-the-numeric-plan) controls optional numeric guards in scalar Wasm and native code. Keep its ID in the affected artifacts. Re-run the 36 descriptors, negative mutations, strict arithmetic comparisons and [paired benchmark](bench/numeric_guard.mjs). The diagram’s **Trace finite checks** action displays the per-operation decision.
+The [finite-result policy](docs/compiler-policy.md#finite-results-in-the-numeric-plan) controls optional numeric guards in scalar Wasm and native code. Keep its ID in the affected artifacts. Re-run the 36 descriptors, negative mutations, strict arithmetic comparisons and [paired benchmark](bench/numeric_guard.mjs). The diagram’s **Trace finite checks** action displays the per-operation decision. The [operand-class policy](docs/compiler-policy.md#operand-classes-through-arithmetic) carries known zero and unit operands into that decision. Re-run its 54 descriptors with `cargo test --locked -p viz-lang-compiler --lib numeric_ir::class -- --include-ignored`. Together the three policies decide 138 bootstrap cases.
 
 The [GPU routing policy](docs/compiler-policy.md) is a sealed, checked function in `compiler/std/compiler.viz`. Rust constructs the descriptor and checks shader eligibility. Keep its ID in WebGPU artifact keys. Run the 48-case differential check, the guarded edit, the graph comparison, Z3 mutation and the nine Architecture presets after changes. The browser exposes both the candidate route and the final decision in [Compiler](https://cahaber.github.io/viz-lang/viz-lang-Architecture.html#compiler).
 
-Run `cargo build --locked --bin viz`, `npm --prefix viz run build` and `npm --prefix viz run test:bootstrap` from the checkout to reproduce the checked [policy manifest](bench/fixtures/compiler-bootstrap.json). See [how to review changes](docs/compiler-policy.md#reproduce-both-decisions) before updating the fixture.
+Run `cargo build --locked --bin viz`, `npm --prefix viz run build` and `npm --prefix viz run test:bootstrap` from the checkout to reproduce the checked [policy manifest](bench/fixtures/compiler-bootstrap.json). See [how to review changes](docs/compiler-policy.md#reproduce-all-three-decisions) before updating the fixture.
 
 ## Standing compiler directive
 
@@ -166,7 +162,7 @@ node bench/consumer_swap.mjs --samples 31 --out target/bench/consumer-swap.json
 
 ## What is in this checkout
 
-The [gallery index](viz/docs/gallery.md) covers 94 studies, with 112 checked program entries and 104 distinct asset paths. Together they reach all 73 standard definitions. The [query guide](docs/gallery-query.md) shows how to combine actions, library dependencies and typed signatures. Studio opens 65 individual examples and two linked comparisons. Another 27 entries cover specialist scenes and the proof demo. Together they exercise all 20 standard charts and 44 project chart definitions plus a native visual fixture. The 258 related-study links are reciprocal. Source coverage checks compare actual checked closures, mark kinds and dependencies. Generated files live in `docs` and the local build under `target/viz`. The public Pages deployment can lag a local checkout.
+The [gallery index](viz/docs/gallery.md) covers 95 studies, with 115 checked program entries and 106 distinct asset paths. Together they reach all 74 standard definitions. The [query guide](docs/gallery-query.md) shows how to combine actions, library dependencies and typed signatures. Studio opens 65 individual examples and two linked comparisons. Another 28 entries cover specialist scenes and the proof demo. Together they exercise all 20 standard charts and 47 project chart definitions plus a native visual fixture. The 270 related-study links are reciprocal. Source coverage checks compare actual checked closures, mark kinds and dependencies. Generated files live in `docs` and the local build under `target/viz`. The public Pages deployment can lag a local checkout.
 
 Open a gallery closure as a new private project after building native and Wasm from the same sources. The first query only filters metadata. The second checks the example, its dependencies and local asset bytes before writing source to stdout.
 

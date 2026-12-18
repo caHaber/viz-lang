@@ -70,7 +70,7 @@ node viz/tests/policy.mjs
 
 The [second policy](../compiler/std/compiler.viz) consumes a descriptor for each binary arithmetic instruction in the [numeric plan](numeric-ir.md). On the [IR page](https://cahaber.github.io/viz-lang/viz-lang-Architecture.html#ir), choose **Trace finite checks**. Multiplying a finite value by two may overflow. Dividing the resulting finite intermediate by −1 cannot overflow. Both operations still execute, including any sign change on zero.
 
-The descriptor has three integers. Operations 0–3 mean addition, subtraction, multiplication and division. Operand 0 denotes a general finite value. Class 1 denotes either literal signed zero. Class 2 denotes a literal +1 or −1. Unknown values stay in the general class. The policy returns true when code generation should keep the finite-result test.
+The descriptor has three integers. Operations 0–3 mean addition, subtraction, multiplication and division. Operand 0 denotes a general finite value. Class 1 denotes either literal signed zero. Class 2 denotes a literal +1 or −1. Arguments start in the general class, and the [operand-class policy](#operand-classes-through-arithmetic) carries a known zero or unit through earlier arithmetic. The policy returns true when code generation should keep the finite-result test.
 
 | Operation | Omission condition |
 | --- | --- |
@@ -92,11 +92,22 @@ node bench/numeric_guard.mjs --before target/baseline/viz.wasm --after target/vi
 
 Save the earlier image before rebuilding. The [paired benchmark](../bench/numeric_guard.mjs) alternates the two compilers on the same definitions. It records check, emit, fresh compilation and repeated execution separately. Preserve the full timing samples locally. Never infer a general speedup from the number of omitted instructions alone.
 
-## Reproduce both decisions
+## Operand classes through arithmetic
+
+The [third policy](../compiler/std/compiler.viz), `numeric_class`, gives the class of an arithmetic result after the operation succeeds with a finite value. Its descriptor uses the four operations above plus ordered minimum (4) and maximum (5), with the same three operand classes. Multiplying a finite value by a literal zero yields a zero, so a later addition of that result needs no finite-result test. Negation keeps the class of its operand. The classes track exact zero and absolute unit, never their sign.
+
+The [loader](../compiler/src/numeric_ir/class.rs) evaluates all 54 descriptors once and compares them with an independent Rust rule. A divergent table fails closed. `viz ir` reports the class of each slot in `operand_classes`, beside `finite_guards`, with the identity of each policy. Artifact keys include both numeric policies whenever a definition in the closure lowers arithmetic.
+
+```sh
+viz prove compiler/std/compiler.viz numeric_class
+cargo test --locked -p viz-lang-compiler --lib numeric_ir::class -- --include-ignored
+```
+
+## Reproduce all three decisions
 
 The [bootstrap test](../viz/tests/compiler-bootstrap.mjs) asks two builds of the bootstrap compiler to use their own installed policies. It reads the checked source and its canonical form, imports each function from the standard library and emits an independent scalar Wasm module for each. For each policy, all of these inputs must produce identical module bytes across the native executable and the compiler running in Wasm.
 
-The two interpreters and the generated modules must reproduce every entry from independent rules in the harness. Invalid descriptors must fail the precondition or trap. A guarded local draft demonstrates why a user definition cannot replace a sealed decision. The test also checks a stale draft, a type error and unchanged dependent output. The Rust loaders and their independent rules are still trusted. This tests two decisions in the compiler. Rust continues to implement the parser, type checker and code emitters.
+The two interpreters and the generated modules must reproduce every entry from independent rules in the harness. Invalid descriptors must fail the precondition or trap. A guarded local draft demonstrates why a user definition cannot replace a sealed decision. The test also checks a stale draft, a type error and unchanged dependent output. The Rust loaders and their independent rules are still trusted. This tests three decisions in the compiler. Rust continues to implement the parser, type checker and code emitters.
 
 Run these commands in the checkout. The test uses the debug executable and the freshly built browser compiler. Set `VIZ_BIN` and `VIZ_WASM` to compare other builds.
 

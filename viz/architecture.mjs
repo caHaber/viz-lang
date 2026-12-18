@@ -15,7 +15,7 @@ export function architectureStudies(library,bins,query,ridgeSource,numericSource
     data:{categories:labels,rows:edges.map(([from,to])=>[from,to,1])}
   })
   const compiler=workflow("architecture","From source to a frame",
-    "Rust bootstraps viz. Two checked .viz functions select a GPU route and decide which numeric results need a finite check. Select a branch to follow a program to the CPU or GPU.",
+    "Rust bootstraps viz. Three checked .viz functions select a GPU route, carry known zero and unit operands through arithmetic and decide which numeric results need a finite check. Select a branch to follow a program to the CPU or GPU.",
     [".viz source","Checked graph","Evaluate","Wasm","WGSL","Optional Rust","CPU layout","Portable CPU","WebGPU","Cargo","Native","JIT or ELF"],
     [
       "A chart names typed columns, its missing-data policy and expressions for each mark. Agents can ask which fields they may edit.",
