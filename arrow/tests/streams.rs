@@ -59,6 +59,139 @@ fn reads_pyarrow_file_zero_copy() {
     }));
 }
 
+/// Re-encode one record batch's metadata in a stream and keep every body
+/// byte for byte.
+fn rewrite_batch(
+    data: &[u8],
+    index: usize,
+    edit: impl FnOnce(&mut arrow_format::ipc::RecordBatch),
+) -> Vec<u8> {
+    use arrow_format::ipc::planus::{Builder, ReadAsRoot};
+    use arrow_format::ipc::{Message, MessageHeader, MessageRef};
+
+    let mut edit = Some(edit);
+    let (mut out, mut pos, mut seen) = (Vec::new(), 0, 0);
+    loop {
+        assert_eq!(
+            data[pos..pos + 4],
+            [0xff; 4],
+            "expected continuation framing"
+        );
+        let len = u32::from_le_bytes(data[pos + 4..pos + 8].try_into().unwrap()) as usize;
+        if len == 0 {
+            out.extend_from_slice(&data[pos..]);
+            assert!(edit.is_none(), "stream has no record batch {index}");
+            return out;
+        }
+        let mut message: Message = MessageRef::read_as_root(&data[pos + 8..pos + 8 + len])
+            .unwrap()
+            .try_into()
+            .unwrap();
+        let body_start = pos + 8 + len;
+        let body_end = body_start + usize::try_from(message.body_length).unwrap();
+        if let Some(MessageHeader::RecordBatch(batch)) = &mut message.header {
+            if seen == index {
+                edit.take().unwrap()(batch);
+            }
+            seen += 1;
+        }
+        let mut builder = Builder::new();
+        let mut metadata = builder.finish(&message, None).to_vec();
+        metadata.resize(metadata.len().next_multiple_of(8), 0);
+        out.extend_from_slice(&[0xff; 4]);
+        out.extend_from_slice(&(metadata.len() as u32).to_le_bytes());
+        out.extend_from_slice(&metadata);
+        out.extend_from_slice(&data[body_start..body_end]);
+        pos = body_end;
+    }
+}
+
+// Arrow C++ and Rust readers accept a 0-byte offsets buffer for a zero-length
+// string array, and earlier Arrow Java and Rust writers sent one.
+#[test]
+fn reads_zero_row_string_batches_with_empty_offsets() {
+    let batches = decode(include_bytes!("../fixtures/iris-empty-batch.arrows")).unwrap();
+    assert_eq!(batches.iter().map(|b| b.rows).collect::<Vec<_>>(), [0, 150]);
+    assert!(batches[0].columns[0].offsets.is_empty());
+    let species = &batches[1].columns[0];
+    assert_eq!(species.text(0), Some("setosa"));
+    assert_eq!(species.text(50), Some("versicolor"));
+    assert_eq!(species.text(149), Some("virginica"));
+}
+
+#[test]
+fn rejects_missing_or_partial_string_offsets() {
+    let data = include_bytes!("../fixtures/iris-empty-batch.arrows");
+    // Buffers 0, 1 and 2 are the species validity, offsets and values.
+    let rows_without_offsets = rewrite_batch(data, 1, |batch| {
+        batch.buffers.as_mut().unwrap()[1].length = 0;
+    });
+    let partial_offset = rewrite_batch(data, 1, |batch| {
+        batch.length = 0;
+        for node in batch.nodes.as_mut().unwrap() {
+            node.length = 0;
+        }
+        batch.buffers.as_mut().unwrap()[1].length = 2;
+    });
+    for stream in [rows_without_offsets, partial_offset] {
+        let error = decode(&stream).unwrap_err();
+        assert!(
+            error.contains("offset buffer too short for species"),
+            "{error}"
+        );
+    }
+}
+
+// The Arrow format leaves the bytes under a null slot undefined, so they need
+// not be UTF-8.
+#[test]
+fn reads_null_string_slots_without_checking_their_bytes() {
+    let batches = decode(include_bytes!("../fixtures/iris-null-species.arrows")).unwrap();
+    let species = &batches[0].columns[0];
+    let offset = |row: usize| {
+        i32::from_le_bytes(species.offsets[row * 4..row * 4 + 4].try_into().unwrap()) as usize
+    };
+    assert_eq!(
+        &species.values[offset(50)..offset(51)],
+        b"versicolor seg\xfan",
+        "row 50 must keep the Latin-1 bytes the fixture describes"
+    );
+    assert!(!species.is_valid(50));
+    assert_eq!(species.text(50), None);
+    assert_eq!(species.text(49), Some("setosa"));
+    assert_eq!(species.text(51), Some("versicolor"));
+}
+
+#[test]
+fn rejects_invalid_utf8_in_present_string_slots() {
+    let data = include_bytes!("../fixtures/iris-null-species.arrows");
+    // Without a validity bitmap, row 50 is present.
+    let present = rewrite_batch(data, 0, |batch| {
+        batch.nodes.as_mut().unwrap()[0].null_count = 0;
+        batch.buffers.as_mut().unwrap()[0].length = 0;
+    });
+    let error = decode(&present).unwrap_err();
+    assert!(error.contains("invalid utf-8 sequence"), "{error}");
+}
+
+// Offsets must increase through null slots and stay inside the values buffer.
+#[test]
+fn checks_offsets_under_null_string_slots() {
+    let data = include_bytes!("../fixtures/iris-null-species.arrows");
+    let batches = decode(data).unwrap();
+    let end = batches[0].columns[0].offsets.as_ptr() as usize - data.as_ptr() as usize + 51 * 4;
+    let start = i32::from_le_bytes(data[end - 4..end].try_into().unwrap());
+    for broken_end in [start - 1, i32::MAX] {
+        let mut broken = data.to_vec();
+        broken[end..end + 4].copy_from_slice(&broken_end.to_le_bytes());
+        let error = decode(&broken).unwrap_err();
+        assert!(
+            error.contains("invalid string offset for species"),
+            "{error}"
+        );
+    }
+}
+
 #[test]
 fn rejects_truncation_and_unknown_types_safely() {
     let data = include_bytes!("../fixtures/signed.arrows");
@@ -71,6 +204,8 @@ fn incremental_batches_match_buffered_decoding_across_chunk_boundaries() {
     for data in [
         include_bytes!("../fixtures/signed.arrows").as_slice(),
         include_bytes!("../fixtures/normalized.arrows").as_slice(),
+        include_bytes!("../fixtures/iris-empty-batch.arrows").as_slice(),
+        include_bytes!("../fixtures/iris-null-species.arrows").as_slice(),
     ] {
         let expected = decode(data).unwrap();
         for chunk_size in [1, 3, 4, 7, 8, 143, data.len()] {
