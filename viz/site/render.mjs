@@ -1,19 +1,35 @@
 // Render the language pages and the examples page from their sources.
 // Both the Pages build and the loopback server call these functions, so the
 // published site and a local preview show the same text and navigation.
-import {readFileSync} from "node:fs"
+import {readdirSync,readFileSync} from "node:fs"
 import {decorateGallery} from "../gallery-index.mjs"
 import {renderPerformance} from "./performance.mjs"
+import {renderReference} from "./reference.mjs"
 import {escapeHtml,pages,renderPage,withShell} from "./shell.mjs"
 
 const root=new URL("../../",import.meta.url)
 const here=name=>new URL(name,import.meta.url)
 const text=url=>readFileSync(url,"utf8")
+// The tutorial and the Learn page each keep their programs, commands and
+// playground entries beside a manifest. File names and command ids are unique
+// across both, so a page can show a file or command from either folder.
 export const manifest=JSON.parse(text(here("./tutorial/tutorial.json")))
+export const learn=JSON.parse(text(here("./learn/learn.json")))
+export const manifests={tutorial:manifest,learn}
+const folders=Object.keys(manifests)
+const playground=folders.flatMap(folder=>manifests[folder].playground.map(entry=>({...entry,folder})))
+const commands=Object.assign({},...folders.map(folder=>manifests[folder].commands))
+
+export function folderFiles(folder){
+  return readdirSync(here("./"+folder+"/")).filter(name=>/\.(viz|json)$/.test(name)&&name!==folder+".json")
+}
 
 export function tutorialFile(name){
-  const program=manifest.playground.find(entry=>entry.file===name)
-  return text(program?.path?new URL(program.path,root):here("./tutorial/"+name))
+  const program=playground.find(entry=>entry.file===name)
+  if(program?.path)return text(new URL(program.path,root))
+  const folder=folders.find(folder=>folderFiles(folder).includes(name))
+  if(!folder)throw Error("No tutorial or Learn file named "+name)
+  return text(here("./"+folder+"/"+name))
 }
 
 // Quote an argument the way a POSIX shell user would type it.
@@ -21,13 +37,13 @@ const shellWord=word=>/^[A-Za-z0-9._/-]+$/.test(word)?word:"'"+word.replaceAll("
 export const commandLine=command=>["viz",...command.args].map(shellWord).join(" ")
 
 function filePanel(name){
-  const program=manifest.playground.find(entry=>entry.file===name)
+  const program=playground.find(entry=>entry.file===name)
   const link=program?`<a href="./playground.html?program=${program.id}">Open in the playground →</a>`:""
   return `<div class="code"><div class="label"><span>${escapeHtml(name)}</span>${link}</div><pre><code>${escapeHtml(tutorialFile(name).trimEnd())}</code></pre></div>`
 }
 
 function runPanel(id){
-  const command=manifest.commands[id]
+  const command=commands[id]
   if(!command)throw Error("Unknown tutorial command "+id)
   const output=command.stdout??(command.contains??command.stderr).map(part=>"…"+part+"…").join("\n")
   const excerpt=command.stdout===undefined
@@ -47,7 +63,7 @@ function fill(html,extra){
 }
 
 function playgroundPrograms(){
-  const programs=manifest.playground.map(({path,...entry})=>({
+  const programs=playground.map(({path,folder,...entry})=>({
     ...entry,source:tutorialFile(entry.file),data:entry.data?tutorialFile(entry.data).trim():undefined}))
   // JSON inside a script element must not be able to close it.
   return `<script type="application/json" id="programs">${JSON.stringify(programs).replaceAll("<","\\u003c")}</script>`
@@ -105,6 +121,8 @@ export function renderSite(index,{performance}={}){
       // Only the performance page reads the benchmark reports, and it fails
       // the build when one of them must not be published.
       ...page.id==="performance"&&renderPerformance(performance),
+      // The reference reads the library catalog from the published viz.wasm.
+      ...page.id==="reference"&&renderReference(),
     })
   }
   return rendered

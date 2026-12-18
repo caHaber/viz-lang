@@ -1,0 +1,1166 @@
+{
+  "about": "Entries for the JavaScript and WebAssembly interfaces on the Reference page. viz/tests/api-reference.mjs fails when a name here is missing from docs/engine.js, the runtime, its compiler, its std helpers, the viz.wasm exports or the request operations the module accepts, or when one of those has no entry here. status is core for the supported interface, study for a helper that one demo page uses and may change, and internal for plumbing between the engine and the module.",
+  "exports": {
+    "decodeBase64Bytes": {
+      "signature": "decodeBase64Bytes(input)",
+      "summary": "Decodes a base64 string to a Uint8Array, using Uint8Array.fromBase64 when the engine has it and atob otherwise. Used when opening an offline document or local project.",
+      "status": "internal"
+    },
+    "ChartError": {
+      "signature": "new ChartError(diagnostic)",
+      "summary": "Error subclass with name \"ChartError\" whose message is diagnostic.message and which copies every other diagnostic field (such as code) onto itself. Every failed Wasm request and runtime check throws one.",
+      "status": "core"
+    },
+    "showWebGPUError": {
+      "signature": "showWebGPUError(root, reason)",
+      "summary": "Replaces the children of the root element with a role=alert \"WebGPU required\" notice that includes the reason text, and returns a ChartError with code E_WEBGPU for the caller to throw or record.",
+      "status": "internal"
+    },
+    "createComputeHost": {
+      "signature": "createComputeHost()",
+      "summary": "Creates the WebGPU compute host that createRuntime uses: it lazily opens one adapter and device, runs the compiler's WGSL kernels and returns {device, streamOperation, acquireLinkedProjection, dispatchUploaded, dispatch, destroy}.",
+      "status": "internal"
+    },
+    "createCompiler": {
+      "signature": "async createCompiler(input, options={})",
+      "summary": "Calls createRuntime with compute forced to \"wasm\" and returns a frozen object holding the runtime.compiler methods plus destroy. It never requests a GPU device or touches the DOM, so it works in a window, a worker or Node.",
+      "status": "core"
+    },
+    "createRuntime": {
+      "signature": "async createRuntime(input=new URL(\"./viz.wasm\", import.meta.url), options={})",
+      "summary": "Instantiates viz.wasm from a URL, string URL, ArrayBuffer or typed array (a URL or string is fetched, and a non-OK response throws) and returns the runtime object. One instance can serve many charts.",
+      "status": "core"
+    },
+    "camera": {
+      "signature": "camera(width, height, spatial, view)",
+      "summary": "Builds a CSS-pixel camera from view.zoom, view.yaw and view.pitch and returns {width, height, spatial, uniforms, project([x,y,z])}. Uniforms are [width, height, scale, spatial, cos yaw, sin yaw, cos pitch, sin pitch]; project returns screen x, y and depth, or [x,y,0] when spatial is false.",
+      "status": "core"
+    },
+    "webGPU": {
+      "signature": "async webGPU(canvas, colors, onLost, runtime)",
+      "summary": "Configures the canvas for WebGPU on runtime.device(), builds the line, triangle and dot pipelines and returns a renderer named \"WebGPU\" with draw(scene, cam), ready(), nearest, inspectProjectionCell and destroy. It throws if WebGPU or a canvas context is unavailable and calls onLost(message) when the device is lost.",
+      "status": "core"
+    }
+  },
+  "runtime": {
+    "flightPlan": {
+      "signature": "flightPlan(raw, spec_json)",
+      "summary": "Sends the original flight JSON string and a flight-plan JSON string to the checker and returns its result. Both must be strings and raw is limited to 1 MiB.",
+      "status": "study",
+      "ops": [
+        "flight_plan"
+      ]
+    },
+    "flightScene": {
+      "signature": "flightScene(raw, expected_frame=null)",
+      "summary": "Checks a flight JSON string and opens a scene handle in Wasm (at most eight open). The frozen handle has the scene metadata, timeline, raw, project(chart), sample(elapsed, climb=false) and destroy(); sample reads one pose without a JSON request.",
+      "status": "study",
+      "ops": [
+        "flight_open",
+        "flight_project"
+      ]
+    },
+    "selectionEase": {
+      "signature": "selectionEase(easing, t)",
+      "summary": "Returns the eased value of t for \"linear\" or \"smoothstep\", with t in 0 through 1. It compiles std::geometry::ease_<name> once to Wasm and calls the export.",
+      "status": "internal",
+      "ops": [
+        "emit"
+      ]
+    },
+    "timelineFrame": {
+      "signature": "timelineFrame(elapsedMs, periodMs, last)",
+      "summary": "Returns the playback frame index for an elapsed time, period (16 to 60000 ms) and last observation index (below 50000) by calling the compiled std::geometry::timeline_frame. Inputs outside those integer ranges throw E_INTERACTION.",
+      "status": "internal",
+      "ops": [
+        "emit"
+      ]
+    },
+    "brushEndpoint": {
+      "signature": "brushEndpoint(brush, endpoint, value)",
+      "summary": "Asks the checker to move one endpoint of a brush placement to value and returns the resulting brush. Signed zero is preserved in the request.",
+      "status": "internal",
+      "ops": [
+        "brush_endpoint"
+      ]
+    },
+    "brushStep": {
+      "signature": "brushStep(brush, endpoint, steps)",
+      "summary": "Asks the checker to move one endpoint of a brush placement by a signed integer number of steps and returns the resulting brush.",
+      "status": "internal",
+      "ops": [
+        "brush_step"
+      ]
+    },
+    "volumeGrid": {
+      "signature": "async volumeGrid(metadata, values)",
+      "summary": "Takes a Float32Array of at most 8 MiB plus grid metadata, copies the samples into Wasm and returns a frozen volume handle. The handle has metadata, plan, field_id, checker, values (a copy), takeValues(), frame(size, view, inspect=null, style=\"ray_march\"), column({source, name, stock}) and destroy().",
+      "status": "study",
+      "ops": [
+        "volume_open",
+        "volume_frame",
+        "volume_column_plan",
+        "volume_column_select"
+      ]
+    },
+    "admitVolumeTexture": {
+      "signature": "async admitVolumeTexture(held, values)",
+      "summary": "Checks that a Float32Array matches a volume handle's admitted SHA-256 and texture size, then uploads it as an r32float 3D texture on the compute host device. It returns a lease {texture, device, grid, valid(), destroy()}.",
+      "status": "internal"
+    },
+    "contours": {
+      "signature": "async contours(spec, values)",
+      "summary": "Sends one plane of up to 128 x 128 Float32 samples with a contour spec and returns the result with segments as an array of [x0,y0,x1,y1] rows copied out of Wasm memory. With contourFormat \"json\" the segments come back as JSON instead.",
+      "status": "study",
+      "ops": [
+        "contours"
+      ]
+    },
+    "thermalVolume": {
+      "signature": "thermalVolume()",
+      "summary": "Opens the built-in thermal sample grid and returns the same volume handle shape as volumeGrid, with values copied out of Wasm.",
+      "status": "study",
+      "ops": [
+        "volume_open",
+        "volume_frame",
+        "volume_column_plan",
+        "volume_column_select"
+      ]
+    },
+    "volumeProfile": {
+      "signature": "volumeProfile(scene, axis=2, voxel=null, expectedGrid=null, expectedIdentity=null)",
+      "summary": "Requests a profile along an axis of a volume scene, given as a string, with an optional voxel and expected grid and identity. Returns the checker's profile.",
+      "status": "study",
+      "ops": [
+        "volume_profile"
+      ]
+    },
+    "ridgeProfile": {
+      "signature": "ridgeProfile(spec)",
+      "summary": "Sends a ridge-profile request object and returns the checked profile.",
+      "status": "study",
+      "ops": [
+        "ridge_profile"
+      ]
+    },
+    "alignTime": {
+      "signature": "alignTime(source, spec)",
+      "summary": "Aligns time series using a request spec against the checked chart source and returns the alignment result. Signed zero is preserved in the request.",
+      "status": "study",
+      "ops": [
+        "align_time"
+      ]
+    },
+    "signalLag": {
+      "signature": "signalLag(input, spec)",
+      "summary": "Sends a signal input and request and returns the lag result from the checker.",
+      "status": "study",
+      "ops": [
+        "signal_lag"
+      ]
+    },
+    "volumeShader": {
+      "signature": "volumeShader(style=\"ray_march\")",
+      "summary": "Returns {wgsl, shader_hash} for the volume renderer in the ray_march or surface style.",
+      "status": "study",
+      "ops": [
+        "volume_shader"
+      ]
+    },
+    "retainLayout": {
+      "signature": "retainLayout(chart, width, height)",
+      "summary": "Lays out a materialized chart in Wasm and keeps it, returning a frozen handle {descriptor, execution, scene, layout(width,height), report(), destroy()}. It is undefined if the module lacks layout_close, and it throws for a chart with a resident device projection.",
+      "status": "internal",
+      "ops": [
+        "layout",
+        "relayout"
+      ]
+    },
+    "retainTableLayout": {
+      "signature": "retainTableLayout(source, name, handle, width, height)",
+      "summary": "Builds a chart from a retained dense table on the reference path, lays it out in Wasm and returns the same handle shape as retainLayout. It is undefined if the module lacks execute_packed.",
+      "status": "internal",
+      "ops": [
+        "layout_table",
+        "relayout"
+      ]
+    },
+    "compiler": {
+      "signature": "compiler",
+      "summary": "The frozen compiler facade; see the compiler section for its methods.",
+      "status": "core"
+    },
+    "std": {
+      "signature": "std",
+      "summary": "Frozen standard-library helpers: wasm.compile(source, name), gpu.compile(source, name) and gpu.map(source, name, columns).",
+      "status": "core"
+    },
+    "bind": {
+      "signature": "bind(source, name, rows, categories=[])",
+      "summary": "Synchronously binds row objects to a chart definition on the CPU path (no dispatch) and returns the chart model. When the chart has selection keys it also attaches the execution report.",
+      "status": "core",
+      "ops": [
+        "prepare"
+      ]
+    },
+    "table": {
+      "signature": "table(columns, data)",
+      "summary": "Copies a Float32Array or Int32Array of complete rows into Wasm dense storage under the given unique column names and returns a frozen handle {columns, precision, rows, byteLength, destroy()}. Other data or shapes throw E_DENSE_SHAPE.",
+      "status": "core"
+    },
+    "prepareTable": {
+      "signature": "async prepareTable(source, name, handle, opts={})",
+      "summary": "Prepares a chart from a table handle, projecting on the GPU and keeping the result resident unless opts.resident is false. Returns the chart model with an execution report.",
+      "status": "core",
+      "ops": [
+        "prepare",
+        "finish"
+      ]
+    },
+    "prepareArrowStream": {
+      "signature": "async prepareArrowStream(source, name, input, {rows, signal, sha256=false})",
+      "summary": "Streams an Arrow IPC Response or ReadableStream chunk by chunk into a GPU buffer, projects it there and returns a resident chart. rows must be the exact positive row count, and it throws if the runtime was made with compute \"wasm\". Loads stream.js on first use.",
+      "status": "core",
+      "ops": [
+        "arrow_stream_open",
+        "arrow_stream_step",
+        "arrow_stream_finish",
+        "arrow_stream_close"
+      ]
+    },
+    "prepareLinkedCompaction": {
+      "signature": "async prepareLinkedCompaction(chart, {sourceIndex=false, sourceGrid=null}={})",
+      "summary": "Builds a compaction workspace over a live checked linked chart prepared by this runtime and returns it. Throws if the chart is not a live uncounted linked chart. Loads compact.js on first use.",
+      "status": "study",
+      "ops": [
+        "linked_compaction"
+      ]
+    },
+    "attachHistogramChart": {
+      "signature": "async attachHistogramChart(producer, {canvas, source, name, expectedId, line, slot=\"primary\"}={})",
+      "summary": "Creates a histogram consumer chart on a canvas for a linked producer chart and returns its handle. The slot is \"primary\" or \"secondary\", and an occupied slot throws.",
+      "status": "study",
+      "ops": [
+        "histogram_chart"
+      ]
+    },
+    "replaceHistogramChart": {
+      "signature": "replaceHistogramChart(producer, {canvas, source, name, expectedId, expected, slot=\"primary\", line, signal})",
+      "summary": "Replaces the histogram chart in a slot with a newly checked one, only when expected equals the slot's current rendered revision. Resolves to the new handle, and on rejection the error carries a replacement receipt.",
+      "status": "study",
+      "ops": [
+        "histogram_chart"
+      ]
+    },
+    "replaceLinkedChart": {
+      "signature": "replaceLinkedChart(producer, {canvas, source, name, expectedId, expected, slot=\"primary\", line, signal})",
+      "summary": "Same replacement as replaceHistogramChart but also allows switching the slot between the histogram and density-line ports, and the receipt reports memory before and after.",
+      "status": "study",
+      "ops": [
+        "histogram_chart",
+        "projection_density"
+      ]
+    },
+    "histogramCharts": {
+      "signature": "histogramCharts(producer)",
+      "summary": "Returns {views, sharedHistogramBytes, sharedDensityBytes, sharedDomainBytes, additionalPeakBytes, referencedBytes} for the histogram slots of a live linked producer, plus replacement peaks when any occurred.",
+      "status": "study"
+    },
+    "device": {
+      "signature": "device()",
+      "summary": "Returns a promise for the shared GPUDevice, opening the adapter and device on first call.",
+      "status": "core"
+    },
+    "prepare": {
+      "signature": "prepare(source, name, rows, categories=[], opts={})",
+      "summary": "Binds rows to a chart definition, dispatches the checked kernel on WebGPU when the runtime has a device, and returns the chart model with an execution report. opts.resident keeps the projection on the GPU. If the device fails and resident is not requested, it falls back to the Wasm result and records the reason.",
+      "status": "core",
+      "ops": [
+        "prepare",
+        "finish"
+      ]
+    },
+    "prepareSnapshot": {
+      "signature": "prepareSnapshot(source, name, json, data_id, opts={})",
+      "summary": "Like prepare, but takes the original Studio JSON text and its fingerprint string instead of rows, so numeric identity is preserved.",
+      "status": "core",
+      "ops": [
+        "prepare",
+        "finish"
+      ]
+    },
+    "exportArrow": {
+      "signature": "exportArrow(table, options={})",
+      "summary": "Encodes a table handle as Arrow IPC bytes and returns a Uint8Array copy. Options may hold only metadata (string map), fields (map of string maps) and batchRows (positive integer).",
+      "status": "core",
+      "ops": [
+        "export_arrow"
+      ]
+    },
+    "inspectArrow": {
+      "signature": "inspectArrow(input, {sha256=false}={})",
+      "summary": "Reads Arrow IPC bytes, a Blob or a ReadableStream into Wasm and returns the inspection of its schema and batches, with ipc_sha256 when requested.",
+      "status": "core",
+      "ops": [
+        "inspect"
+      ]
+    },
+    "prepareArrow": {
+      "signature": "prepareArrow(source, name, input, categories=[], opts={})",
+      "summary": "Like prepare, but reads rows from Arrow IPC bytes, a Blob or a ReadableStream instead of row objects.",
+      "status": "core",
+      "ops": [
+        "prepare",
+        "finish"
+      ]
+    },
+    "ir": {
+      "signature": "ir(source, name, args)",
+      "summary": "Returns the numeric IR plan of a definition; with an args array of numbers it evaluates the plan instead.",
+      "status": "core",
+      "ops": [
+        "ir"
+      ]
+    },
+    "irFlow": {
+      "signature": "irFlow(source, name)",
+      "summary": "Returns the numeric IR flow graph of a definition.",
+      "status": "core",
+      "ops": [
+        "ir"
+      ]
+    },
+    "irTrace": {
+      "signature": "irTrace(source, name, args)",
+      "summary": "Evaluates the numeric IR plan with args and returns the step-by-step trace.",
+      "status": "core",
+      "ops": [
+        "ir"
+      ]
+    },
+    "graph": {
+      "signature": "graph(source, name)",
+      "summary": "Returns the visual graph of a definition.",
+      "status": "core",
+      "ops": [
+        "graph"
+      ]
+    },
+    "graphFlow": {
+      "signature": "graphFlow(source, name, focus)",
+      "summary": "Returns the flow of the definition's visual graph, optionally restricted by a focus string.",
+      "status": "core",
+      "ops": [
+        "graph_flow"
+      ]
+    },
+    "decodeGltf": {
+      "signature": "decodeGltf(bytes)",
+      "summary": "Decodes glTF or GLB bytes in Wasm and returns the decoded mesh.",
+      "status": "study",
+      "ops": [
+        "decode_gltf"
+      ]
+    },
+    "linkLayout": {
+      "signature": "linkLayout(width, height)",
+      "summary": "Returns the compiler's layout for linked views at the given pixel size.",
+      "status": "internal",
+      "ops": [
+        "link_layout"
+      ]
+    },
+    "lunarCatalogues": {
+      "signature": "lunarCatalogues(gazetteer, apollo)",
+      "summary": "Checks the gazetteer and Apollo catalogue values and returns the checked catalogues.",
+      "status": "study",
+      "ops": [
+        "lunar_catalogues"
+      ]
+    },
+    "planet": {
+      "signature": "planet()",
+      "summary": "Returns the planet WGSL shader with its uniform size (160 bytes), texture coordinate convention and frame.",
+      "status": "study",
+      "ops": [
+        "planet"
+      ]
+    },
+    "orbit": {
+      "signature": "orbit(day, {elements, path}={})",
+      "summary": "Samples an orbit at day, using the built-in Moon elements unless elements is given. With path (a count) it also returns sampled path points and the elements.",
+      "status": "study",
+      "ops": [
+        "orbit"
+      ]
+    },
+    "sphere": {
+      "signature": "sphere(points)",
+      "summary": "Converts [longitude, latitude] degree pairs (at most 1,048,576) to unit-sphere vectors.",
+      "status": "study",
+      "ops": [
+        "sphere"
+      ]
+    },
+    "match": {
+      "signature": "match(spec)",
+      "summary": "Sends a matching request object and returns the result of matching data.",
+      "status": "study",
+      "ops": [
+        "match"
+      ]
+    },
+    "flowProfile": {
+      "signature": "flowProfile(spec)",
+      "summary": "Sends a flow profile request and returns the checked profile.",
+      "status": "study",
+      "ops": [
+        "flow_profile"
+      ]
+    },
+    "linkedNormalize": {
+      "signature": "linkedNormalize(points, expected)",
+      "summary": "Normalizes an array of [x,y,z] float points against an expected plan string and returns a Float32Array copy.",
+      "status": "study",
+      "ops": [
+        "linked_normalize"
+      ]
+    },
+    "flowCanvas": {
+      "signature": "flowCanvas(spec)",
+      "summary": "Sends a flow canvas batch request and returns a Float64Array copy of its rows (three numbers per row).",
+      "status": "study",
+      "ops": [
+        "flow_canvas"
+      ]
+    },
+    "flowClock": {
+      "signature": "flowClock(start_s, dt_s, steps)",
+      "summary": "Returns the flow field clock for a start time, a time step in seconds and a step count.",
+      "status": "study",
+      "ops": [
+        "flow_clock"
+      ]
+    },
+    "flowSeeds": {
+      "signature": "flowSeeds(recipe)",
+      "summary": "Generates flow seed points (at most 65,536) from a recipe and returns {points: Float32Array of x,y pairs, sha256}.",
+      "status": "study",
+      "ops": [
+        "flow_seeds"
+      ]
+    },
+    "flowField": {
+      "signature": "flowField(source, {u, v, advance})",
+      "summary": "Compiles named u and v definitions (and an optional advance definition) from source into a flow field and returns it with its transport recipe.",
+      "status": "study",
+      "ops": [
+        "flow_field"
+      ]
+    },
+    "referenceSample": {
+      "signature": "referenceSample(source, name, rows)",
+      "summary": "Binds 1 to 4,096 rows to a chart on the CPU in f64 and returns the chart, its links, id and row count. It reports device_plan_executed false and never a device result.",
+      "status": "core",
+      "ops": [
+        "reference_sample"
+      ]
+    },
+    "compare": {
+      "signature": "compare(source, spec)",
+      "summary": "Runs a comparison spec against the checked source and returns the comparison result.",
+      "status": "study",
+      "ops": [
+        "compare"
+      ]
+    },
+    "evaluatePair": {
+      "signature": "evaluatePair(source, name, fixture_json)",
+      "summary": "Evaluates a definition against a comparison fixture given as the original JSON string and returns {checker, evidence, comparison, datasets}.",
+      "status": "study",
+      "ops": [
+        "evaluate_pair"
+      ]
+    },
+    "memoryBytes": {
+      "signature": "memoryBytes()",
+      "summary": "Returns the current byte length of the Wasm linear memory.",
+      "status": "core"
+    },
+    "layout": {
+      "signature": "layout(chart, width, height, ranges)",
+      "summary": "Lays out a chart at a pixel size and returns the scene with typed arrays triangles, lines and dots plus hits and descriptor data. ranges is [[lo,hi],[lo,hi],[lo,hi]] for resident axes; fixed chart.domains are passed along.",
+      "status": "core",
+      "ops": [
+        "layout"
+      ]
+    },
+    "destroy": {
+      "signature": "destroy()",
+      "summary": "Marks the runtime closed and releases retained layouts, volumes, flight scenes, Arrow streams, histogram charts, compaction workspaces, tables and the compute host.",
+      "status": "core"
+    }
+  },
+  "compiler": {
+    "library": {
+      "signature": "library()",
+      "summary": "Returns the standard library catalog.",
+      "status": "core",
+      "ops": [
+        "catalog"
+      ]
+    },
+    "closure": {
+      "signature": "closure(source, name)",
+      "summary": "Returns {source, name, id, definitions} for the named definition and everything it depends on, rendered as source that parses back to the same program.",
+      "status": "core",
+      "ops": [
+        "closure"
+      ]
+    },
+    "evaluate": {
+      "signature": "evaluate(source, name, argumentsJson)",
+      "summary": "Runs a definition in the reference interpreter. argumentsJson must be JSON text so 64-bit integers are preserved. Returns {name, id, result} with result as a string.",
+      "status": "core",
+      "ops": [
+        "evaluate"
+      ]
+    },
+    "histogramChart": {
+      "signature": "histogramChart(source, name, rows, {source, name, counted=false, port}={})",
+      "summary": "Checks the histogram consumer chart (default std::charts::brush_fraction) against a linked producer chart for a row count and returns its description.",
+      "status": "internal",
+      "ops": [
+        "histogram_chart"
+      ]
+    },
+    "projectionDensity": {
+      "signature": "projectionDensity(source, name, counted=false)",
+      "summary": "Returns the description of the checked linked projection density plan for a chart, or null when it has none.",
+      "status": "internal",
+      "ops": [
+        "projection_density"
+      ]
+    },
+    "fields": {
+      "signature": "fields(source, name)",
+      "summary": "Lists the editable fields of a definition.",
+      "status": "core",
+      "ops": [
+        "fields"
+      ]
+    },
+    "reviewArrow": {
+      "signature": "reviewArrow(before, after, key)",
+      "summary": "Compares two pinned Arrow snapshots and returns the review of their differences. A column name as key aligns rows by key instead of position.",
+      "status": "core",
+      "ops": [
+        "review_arrow"
+      ]
+    },
+    "reviewData": {
+      "signature": "reviewData(before, after)",
+      "summary": "Compares two data snapshots and returns the review of their differences.",
+      "status": "internal",
+      "ops": [
+        "review_data"
+      ]
+    },
+    "snapshotData": {
+      "signature": "snapshotData(json, data_id)",
+      "summary": "Takes the original Studio JSON text and its fingerprint (both strings) and returns the editor data for that snapshot.",
+      "status": "internal",
+      "ops": [
+        "snapshot_data"
+      ]
+    },
+    "previewRequirements": {
+      "signature": "previewRequirements(source, name, input_json, fixture_review_json, fixture, edits=[])",
+      "summary": "Describes the assertion fields of one named fixture of a chart and, when edits are given, reports the status of the edited assertion. Snapshot arguments must be the original JSON strings.",
+      "status": "internal",
+      "ops": [
+        "preview_requirements"
+      ]
+    },
+    "reviewFixtures": {
+      "signature": "reviewFixtures(source, name, input_json, fixture_review_json)",
+      "summary": "Re-checks the fixtures of a chart against the original snapshot JSON strings and returns the review.",
+      "status": "internal",
+      "ops": [
+        "review_fixtures"
+      ]
+    },
+    "preview": {
+      "signature": "preview(source, name, fields)",
+      "summary": "Applies field edits to a definition and returns {source, before, after, changes, affected, fields, calls, laws} for the edited candidate source.",
+      "status": "core",
+      "ops": [
+        "preview"
+      ]
+    },
+    "check": {
+      "signature": "check(source)",
+      "summary": "Parses and checks the source and returns the checker version, a map of definitions (id, kind, signature, calls, parameters), canonical source, laws and cache information.",
+      "status": "core",
+      "ops": [
+        "analyze"
+      ]
+    },
+    "ir": {
+      "signature": "ir(source, name, args)",
+      "summary": "Same as runtime.ir: the numeric IR plan, or its evaluation with args.",
+      "status": "core",
+      "ops": [
+        "ir"
+      ]
+    },
+    "irFlow": {
+      "signature": "irFlow(source, name)",
+      "summary": "Same as runtime.irFlow: the numeric IR flow graph.",
+      "status": "core",
+      "ops": [
+        "ir"
+      ]
+    },
+    "irTrace": {
+      "signature": "irTrace(source, name, args)",
+      "summary": "Same as runtime.irTrace: the evaluation trace of the numeric IR plan.",
+      "status": "core",
+      "ops": [
+        "ir"
+      ]
+    },
+    "graph": {
+      "signature": "graph(source, name)",
+      "summary": "Same as runtime.graph: the visual graph of a definition.",
+      "status": "core",
+      "ops": [
+        "graph"
+      ]
+    },
+    "graphFlow": {
+      "signature": "graphFlow(source, name, focus)",
+      "summary": "Same as runtime.graphFlow: the flow of the visual graph, optionally focused.",
+      "status": "core",
+      "ops": [
+        "graph_flow"
+      ]
+    },
+    "compile": {
+      "signature": "compile(source, name, target=\"auto\")",
+      "summary": "Emits a definition for target \"auto\" (a chart emits WebGPU, anything else Wasm), \"wasm\" or \"webgpu\". Returns the emit metadata plus bytes (Uint8Array) and module (WebAssembly.Module); the module is the real compiled code, and WebGPU emits also carry wgsl and abi.",
+      "status": "core",
+      "ops": [
+        "emit"
+      ]
+    },
+    "memoryBytes": {
+      "signature": "memoryBytes()",
+      "summary": "Returns the current byte length of the Wasm linear memory.",
+      "status": "core"
+    }
+  },
+  "std": {
+    "wasm.compile": {
+      "signature": "std.wasm.compile(source, name)",
+      "summary": "Compiles a scalar definition to a Wasm module and returns {name, id, parameters, result, module, invoke}. Results are cached for 24 recent (source, name) pairs.",
+      "status": "core",
+      "ops": [
+        "compile"
+      ]
+    },
+    "gpu.compile": {
+      "signature": "std.gpu.compile(source, name)",
+      "summary": "Compiles a declared kernel for both Wasm and WebGPU and returns {name, id, parameters, result, abi, proof, map(columns)}. It rejects a definition that is not a kernel.",
+      "status": "core",
+      "ops": [
+        "compile"
+      ]
+    },
+    "gpu.map": {
+      "signature": "async std.gpu.map(source, name, columns)",
+      "summary": "Compiles the kernel and maps it over equal-length named column arrays, returning {values, execution}. It uses WebGPU when available, proven and in f32/i32 range, and otherwise runs the Wasm version row by row, recording the reason in execution.",
+      "status": "core",
+      "ops": [
+        "compile"
+      ]
+    }
+  },
+  "createRuntimeOptions": {
+    "compute": "When set to \"wasm\" the runtime never opens a WebGPU device and runs projection on the CPU in Wasm; any other value allows WebGPU dispatch.",
+    "receipts": "Array of proof receipts, copied once at construction, that the compiler accepts when deciding whether a WebGPU module may be dispatched.",
+    "modules": "Array of {id, bytes} prebuilt WebGPU module binaries, keyed by kernel id, used instead of the module the compiler emits for that kernel.",
+    "contourFormat": "When \"json\" the contours call uses the JSON execute entry point; otherwise it uses execute_packed when the module exports it.",
+    "layoutFormat": "When \"json\" layout calls use the JSON execute entry point; otherwise they use execute_packed when the module exports it."
+  },
+  "wasmExports": {
+    "memory": {
+      "summary": "The Wasm linear memory. JS writes requests and ipc bytes into it and reads replies and pointer/length records from it.",
+      "status": "internal"
+    },
+    "arrow_export_close": {
+      "summary": "Frees the retained output bytes of the last Arrow export.",
+      "status": "internal"
+    },
+    "arrow_stream_reserve": {
+      "summary": "arrow_stream_reserve(id, bytes): reserves space for the next chunk of an open Arrow stream and returns the pointer to write it to; 0 means failure.",
+      "status": "internal"
+    },
+    "dense_close": {
+      "summary": "dense_close(id): releases a dense table.",
+      "status": "internal"
+    },
+    "dense_open": {
+      "summary": "dense_open(n): allocates a dense table of n 32-bit words and returns its id, or 0 when n is 0, 32 tables are open or the total exceeds the 128 MiB budget.",
+      "status": "internal"
+    },
+    "dense_ptr": {
+      "summary": "dense_ptr(id): returns the pointer to a dense table's words, or 0 if unknown.",
+      "status": "internal"
+    },
+    "execute": {
+      "summary": "Runs the JSON request stored by reserve and returns a pointer to the JSON reply ({ok} or {error}); response_len gives its length. Repeats of an identical query request reuse the previous reply.",
+      "status": "internal"
+    },
+    "execute_packed": {
+      "summary": "Same request grammar as execute, but layout and contour replies reference typed record buffers in memory (hit_records, hit_rectangles, segment_records, band_records) instead of JSON arrays.",
+      "status": "internal"
+    },
+    "flight_close": {
+      "summary": "flight_close(id): closes an open flight scene.",
+      "status": "internal"
+    },
+    "flight_sample": {
+      "summary": "flight_sample(id, elapsed, climb): returns a pointer to f64 values (11 for the pose, 29 with the climb trace), or 0 for an unknown scene or non-finite time.",
+      "status": "internal"
+    },
+    "ipc_append": {
+      "summary": "ipc_append(id, n): grows an ipc stream by n bytes and returns the pointer to fill, or 0 beyond the 128 MiB total limit or on unknown id.",
+      "status": "internal"
+    },
+    "ipc_close": {
+      "summary": "ipc_close(id): releases an ipc byte stream.",
+      "status": "internal"
+    },
+    "ipc_open": {
+      "summary": "Opens an empty byte stream for Arrow, sample or mesh input and returns its id, or 0 when 32 are open.",
+      "status": "internal"
+    },
+    "layout_close": {
+      "summary": "layout_close(id): releases a retained layout.",
+      "status": "internal"
+    },
+    "reserve": {
+      "summary": "reserve(n): resizes the request input buffer to n bytes, clears pending volume, seed and Arrow outputs and returns the pointer to write the request to.",
+      "status": "internal"
+    },
+    "response_len": {
+      "summary": "Returns the byte length of the last reply.",
+      "status": "internal"
+    },
+    "result_words": {
+      "summary": "result_words(n): resizes the buffer for GPU reduction results to n words and returns its pointer, or 0 if n exceeds the limit.",
+      "status": "internal"
+    },
+    "volume_close": {
+      "summary": "volume_close(id): releases a volume recipe.",
+      "status": "internal"
+    }
+  },
+  "ops": {
+    "analyze": {
+      "summary": "Parses and checks source and returns definitions, canonical text, laws and cache status.",
+      "sentBy": [
+        "compiler.check"
+      ]
+    },
+    "catalog": {
+      "summary": "Returns the standard library catalog.",
+      "sentBy": [
+        "compiler.library"
+      ]
+    },
+    "closure": {
+      "summary": "Returns the minimal source that a named definition needs, with its id and the definitions it contains.",
+      "sentBy": [
+        "compiler.closure"
+      ]
+    },
+    "evaluate": {
+      "summary": "Runs a definition in the reference interpreter with JSON text arguments and returns the result as a string.",
+      "sentBy": [
+        "compiler.evaluate"
+      ]
+    },
+    "flight_open": {
+      "summary": "Checks a flight scene JSON text, optionally against an expected frame, and keeps it under a handle id (at most eight).",
+      "sentBy": [
+        "runtime.flightScene"
+      ]
+    },
+    "flight_project": {
+      "summary": "Projects a chart through an open flight scene.",
+      "sentBy": [
+        "runtime.flightScene (handle.project)"
+      ]
+    },
+    "flight_plan": {
+      "summary": "Evaluates a flight plan spec against the raw flight JSON and returns the plan.",
+      "sentBy": [
+        "runtime.flightPlan"
+      ]
+    },
+    "flow_profile": {
+      "summary": "Checks a flow profile request and returns the profile.",
+      "sentBy": [
+        "runtime.flowProfile"
+      ]
+    },
+    "flow_canvas": {
+      "summary": "Computes a batch of flow canvas rows into Wasm memory and returns a pointer and length for them.",
+      "sentBy": [
+        "runtime.flowCanvas"
+      ]
+    },
+    "ridge_profile": {
+      "summary": "Checks a ridge profile request and returns the profile.",
+      "sentBy": [
+        "runtime.ridgeProfile"
+      ]
+    },
+    "signal_lag": {
+      "summary": "Computes the lag result for a signal input and request.",
+      "sentBy": [
+        "runtime.signalLag"
+      ]
+    },
+    "volume_profile": {
+      "summary": "Returns a profile of a volume scene for an axis, voxel and expected grid and identity.",
+      "sentBy": [
+        "runtime.volumeProfile"
+      ]
+    },
+    "contours": {
+      "summary": "Computes contour segments for a plane of at most 128 x 128 f32 samples held in an ipc stream; packed mode returns segment_records.",
+      "sentBy": [
+        "runtime.contours"
+      ]
+    },
+    "volume_open": {
+      "summary": "Creates a volume recipe from the built-in thermal grid, or from metadata plus an ipc sample stream, and returns its id, metadata, plan, checker and sample hash (at most 32 open).",
+      "sentBy": [
+        "runtime.volumeGrid",
+        "runtime.thermalVolume"
+      ]
+    },
+    "volume_column_plan": {
+      "summary": "Compiles a column profile chart (a stock example, the local default or given source and name) for a volume and returns its plan, WGSL and axis positions.",
+      "sentBy": [
+        "runtime.volumeGrid",
+        "runtime.thermalVolume"
+      ]
+    },
+    "volume_column_select": {
+      "summary": "Selects a column from the current checked column plan of a volume.",
+      "sentBy": [
+        "runtime.volumeGrid",
+        "runtime.thermalVolume"
+      ]
+    },
+    "volume_frame": {
+      "summary": "Returns the render plan, uniforms and study identity for a volume at a size, view, inspect voxel and style.",
+      "sentBy": [
+        "runtime.volumeGrid",
+        "runtime.thermalVolume"
+      ]
+    },
+    "volume_shader": {
+      "summary": "Returns the volume WGSL and its hash for the ray_march or surface style.",
+      "sentBy": [
+        "runtime.volumeShader"
+      ]
+    },
+    "lunar_catalogues": {
+      "summary": "Checks the gazetteer and Apollo catalogue values.",
+      "sentBy": [
+        "runtime.lunarCatalogues"
+      ]
+    },
+    "planet": {
+      "summary": "Returns the planet shader WGSL with its uniform size and coordinate conventions.",
+      "sentBy": [
+        "runtime.planet"
+      ]
+    },
+    "orbit": {
+      "summary": "Samples an orbit (default Moon) at a day and optionally returns a sampled path and the elements.",
+      "sentBy": [
+        "runtime.orbit"
+      ]
+    },
+    "reference_sample": {
+      "summary": "Binds 1 to 4,096 rows to a chart on the CPU in f64 for inspection only.",
+      "sentBy": [
+        "runtime.referenceSample"
+      ]
+    },
+    "flow_clock": {
+      "summary": "Returns the flow field clock for a start, step and step count.",
+      "sentBy": [
+        "runtime.flowClock"
+      ]
+    },
+    "flow_seeds": {
+      "summary": "Generates up to 65,536 seed points from a recipe, leaving them in Wasm memory, and returns their pointer and a SHA-256.",
+      "sentBy": [
+        "runtime.flowSeeds"
+      ]
+    },
+    "flow_field": {
+      "summary": "Compiles u and v (and optional advance) definitions into a flow field with its transport recipe.",
+      "sentBy": [
+        "runtime.flowField"
+      ]
+    },
+    "projection_density": {
+      "summary": "Returns the checked linked projection density recipe; with a shader_hash it returns the shader suffix for that exact hash, and null if the chart has no such plan.",
+      "sentBy": [
+        "compiler.projectionDensity",
+        "runtime.prepare (linked chart density lookup)"
+      ]
+    },
+    "linked_normalize": {
+      "summary": "Normalizes linked points against an expected plan, leaving the f32 result in Wasm memory and returning its pointer and length.",
+      "sentBy": [
+        "runtime.linkedNormalize"
+      ]
+    },
+    "histogram_chart": {
+      "summary": "Checks a consumer histogram chart against the linked producer chart plan for a row count and returns its recipe or description.",
+      "sentBy": [
+        "compiler.histogramChart",
+        "runtime.attachHistogramChart",
+        "runtime.replaceHistogramChart",
+        "runtime.replaceLinkedChart"
+      ]
+    },
+    "linked_compaction": {
+      "summary": "Returns the compaction recipe for a linked single-mark f32 projection with the exact kernel id, and errors otherwise.",
+      "sentBy": [
+        "runtime.prepareLinkedCompaction"
+      ]
+    },
+    "link_layout": {
+      "summary": "Returns the compiler's linked-view layout for a width and height.",
+      "sentBy": [
+        "runtime.linkLayout"
+      ]
+    },
+    "sphere": {
+      "summary": "Converts longitude and latitude degree pairs into unit-sphere vectors.",
+      "sentBy": [
+        "runtime.sphere"
+      ]
+    },
+    "decode_gltf": {
+      "summary": "Decodes glTF or GLB bytes from an ipc stream into a mesh.",
+      "sentBy": [
+        "runtime.decodeGltf"
+      ]
+    },
+    "fields": {
+      "summary": "Lists the editable fields of a definition.",
+      "sentBy": [
+        "compiler.fields"
+      ]
+    },
+    "preview": {
+      "summary": "Applies field edits, re-checks the resulting source and returns the candidate source with the graph changes.",
+      "sentBy": [
+        "compiler.preview"
+      ]
+    },
+    "emit": {
+      "summary": "Compiles a definition to Wasm or WebGPU (auto, wasm or webgpu target) and returns its metadata with a pointer and length for the binary.",
+      "sentBy": [
+        "compiler.compile",
+        "runtime.timelineFrame",
+        "runtime.selectionEase"
+      ]
+    },
+    "compile": {
+      "summary": "Compiles a scalar definition for Wasm, and for a kernel with gpu true also its WebGPU module, ABI and matching proof receipt.",
+      "sentBy": [
+        "std.wasm.compile",
+        "std.gpu.compile",
+        "std.gpu.map"
+      ]
+    },
+    "export_arrow": {
+      "summary": "Encodes a dense table block as Arrow IPC with metadata, field metadata and optional batch size, leaving the bytes in Wasm memory.",
+      "sentBy": [
+        "runtime.exportArrow"
+      ]
+    },
+    "inspect": {
+      "summary": "Inspects Arrow IPC bytes held in an ipc stream, with an optional SHA-256 of the bytes.",
+      "sentBy": [
+        "runtime.inspectArrow"
+      ]
+    },
+    "arrow_stream_open": {
+      "summary": "Opens a streamed Arrow decode for a chart and exact row count and returns the byte sizes and chunk limits.",
+      "sentBy": [
+        "stream.js (runtime.prepareArrowStream)"
+      ]
+    },
+    "arrow_stream_step": {
+      "summary": "Decodes and packs the next piece of the reserved chunk and returns the packed range, consumed bytes and whether the chunk is done.",
+      "sentBy": [
+        "stream.js (runtime.prepareArrowStream)"
+      ]
+    },
+    "arrow_stream_finish": {
+      "summary": "Finishes the stream and returns the chart, execution record, module and mesh for projection.",
+      "sentBy": [
+        "stream.js (runtime.prepareArrowStream)"
+      ]
+    },
+    "arrow_stream_close": {
+      "summary": "Releases an Arrow stream handle.",
+      "sentBy": [
+        "stream.js (runtime.prepareArrowStream)"
+      ]
+    },
+    "ir": {
+      "summary": "Returns the numeric IR plan, its flow, the result with args, or a trace with args and trace; other flag combinations error.",
+      "sentBy": [
+        "runtime.ir",
+        "runtime.irFlow",
+        "runtime.irTrace",
+        "compiler.ir",
+        "compiler.irFlow",
+        "compiler.irTrace"
+      ]
+    },
+    "graph": {
+      "summary": "Returns the visual graph of a definition.",
+      "sentBy": [
+        "runtime.graph",
+        "compiler.graph"
+      ]
+    },
+    "graph_flow": {
+      "summary": "Returns the flow of the visual graph, optionally focused.",
+      "sentBy": [
+        "runtime.graphFlow",
+        "compiler.graphFlow"
+      ]
+    },
+    "match": {
+      "summary": "Runs the data matching request and returns its result.",
+      "sentBy": [
+        "runtime.match"
+      ]
+    },
+    "evaluate_pair": {
+      "summary": "Evaluates a definition against a comparison fixture JSON and returns evidence, comparison and datasets.",
+      "sentBy": [
+        "runtime.evaluatePair"
+      ]
+    },
+    "preview_requirements": {
+      "summary": "Describes the assertion fields of one fixture and optionally the status after edits, against original snapshot JSON strings.",
+      "sentBy": [
+        "compiler.previewRequirements"
+      ]
+    },
+    "review_fixtures": {
+      "summary": "Re-checks all fixtures of a chart against the original snapshot JSON strings.",
+      "sentBy": [
+        "compiler.reviewFixtures"
+      ]
+    },
+    "compare": {
+      "summary": "Runs a comparison spec against checked source.",
+      "sentBy": [
+        "runtime.compare"
+      ]
+    },
+    "finish": {
+      "summary": "Completes a GPU-reduced chart from the reduction result words left in Wasm memory by result_words.",
+      "sentBy": [
+        "runtime.prepare",
+        "runtime.prepareSnapshot",
+        "runtime.prepareArrow",
+        "runtime.prepareTable"
+      ]
+    },
+    "review_arrow": {
+      "summary": "Compares two Arrow snapshots, by position or by key, and returns the review.",
+      "sentBy": [
+        "compiler.reviewArrow"
+      ]
+    },
+    "brush_endpoint": {
+      "summary": "Moves one endpoint of a brush placement to a value.",
+      "sentBy": [
+        "runtime.brushEndpoint"
+      ]
+    },
+    "brush_step": {
+      "summary": "Moves one endpoint of a brush placement by a number of steps.",
+      "sentBy": [
+        "runtime.brushStep"
+      ]
+    },
+    "align_time": {
+      "summary": "Aligns time series against checked source using a request spec; rejects requests over the byte budget.",
+      "sentBy": [
+        "runtime.alignTime"
+      ]
+    },
+    "review_data": {
+      "summary": "Compares two data snapshots and returns the review.",
+      "sentBy": [
+        "compiler.reviewData"
+      ]
+    },
+    "snapshot_data": {
+      "summary": "Returns editor data for a Studio JSON snapshot and its fingerprint.",
+      "sentBy": [
+        "compiler.snapshotData"
+      ]
+    },
+    "prepare": {
+      "summary": "Binds a dataset (rows, an ipc stream, a snapshot or a dense block) to a chart and returns the chart, execution plan and, when dispatching, the packed input and kernel module.",
+      "sentBy": [
+        "runtime.bind",
+        "runtime.prepare",
+        "runtime.prepareSnapshot",
+        "runtime.prepareArrow",
+        "runtime.prepareTable"
+      ]
+    },
+    "layout": {
+      "summary": "Lays out a chart at a width and height, optionally with resident axis ranges or fixed domains, and optionally retains it under a handle (at most 16, 32 MiB charge).",
+      "sentBy": [
+        "runtime.layout",
+        "runtime.retainLayout"
+      ]
+    },
+    "layout_table": {
+      "summary": "Builds a chart from a dense table block on the reference path, lays it out and retains it under a handle.",
+      "sentBy": [
+        "runtime.retainTableLayout"
+      ]
+    },
+    "relayout": {
+      "summary": "Lays out a retained chart again at a new size and returns the scene.",
+      "sentBy": [
+        "runtime.retainLayout (handle.layout)",
+        "runtime.retainTableLayout (handle.layout)"
+      ]
+    }
+  }
+}

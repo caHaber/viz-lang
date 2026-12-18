@@ -1,0 +1,8 @@
+// Hourly water level at a harbor gauge, in metres.
+pub chart harbor(hour: f64, level: f64) {
+    missing gap;
+    title "Harbor tide";
+    axes "Hour", "Level";
+    units "h", "m";
+    line(hour, level) as "Level";
+}

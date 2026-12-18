@@ -1,0 +1,7 @@
+pub fn metres(cm: f64) -> f64 {
+    cm / 100.0
+}
+
+law one_metre() {
+    metres(100.0) == 1.0
+}

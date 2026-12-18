@@ -1,0 +1,10 @@
+// One panel per station, each line with a descriptive band around it.
+pub chart station_bands(station: String, hour: f64, level: f64, low: f64, high: f64) {
+    missing gap;
+    title "Level with range";
+    axes "Hour", "Level";
+    units "h", "m";
+    facet by(station);
+    uncertainty(low, high);
+    line(hour, level) as "Level";
+}

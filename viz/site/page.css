@@ -80,6 +80,9 @@ table.facts code{background:none;padding:0}
 .toc ol{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:2px}
 .toc a{display:block;padding:6px 0;text-decoration:none;color:var(--muted)}
 .toc a:hover{color:var(--orange)}
+.toc ol+small{display:block;margin-top:18px}
+/* Learn and Reference list more sections than a short window holds. */
+@media(min-width:901px){.toc{max-height:calc(100vh - 40px);overflow-y:auto}}
 .step{border-top:1px solid var(--line);padding-top:8px;margin-top:48px}
 .step:first-of-type{margin-top:8px}
 .step>h2{margin:10px 0 14px}
@@ -140,6 +143,24 @@ table.perf-table .num{text-align:right;font-variant-numeric:tabular-nums}
 table.perf-table td.num{white-space:nowrap}
 table.perf-table .perf-group th{padding-top:18px;font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink)}
 .perf-where{font-size:14px;color:var(--muted);border-left:3px solid var(--sea);padding-left:14px}
+/* Reference: syntax lines, checked examples and generated tables. */
+.reference :is(h2,h3) code{font-size:inherit;background:none;padding:0}
+.ref-syntax code{display:block;white-space:pre-wrap;overflow-wrap:anywhere;padding:8px 10px}
+pre.ref-code{background:var(--ink);color:#fff;margin:10px 0 18px;padding:12px 14px;overflow:auto;font:13px/1.6 var(--mono);tab-size:4}
+table.ref th[scope=row]{white-space:normal;min-width:7em}
+table.ref code{overflow-wrap:anywhere}
+table.ref code.block{display:block;white-space:pre;overflow-wrap:normal;overflow-x:auto;font-size:12.5px;line-height:1.5}
+.ref-modules{display:flex;flex-wrap:wrap;gap:4px 18px;list-style:none;padding:0}
+.ref-module h4{margin:22px 0 4px;font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.ref-defs{margin:0 0 24px}
+.ref-defs>div{border-top:1px solid var(--line);padding:10px 0}
+.ref-defs dt code{font-weight:600;overflow-wrap:anywhere}
+.ref-defs dd{margin:4px 0 0}
+.ref-defs dd p{margin:4px 0;font-size:15px}
+.ref-defs summary{font-size:14px;cursor:pointer;color:var(--blue);width:max-content}
+.api-status{font:500 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;color:var(--muted)}
+.api-status.core{color:var(--blue)}
+.status{border-left:3px solid var(--orange);padding-left:14px}
 @media(max-width:1100px){
   .steps{grid-template-columns:repeat(2,minmax(0,1fr))}
   .destinations{grid-template-columns:repeat(2,minmax(0,1fr))}

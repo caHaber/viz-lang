@@ -35,6 +35,9 @@ copy("viz/web/catalogue.js","catalogue.js")
 for(const name of ["gallery-inspect","gallery-dense","gallery-dense-worker","dense"])copy("viz/web/"+name+".js",name+".js")
 copy("target/viz/gallery.json","gallery.json")
 const index=JSON.parse(readFileSync(resolve(target,"gallery.json"),"utf8"))
+// The Reference page reads the library catalog from the published compiler,
+// so the runtime is copied before the pages are written.
+for (const file of ["engine.js", "stream.js", "compact.js", "viz.wasm"]) copy(`target/viz/${file}`, file)
 // A full build publishes every card, so a card without an index entry fails.
 writeSitePages({index,strict:true})
 for(const path of new Set(index.examples.flatMap(e=>e.assets.map(a=>a.href)))){
@@ -42,7 +45,6 @@ for(const path of new Set(index.examples.flatMap(e=>e.assets.map(a=>a.href)))){
   copy("target/viz/"+path,path)
 }
 
-for (const file of ["engine.js", "stream.js", "compact.js", "viz.wasm"]) copy(`target/viz/${file}`, file)
 copy("viz/examples/normalize.viz", "data/normalize.viz")
 copy("examples/migration/pricing.viz","data/pricing.viz")
 copy("examples/direct/volume.viz","data/volume.viz")

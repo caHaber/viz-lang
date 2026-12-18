@@ -1,0 +1,17 @@
+// A specification helper states the rule once.
+spec fn within(x: i64, lo: i64, hi: i64) -> bool {
+    lo <= x && x <= hi
+}
+
+pub fn clamp(level: i64, lo: i64, hi: i64) -> i64
+    requires lo <= hi
+    ensures within(result, lo, hi)
+{
+    if level < lo { lo } else if level > hi { hi } else { level }
+}
+
+// Checked for all 101 levels and both limits: 202 cases.
+law keeps_inside_values(level: i64 in -50..=50, wide: bool) {
+    let hi = if wide { 40 } else { 10 };
+    !within(level, -10, hi) || clamp(level, -10, hi) == level
+}

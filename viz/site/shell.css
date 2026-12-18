@@ -21,11 +21,11 @@
   .site-header .brand svg{width:24px;height:24px}
   .site-nav{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:0 10px;font-size:16px}
   .site-nav a{padding-block:9px;min-height:44px;display:flex;align-items:center}
-  /* GitHub moves to the brand row, so the six pages take two rows and a filtered gallery result
+  /* GitHub moves to the brand row, so the six section links take two rows and a filtered gallery result
      on a 320 by 730 phone starts in the first screen. */
   .site-nav .external{position:absolute;top:8px;right:clamp(18px,5vw,88px)}
 }
-/* Three columns of the six pages need a 313px viewport at 16px and 297px at 15px in Arial, measured
+/* Three columns of the six section links need a 313px viewport at 16px and 297px at 15px in Arial, measured
    with the current page's link in bold. Helvetica Neue, the first choice where installed, is about 3%
    wider, so narrow phones use 15px links and two columns start at 305px. */
 @media(max-width:321px){.site-nav{font-size:15px}}

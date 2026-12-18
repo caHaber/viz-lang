@@ -1,0 +1,10 @@
+// The host supplies read_offset in Rust. Callers declare its capability.
+rust fn read_offset(station: i64) -> i64 needs [Sensors] = crate::sensors::offset;
+
+pub fn corrected(station: i64, level: i64) -> i64 needs [Sensors] {
+    level + read_offset(station)
+}
+
+pub fn doubled(level: i64) -> i64 {
+    level * 2
+}
