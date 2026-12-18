@@ -61,8 +61,6 @@ try {
     assert.equal(new URL(page.url()).searchParams.get("topic"),choice)
     for(const id of await shown())reached.add(id)
   }
-  // A card that no topic family lists disappears under every topic choice,
-  // as Overlapping peaks (studio-area_plot) did.
   assert.deepEqual(everyCard.filter(id=>!reached.has(id)),[],"cards hidden under every topic")
   await topic.selectOption("linked")
   await search.fill("stations")
