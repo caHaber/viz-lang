@@ -21,7 +21,7 @@
 #fieldEditor.is-staged .field-message:not(.error){color:var(--accent)}
 @media(max-width:420px){.field-row{grid-template-columns:1fr;gap:5px}.field-top{align-items:flex-start}.field-actions{gap:5px}.field-actions button{padding:8px 7px;font-size:11px}}
 @media(forced-colors:active){.field-row input,.field-row select,.field-actions button,.field-top button{border:1px solid ButtonText}}
-.field-shell{grid-template-rows:auto minmax(0,1fr) auto auto auto}
+.field-shell{grid-template-rows:auto minmax(0,1fr) auto auto auto auto}
 .field-revision{display:flex;align-items:center;gap:5px;color:var(--light);font:10px var(--mono);white-space:nowrap}
 .field-revision input{width:48px;padding:5px 3px;background:var(--paper);color:var(--ink);border:1px solid var(--light);font:12px var(--mono)}
 .field-preview-info{padding:8px var(--edge);border-top:1px solid color-mix(in srgb,var(--light),transparent 55%);font:10px/1.4 var(--mono);max-height:104px;overflow:auto}
@@ -99,3 +99,8 @@
 #requirementEditor .requirement-actions button:not(.action){color:var(--ink)}
 #requirementEditor .requirement-actions button:not(.action):enabled:hover{text-decoration:underline}
 @media(max-height:390px){#requirementEditor .requirement-actions{position:static}}
+.field-row{row-gap:5px}
+#fieldEditor .field-row input[aria-invalid=true]{border-color:var(--accent);box-shadow:inset 4px 0 0 var(--accent)}
+.field-error{grid-column:-2/-1;padding-left:7px;border-left:2px solid var(--accent);color:var(--major);font:11px/1.4 var(--mono);overflow-wrap:anywhere}
+.field-invalid:not(:empty){margin:9px var(--edge) 0;padding-left:7px;border-left:2px solid var(--accent);color:var(--major);font:11px/1.45 var(--mono);overflow-wrap:anywhere}
+@media(forced-colors:active){#fieldEditor .field-row input[aria-invalid=true]{border-width:3px}}

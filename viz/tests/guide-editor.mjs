@@ -58,11 +58,33 @@ try{
   const message=()=>page.locator(".field-message")
   const waitMessage=pattern=>page.waitForFunction(pattern=>
     new RegExp(pattern,"i").test(document.querySelector(".field-message")?.textContent),pattern.source)
+  // A sighted person must see why Export patch is disabled: an invalid guide
+  // or brush field shows an accent border and a short reason, and a status
+  // line names the field.
+  const accent=await page.evaluate(()=>{
+    const probe=document.createElement("i");probe.style.color="var(--accent)";document.body.append(probe)
+    const color=getComputedStyle(probe).color;probe.remove();return color
+  })
+  const invalidState=control=>control.evaluate(input=>{
+    const reason=document.getElementById(input.getAttribute("aria-errormessage"))
+    return {invalid:input.getAttribute("aria-invalid"),border:getComputedStyle(input).borderTopColor,
+      reason:reason&&reason.checkVisibility()?reason.textContent:null,
+      summary:document.querySelector(".field-invalid").textContent}
+  })
+  const assertInvalid=async(control,reason,summary)=>{
+    assert.deepEqual(await invalidState(control),{invalid:"true",border:accent,reason,summary})
+    assert.ok(await exportPatch.isDisabled())
+  }
+  const assertValid=async control=>{
+    const state=await invalidState(control)
+    assert.deepEqual([state.invalid,state.reason,state.summary],[null,null,""])
+    assert.notEqual(state.border,accent)
+  }
   assert.equal(await position.getAttribute("step"),"any")
   assert.equal(await upper.inputValue(),"2")
+  await assertValid(position)
   await position.fill("")
-  assert.equal(await position.getAttribute("aria-invalid"),"true")
-  assert.ok(await exportPatch.isDisabled())
+  await assertInvalid(position,"Enter a number.","Export patch is disabled until Position · Threshold is valid.")
   await preview.press("Enter")
   await waitMessage(/field value must be a number|expected a finite guide coordinate/)
   assert.ok(await apply.isDisabled())
@@ -73,15 +95,19 @@ try{
     input.value="1e-9999"
     input.dispatchEvent(new Event("input",{bubbles:true}))
   })
-  assert.equal(await position.getAttribute("aria-invalid"),"true")
-  assert.ok(await exportPatch.isDisabled())
+  await assertInvalid(position,"Rounds to 0 in f64. Enter 0 or a larger magnitude.",
+    "Export patch is disabled until Position · Threshold is valid.")
+  await upper.fill("")
+  await assertInvalid(upper,"Enter a number.",
+    "Export patch is disabled until Position · Threshold and End · Window are valid.")
+  await upper.fill("2")
   await position.fill("0")
   assert.ok(await preview.isDisabled())
   await position.fill("-0")
   assert.ok(await preview.isEnabled(),"a sign-only zero change is a field edit")
   await label.fill("Datum")
   await axis.selectOption("x")
-  assert.equal(await position.getAttribute("aria-invalid"),null)
+  await assertValid(position)
   await preview.tap()
   await waitMessage(/Preview ready/)
   assert.match(await overlay.getAttribute("aria-description"),/Datum rule · Distance \(km\) · at -0/)
@@ -133,13 +159,13 @@ try{
   const step=field("interaction/brush/step")
   const region=field("interaction/brush/label")
   assert.equal(await step.inputValue(),"0.5")
-  for(const text of ["","0"]){
+  // The smallest step spans one f64 gap below the region's end at 2.0, 2^-52.
+  for(const [text,reason] of [["","Enter a number."],["0","Enter at least 2.220446049250313e-16."]]){
     await step.fill(text)
-    assert.equal(await step.getAttribute("aria-invalid"),"true")
-    assert.ok(await exportPatch.isDisabled())
+    await assertInvalid(step,reason,"Export patch is disabled until Brush step is valid.")
   }
   await step.fill("0.25")
-  assert.equal(await step.getAttribute("aria-invalid"),null)
+  await assertValid(step)
   await preview.tap()
   await waitMessage(/Preview ready/)
   assert.match(await page.locator(".field-preview-info").textContent(),/Brush step0\.5 → 0\.25/)

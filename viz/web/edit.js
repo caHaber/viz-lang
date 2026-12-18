@@ -226,8 +226,9 @@ export function compareStudioRevision(compiler, base, next, draft, compatible){
   return {conflicts,details}
 }
 
+let fieldErrors=0
 export function createFieldEditor(host,{compiler,getDraft,preview,apply,discard,undo,download,loadRequirementSnapshot}){
-  let fields=[],controls=new Map(),inspected=null,base=null,staged=false,busy=false,groupsOpen=new Set(["Presentation","Series","Implementation"])
+  let fields=[],controls=new Map(),reasons=new Map(),inspected=null,base=null,staged=false,busy=false,groupsOpen=new Set(["Presentation","Series","Implementation"])
   let visualReview,target="",outside=0,canUndo=false,generation=0
   const el=(tag,parent,text)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;parent.append(n);return n}
   host.className="field-editor"
@@ -240,6 +241,9 @@ export function createFieldEditor(host,{compiler,getDraft,preview,apply,discard,
   const exportButton=el("button",top,"Export patch ↓");exportButton.type="button"
   const groups=el("div",shell);groups.className="field-groups"
   const actions=el("div",shell);actions.className="field-actions"
+  // A separate live region keeps the export reason in step with the fields
+  // while preview, apply and conflict messages replace the field message.
+  const invalidNote=el("div",shell);invalidNote.className="field-invalid";invalidNote.setAttribute("role","status");invalidNote.setAttribute("aria-live","polite")
   const message=el("div",shell);message.className="field-message";message.setAttribute("role","status");message.setAttribute("aria-live","polite")
   const previewInfo=el("div",shell);previewInfo.className="field-preview-info";previewInfo.hidden=true
   const previewButton=el("button",actions,"Preview changes");previewButton.type="button"
@@ -255,20 +259,28 @@ export function createFieldEditor(host,{compiler,getDraft,preview,apply,discard,
   // A brush field moves a checked guide, so it takes the same validation,
   // preview rows and compiler check before a patch export as the guide fields.
   const guideField=id=>id.startsWith("interaction/guide/")||id.startsWith("interaction/brush/")
+  // The visible reason a guide or brush number control holds no proposal
+  // value, or "" when it holds one. The control's min and max come from the
+  // compiler's field descriptor.
+  function guideProblem(c){
+    const text=c.value
+    if(text===""||c.validity.badInput)return "Enter a number."
+    const number=Number(text)
+    if(c.validity.rangeUnderflow)return "Enter at least "+c.min+"."
+    if(c.validity.rangeOverflow)return "Enter at most "+c.max+"."
+    if(!Number.isFinite(number))return "Enter a finite number."
+    // Reject nonzero coordinates that underflow to zero. A user who
+    // enters an exact signed zero keeps that sign in the proposal.
+    if(number===0&&/[1-9]/.test(text.split(/[eE]/,1)[0]))return "Rounds to 0 in f64. Enter 0 or a larger magnitude."
+    if(!c.validity.valid)return "Enter a valid number."
+    return ""
+  }
   function val(f){
     const c=controls.get(f.id)
     if(!c)return f.value
     if(c.type==="number"){
-      const text=c.value
-      if(text==="")return null
-      const number=Number(text)
-      if(guideField(f.id)){
-        // Reject nonzero coordinates that underflow to zero. A user who
-        // enters an exact signed zero keeps that sign in the proposal.
-        const underflow=number===0&&/[1-9]/.test(text.split(/[eE]/,1)[0])
-        if(!c.validity.valid||!Number.isFinite(number)||underflow)return null
-      }
-      return number
+      if(c.value===""||guideField(f.id)&&guideProblem(c))return null
+      return Number(c.value)
     }
     if(c.tagName==="SELECT"&&c.value===""&&f.nullable)return null
     return c.value
@@ -284,19 +296,21 @@ export function createFieldEditor(host,{compiler,getDraft,preview,apply,discard,
   function updateActions(){
     const edits=proposal()
     const changed=edits.length>0
-    const invalidGuides=edits.filter(edit=>guideField(edit.id)&&edit.value===null)
-    for(const f of fields){
-      if(!guideField(f.id)||f.control!=="number")continue
-      const control=controls.get(f.id)
-      if(invalidGuides.some(edit=>edit.id===f.id))control.setAttribute("aria-invalid","true")
+    const invalid=[]
+    for(const [id,reason] of reasons){
+      const control=controls.get(id),problem=guideProblem(control)
+      reason.textContent=problem;reason.hidden=!problem
+      if(problem){control.setAttribute("aria-invalid","true");invalid.push(fields.find(f=>f.id===id).label)}
       else control.removeAttribute("aria-invalid")
     }
+    const names=new Intl.ListFormat("en",{type:"conjunction"}).format(invalid)
+    invalidNote.textContent=invalid.length?"Export patch is disabled until "+names+(invalid.length===1?" is":" are")+" valid.":""
     visualReview?.lock(busy||changed||staged||!!base?.conflict)
     previewButton.disabled=busy||!changed
     applyButton.disabled=busy||!changed||!staged
     discardButton.disabled=busy||!staged
     undoButton.disabled=busy||!canUndo
-    exportButton.disabled=busy||!changed||invalidGuides.length>0||!!(base&&(!inspected||base.conflict||outside))
+    exportButton.disabled=busy||!changed||invalid.length>0||!!(base&&(!inspected||base.conflict||outside))
     host.classList.toggle("is-staged",staged)
     groups.inert=busy
   }
@@ -316,7 +330,7 @@ export function createFieldEditor(host,{compiler,getDraft,preview,apply,discard,
     revisionInput.value=base?.revision??1
     fields=compiler.fields(draft.source,target)
     visualReview?.close()
-    controls.clear();groups.replaceChildren()
+    controls.clear();reasons.clear();groups.replaceChildren()
     if(draft.lesson){
       const lesson=el("section",groups)
       lesson.id="stationFixtureLesson"
@@ -374,6 +388,10 @@ export function createFieldEditor(host,{compiler,getDraft,preview,apply,discard,
           c.value=numericText(f.value)
         }else{c.value=f.value??"";if(f.control==="expression")c.classList.add("field-expression")}}
         c.setAttribute("aria-label",f.label);if(f.hint){c.title=f.hint;c.setAttribute("aria-description",f.hint)}c.dataset.field=f.id;controls.set(f.id,c);c.addEventListener("input",invalidateStage);c.addEventListener("change",invalidateStage)
+        if(guideField(f.id)&&f.control==="number"){
+          const reason=el("span",row);reason.className="field-error";reason.id="field-error-"+(++fieldErrors);reason.hidden=true
+          c.setAttribute("aria-errormessage",reason.id);reasons.set(f.id,reason)
+        }
       }
     }
     if(pending?.target===target){

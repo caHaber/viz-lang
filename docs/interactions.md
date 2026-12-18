@@ -75,6 +75,8 @@ Dragging an end snaps it to the nearest admissible tick, and an exact tie keeps 
 
 `viz fields viz/examples/gauges.viz jetty` lists `interaction/brush/label`, which offers the chart's x regions, and `interaction/brush/step`. Each field binds its hash to the current brush and region. Renaming the brushed region through its guide label moves the brush with it.
 
+In Studio's **Edit** tab, a guide coordinate or brush step gets an accent border and a short reason under the field when it is empty, outside the field's range, infinite or a nonzero entry that rounds to 0. A status line names each such field, and **Export patch** stays disabled until all of them are valid. **Preview changes** still reports the compiler's diagnostic for the proposal.
+
 ```sh
 cargo test --locked -p viz-lang-compiler --test guide_brush
 cargo test --locked -p viz-runtime --test brush
