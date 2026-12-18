@@ -4,6 +4,8 @@ mod cli;
 #[cfg(feature = "cranelift")]
 mod clif;
 #[cfg(feature = "llvm")]
+mod libllvm;
+#[cfg(feature = "llvm")]
 mod llvm;
 #[cfg(test)]
 mod tests;
@@ -72,8 +74,9 @@ pub struct Engine(Backend);
 enum Backend {
     #[cfg(feature = "cranelift")]
     Cranelift,
+    /// Holding the table is proof that libLLVM loaded and reported LLVM 19.
     #[cfg(feature = "llvm")]
-    Llvm,
+    Llvm(&'static libllvm::Api),
 }
 
 enum Executable {
@@ -134,12 +137,17 @@ fn backend_error(message: impl Into<String>) -> Diagnostic {
 }
 
 impl Engine {
+    /// Naming llvm opens libLLVM the first time in this process. No other
+    /// name or call loads it.
     pub fn new(name: &str) -> VizResult<Self> {
         let backend = match name {
             #[cfg(feature = "cranelift")]
             "cranelift" => Backend::Cranelift,
             #[cfg(feature = "llvm")]
-            "llvm" => Backend::Llvm,
+            "llvm" => Backend::Llvm(
+                libllvm::api()
+                    .map_err(|reason| backend_error(format!("llvm is unavailable: {reason}")))?,
+            ),
             _ => {
                 return Err(backend_error(format!(
                     "backend {name} is unavailable in this build"
@@ -171,11 +179,12 @@ impl Engine {
                 include_str!("clif.rs"),
             ),
             #[cfg(feature = "llvm")]
-            Backend::Llvm => (
+            Backend::Llvm(api) => (
                 "llvm",
-                llvm::version(),
+                llvm::version(api),
                 "generic baseline with default<O2>",
-                include_str!("llvm.rs"),
+                // The C API table fixes the enumerator values passed to LLVM.
+                concat!(include_str!("llvm.rs"), include_str!("libllvm.rs")),
             ),
         };
         let abi = "viz-lang:numeric-entry-f64@1";
@@ -202,7 +211,9 @@ impl Engine {
                 Executable::Cranelift(clif::jit(&plan, &mut clock).map_err(backend_error)?)
             }
             #[cfg(feature = "llvm")]
-            Backend::Llvm => Executable::Llvm(llvm::jit(&plan, &mut clock).map_err(backend_error)?),
+            Backend::Llvm(api) => {
+                Executable::Llvm(llvm::jit(api, &plan, &mut clock).map_err(backend_error)?)
+            }
         };
         Ok((Jit { plan, owner }, clock.finish()))
     }
@@ -214,7 +225,7 @@ impl Engine {
             #[cfg(feature = "cranelift")]
             Backend::Cranelift => clif::object(plan, triple, &mut clock),
             #[cfg(feature = "llvm")]
-            Backend::Llvm => llvm::object(plan, triple, &mut clock),
+            Backend::Llvm(api) => llvm::object(api, plan, triple, &mut clock),
         }
         .map_err(backend_error)?;
         Ok((bytes, clock.finish()))

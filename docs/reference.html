@@ -1647,7 +1647,7 @@ table.ref code.block{display:block;white-space:pre;overflow-wrap:normal;overflow
 <tr><th scope="row"><code>viz session [--cache-dir DIR]</code></th><td>Reuse checked programs over JSON lines; optionally cache scalar Wasm</td></tr>
 <tr><th scope="row"><code>viz fields FILE NAME</code></th><td>Describe hash-guarded editing controls</td></tr>
 <tr><th scope="row"><code>viz jit BACKEND FILE NAME JSON</code></th><td>Execute a checked f64 plan with an optional native generator</td></tr>
-<tr><th scope="row"><code>viz object BACKEND FILE NAME TARGET OUT</code></th><td>Emit a relocatable ELF object for Linux. BACKEND is cranelift or llvm in builds that include the selected generator</td></tr>
+<tr><th scope="row"><code>viz object BACKEND FILE NAME TARGET OUT</code></th><td>Emit a relocatable ELF object for Linux. BACKEND is cranelift or llvm in builds that include the selected generator. llvm loads libLLVM.so.19.1 at its first request in a process</td></tr>
 <tr><th scope="row"><code>viz ir FILE NAME</code></th><td>Inspect a checked scalar instruction sequence</td></tr>
 <tr><th scope="row"><code>viz ir FILE NAME --flow</code></th><td>Emit its data dependencies as a flow_map table</td></tr>
 <tr><th scope="row"><code>viz ir FILE NAME --trace JSON</code></th><td>Report executed values and the first failure</td></tr>

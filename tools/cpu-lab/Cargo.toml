@@ -12,15 +12,17 @@ publish = false
 [features]
 default = ["cranelift", "llvm"]
 cranelift = ["dep:cranelift-codegen","dep:cranelift-frontend","dep:cranelift-jit","dep:cranelift-module","dep:cranelift-object"]
-llvm = ["dep:llvm-sys"]
+llvm = ["dep:libc"]
 
 [dependencies]
 viz-lang-compiler = { path = "../../compiler" }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 target-lexicon = "=0.13.5"
+# The llvm feature opens libLLVM.so.19.1 at the first LLVM request instead
+# of linking it, so building needs no LLVM files.
+libc = { version = "0.2", optional = true }
 cranelift-codegen = { version = "=0.138.1", default-features = false, features = ["arm64","x86","std","unwind"], optional = true }
 cranelift-frontend = { version = "=0.138.1", optional = true }
 cranelift-jit = { version = "=0.138.1", optional = true }
 cranelift-module = { version = "=0.138.1", optional = true }
 cranelift-object = { version = "=0.138.1", optional = true }
-llvm-sys = { version = "=191.1.2", features = ["force-dynamic"], optional = true }

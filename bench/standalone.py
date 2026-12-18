@@ -3,6 +3,8 @@
 
 --isolate uses Linux bubblewrap for the correctness checks only. Timings exclude
 the isolation tool and any bootstrap build. No shell or build tool is invoked.
+--without-llvm isolates with only the libraries the executable loads at start,
+minus libLLVM, as on a system without LLVM installed.
 """
 import argparse
 import hashlib
@@ -16,6 +18,7 @@ import tempfile
 import time
 
 from native import ROOT, summarize
+from sandbox import library_mounts
 
 FIXTURE = ROOT / "bench/fixtures"
 SOURCE = "standalone.viz"
@@ -41,16 +44,15 @@ def require(ok, reason):
         raise RuntimeError(reason)
 
 
-def isolated(binary, work):
+def isolated(binary, work, without_llvm=False):
     wrapper = shutil.which("bwrap")
     require(wrapper and platform.system() == "Linux", "--isolate needs Linux and bubblewrap")
     command = [wrapper, "--unshare-all", "--die-with-parent", "--clearenv",
                "--ro-bind", str(binary), "/bin/viz", "--bind", str(work), "/work",
                "--chdir", "/work", "--setenv", "PATH", "/bin", "--setenv", "HOME", "/work",
                "--dev", "/dev"]
-    for directory in ["/lib", "/lib64", "/usr/lib", "/usr/lib64"]:
-        if Path(directory).is_dir():
-            command.extend(["--ro-bind", directory, directory])
+    for path in library_mounts(binary, without_llvm):
+        command.extend(["--ro-bind", path, path])
     return [*command, "/bin/viz"]
 
 
@@ -149,6 +151,8 @@ def main():
     parser.add_argument("binary", type=Path, help="prebuilt viz executable")
     parser.add_argument("--samples", type=int, default=21, help="0 verifies without timing")
     parser.add_argument("--isolate", action="store_true", help="require Linux filesystem isolation")
+    parser.add_argument("--without-llvm", action="store_true",
+                        help="isolate with only the executable's load-time libraries, minus libLLVM")
     parser.add_argument("--core-only", action="store_true", help="exclude HTML for the legacy pre-packaging baseline")
     parser.add_argument("--library", action="store_true",
                         help="also exercise installed capabilities and the full standard library")
@@ -172,13 +176,15 @@ def main():
         for filename in [SOURCE, DATA]:
             shutil.copyfile(FIXTURE / filename, work / filename)
         env = {"HOME": str(work), "PATH": str(work / "empty-path"), "LC_ALL": "C"}
-        command = isolated(binary, work) if args.isolate else [str(binary)]
+        isolate = args.isolate or args.without_llvm
+        command = isolated(binary, work, args.without_llvm) if isolate else [str(binary)]
         checks = verify(command, work, env, cases)
         result = {
             "schema": "viz-lang:standalone@1", "machine": platform.machine(), "system": platform.system(),
             "binary_sha256": sha256(binary), "binary_bytes": binary.stat().st_size,
             "fixtures": {name: sha256(work / name) for name in [SOURCE, DATA]},
-            "validation": "bubblewrap" if args.isolate else "empty_path",
+            "validation": "bubblewrap_without_llvm" if args.without_llvm else
+                          "bubblewrap" if isolate else "empty_path",
             "verified_commands": list(cases), "verified": checks,
             "samples": args.samples, "warmups": 2 if args.samples else 0,
             "measurement": "Fresh processes with empty PATH. Includes startup and file I/O. Excludes build and isolation.",

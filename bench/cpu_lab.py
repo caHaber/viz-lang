@@ -271,7 +271,7 @@ def benchmark(args):
     lock = LAB / "Cargo.lock"
     packages = tomllib.loads(lock.read_text())["package"]
     crate_versions = {p["name"]: p["version"] for p in packages
-                      if p["name"] in ("cranelift-codegen", "llvm-sys", "target-lexicon")}
+                      if p["name"] in ("cranelift-codegen", "target-lexicon")}
     tools = {
         "cc": version(args.cc, "--version"),
         "readelf": version(args.readelf, "--version"),

@@ -99,7 +99,17 @@ mod implementation {
     }
 
     fn generator(backend: Backend) -> VizResult<Engine> {
-        Engine::new(backend.name()).map_err(|_| backend.unavailable())
+        let built = match backend {
+            Backend::Cranelift => cfg!(feature = "native-cranelift"),
+            Backend::Llvm => cfg!(feature = "native-llvm"),
+        };
+        if !built {
+            return Err(backend.unavailable());
+        }
+        // A built generator can still be missing at run time: LLVM's
+        // shared library opens at the first llvm request and may be absent.
+        Engine::new(backend.name())
+            .map_err(|error| Diagnostic::new("E_NATIVE_UNAVAILABLE", error.message))
     }
 
     fn host_info(backend: Backend, engine: Engine) -> VizResult<&'static Value> {
@@ -116,6 +126,8 @@ mod implementation {
             .map_err(Clone::clone)
     }
 
+    /// Usable generators only. Listing llvm opens its shared library to
+    /// read the version, and leaves llvm out when the library cannot load.
     pub fn inventory() -> VizResult<Vec<Value>> {
         let host = Engine::host_target();
         [Backend::Cranelift, Backend::Llvm]

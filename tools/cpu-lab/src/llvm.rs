@@ -1,22 +1,17 @@
 //! Experimental LLVM 19 lowering of the sealed scalar plan. The JIT loads the
-//! same baseline object that the ahead-of-time path emits.
-use crate::Entry;
-use llvm_sys::{
-    analysis::{LLVMVerifierFailureAction, LLVMVerifyModule},
-    core::*,
-    error::{LLVMConsumeError, LLVMDisposeErrorMessage, LLVMErrorRef, LLVMGetErrorMessage},
-    ir_reader::LLVMParseIRInContext,
-    orc2::lljit::*,
-    prelude::*,
-    target::*,
-    target_machine::*,
-    transforms::pass_builder::*,
+//! same baseline object that the ahead-of-time path emits. Every call goes
+//! through the table that libllvm opens at the first LLVM request.
+use crate::{
+    Entry,
+    libllvm::{
+        Api, LLVMCodeGenFileType, LLVMCodeGenOptLevel, LLVMCodeModel, LLVMErrorRef, LLVMModuleRef,
+        LLVMOrcLLJITRef, LLVMRelocMode, LLVMVerifierFailureAction,
+    },
 };
 use std::{
     ffi::{CStr, c_char},
     fmt::Write as _,
     ptr::null_mut,
-    sync::Once,
 };
 use viz_lang_compiler::{Arithmetic, Comparison, NumericOp, NumericPlan, NumericStep, OrderedPair};
 
@@ -32,56 +27,45 @@ impl Jit {
     }
 }
 
-struct JitOwner(LLVMOrcLLJITRef);
+struct JitOwner {
+    api: &'static Api,
+    jit: LLVMOrcLLJITRef,
+}
 
 impl Drop for JitOwner {
     fn drop(&mut self) {
         // LLVM can report a teardown error. Consume it even on an early return.
         unsafe {
-            let error = LLVMOrcDisposeLLJIT(self.0);
+            let error = self.api.LLVMOrcDisposeLLJIT(self.jit);
             if !error.is_null() {
-                LLVMConsumeError(error);
+                self.api.LLVMConsumeError(error);
             }
         }
     }
 }
 
-fn targets() {
-    static INIT: Once = Once::new();
-    INIT.call_once(|| unsafe {
-        LLVMInitializeAArch64TargetInfo();
-        LLVMInitializeAArch64Target();
-        LLVMInitializeAArch64TargetMC();
-        LLVMInitializeAArch64AsmPrinter();
-        LLVMInitializeX86TargetInfo();
-        LLVMInitializeX86Target();
-        LLVMInitializeX86TargetMC();
-        LLVMInitializeX86AsmPrinter();
-    });
-}
-
-fn message(raw: *mut c_char, fallback: &str) -> String {
+fn message(api: &Api, raw: *mut c_char, fallback: &str) -> String {
     if raw.is_null() {
         return fallback.into();
     }
     // LLVM message strings are NUL-terminated and owned by this caller.
     unsafe {
         let text = CStr::from_ptr(raw).to_string_lossy().into_owned();
-        LLVMDisposeMessage(raw);
+        api.LLVMDisposeMessage(raw);
         text
     }
 }
 
-fn checked(error: LLVMErrorRef) -> Result<(), String> {
+fn checked(api: &Api, error: LLVMErrorRef) -> Result<(), String> {
     if error.is_null() {
         return Ok(());
     }
     // Getting the string consumes the error. Its allocator is distinct from
     // the LLVMDisposeMessage allocator used by the non-error C APIs.
     unsafe {
-        let raw = LLVMGetErrorMessage(error);
+        let raw = api.LLVMGetErrorMessage(error);
         let text = CStr::from_ptr(raw).to_string_lossy().into_owned();
-        LLVMDisposeErrorMessage(raw);
+        api.LLVMDisposeErrorMessage(raw);
         Err(text)
     }
 }
@@ -191,14 +175,13 @@ fn ir(plan: &NumericPlan) -> String {
     ir
 }
 
-pub(super) fn version() -> String {
-    let (mut major, mut minor, mut patch) = (0, 0, 0);
-    // SAFETY: LLVM writes only to these three live output words.
-    unsafe { LLVMGetVersion(&mut major, &mut minor, &mut patch) };
+pub(super) fn version(api: &Api) -> String {
+    let [major, minor, patch] = api.version();
     format!("{major}.{minor}.{patch}")
 }
 
 pub fn object(
+    api: &Api,
     plan: &NumericPlan,
     triple: &str,
     clock: &mut crate::Clock,
@@ -208,17 +191,16 @@ pub fn object(
         "x86_64-unknown-linux-gnu" => c"x86_64-unknown-linux-gnu",
         _ => return Err(format!("unsupported LLVM object target {triple}")),
     };
-    targets();
 
     // All LLVM handles here are local, except the process-wide target table.
     // The emitted object is copied out before reclaiming its buffer.
     unsafe {
         let mut target = null_mut();
         let mut error = null_mut();
-        if LLVMGetTargetFromTriple(triple.as_ptr(), &mut target, &mut error) != 0 {
-            return Err(message(error, "LLVM target lookup failed"));
+        if api.LLVMGetTargetFromTriple(triple.as_ptr(), &mut target, &mut error) != 0 {
+            return Err(message(api, error, "LLVM target lookup failed"));
         }
-        let machine = LLVMCreateTargetMachine(
+        let machine = api.LLVMCreateTargetMachine(
             target,
             triple.as_ptr(),
             c"generic".as_ptr(),
@@ -230,49 +212,49 @@ pub fn object(
         if machine.is_null() {
             return Err("LLVM could not create a baseline target machine".into());
         }
-        let context = LLVMContextCreate();
+        let context = api.LLVMContextCreate();
         let mut module: LLVMModuleRef = null_mut();
         let result = (|| {
             clock.lap("target");
             let source = ir(plan);
-            let text = LLVMCreateMemoryBufferWithMemoryRangeCopy(
+            let text = api.LLVMCreateMemoryBufferWithMemoryRangeCopy(
                 source.as_ptr().cast(),
                 source.len(),
                 c"viz-numeric".as_ptr(),
             );
             let mut error = null_mut();
             // LLVMParseIRInContext takes ownership of text even on error.
-            if LLVMParseIRInContext(context, text, &mut module, &mut error) != 0 {
-                return Err(message(error, "LLVM could not parse numeric IR"));
+            if api.LLVMParseIRInContext(context, text, &mut module, &mut error) != 0 {
+                return Err(message(api, error, "LLVM could not parse numeric IR"));
             }
-            LLVMSetTarget(module, triple.as_ptr());
-            let layout = LLVMCreateTargetDataLayout(machine);
-            LLVMSetModuleDataLayout(module, layout);
-            LLVMDisposeTargetData(layout);
+            api.LLVMSetTarget(module, triple.as_ptr());
+            let layout = api.LLVMCreateTargetDataLayout(machine);
+            api.LLVMSetModuleDataLayout(module, layout);
+            api.LLVMDisposeTargetData(layout);
 
-            if LLVMVerifyModule(
+            if api.LLVMVerifyModule(
                 module,
                 LLVMVerifierFailureAction::LLVMReturnStatusAction,
                 &mut error,
             ) != 0
             {
-                return Err(message(error, "LLVM could not verify numeric IR"));
+                return Err(message(api, error, "LLVM could not verify numeric IR"));
             }
             // The verifier may allocate an empty diagnostic on success.
             if !error.is_null() {
-                LLVMDisposeMessage(error);
+                api.LLVMDisposeMessage(error);
                 error = null_mut();
             }
 
             clock.lap("lower_parse_verify");
-            let options = LLVMCreatePassBuilderOptions();
-            let optimized = LLVMRunPasses(module, c"default<O2>".as_ptr(), machine, options);
-            LLVMDisposePassBuilderOptions(options);
-            checked(optimized)?;
+            let options = api.LLVMCreatePassBuilderOptions();
+            let optimized = api.LLVMRunPasses(module, c"default<O2>".as_ptr(), machine, options);
+            api.LLVMDisposePassBuilderOptions(options);
+            checked(api, optimized)?;
             clock.lap("optimize");
 
             let mut bytes = null_mut();
-            if LLVMTargetMachineEmitToMemoryBuffer(
+            if api.LLVMTargetMachineEmitToMemoryBuffer(
                 machine,
                 module,
                 LLVMCodeGenFileType::LLVMObjectFile,
@@ -280,30 +262,30 @@ pub fn object(
                 &mut bytes,
             ) != 0
             {
-                return Err(message(error, "LLVM could not emit a numeric object"));
+                return Err(message(api, error, "LLVM could not emit a numeric object"));
             }
             if !error.is_null() {
-                LLVMDisposeMessage(error);
+                api.LLVMDisposeMessage(error);
             }
             let result = std::slice::from_raw_parts(
-                LLVMGetBufferStart(bytes).cast::<u8>(),
-                LLVMGetBufferSize(bytes),
+                api.LLVMGetBufferStart(bytes).cast::<u8>(),
+                api.LLVMGetBufferSize(bytes),
             )
             .to_vec();
-            LLVMDisposeMemoryBuffer(bytes);
+            api.LLVMDisposeMemoryBuffer(bytes);
             clock.lap("emit_object");
             Ok(result)
         })();
         if !module.is_null() {
-            LLVMDisposeModule(module);
+            api.LLVMDisposeModule(module);
         }
-        LLVMContextDispose(context);
-        LLVMDisposeTargetMachine(machine);
+        api.LLVMContextDispose(context);
+        api.LLVMDisposeTargetMachine(machine);
         result
     }
 }
 
-pub fn jit(plan: &NumericPlan, clock: &mut crate::Clock) -> Result<Jit, String> {
+pub fn jit(api: &'static Api, plan: &NumericPlan, clock: &mut crate::Clock) -> Result<Jit, String> {
     let triple = if cfg!(all(target_arch = "aarch64", target_os = "linux")) {
         "aarch64-unknown-linux-gnu"
     } else if cfg!(all(target_arch = "x86_64", target_os = "linux")) {
@@ -311,24 +293,27 @@ pub fn jit(plan: &NumericPlan, clock: &mut crate::Clock) -> Result<Jit, String> 
     } else {
         return Err("LLVM JIT requires aarch64 or x86_64 Linux".into());
     };
-    let bytes = object(plan, triple, clock)?;
+    let bytes = object(api, plan, triple, clock)?;
     clock.lap("object_cleanup");
     // The object was generated above from the sealed plan alone. ORC owns its
     // memory buffer and relocations, while JitOwner pins their lifetime.
     unsafe {
         let mut raw = null_mut();
-        checked(LLVMOrcCreateLLJIT(&mut raw, null_mut()))?;
-        let owner = JitOwner(raw);
-        let dylib = LLVMOrcLLJITGetMainJITDylib(raw);
-        let buffer = LLVMCreateMemoryBufferWithMemoryRangeCopy(
+        checked(api, api.LLVMOrcCreateLLJIT(&mut raw, null_mut()))?;
+        let owner = JitOwner { api, jit: raw };
+        let dylib = api.LLVMOrcLLJITGetMainJITDylib(raw);
+        let buffer = api.LLVMCreateMemoryBufferWithMemoryRangeCopy(
             bytes.as_ptr().cast(),
             bytes.len(),
             c"viz-numeric.o".as_ptr(),
         );
-        checked(LLVMOrcLLJITAddObjectFile(raw, dylib, buffer))?;
+        checked(api, api.LLVMOrcLLJITAddObjectFile(raw, dylib, buffer))?;
         clock.lap("jit_add");
         let mut address = 0;
-        checked(LLVMOrcLLJITLookup(raw, &mut address, c"viz_entry".as_ptr()))?;
+        checked(
+            api,
+            api.LLVMOrcLLJITLookup(raw, &mut address, c"viz_entry".as_ptr()),
+        )?;
         clock.lap("materialize_lookup");
         if address == 0 {
             return Err("LLVM lookup returned a null entry".into());
