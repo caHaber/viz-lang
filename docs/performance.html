@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns=%22http%3A//www.w3.org/2000/svg%22%20viewBox=%220%200%2040%2040%22%3E%3Cpath%20fill=%22%23202d85%22%20d=%22M1%2013%2020%202l19%2011-19%2011z%22/%3E%3Cpath%20fill=%22%23de4500%22%20d=%22M1%2018v7l19%2011v-7z%22/%3E%3Cpath%20fill=%22%23d99e73%22%20d=%22M39%2018v7L20%2036v-7z%22/%3E%3C/svg%3E">
+<title>Performance · viz-lang</title>
+<meta name="description" content="How long viz-lang takes to check and preview programs, how much a page downloads, and how its charts compare with other chart libraries.">
+<style>/* Header, navigation and footer shared by every site page and the examples gallery. */
+:root{--blue:#202d85;--ink:#161e4a;--orange:#de4500;--sea:#a6e6db;--line:#c6ccc9;--muted:#4d5870;--paper:#f7f6f1;--mono:ui-monospace,"SFMono-Regular",Menlo,monospace}
+.skip{position:absolute;top:8px;left:8px;padding:12px;background:var(--sea);color:var(--ink);z-index:3}
+.skip:not(:focus){clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.site-header{max-width:1500px;margin:auto;padding:0 clamp(18px,5vw,88px);min-height:80px;display:flex;align-items:center;justify-content:space-between;gap:12px 28px;border-bottom:1px solid var(--line);position:relative}
+.site-header .brand{flex:none;white-space:nowrap;letter-spacing:-.055em;font-size:27px;font-weight:600;display:flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none}
+.site-header .brand svg{width:32px;height:32px}
+.site-nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:4px clamp(14px,2.6vw,38px);font:15px "Helvetica Neue",Arial,sans-serif}
+.site-nav a{color:var(--ink);padding-block:10px;text-decoration:underline;text-decoration-color:transparent;text-underline-offset:6px;text-decoration-thickness:2px}
+.site-nav a:hover{color:var(--orange)}
+.site-nav a[aria-current=page]{font-weight:600;text-decoration-color:var(--orange)}
+.site-nav .external::after{content:" ↗";color:var(--orange)}
+.site-header a:focus-visible,.site-footer a:focus-visible{outline:3px solid var(--orange);outline-offset:4px}
+.site-footer{max-width:1500px;margin:58px auto 0;padding:25px clamp(18px,5vw,88px) 45px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;justify-content:space-between;gap:14px 28px;font:14px/1.5 "Helvetica Neue",Arial,sans-serif;color:var(--muted)}
+.site-footer nav{display:flex;flex-wrap:wrap;gap:6px 22px}
+.site-footer a{color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+.site-footer a:hover{color:var(--orange)}
+@media(max-width:760px){
+  .site-header{flex-direction:column;align-items:stretch;padding-block:10px 4px;min-height:0;gap:2px}
+  .site-header .brand{font-size:23px;gap:6px;min-height:40px}
+  .site-header .brand svg{width:24px;height:24px}
+  .site-nav{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:0 10px;font-size:16px}
+  .site-nav a{padding-block:9px;min-height:44px;display:flex;align-items:center}
+}
+/* Three columns of the seven links need 312px in Arial, measured with the current page's link in bold.
+   Helvetica Neue, the first choice where installed, is about 3% wider, so two columns start below 322px. */
+@media(max-width:321px){.site-nav{grid-template-columns:repeat(2,auto)}}
+/* Content styles for the overview, tutorial, playground, architecture and performance pages. */
+*{box-sizing:border-box}
+html{scroll-padding-top:16px}
+body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.55 "Helvetica Neue",Arial,sans-serif}
+a{color:inherit}
+a:hover{color:var(--orange)}
+:is(a,button,textarea,select,pre,summary):focus-visible{outline:3px solid var(--orange);outline-offset:4px}
+main{display:block;max-width:1500px;margin:auto;padding:0 clamp(18px,5vw,88px)}
+main:focus{outline:none}
+h1,h2,h3{font-family:Georgia,serif;font-weight:400;letter-spacing:-.05em;line-height:1.04;margin:0}
+h1{font-size:clamp(46px,6vw,96px)}
+h2{font-size:clamp(34px,4vw,60px)}
+h3{font-size:clamp(25px,2.4vw,34px);letter-spacing:-.035em}
+p{margin:12px 0}
+code,kbd{font:.9em var(--mono)}
+small,.tag{font:500 11px/1.4 var(--mono);letter-spacing:.085em;text-transform:uppercase}
+.muted{color:var(--muted)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:44px;font:600 14px Arial,sans-serif;padding:12px 20px;border:none;background:var(--sea);color:var(--ink);cursor:pointer;border-radius:0;text-decoration:none}
+.btn:hover{background:var(--ink);color:#fff}
+.btn.quiet{background:transparent;box-shadow:inset 0 0 0 1px var(--ink)}
+.btn.quiet:hover{background:var(--ink)}
+button:disabled{opacity:.45;cursor:default}
+.actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
+.lede{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(24px,4vw,64px);align-items:end;padding:clamp(30px,5vw,64px) 0 clamp(22px,3vw,40px)}
+.lede p.lead,.lead{font:clamp(18px,1.6vw,21px)/1.55 Georgia,serif;color:var(--ink);max-width:640px}
+.lede h1+p{margin-top:20px}
+.band{margin-top:clamp(48px,6vw,88px)}
+.band>header{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 40px;align-items:end;margin-bottom:26px}
+.band>header p{color:var(--muted);max-width:520px;margin:0}
+.prose{max-width:720px}
+.prose p,.prose li{line-height:1.65}
+.prose h2{margin:56px 0 14px}
+.prose h3{margin:34px 0 10px}
+.prose :is(ul,ol){padding-left:1.3em}
+.prose li{margin:6px 0}
+.prose code{background:#e8e9e3;padding:1px 4px}
+.prose pre code{background:none;padding:0}
+/* Source and command panels share the deep blue of the gallery's compiler. */
+.code{background:var(--ink);color:#fff;margin:14px 0 18px;min-width:0}
+.code>.label{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid #3a4270;color:var(--sea);font:500 11px/1.4 var(--mono);letter-spacing:.06em}
+.code>.label a{color:var(--sea);text-transform:none;letter-spacing:0;font:12px var(--mono)}
+.code pre{margin:0;padding:14px 16px;overflow:auto;font:13px/1.6 var(--mono);tab-size:4;white-space:pre}
+.code.shell{background:var(--blue)}
+.code.shell pre .out{color:var(--sea)}
+.code.shell pre .prompt{color:#9ca5bc;user-select:none}
+.code+.note,.note{font-size:14px;color:var(--muted)}
+.steps{list-style:none;counter-reset:step;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 28px}
+.steps li{counter-increment:step;border-top:1px solid var(--line);padding:16px 0 8px}
+.steps li::before{content:counter(step,decimal-leading-zero);font:500 11px var(--mono);color:var(--orange);letter-spacing:.08em}
+.steps h3{margin:8px 0 6px}
+.steps p{font-size:15px;color:var(--muted);margin:0}
+.features{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 30px}
+.features>div{border-top:1px solid var(--line);padding:16px 0 26px;min-width:0}
+.features h3{font-size:clamp(23px,2vw,30px);margin:6px 0 8px}
+.features p{font-size:15px;color:var(--muted);margin:0 0 10px}
+.features>div>pre{margin:0;font:12.5px/1.55 var(--mono);color:var(--blue);white-space:pre-wrap;overflow-wrap:anywhere}
+.destinations{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line)}
+.destinations a{display:flex;flex-direction:column;gap:8px;background:var(--paper);padding:22px 20px 24px;text-decoration:none;min-width:0}
+.destinations a:hover{background:#fff}
+.destinations h3{font-size:clamp(26px,2.4vw,36px)}
+.destinations p{font-size:15px;color:var(--muted);margin:0}
+.destinations .go{margin-top:auto;font:600 14px Arial,sans-serif;color:var(--blue)}
+.showcase{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr);background:var(--ink);color:#fff;text-decoration:none;align-items:center}
+.showcase:hover{color:var(--sea)}
+.showcase img{width:100%;height:auto;display:block}
+.showcase>div{padding:clamp(20px,3vw,48px);border-left:1px solid var(--muted)}
+.showcase h2{margin:14px 0}
+.showcase p{font:16px/1.6 Georgia,serif;max-width:340px}
+.showcase .btn{margin-top:10px}
+.showcase:hover .btn{background:#fff;color:var(--ink)}
+table.facts{border-collapse:collapse;width:100%;font-size:15px;margin:14px 0 22px}
+table.facts th,table.facts td{text-align:left;vertical-align:top;padding:10px 14px 10px 0;border-top:1px solid var(--line)}
+table.facts th{font-weight:600;white-space:nowrap}
+table.facts thead th{font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border-top:0}
+table.facts code{background:none;padding:0}
+.table-scroll{overflow-x:auto;max-width:100%}
+/* Tutorial and architecture: a contents column beside the article. */
+.with-toc{display:grid;grid-template-columns:220px minmax(0,1fr);gap:clamp(28px,4vw,72px);align-items:start}
+.toc{position:sticky;top:20px;font-size:14px;border-top:1px solid var(--line);padding-top:14px}
+.toc ol{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:2px}
+.toc a{display:block;padding:6px 0;text-decoration:none;color:var(--muted)}
+.toc a:hover{color:var(--orange)}
+.step{border-top:1px solid var(--line);padding-top:8px;margin-top:48px}
+.step:first-of-type{margin-top:8px}
+.step>h2{margin:10px 0 14px}
+.step .tag{color:var(--orange)}
+.try{display:inline-flex;margin:2px 0 8px;font:600 14px Arial,sans-serif;color:var(--blue)}
+figure.diagram{margin:20px 0 26px}
+figure.diagram svg{display:block;width:100%;height:auto}
+figure.diagram figcaption{font-size:14px;color:var(--muted);margin-top:8px}
+.callout{border-left:3px solid var(--orange);padding:4px 0 4px 16px;margin:20px 0}
+/* The compiler pipeline reads left to right and stacks on narrow screens. */
+.pipeline{margin:0 0 clamp(30px,4vw,56px)}
+.pipeline ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.pipeline li{position:relative;background:var(--blue);color:#fff;padding:16px 16px 18px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.pipeline li:first-child{background:var(--ink)}
+.pipeline li.fan{background:var(--sea);color:var(--ink)}
+.pipeline li:not(:last-child)::after{content:"";position:absolute;right:-10px;top:50%;width:10px;height:2px;background:var(--orange)}
+.pipeline small{color:var(--sea)}
+.pipeline li.fan small{color:var(--blue)}
+.pipeline strong{font:400 22px/1.1 Georgia,serif;letter-spacing:-.03em}
+.pipeline span{font-size:13px;line-height:1.45;opacity:.9;overflow-wrap:anywhere}
+.pipeline code{font-size:12px}
+.pipeline figcaption{font-size:14px;color:var(--muted);margin-top:10px}
+/* Performance: headline figures, viz-lang plots with HTML labels over the
+   WebGPU canvas, small multiples and right-aligned numbers. */
+.perf-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin:0}
+.perf-summary>div{background:var(--paper);padding:18px 20px 20px;display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:8px;min-width:0}
+.perf-summary dd{margin:0;font:400 clamp(32px,3.4vw,52px)/1 Georgia,serif;letter-spacing:-.04em;color:var(--blue);white-space:nowrap}
+.perf-summary dt{font-size:14px;line-height:1.45;color:var(--muted)}
+.perf-summary-note{font-size:14px;margin:10px 0 clamp(30px,4vw,56px)}
+.perf>section:first-child>h2{margin-top:0}
+.perf-figure{margin:18px 0 10px}
+.perf-plot{position:relative;height:270px;background:var(--paper);box-shadow:inset 0 0 0 1px var(--line);overflow-x:auto;overflow-y:hidden}
+.perf-canvas{position:relative;height:100%}
+/* The layout refuses plots shorter than 240px. */
+.perf-small .perf-plot{height:240px}
+.perf-plot canvas{display:block;width:100%;height:100%}
+.perf-detail{display:block;font-weight:400;font-size:14px;color:var(--muted);white-space:normal}
+th .perf-detail{min-width:10em}
+.perf-table code{overflow-wrap:anywhere}
+.perf-labels{position:absolute;inset:0;pointer-events:none;font:12px system-ui,sans-serif;color:var(--muted)}
+.perf-labels span{position:absolute;white-space:nowrap;transform:translateY(-50%)}
+.perf-labels .strong{font-weight:600;color:var(--ink)}
+.perf-error{margin:0;padding:1.25rem;font-size:15px}
+.perf-figure figcaption{font-size:14px;color:var(--muted);margin-top:8px}
+.perf-source summary{font-size:14px;cursor:pointer;color:var(--blue);width:max-content}
+.perf-source pre{margin:8px 0 0;background:var(--ink);color:#fff;padding:12px 14px;overflow:auto;font:12.5px/1.6 var(--mono)}
+.prose .perf-source code{background:none;padding:0}
+.perf-multiples{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:0 22px}
+.perf-multiples .perf-figure{margin-top:8px}
+table.perf-table .num{text-align:right;font-variant-numeric:tabular-nums}
+table.perf-table td.num{white-space:nowrap}
+table.perf-table .perf-group th{padding-top:18px;font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink)}
+.perf-where{font-size:14px;color:var(--muted);border-left:3px solid var(--sea);padding-left:14px}
+@media(max-width:1100px){
+  .steps{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .destinations{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .features{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:900px){
+  .pipeline ol{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .pipeline li:nth-child(3)::after{display:none}
+  .lede,.band>header,.showcase{grid-template-columns:minmax(0,1fr)}
+  .showcase>div{border-left:0}
+  .with-toc{grid-template-columns:minmax(0,1fr)}
+  .toc{position:static}
+  .toc ol{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}
+  .perf-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:600px){
+  .pipeline ol{grid-template-columns:minmax(0,1fr);gap:8px}
+  .pipeline li{flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:12px 14px}
+  .pipeline li small{flex:0 0 100%}
+  .pipeline li::after{display:none}
+  .pipeline li:not(:last-child)::after{display:block;left:24px;right:auto;top:auto;bottom:-8px;width:2px;height:8px}
+  .pipeline li:nth-child(3)::after{display:block}
+  .steps,.features,.destinations{grid-template-columns:minmax(0,1fr)}
+  .code pre{font-size:12px;padding:12px}
+  .code>.label{padding:8px 12px}
+  .actions .btn{flex:1 1 auto}
+  table.facts{font-size:14px}
+  table.facts th{white-space:normal}
+  .toc ol{grid-template-columns:minmax(0,1fr)}
+  .perf-summary>div{padding:14px 14px 16px}
+  .perf-plot{margin-inline:calc(-1*clamp(18px,5vw,88px));box-shadow:inset 0 1px var(--line),inset 0 -1px var(--line)}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header"><a class="brand" href="./index.html" aria-label="viz-lang overview"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#202d85" d="M1 13 20 2l19 11-19 11z"/><path fill="#de4500" d="M1 18v7l19 11v-7z"/><path fill="#d99e73" d="M39 18v7L20 36v-7z"/></svg>viz-lang</a>
+<nav class="site-nav" aria-label="Site"><a href="./index.html">Overview</a><a href="./tutorial.html">Tutorial</a><a href="./playground.html">Playground</a><a href="./examples.html">Examples</a><a href="./architecture.html">Architecture</a><a href="./performance.html" aria-current="page">Performance</a><a class="external" href="https://github.com/caHaber/viz-lang">GitHub</a></nav></header>
+<main id="main" tabindex="-1">
+<section class="lede">
+<div><small class="tag">Performance</small><h1>How fast viz-lang is</h1></div>
+<div><p class="lead">How long viz-lang takes to check and preview a program, how much a page downloads before it can draw, and how its charts compare with other chart libraries. Every number comes from a committed benchmark report that names the computer it ran on.</p></div>
+</section>
+
+<dl class="perf-summary">
+<div><dt>to check a chart again in a running compiler</dt><dd>0.0210 ms</dd></div>
+<div><dt>to preview a one-field chart edit</dt><dd>0.833 ms</dd></div>
+<div><dt>for a fresh <code>viz check</code> process</dt><dd>2.28 ms</dd></div>
+<div><dt>gzip download of the engine and compiler</dt><dd>1,004 kB</dd></div>
+</dl>
+<p class="perf-summary-note muted">Language timings are medians measured on Raspberry Pi 5 Model B Rev 1.1.</p>
+
+<div class="with-toc">
+<nav class="toc" aria-label="On this page"><small>On this page</small><ol>
+<li><a href="#size">Download size</a></li>
+<li><a href="#language">The language itself</a></li>
+<li><a href="#slower">Where viz-lang is slower</a></li>
+<li><a href="#method">Method</a></li>
+</ol></nav>
+<article class="prose perf">
+<section id="size" aria-labelledby="size-title">
+<h2 id="size-title">Download size</h2>
+<p>Before a chart can draw, the browser downloads the library. viz-lang's download is its engine, <code>engine.js</code>, and the whole compiler as WebAssembly, <code>viz.wasm</code>, because the page checks each chart before drawing it. Each library is the build its package documents for a script tag.</p>
+<figure class="perf-figure" data-chart="size">
+<div class="perf-plot"></div>
+<figcaption>Bytes sent over the network with gzip compression, in kilobytes of 1,000 bytes. Lower downloads sooner.</figcaption>
+<details class="perf-source"><summary>viz-lang source</summary><pre><code>pub chart download(system: f64, kilobytes: f64) {
+    missing reject;
+    axes &quot;Library&quot;, &quot;kB gzip&quot;;
+    bar(system, kilobytes) as &quot;Download&quot;;
+}</code></pre></details>
+</figure>
+<div class="table-scroll"><table class="facts perf-table">
+<thead><tr><th scope="col">Library</th><th scope="col" class="num">Raw bytes</th><th scope="col" class="num">Gzip bytes</th></tr></thead>
+<tbody>
+<tr><th scope="row">viz-lang<span class="perf-detail">0.1.0 · <code>engine.js</code> + <code>viz.wasm</code></span></th><td class="num">3,731,253</td><td class="num">1,003,597</td></tr>
+<tr><th scope="row">Vega<span class="perf-detail">6.4.3 · <code>vega/build/vega.min.js</code></span></th><td class="num">521,296</td><td class="num">180,523</td></tr>
+<tr><th scope="row">ECharts<span class="perf-detail">6.1.0 · <code>echarts/dist/echarts.min.js</code></span></th><td class="num">1,121,883</td><td class="num">369,080</td></tr>
+<tr><th scope="row">Plotly.js<span class="perf-detail">4.3.1 · <code>plotly.js-dist-min/plotly.min.js</code></span></th><td class="num">4,821,291</td><td class="num">1,492,939</td></tr>
+<tr><th scope="row">Chart.js<span class="perf-detail">4.6.3 · <code>chart.js/dist/chart.umd.min.js</code></span></th><td class="num">222,343</td><td class="num">75,146</td></tr>
+</tbody></table></div>
+<p class="perf-where">Weighed with gzip level 9, Node zlib 1.3.2.1-motley-456ae73 on 18 December 2026. The viz-lang files were built from this repository; their SHA-256 hashes are in the <a href="https://github.com/caHaber/viz-lang/blob/main/bench/reference/performance/sizes.json">size report</a>.</p>
+</section>
+<section id="language" aria-labelledby="language-title">
+<h2 id="language-title">The language itself</h2>
+<p>These timings answer how long a person, an editor or an agent waits for viz-lang to check a program. The standard library holds 74 definitions. Warm operations reuse one compiler; fresh processes include starting <code>viz</code>, opening its project database and exiting.</p>
+<p class="perf-where"><strong>Measured on Raspberry Pi 5 Model B Rev 1.1.</strong> Cortex-A76 × 4, 7.9 GiB memory, linux 6.18.65+rpt-rpi-2712 arm64. Node v26.13.1. Z3 for library laws: Z3 version 5.5.0 - 64 bit. 18 December 2026. The machine stayed quiet through all 11 readings: processor use of 32% of one core at the start across 4 cores, other programs using at most 14% of one core, at least 73% of memory free, CPU at most 71.6 °C with no clock limit.</p>
+<h3>In a running compiler</h3>
+<figure class="perf-figure" data-chart="language-warm">
+<div class="perf-plot"></div>
+<figcaption>Median time for each operation in one Wasm compiler kept running in Node. Lower is faster.</figcaption>
+<details class="perf-source"><summary>viz-lang source</summary><pre><code>pub chart timing(operation: f64, milliseconds: f64) {
+    missing reject;
+    axes &quot;Operation&quot;, &quot;Median ms&quot;;
+    bar(operation, milliseconds) as &quot;Median&quot;;
+}</code></pre></details>
+</figure>
+<div class="table-scroll"><table class="facts perf-table">
+<thead><tr><th scope="col">Operation</th><th scope="col" class="num">Median</th><th scope="col" class="num">p95</th><th scope="col" class="num">Samples</th></tr></thead>
+<tbody>
+<tr><th scope="row">Terrain<span class="perf-detail">Check terrain.viz again, unchanged</span></th><td class="num">0.0210 ms</td><td class="num">0.0608 ms</td><td class="num">310</td></tr>
+<tr><th scope="row">Braid<span class="perf-detail">Check a one-line program that imports the braid chart</span></th><td class="num">0.0387 ms</td><td class="num">0.0415 ms</td><td class="num">310</td></tr>
+<tr><th scope="row">Library<span class="perf-detail">Check the whole exported standard library</span></th><td class="num">0.399 ms</td><td class="num">0.544 ms</td><td class="num">310</td></tr>
+<tr><th scope="row">Preview<span class="perf-detail">Preview a one-field edit to the scatter chart</span></th><td class="num">0.833 ms</td><td class="num">1.76 ms</td><td class="num">310</td></tr>
+<tr><th scope="row">Edit<span class="perf-detail">Check the braid chart after its title changes</span></th><td class="num">1.84 ms</td><td class="num">2.72 ms</td><td class="num">31</td></tr>
+</tbody></table></div>
+<h3>In a fresh viz process</h3>
+<figure class="perf-figure" data-chart="language-cli">
+<div class="perf-plot"></div>
+<figcaption>Median time for each command, starting the release <code>viz</code> process every time. Lower is faster.</figcaption>
+<details class="perf-source"><summary>viz-lang source</summary><pre><code>pub chart timing(operation: f64, milliseconds: f64) {
+    missing reject;
+    axes &quot;Operation&quot;, &quot;Median ms&quot;;
+    bar(operation, milliseconds) as &quot;Median&quot;;
+}</code></pre></details>
+</figure>
+<div class="table-scroll"><table class="facts perf-table">
+<thead><tr><th scope="col">Operation</th><th scope="col" class="num">Median</th><th scope="col" class="num">p95</th><th scope="col" class="num">Samples</th></tr></thead>
+<tbody>
+<tr><th scope="row">Terrain<span class="perf-detail">Check terrain.viz</span></th><td class="num">2.28 ms</td><td class="num">2.42 ms</td><td class="num">31</td></tr>
+<tr><th scope="row">Braid<span class="perf-detail">Check a file that imports the braid chart</span></th><td class="num">14.1 ms</td><td class="num">15.1 ms</td><td class="num">31</td></tr>
+<tr><th scope="row">Library<span class="perf-detail">Check the exported standard library</span></th><td class="num">78.8 ms</td><td class="num">81.9 ms</td><td class="num">31</td></tr>
+<tr><th scope="row">Preview<span class="perf-detail">Preview a one-field edit stored in a project database</span></th><td class="num">25.3 ms</td><td class="num">26.7 ms</td><td class="num">31</td></tr>
+</tbody></table></div>
+</section>
+<section id="slower" aria-labelledby="slower-title">
+<h2 id="slower-title">Where viz-lang is slower or larger</h2>
+<ul>
+<li><strong>Download size.</strong> viz-lang downloads 1,004 kB with gzip, more than Vega (181 kB), ECharts (369 kB) and Chart.js (75 kB); only Plotly.js (1,493 kB) is larger. Most of it is the compiler, which a page needs to check charts in the browser.</li>
+<li><strong>Starting a process.</strong> A fresh <code>viz check</code> of terrain.viz takes 2.28 ms, 109 times the 0.0210 ms of the same check in a running compiler. Tools that check often should keep one compiler running.</li>
+</ul>
+</section>
+<section id="method" aria-labelledby="method-title">
+<h2 id="method-title">Method</h2>
+<p><strong>Chart speed is not published yet.</strong> Timing viz-lang against other libraries needs a computer whose browser has a hardware WebGPU adapter. The Raspberry Pi that timed the language has none, and the benchmark refuses a software adapter. Those timings appear on this page once their reports are committed.</p>
+<h3>Why these libraries</h3>
+<p>Vega is a declarative grammar of graphics, the closest design to viz-lang's chart blocks. ECharts is a widely used library with a large-data mode for Canvas. Plotly.js draws its <code>scattergl</code> traces with WebGL, the nearest GPU-drawn alternative. Chart.js is a small, popular Canvas library. Together they cover a declarative grammar, Canvas, WebGL and a general-purpose library.</p>
+<h3 id="sizes">Why chart speed stops at 50,000 points</h3>
+<p>The chart speed section shows each scatter size that has a committed report, up to 50,000 points for now. viz-lang's reference layout path, which the comparison times, refuses more than 50,000 row-series pairs (<code>viz/src/dense.rs</code>). Comparisons at 100,000 and 1,000,000 points wait for a resident GPU path that keeps the points on the device.</p>
+<h3>Why these measurements</h3>
+<p>A warm check is what an editor or an agent waits for while it changes a program. A fresh process is what a script or a build waits for. The download is what a visitor waits for before anything draws. Chart speed covers the first frame and the two warm interactions people repeat most, recoloring and brushing.</p>
+<h3>Rules for every number</h3>
+<ul>
+<li>Every number on this page is read from a committed report that keeps its raw samples, and the page refuses a report whose median or p95 does not match those samples.</li>
+<li>Each benchmark refuses to start unless the computer is quiet: its processors together at most a quarter busy over two seconds, other programs using at most a quarter of its cores, at least 40% of memory free, a Mac on mains power and out of low power mode, and a Raspberry Pi with no clock limit from the firmware. While it runs, every limit but the first still holds and a Mac must not sleep. The load average is recorded but not judged, because it counts the benchmark's own work and, on a Mac, waits for disk and network. The report keeps every reading, and the page refuses a report that left these limits.</li>
+<li>Chart speed is timed only on a hardware WebGPU adapter; the benchmark and the page refuse a software one.</li>
+<li>Medians and p95 are nearest-rank percentiles. Numbers from different computers are never compared with each other.</li>
+</ul>
+<h3>Reproduce</h3>
+<div class="code shell"><div class="label">Terminal · from the repository root</div><pre><span class="prompt">$ </span>cargo build --release --locked --bin viz
+<span class="prompt">$ </span>VIZ_BIN=target/release/viz node viz/build.mjs
+<span class="prompt">$ </span>npm --prefix bench/browser ci --ignore-scripts
+<span class="prompt">$ </span>node bench/headless.mjs 31 --out=bench/reference/performance/language-pi5.json
+<span class="prompt">$ </span>node bench/sizes.mjs --out=bench/reference/performance/sizes.json
+<span class="prompt">$ </span>node bench/browser/compare.mjs --systems=viz,vega,echarts,plotly,chartjs --rows=10000 --out=bench/reference/performance/scatter-10000.json
+<span class="prompt">$ </span>npm --prefix viz run site:pages</pre></div>
+<p>The reports are in <a href="https://github.com/caHaber/viz-lang/tree/main/bench/reference/performance"><code>bench/reference/performance</code></a>. The page's charts are drawn by viz-lang through WebGPU from <a href="https://github.com/caHaber/viz-lang/blob/main/viz/site/performance.viz"><code>performance.viz</code></a>. Without WebGPU each chart says so, and the tables carry the same numbers.</p>
+</section>
+</article>
+</div>
+</main>
+<footer class="site-footer"><span>viz-lang · a typed, agent-first visualization language</span>
+<nav aria-label="More"><a href="./index.html">Overview</a><a href="./tutorial.html">Tutorial</a><a href="./playground.html">Playground</a><a href="./examples.html">Examples</a><a href="./architecture.html">Architecture</a><a href="./performance.html">Performance</a><a href="./viz-lang-Studio.html">Plot Studio</a><a href="https://github.com/caHaber/viz-lang/blob/main/docs/syntax.md">Language reference</a><a href="https://github.com/caHaber/viz-lang/blob/main/ROADMAP.md">Roadmap</a></nav></footer>
+<script type="application/json" id="performance-data">{"charts":[{"id":"size","name":"download","source":"// Charts on the website's performance page. Each row is one value from a\n// committed benchmark report; the page passes the library or operation names\n// as categories, so the first argument is a position in that list.\n\npub chart download(system: f64, kilobytes: f64) {\n    missing reject;\n    axes \"Library\", \"kB gzip\";\n    bar(system, kilobytes) as \"Download\";\n}\n\npub chart timing(operation: f64, milliseconds: f64) {\n    missing reject;\n    axes \"Operation\", \"Median ms\";\n    bar(operation, milliseconds) as \"Median\";\n}\n\npub chart speed(system: f64, milliseconds: f64) {\n    missing reject;\n    axes \"Library\", \"Median ms\";\n    bar(system, milliseconds) as \"Median\";\n}\n","rows":[{"system":0,"kilobytes":1003.597},{"system":1,"kilobytes":180.523},{"system":2,"kilobytes":369.08},{"system":3,"kilobytes":1492.939},{"system":4,"kilobytes":75.146}],"categories":["viz-lang","Vega","ECharts","Plotly","Chart.js"],"label":"Bar chart of download size, gzip: viz-lang 1,004 kB, Vega 181 kB, ECharts 369 kB, Plotly.js 1,493 kB, Chart.js 75 kB"},{"id":"language-warm","name":"timing","source":"// Charts on the website's performance page. Each row is one value from a\n// committed benchmark report; the page passes the library or operation names\n// as categories, so the first argument is a position in that list.\n\npub chart download(system: f64, kilobytes: f64) {\n    missing reject;\n    axes \"Library\", \"kB gzip\";\n    bar(system, kilobytes) as \"Download\";\n}\n\npub chart timing(operation: f64, milliseconds: f64) {\n    missing reject;\n    axes \"Operation\", \"Median ms\";\n    bar(operation, milliseconds) as \"Median\";\n}\n\npub chart speed(system: f64, milliseconds: f64) {\n    missing reject;\n    axes \"Library\", \"Median ms\";\n    bar(system, milliseconds) as \"Median\";\n}\n","rows":[{"operation":0,"milliseconds":0.021},{"operation":1,"milliseconds":0.0387},{"operation":2,"milliseconds":0.3985},{"operation":3,"milliseconds":0.8334},{"operation":4,"milliseconds":1.8423}],"categories":["Terrain","Braid","Library","Preview","Edit"],"label":"Bar chart, in a running compiler: Terrain 0.0210 ms, Braid 0.0387 ms, Library 0.399 ms, Preview 0.833 ms, Edit 1.84 ms"},{"id":"language-cli","name":"timing","source":"// Charts on the website's performance page. Each row is one value from a\n// committed benchmark report; the page passes the library or operation names\n// as categories, so the first argument is a position in that list.\n\npub chart download(system: f64, kilobytes: f64) {\n    missing reject;\n    axes \"Library\", \"kB gzip\";\n    bar(system, kilobytes) as \"Download\";\n}\n\npub chart timing(operation: f64, milliseconds: f64) {\n    missing reject;\n    axes \"Operation\", \"Median ms\";\n    bar(operation, milliseconds) as \"Median\";\n}\n\npub chart speed(system: f64, milliseconds: f64) {\n    missing reject;\n    axes \"Library\", \"Median ms\";\n    bar(system, milliseconds) as \"Median\";\n}\n","rows":[{"operation":0,"milliseconds":2.2812},{"operation":1,"milliseconds":14.1192},{"operation":2,"milliseconds":78.7656},{"operation":3,"milliseconds":25.3131}],"categories":["Terrain","Braid","Library","Preview"],"label":"Bar chart, in a fresh viz process: Terrain 2.28 ms, Braid 14.1 ms, Library 78.8 ms, Preview 25.3 ms"}]}</script>
+<script type="module" src="./performance.js"></script>
+</body>
+</html>
