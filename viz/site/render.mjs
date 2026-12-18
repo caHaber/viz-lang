@@ -3,6 +3,7 @@
 // published site and a local preview show the same text and navigation.
 import {readFileSync} from "node:fs"
 import {decorateGallery} from "../gallery-index.mjs"
+import {renderPerformance} from "./performance.mjs"
 import {escapeHtml,pages,renderPage,withShell} from "./shell.mjs"
 
 const root=new URL("../../",import.meta.url)
@@ -91,7 +92,9 @@ export function renderExamples(index,{pages=false,strict=false}={}){
 
 const countExamples=html=>(html.match(/data-example="/g)??[]).length
 
-export function renderSite(index){
+// performance replaces the committed benchmark reports, for a check that
+// draws a report the repository does not hold yet.
+export function renderSite(index,{performance}={}){
   const count=countExamples(publishedGallery(text(new URL("viz/web/examples.html",root)),index).html)
   const rendered={}
   for(const page of pages.filter(page=>page.title)){
@@ -99,6 +102,9 @@ export function renderSite(index){
     rendered[page.file]=fill(renderPage(template,{current:page.id,title:page.title,description:page.description}),{
       "<!--EXAMPLE_COUNT-->":String(count),
       "<!--PLAYGROUND_PROGRAMS-->":playgroundPrograms(),
+      // Only the performance page reads the benchmark reports, and it fails
+      // the build when one of them must not be published.
+      ...page.id==="performance"&&renderPerformance(performance),
     })
   }
   return rendered

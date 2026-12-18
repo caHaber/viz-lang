@@ -18,7 +18,7 @@ export function writeSitePages({index,strict=false}={}){
   const examples=renderExamples(index,{pages:true,strict})
   writeFileSync(resolve(docs,"examples.html"),examples.html)
   for(const [name,html] of Object.entries(renderSite(index)))writeFileSync(resolve(docs,name),html)
-  copyFileSync(resolve(root,"viz/site/playground.js"),resolve(docs,"playground.js"))
+  for(const script of ["playground.js","performance.js"])copyFileSync(resolve(root,"viz/site",script),resolve(docs,script))
   return examples
 }
 

@@ -53,9 +53,10 @@ const server=createServer((req,res)=>{
 await new Promise(ok=>server.listen(0,"127.0.0.1",ok))
 const site=`http://127.0.0.1:${server.address().port}${base}`
 const pages=Object.fromEntries(sitePages.map(({file,label})=>[file,label]))
-// The site must keep an explanation, a tutorial, a playground, every example
-// and an architecture description; further pages join the same navigation.
-for(const label of ["Overview","Tutorial","Playground","Examples","Architecture"])
+// The site must keep an explanation, a tutorial, a playground, every example,
+// an architecture description and a performance page; further pages join the
+// same navigation.
+for(const label of ["Overview","Tutorial","Playground","Examples","Architecture","Performance"])
   assert.ok(Object.values(pages).includes(label),label)
 
 const browser=await launchChrome()

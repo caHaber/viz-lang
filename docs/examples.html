@@ -30,8 +30,9 @@
   .site-nav{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:0 10px;font-size:16px}
   .site-nav a{padding-block:9px;min-height:44px;display:flex;align-items:center}
 }
-/* Three columns of the six links need 310px, measured with the current page's link in bold. */
-@media(max-width:309px){.site-nav{grid-template-columns:repeat(2,auto)}}
+/* Three columns of the seven links need 312px in Arial, measured with the current page's link in bold.
+   Helvetica Neue, the first choice where installed, is about 3% wider, so two columns start below 322px. */
+@media(max-width:321px){.site-nav{grid-template-columns:repeat(2,auto)}}
 
 *{box-sizing:border-box}body{margin:0;color:#161e4a;background:#f7f6f1;font:16px "Helvetica Neue",Arial,sans-serif}
 :root{--blue:#202d85;--ink:#161e4a;--orange:#de4500;--sea:#a6e6db;--line:#c6ccc9;--mono:ui-monospace,"SFMono-Regular",monospace}
@@ -164,7 +165,7 @@ a[data-example]{scroll-margin-block:14px}
 <body>
 <a class="skip" href="#main">Skip to examples</a>
 <header class="site-header"><a class="brand" href="./index.html" aria-label="viz-lang overview"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#202d85" d="M1 13 20 2l19 11-19 11z"/><path fill="#de4500" d="M1 18v7l19 11v-7z"/><path fill="#d99e73" d="M39 18v7L20 36v-7z"/></svg>viz-lang</a>
-<nav class="site-nav" aria-label="Site"><a href="./index.html">Overview</a><a href="./tutorial.html">Tutorial</a><a href="./playground.html">Playground</a><a href="./examples.html" aria-current="page">Examples</a><a href="./architecture.html">Architecture</a><a class="external" href="https://github.com/caHaber/viz-lang">GitHub</a></nav></header>
+<nav class="site-nav" aria-label="Site"><a href="./index.html">Overview</a><a href="./tutorial.html">Tutorial</a><a href="./playground.html">Playground</a><a href="./examples.html" aria-current="page">Examples</a><a href="./architecture.html">Architecture</a><a href="./performance.html">Performance</a><a class="external" href="https://github.com/caHaber/viz-lang">GitHub</a></nav></header>
 <main id="main" tabindex="-1">
 <nav class="gallery-nav" aria-label="Gallery"><a href="#studies">Field studies</a><a href="#charts">Chart examples</a><a href="#projects">Projects</a><a href="#standard">Standard charts</a><a href="#library">Library</a><a class="studio-link" href="./viz-lang-Studio.html">Plot Studio</a></nav>
 <section class="lede"><h1>Examples</h1><p>Every example is a viz-lang program. Open one to explore it live, or choose Details for its checked source and data. Live views run locally and require WebGPU.</p></section>
@@ -348,7 +349,7 @@ a[data-example]{scroll-margin-block:14px}
 <p class="more"><a href="https://github.com/caHaber/viz-lang/blob/main/docs/design.md">Read the language principles</a><a href="./viz-lang-Plan.html">Open the project plan</a><a href="./data/normalized.arrows" download>Download Arrow sample ↓</a></p>
 </main>
 <footer class="site-footer"><span>viz-lang · a typed, agent-first visualization language</span>
-<nav aria-label="More"><a href="./index.html">Overview</a><a href="./tutorial.html">Tutorial</a><a href="./playground.html">Playground</a><a href="./examples.html">Examples</a><a href="./architecture.html">Architecture</a><a href="./viz-lang-Studio.html">Plot Studio</a><a href="https://github.com/caHaber/viz-lang/blob/main/docs/syntax.md">Language reference</a><a href="https://github.com/caHaber/viz-lang/blob/main/ROADMAP.md">Roadmap</a></nav></footer>
+<nav aria-label="More"><a href="./index.html">Overview</a><a href="./tutorial.html">Tutorial</a><a href="./playground.html">Playground</a><a href="./examples.html">Examples</a><a href="./architecture.html">Architecture</a><a href="./performance.html">Performance</a><a href="./viz-lang-Studio.html">Plot Studio</a><a href="https://github.com/caHaber/viz-lang/blob/main/docs/syntax.md">Language reference</a><a href="https://github.com/caHaber/viz-lang/blob/main/ROADMAP.md">Roadmap</a></nav></footer>
 <dialog id="example-inspector" aria-labelledby="inspect-title">
   <div class="inspect-head">
     <div><small id="inspect-category">Example details</small><h2 id="inspect-title" tabindex="-1">Example details</h2></div>

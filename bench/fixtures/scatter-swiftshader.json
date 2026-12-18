@@ -1,0 +1,2085 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-18T00:08:34.173Z",
+  "reproduction": {
+    "protocol": "matched-scatter@2",
+    "transport": "rows",
+    "systems": [
+      "viz",
+      "vega",
+      "echarts",
+      "plotly",
+      "chartjs"
+    ],
+    "harnessSha256": "8eece50117794e1e4b82995003bff4758b9ba3cb971a8383ddc110118acf5052",
+    "workloadSha256": "31b17041479c962a0e5939323f6bcabd2719880be92d4fc2ef4c917ae51e93e3",
+    "documentSha256": "b99bffbb6db982637d2f1b28c55095b488f143f062ce0fc6bc68c9c1886c7ab7",
+    "completion": {
+      "viz": "WebGPU queue completion (onSubmittedWorkDone), then two animation frames",
+      "vega": "View.runAsync() resolved, then two animation frames",
+      "echarts": "chart 'finished' event after every progressive chunk, then two animation frames",
+      "plotly": "Plotly.newPlot or Plotly.restyle promise resolved, then two animation frames",
+      "chartjs": "chart.update('none') returned, then two animation frames"
+    }
+  },
+  "environment": {
+    "platform": "linux",
+    "release": "6.18.65+rpt-rpi-2712",
+    "architecture": "arm64",
+    "cpu": "Cortex-A76",
+    "model": "Raspberry Pi 5 Model B Rev 1.1",
+    "logicalCpuCount": 4,
+    "hostMemoryBytes": 8453816320,
+    "node": "v26.13.1",
+    "devicePixelRatio": 1,
+    "browserVersion": "160.0.8195.19",
+    "renderer": {
+      "viz": "WebGPU",
+      "vega": "Canvas 2D",
+      "echarts": "Canvas 2D, large mode",
+      "plotly": "WebGL, scattergl",
+      "chartjs": "Canvas 2D"
+    },
+    "adapter": {
+      "vendor": "google",
+      "architecture": "swiftshader",
+      "device": "",
+      "description": "",
+      "software": true
+    },
+    "preflightAdapter": {
+      "vendor": "google",
+      "architecture": "swiftshader",
+      "device": "",
+      "description": "",
+      "software": true
+    },
+    "webgl": {
+      "vendor": "Google Inc. (Mesa)",
+      "renderer": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 128 bits), OpenGL 4.6)"
+    },
+    "overrides": {
+      "headful": true,
+      "args": [
+        "--enable-unsafe-webgpu",
+        "--use-gl=angle",
+        "--use-angle=gl",
+        "--use-webgpu-adapter=swiftshader",
+        "--enable-unsafe-swiftshader",
+        "--ignore-gpu-blocklist"
+      ],
+      "allowSoftware": true,
+      "allowBusy": true
+    }
+  },
+  "machine": {
+    "limits": {
+      "loadPerCpu": 0.25,
+      "freeMemoryPercent": 40
+    },
+    "quietAtStart": true,
+    "problems": [],
+    "start": {
+      "at": "2026-12-18T00:08:10.247Z",
+      "load1": 0.93,
+      "load5": 2.5,
+      "load15": 4.36,
+      "logicalCpus": 4,
+      "otherCpuPercent": 20,
+      "freeMemoryPercent": 73,
+      "swapUsedBytes": 1415692288,
+      "wakeTime": null,
+      "power": {
+        "source": null,
+        "lowPowerMode": null
+      },
+      "temperatureC": 66.1,
+      "throttled": 917504,
+      "busyPercent": 16
+    },
+    "samples": [
+      {
+        "at": "2026-12-18T00:08:10.247Z",
+        "load1": 0.93,
+        "load5": 2.5,
+        "load15": 4.36,
+        "logicalCpus": 4,
+        "otherCpuPercent": 20,
+        "freeMemoryPercent": 73,
+        "swapUsedBytes": 1415692288,
+        "wakeTime": null,
+        "power": {
+          "source": null,
+          "lowPowerMode": null
+        },
+        "temperatureC": 66.1,
+        "throttled": 917504,
+        "busyPercent": 16
+      },
+      {
+        "at": "2026-12-18T00:08:16.448Z",
+        "load1": 1.02,
+        "load5": 2.49,
+        "load15": 4.35,
+        "logicalCpus": 4,
+        "otherCpuPercent": 15,
+        "freeMemoryPercent": 70,
+        "swapUsedBytes": 1415069696,
+        "wakeTime": null,
+        "power": {
+          "source": null,
+          "lowPowerMode": null
+        },
+        "temperatureC": 68.85,
+        "throttled": 917504
+      },
+      {
+        "at": "2026-12-18T00:08:18.137Z",
+        "load1": 1.02,
+        "load5": 2.49,
+        "load15": 4.35,
+        "logicalCpus": 4,
+        "otherCpuPercent": 15,
+        "freeMemoryPercent": 70,
+        "swapUsedBytes": 1415069696,
+        "wakeTime": null,
+        "power": {
+          "source": null,
+          "lowPowerMode": null
+        },
+        "temperatureC": 71.05,
+        "throttled": 917504
+      },
+      {
+        "at": "2026-12-18T00:08:19.473Z",
+        "load1": 1.02,
+        "load5": 2.49,
+        "load15": 4.35,
+        "logicalCpus": 4,
+        "otherCpuPercent": 16,
+        "freeMemoryPercent": 70,
+        "swapUsedBytes": 1415069696,
+        "wakeTime": null,
+        "power": {
+          "source": null,
+          "lowPowerMode": null
+        },
+        "temperatureC": 72.7,
+        "throttled": 917504
+      },
+      {
+        "at": "2026-12-18T00:08:21.275Z",
+        "load1": 1.42,
+        "load5": 2.55,
+        "load15": 4.36,
+        "logicalCpus": 4,
+        "otherCpuPercent": 16,
+        "freeMemoryPercent": 70,
+        "swapUsedBytes": 1415053312,
+        "wakeTime": null,
+        "power": {
+          "source": null,
+          "lowPowerMode": null
+        },
+        "temperatureC": 72.7,
+        "throttled": 917504
+      },
+      {
+        "at": "2026-12-18T00:08:23.499Z",
+        "load1": 1.42,
+        "load5": 2.55,
+        "load15": 4.36,
+        "logicalCpus": 4,
+        "otherCpuPercent": 16,
+        "freeMemoryPercent": 70,
+        "swapUsedBytes": 1415053312,
+        "wakeTime": null,
+        "power": {
+          "source": null,
+          "lowPowerMode": null
+        },
+        "temperatureC": 73.8,
+        "throttled": 917504
+      },
+      {
+        "at": "2026-12-18T00:08:25.705Z",
+        "load1": 1.62,
+        "load5": 2.58,
+        "load15": 4.35,
+        "logicalCpus": 4,
+        "otherCpuPercent": 16,
+        "freeMemoryPercent": 70,
+        "swapUsedBytes": 1415053312,
+        "wakeTime": null,
+        "power": {
+          "source": null,
+          "lowPowerMode": null
+        },
+        "temperatureC": 76,
+        "throttled": 917504
+      },
+      {
+        "at": "2026-12-18T00:08:27.003Z",
+        "load1": 1.62,
+        "load5": 2.58,
+        "load15": 4.35,
+        "logicalCpus": 4,
+        "otherCpuPercent": 16,
+        "freeMemoryPercent": 70,
+        "swapUsedBytes": 1415036928,
+        "wakeTime": null,
+        "power": {
+          "source": null,
+          "lowPowerMode": null
+        },
+        "temperatureC": 76.55,
+        "throttled": 917504
+      },
+      {
+        "at": "2026-12-18T00:08:28.477Z",
+        "load1": 1.62,
+        "load5": 2.58,
+        "load15": 4.35,
+        "logicalCpus": 4,
+        "otherCpuPercent": 16,
+        "freeMemoryPercent": 70,
+        "swapUsedBytes": 1415036928,
+        "wakeTime": null,
+        "power": {
+          "source": null,
+          "lowPowerMode": null
+        },
+        "temperatureC": 76.55,
+        "throttled": 917504
+      },
+      {
+        "at": "2026-12-18T00:08:30.563Z",
+        "load1": 2.37,
+        "load5": 2.72,
+        "load15": 4.39,
+        "logicalCpus": 4,
+        "otherCpuPercent": 16,
+        "freeMemoryPercent": 68,
+        "swapUsedBytes": 1415036928,
+        "wakeTime": null,
+        "power": {
+          "source": null,
+          "lowPowerMode": null
+        },
+        "temperatureC": 77.1,
+        "throttled": 917504
+      },
+      {
+        "at": "2026-12-18T00:08:31.834Z",
+        "load1": 2.37,
+        "load5": 2.72,
+        "load15": 4.39,
+        "logicalCpus": 4,
+        "otherCpuPercent": 16,
+        "freeMemoryPercent": 69,
+        "swapUsedBytes": 1415036928,
+        "wakeTime": null,
+        "power": {
+          "source": null,
+          "lowPowerMode": null
+        },
+        "temperatureC": 78.2,
+        "throttled": 917504
+      },
+      {
+        "at": "2026-12-18T00:08:34.175Z",
+        "load1": 2.37,
+        "load5": 2.72,
+        "load15": 4.39,
+        "logicalCpus": 4,
+        "otherCpuPercent": 16,
+        "freeMemoryPercent": 68,
+        "swapUsedBytes": 1415036928,
+        "wakeTime": null,
+        "power": {
+          "source": null,
+          "lowPowerMode": null
+        },
+        "temperatureC": 76.55,
+        "throttled": 917504
+      }
+    ],
+    "end": {
+      "at": "2026-12-18T00:08:34.175Z",
+      "load1": 2.37,
+      "load5": 2.72,
+      "load15": 4.39,
+      "logicalCpus": 4,
+      "otherCpuPercent": 16,
+      "freeMemoryPercent": 68,
+      "swapUsedBytes": 1415036928,
+      "wakeTime": null,
+      "power": {
+        "source": null,
+        "lowPowerMode": null
+      },
+      "temperatureC": 76.55,
+      "throttled": 917504
+    },
+    "quiet": true,
+    "maxLoad1": 2.37,
+    "maxOtherCpuPercent": 20,
+    "minFreeMemoryPercent": 68,
+    "maxTemperatureC": 78.2
+  },
+  "systems": {
+    "viz": {
+      "engine": {
+        "bytes": 110142,
+        "gzipBytes": 30095,
+        "sha256": "1d00a3f85419967808b1259c93d48fd6fe4455b1fb20f1a7a070fec48ce2c731"
+      },
+      "wasm": {
+        "bytes": 3621111,
+        "gzipBytes": 973502,
+        "sha256": "269e68cf4bae9f3cf8a8890f34f5d70b520cd2e1edbb530f6eca4cdafd54b145"
+      },
+      "chart": {
+        "name": "scatter",
+        "checker": "92fcb52e9e256565502a24bf8df9a45bb3c1f11fc95d82741293a165a7bc23af",
+        "definition": "e2e6d3cc19391d1e2035dbf806db0296f91a46fb95eb265745e369962084ff2b"
+      }
+    },
+    "vega": {
+      "package": "vega",
+      "version": "6.4.3",
+      "bundle": {
+        "bytes": 521296,
+        "gzipBytes": 180523,
+        "sha256": "6169dcfaa45a2083ab6021de79a8846d91ce76757e79745407f822ac8c61ddfe"
+      }
+    },
+    "echarts": {
+      "package": "echarts",
+      "version": "6.1.0",
+      "bundle": {
+        "bytes": 1121883,
+        "gzipBytes": 369080,
+        "sha256": "b66b25aeb4df84e33199dc21694014d336d222cbd9deb0e5a7c14bd6aa0d0fd0"
+      }
+    },
+    "plotly": {
+      "package": "plotly.js-dist-min",
+      "version": "4.3.1",
+      "bundle": {
+        "bytes": 4821291,
+        "gzipBytes": 1492939,
+        "sha256": "367a0bf2901fce0962aa5eb7b2313b80b09e07fb14a2b19703218717bb21db4f"
+      }
+    },
+    "chartjs": {
+      "package": "chart.js",
+      "version": "4.6.3",
+      "bundle": {
+        "bytes": 222343,
+        "gzipBytes": 75146,
+        "sha256": "aa7281a46b2bee72d57d87f710ff7d4e085b6c44681b0eb79556dd2513c96ea8"
+      }
+    }
+  },
+  "fixture": {
+    "rows": 2000,
+    "encoding": "little-endian interleaved f32 x,y",
+    "sha256": "bb74c7af61917c467dbf30f6f73a0d9e32c4c8a42e51fef2eab6994c8c345cce",
+    "bytes": 16000,
+    "xDomain": [
+      0,
+      1
+    ],
+    "yDomain": [
+      0,
+      1
+    ],
+    "geometry": {
+      "width": 900,
+      "height": 550,
+      "left": 41,
+      "right": 882,
+      "top": 15,
+      "bottom": 515,
+      "radius": 2.25
+    }
+  },
+  "rounds": 2,
+  "samples": 2,
+  "warmup": 0,
+  "order": [
+    [
+      "viz",
+      "vega",
+      "echarts",
+      "plotly",
+      "chartjs"
+    ],
+    [
+      "vega",
+      "echarts",
+      "plotly",
+      "chartjs",
+      "viz"
+    ]
+  ],
+  "metrics": {
+    "viz": {
+      "firstTotalReady": {
+        "n": 2,
+        "p50Ms": 514.6999999284744,
+        "p95Ms": 607.7000000476837,
+        "rawMs": [
+          607.7000000476837,
+          514.6999999284744
+        ]
+      },
+      "firstNodeCapture": {
+        "n": 2,
+        "p50Ms": 606.9269480000003,
+        "p95Ms": 736.071594,
+        "rawMs": [
+          736.071594,
+          606.9269480000003
+        ]
+      },
+      "init": {
+        "n": 2,
+        "p50Ms": 140.70000004768372,
+        "p95Ms": 143.19999992847443,
+        "rawMs": [
+          140.70000004768372,
+          143.19999992847443
+        ]
+      },
+      "firstRenderer": {
+        "n": 2,
+        "p50Ms": 362.60000002384186,
+        "p95Ms": 453.40000009536743,
+        "rawMs": [
+          453.40000009536743,
+          362.60000002384186
+        ]
+      },
+      "recolorReady": {
+        "n": 4,
+        "p50Ms": 43.200000047683716,
+        "p95Ms": 45.40000009536743,
+        "rawMs": [
+          43.39999997615814,
+          45.40000009536743,
+          43.200000047683716,
+          40.799999952316284
+        ]
+      },
+      "recolorRenderer": {
+        "n": 4,
+        "p50Ms": 32.299999952316284,
+        "p95Ms": 34.700000047683716,
+        "rawMs": [
+          34.700000047683716,
+          32.200000047683716,
+          33.200000047683716,
+          32.299999952316284
+        ]
+      },
+      "brushReady": {
+        "n": 4,
+        "p50Ms": 50.10000002384186,
+        "p95Ms": 58,
+        "rawMs": [
+          58,
+          41.799999952316284,
+          56.5,
+          50.10000002384186
+        ]
+      },
+      "brushRenderer": {
+        "n": 4,
+        "p50Ms": 33.700000047683716,
+        "p95Ms": 49.39999997615814,
+        "rawMs": [
+          49.39999997615814,
+          32,
+          39.799999952316284,
+          33.700000047683716
+        ]
+      },
+      "v8UsedBytes": [
+        3742284,
+        3748884
+      ],
+      "browserRssBytes": [
+        1103642624,
+        1104920576
+      ]
+    },
+    "vega": {
+      "firstTotalReady": {
+        "n": 2,
+        "p50Ms": 126.39999997615814,
+        "p95Ms": 157,
+        "rawMs": [
+          157,
+          126.39999997615814
+        ]
+      },
+      "firstNodeCapture": {
+        "n": 2,
+        "p50Ms": 286.7604360000005,
+        "p95Ms": 314.8297309999998,
+        "rawMs": [
+          314.8297309999998,
+          286.7604360000005
+        ]
+      },
+      "init": {
+        "n": 2,
+        "p50Ms": 68.79999995231628,
+        "p95Ms": 91.60000002384186,
+        "rawMs": [
+          91.60000002384186,
+          68.79999995231628
+        ]
+      },
+      "firstRenderer": {
+        "n": 2,
+        "p50Ms": 53.800000071525574,
+        "p95Ms": 62.10000002384186,
+        "rawMs": [
+          62.10000002384186,
+          53.800000071525574
+        ]
+      },
+      "recolorReady": {
+        "n": 4,
+        "p50Ms": 16.5,
+        "p95Ms": 66.79999995231628,
+        "rawMs": [
+          14.900000095367432,
+          66.79999995231628,
+          16.5,
+          66.60000002384186
+        ]
+      },
+      "recolorRenderer": {
+        "n": 4,
+        "p50Ms": 9.600000023841858,
+        "p95Ms": 10.800000071525574,
+        "rawMs": [
+          9.200000047683716,
+          10,
+          10.800000071525574,
+          9.600000023841858
+        ]
+      },
+      "brushReady": {
+        "n": 4,
+        "p50Ms": 22.300000071525574,
+        "p95Ms": 86.19999992847443,
+        "rawMs": [
+          22.300000071525574,
+          86.19999992847443,
+          19.5,
+          67.60000002384186
+        ]
+      },
+      "brushRenderer": {
+        "n": 4,
+        "p50Ms": 3.4000000953674316,
+        "p95Ms": 6.800000071525574,
+        "rawMs": [
+          3.4000000953674316,
+          6.399999976158142,
+          3.100000023841858,
+          6.800000071525574
+        ]
+      },
+      "v8UsedBytes": [
+        5459812,
+        5512600
+      ],
+      "browserRssBytes": [
+        1032814592,
+        1035632640
+      ]
+    },
+    "echarts": {
+      "firstTotalReady": {
+        "n": 2,
+        "p50Ms": 175.5,
+        "p95Ms": 183.89999997615814,
+        "rawMs": [
+          183.89999997615814,
+          175.5
+        ]
+      },
+      "firstNodeCapture": {
+        "n": 2,
+        "p50Ms": 351.76318900000115,
+        "p95Ms": 367.6377939999984,
+        "rawMs": [
+          367.6377939999984,
+          351.76318900000115
+        ]
+      },
+      "init": {
+        "n": 2,
+        "p50Ms": 125.39999997615814,
+        "p95Ms": 128.89999997615814,
+        "rawMs": [
+          125.39999997615814,
+          128.89999997615814
+        ]
+      },
+      "firstRenderer": {
+        "n": 2,
+        "p50Ms": 43.700000047683716,
+        "p95Ms": 54.199999928474426,
+        "rawMs": [
+          54.199999928474426,
+          43.700000047683716
+        ]
+      },
+      "recolorReady": {
+        "n": 4,
+        "p50Ms": 28.800000071525574,
+        "p95Ms": 67.39999997615814,
+        "rawMs": [
+          28.800000071525574,
+          67.39999997615814,
+          26.199999928474426,
+          49.89999997615814
+        ]
+      },
+      "recolorRenderer": {
+        "n": 4,
+        "p50Ms": 9.200000047683716,
+        "p95Ms": 15,
+        "rawMs": [
+          9.300000071525574,
+          15,
+          9.199999928474426,
+          9.200000047683716
+        ]
+      },
+      "brushReady": {
+        "n": 4,
+        "p50Ms": 72.10000002384186,
+        "p95Ms": 168.39999997615814,
+        "rawMs": [
+          72.10000002384186,
+          168.39999997615814,
+          38.700000047683716,
+          104.89999997615814
+        ]
+      },
+      "brushRenderer": {
+        "n": 4,
+        "p50Ms": 35.699999928474426,
+        "p95Ms": 70.90000009536743,
+        "rawMs": [
+          70.90000009536743,
+          32.799999952316284,
+          37.799999952316284,
+          35.699999928474426
+        ]
+      },
+      "v8UsedBytes": [
+        7725408,
+        7490780
+      ],
+      "browserRssBytes": [
+        1072742400,
+        1070678016
+      ]
+    },
+    "plotly": {
+      "firstTotalReady": {
+        "n": 2,
+        "p50Ms": 945.5,
+        "p95Ms": 1043.3999999761581,
+        "rawMs": [
+          1043.3999999761581,
+          945.5
+        ]
+      },
+      "firstNodeCapture": {
+        "n": 2,
+        "p50Ms": 1105.9966590000004,
+        "p95Ms": 1217.1435390000006,
+        "rawMs": [
+          1217.1435390000006,
+          1105.9966590000004
+        ]
+      },
+      "init": {
+        "n": 2,
+        "p50Ms": 787.7999999523163,
+        "p95Ms": 853.6999999284744,
+        "rawMs": [
+          853.6999999284744,
+          787.7999999523163
+        ]
+      },
+      "firstRenderer": {
+        "n": 2,
+        "p50Ms": 155,
+        "p95Ms": 184.89999997615814,
+        "rawMs": [
+          184.89999997615814,
+          155
+        ]
+      },
+      "recolorReady": {
+        "n": 4,
+        "p50Ms": 33.09999990463257,
+        "p95Ms": 47.60000002384186,
+        "rawMs": [
+          37,
+          33.09999990463257,
+          19.5,
+          47.60000002384186
+        ]
+      },
+      "recolorRenderer": {
+        "n": 4,
+        "p50Ms": 12.200000047683716,
+        "p95Ms": 17.59999990463257,
+        "rawMs": [
+          12.399999976158142,
+          17.59999990463257,
+          11.300000071525574,
+          12.200000047683716
+        ]
+      },
+      "brushReady": {
+        "n": 4,
+        "p50Ms": 23.399999976158142,
+        "p95Ms": 52,
+        "rawMs": [
+          23.299999952316284,
+          48.300000071525574,
+          23.399999976158142,
+          52
+        ]
+      },
+      "brushRenderer": {
+        "n": 4,
+        "p50Ms": 20.200000047683716,
+        "p95Ms": 20.299999952316284,
+        "rawMs": [
+          20.299999952316284,
+          16,
+          20.200000047683716,
+          20.299999952316284
+        ]
+      },
+      "v8UsedBytes": [
+        13555176,
+        13560608
+      ],
+      "browserRssBytes": [
+        1125531648,
+        1128120320
+      ]
+    },
+    "chartjs": {
+      "firstTotalReady": {
+        "n": 2,
+        "p50Ms": 88.10000002384186,
+        "p95Ms": 107.89999997615814,
+        "rawMs": [
+          107.89999997615814,
+          88.10000002384186
+        ]
+      },
+      "firstNodeCapture": {
+        "n": 2,
+        "p50Ms": 256.3959990000003,
+        "p95Ms": 264.1463500000009,
+        "rawMs": [
+          264.1463500000009,
+          256.3959990000003
+        ]
+      },
+      "init": {
+        "n": 2,
+        "p50Ms": 33.60000002384186,
+        "p95Ms": 46.89999997615814,
+        "rawMs": [
+          46.89999997615814,
+          33.60000002384186
+        ]
+      },
+      "firstRenderer": {
+        "n": 2,
+        "p50Ms": 48.699999928474426,
+        "p95Ms": 57.299999952316284,
+        "rawMs": [
+          57.299999952316284,
+          48.699999928474426
+        ]
+      },
+      "recolorReady": {
+        "n": 4,
+        "p50Ms": 18.300000071525574,
+        "p95Ms": 46.09999990463257,
+        "rawMs": [
+          18.300000071525574,
+          46.09999990463257,
+          18.200000047683716,
+          33.199999928474426
+        ]
+      },
+      "recolorRenderer": {
+        "n": 4,
+        "p50Ms": 8.699999928474426,
+        "p95Ms": 11.5,
+        "rawMs": [
+          11.5,
+          7,
+          9.200000047683716,
+          8.699999928474426
+        ]
+      },
+      "brushReady": {
+        "n": 4,
+        "p50Ms": 55.5,
+        "p95Ms": 69.10000002384186,
+        "rawMs": [
+          55.5,
+          63.60000002384186,
+          46.60000002384186,
+          69.10000002384186
+        ]
+      },
+      "brushRenderer": {
+        "n": 4,
+        "p50Ms": 54.89999997615814,
+        "p95Ms": 63.699999928474426,
+        "rawMs": [
+          54.89999997615814,
+          59.300000071525574,
+          46,
+          63.699999928474426
+        ]
+      },
+      "v8UsedBytes": [
+        5492148,
+        4797432
+      ],
+      "browserRssBytes": [
+        1039466496,
+        1040187392
+      ]
+    }
+  },
+  "parity": [
+    {
+      "round": 1,
+      "system": "vega",
+      "against": "viz",
+      "geometry": "CPU coordinate, radius, count, and final fill reference",
+      "first": {
+        "foregroundIoU": 0.7207826169646253,
+        "nearbyForeground": [
+          1,
+          1
+        ],
+        "rgbMeanAbsoluteError": 1.7558531986531987,
+        "rgbPigmentDelta": 0.026328552809151383,
+        "pigmentLimit": 0.1,
+        "foregroundUnionPixels": 42064
+      },
+      "recolor": {
+        "foregroundIoU": 0.7207826169646253,
+        "nearbyForeground": [
+          1,
+          1
+        ],
+        "rgbMeanAbsoluteError": 1.480837037037037,
+        "rgbPigmentDelta": 0.026825257374382922,
+        "pigmentLimit": 0.1,
+        "foregroundUnionPixels": 42064
+      },
+      "brush": {
+        "foregroundIoU": 0.74389675393184,
+        "nearbyForeground": [
+          1,
+          1
+        ],
+        "rgbMeanAbsoluteError": 1.6164983164983164,
+        "rgbPigmentDelta": 0.026425679910156284,
+        "pigmentLimit": 0.1,
+        "foregroundUnionPixels": 40757
+      }
+    },
+    {
+      "round": 1,
+      "system": "echarts",
+      "against": "viz",
+      "geometry": "CPU coordinate, radius, count, and final fill reference",
+      "first": {
+        "foregroundIoU": 0.7216060548362528,
+        "nearbyForeground": [
+          1,
+          1
+        ],
+        "rgbMeanAbsoluteError": 1.7676969696969698,
+        "rgbPigmentDelta": 0.02541220064065731,
+        "pigmentLimit": 0.1,
+        "foregroundUnionPixels": 42016
+      },
+      "recolor": {
+        "foregroundIoU": 0.7216060548362528,
+        "nearbyForeground": [
+          1,
+          1
+        ],
+        "rgbMeanAbsoluteError": 1.487379797979798,
+        "rgbPigmentDelta": 0.025967903849773016,
+        "pigmentLimit": 0.1,
+        "foregroundUnionPixels": 42016
+      },
+      "brush": {
+        "foregroundIoU": 0.7215717073635108,
+        "nearbyForeground": [
+          1,
+          1
+        ],
+        "rgbMeanAbsoluteError": 1.8022444444444445,
+        "rgbPigmentDelta": 0.06159637863062015,
+        "pigmentLimit": 0.1,
+        "foregroundUnionPixels": 42018
+      }
+    },
+    {
+      "round": 1,
+      "system": "plotly",
+      "against": "viz",
+      "geometry": "CPU coordinate, radius, count, and final fill reference",
+      "first": {
+        "foregroundIoU": 0.9571545917529161,
+        "nearbyForeground": [
+          0.9990435040733533,
+          1
+        ],
+        "rgbMeanAbsoluteError": 1.8415414141414141,
+        "rgbPigmentDelta": 0.16639849804487283,
+        "pigmentLimit": 0.2,
+        "foregroundUnionPixels": 30435
+      },
+      "recolor": {
+        "foregroundIoU": 0.9649369782288427,
+        "nearbyForeground": [
+          0.9990435040733533,
+          1
+        ],
+        "rgbMeanAbsoluteError": 1.5528962962962962,
+        "rgbPigmentDelta": 0.16601712215093775,
+        "pigmentLimit": 0.2,
+        "foregroundUnionPixels": 30545
+      },
+      "brush": {
+        "foregroundIoU": 0.9526236191478169,
+        "nearbyForeground": [
+          0.9990435040733533,
+          1
+        ],
+        "rgbMeanAbsoluteError": 1.6954309764309765,
+        "rgbPigmentDelta": 0.166393404591032,
+        "pigmentLimit": 0.2,
+        "foregroundUnionPixels": 30416
+      }
+    },
+    {
+      "round": 1,
+      "system": "chartjs",
+      "against": "viz",
+      "geometry": "CPU coordinate, radius, count, and final fill reference",
+      "first": {
+        "foregroundIoU": 0.6570807520921639,
+        "nearbyForeground": [
+          0.9990435040733533,
+          1
+        ],
+        "rgbMeanAbsoluteError": 2.57690101010101,
+        "rgbPigmentDelta": 0.09388741004707338,
+        "pigmentLimit": 0.1,
+        "foregroundUnionPixels": 46005
+      },
+      "recolor": {
+        "foregroundIoU": 0.6492622264223888,
+        "nearbyForeground": [
+          0.9990435040733533,
+          1
+        ],
+        "rgbMeanAbsoluteError": 2.1767252525252525,
+        "rgbPigmentDelta": 0.09430680099261471,
+        "pigmentLimit": 0.1,
+        "foregroundUnionPixels": 46559
+      },
+      "brush": {
+        "foregroundIoU": 0.6607431693989071,
+        "nearbyForeground": [
+          0.9990435040733533,
+          1
+        ],
+        "rgbMeanAbsoluteError": 2.3717811447811448,
+        "rgbPigmentDelta": 0.0938334597391889,
+        "pigmentLimit": 0.1,
+        "foregroundUnionPixels": 45750
+      }
+    },
+    {
+      "round": 2,
+      "system": "vega",
+      "against": "viz",
+      "geometry": "CPU coordinate, radius, count, and final fill reference",
+      "first": {
+        "foregroundIoU": 0.7207826169646253,
+        "nearbyForeground": [
+          1,
+          1
+        ],
+        "rgbMeanAbsoluteError": 1.7558531986531987,
+        "rgbPigmentDelta": 0.026328552809151383,
+        "pigmentLimit": 0.1,
+        "foregroundUnionPixels": 42064
+      },
+      "recolor": {
+        "foregroundIoU": 0.7207826169646253,
+        "nearbyForeground": [
+          1,
+          1
+        ],
+        "rgbMeanAbsoluteError": 1.480837037037037,
+        "rgbPigmentDelta": 0.026825257374382922,
+        "pigmentLimit": 0.1,
+        "foregroundUnionPixels": 42064
+      },
+      "brush": {
+        "foregroundIoU": 0.74389675393184,
+        "nearbyForeground": [
+          1,
+          1
+        ],
+        "rgbMeanAbsoluteError": 1.6164983164983164,
+        "rgbPigmentDelta": 0.026425679910156284,
+        "pigmentLimit": 0.1,
+        "foregroundUnionPixels": 40757
+      }
+    },
+    {
+      "round": 2,
+      "system": "echarts",
+      "against": "viz",
+      "geometry": "CPU coordinate, radius, count, and final fill reference",
+      "first": {
+        "foregroundIoU": 0.7216060548362528,
+        "nearbyForeground": [
+          1,
+          1
+        ],
+        "rgbMeanAbsoluteError": 1.7676969696969698,
+        "rgbPigmentDelta": 0.02541220064065731,
+        "pigmentLimit": 0.1,
+        "foregroundUnionPixels": 42016
+      },
+      "recolor": {
+        "foregroundIoU": 0.7216060548362528,
+        "nearbyForeground": [
+          1,
+          1
+        ],
+        "rgbMeanAbsoluteError": 1.487379797979798,
+        "rgbPigmentDelta": 0.025967903849773016,
+        "pigmentLimit": 0.1,
+        "foregroundUnionPixels": 42016
+      },
+      "brush": {
+        "foregroundIoU": 0.7215717073635108,
+        "nearbyForeground": [
+          1,
+          1
+        ],
+        "rgbMeanAbsoluteError": 1.8022444444444445,
+        "rgbPigmentDelta": 0.06159637863062015,
+        "pigmentLimit": 0.1,
+        "foregroundUnionPixels": 42018
+      }
+    },
+    {
+      "round": 2,
+      "system": "plotly",
+      "against": "viz",
+      "geometry": "CPU coordinate, radius, count, and final fill reference",
+      "first": {
+        "foregroundIoU": 0.9571545917529161,
+        "nearbyForeground": [
+          0.9990435040733533,
+          1
+        ],
+        "rgbMeanAbsoluteError": 1.8415414141414141,
+        "rgbPigmentDelta": 0.16639849804487283,
+        "pigmentLimit": 0.2,
+        "foregroundUnionPixels": 30435
+      },
+      "recolor": {
+        "foregroundIoU": 0.9649369782288427,
+        "nearbyForeground": [
+          0.9990435040733533,
+          1
+        ],
+        "rgbMeanAbsoluteError": 1.5528962962962962,
+        "rgbPigmentDelta": 0.16601712215093775,
+        "pigmentLimit": 0.2,
+        "foregroundUnionPixels": 30545
+      },
+      "brush": {
+        "foregroundIoU": 0.9526236191478169,
+        "nearbyForeground": [
+          0.9990435040733533,
+          1
+        ],
+        "rgbMeanAbsoluteError": 1.6954309764309765,
+        "rgbPigmentDelta": 0.166393404591032,
+        "pigmentLimit": 0.2,
+        "foregroundUnionPixels": 30416
+      }
+    },
+    {
+      "round": 2,
+      "system": "chartjs",
+      "against": "viz",
+      "geometry": "CPU coordinate, radius, count, and final fill reference",
+      "first": {
+        "foregroundIoU": 0.6570807520921639,
+        "nearbyForeground": [
+          0.9990435040733533,
+          1
+        ],
+        "rgbMeanAbsoluteError": 2.57690101010101,
+        "rgbPigmentDelta": 0.09388741004707338,
+        "pigmentLimit": 0.1,
+        "foregroundUnionPixels": 46005
+      },
+      "recolor": {
+        "foregroundIoU": 0.6492622264223888,
+        "nearbyForeground": [
+          0.9990435040733533,
+          1
+        ],
+        "rgbMeanAbsoluteError": 2.1767252525252525,
+        "rgbPigmentDelta": 0.09430680099261471,
+        "pigmentLimit": 0.1,
+        "foregroundUnionPixels": 46559
+      },
+      "brush": {
+        "foregroundIoU": 0.6607431693989071,
+        "nearbyForeground": [
+          0.9990435040733533,
+          1
+        ],
+        "rgbMeanAbsoluteError": 2.3717811447811448,
+        "rgbPigmentDelta": 0.0938334597391889,
+        "pigmentLimit": 0.1,
+        "foregroundUnionPixels": 45750
+      }
+    }
+  ],
+  "runs": [
+    {
+      "system": "viz",
+      "round": 1,
+      "browserVersion": "160.0.8195.19",
+      "identity": {
+        "name": "scatter",
+        "checker": "92fcb52e9e256565502a24bf8df9a45bb3c1f11fc95d82741293a165a7bc23af",
+        "definition": "e2e6d3cc19391d1e2035dbf806db0296f91a46fb95eb265745e369962084ff2b"
+      },
+      "adapter": {
+        "vendor": "google",
+        "architecture": "swiftshader",
+        "device": "",
+        "description": "",
+        "software": true
+      },
+      "first": {
+        "initMs": 140.70000004768372,
+        "rendererMs": 453.40000009536743,
+        "readyMs": 467,
+        "totalReadyMs": 607.7000000476837,
+        "nodeCaptureMs": 736.071594
+      },
+      "warm": {
+        "recolor": [
+          {
+            "rendererMs": 34.700000047683716,
+            "readyMs": 43.39999997615814
+          },
+          {
+            "rendererMs": 32.200000047683716,
+            "readyMs": 45.40000009536743
+          }
+        ],
+        "brush": [
+          {
+            "rendererMs": 49.39999997615814,
+            "readyMs": 58
+          },
+          {
+            "rendererMs": 32,
+            "readyMs": 41.799999952316284
+          }
+        ]
+      },
+      "validation": {
+        "rows": 2000,
+        "selected": 505,
+        "maxDelta": 0,
+        "tolerance": 0.0001,
+        "wasmMemoryBytes": 2228224
+      },
+      "memory": {
+        "v8UsedBytes": 3742284,
+        "browserRssSnapshot": {
+          "bytes": 1103642624,
+          "sampled": 7,
+          "listed": 7,
+          "processes": [
+            {
+              "type": "browser",
+              "bytes": 236732416
+            },
+            {
+              "type": "renderer",
+              "bytes": 79593472
+            },
+            {
+              "type": "renderer",
+              "bytes": 167526400
+            },
+            {
+              "type": "renderer",
+              "bytes": 144670720
+            },
+            {
+              "type": "GPU",
+              "bytes": 308002816
+            },
+            {
+              "type": "network.mojom.NetworkService",
+              "bytes": 110100480
+            },
+            {
+              "type": "storage.mojom.StorageService",
+              "bytes": 57016320
+            }
+          ]
+        },
+        "gpuMemoryBytes": null
+      },
+      "displayHashes": {
+        "first": "98788ef54c66a14188a968d334dc072fcaf01580ae9c860a9ac723359c42ab19",
+        "recolor": "22da4d76ac1fe83bd8de9189a3a92d862ccb3dce38c5807887f045b753ae21ab",
+        "brush": "5ea81938d12465889a6103073d4194a49289837f24ef942609624742f2db5bac"
+      }
+    },
+    {
+      "system": "vega",
+      "round": 1,
+      "browserVersion": "160.0.8195.19",
+      "identity": null,
+      "adapter": null,
+      "first": {
+        "initMs": 91.60000002384186,
+        "rendererMs": 62.10000002384186,
+        "readyMs": 65.39999997615814,
+        "totalReadyMs": 157,
+        "nodeCaptureMs": 314.8297309999998
+      },
+      "warm": {
+        "recolor": [
+          {
+            "rendererMs": 9.200000047683716,
+            "readyMs": 14.900000095367432
+          },
+          {
+            "rendererMs": 10,
+            "readyMs": 66.79999995231628
+          }
+        ],
+        "brush": [
+          {
+            "rendererMs": 3.4000000953674316,
+            "readyMs": 22.300000071525574
+          },
+          {
+            "rendererMs": 6.399999976158142,
+            "readyMs": 86.19999992847443
+          }
+        ]
+      },
+      "validation": {
+        "rows": 2000,
+        "selected": 505,
+        "maxDelta": 0,
+        "tolerance": 0.0001,
+        "wasmMemoryBytes": null
+      },
+      "memory": {
+        "v8UsedBytes": 5459812,
+        "browserRssSnapshot": {
+          "bytes": 1032814592,
+          "sampled": 7,
+          "listed": 7,
+          "processes": [
+            {
+              "type": "browser",
+              "bytes": 228556800
+            },
+            {
+              "type": "renderer",
+              "bytes": 80379904
+            },
+            {
+              "type": "renderer",
+              "bytes": 152895488
+            },
+            {
+              "type": "renderer",
+              "bytes": 144719872
+            },
+            {
+              "type": "GPU",
+              "bytes": 259129344
+            },
+            {
+              "type": "network.mojom.NetworkService",
+              "bytes": 110215168
+            },
+            {
+              "type": "storage.mojom.StorageService",
+              "bytes": 56918016
+            }
+          ]
+        },
+        "gpuMemoryBytes": null
+      },
+      "displayHashes": {
+        "first": "76344f7e1ceb76c69723eee6705e09173190bbde63446e037416dd7ec8881bd2",
+        "recolor": "de016327682fb34518f06e11d3c8059be16c8317b6c5ea9b3892a63b6056ba0d",
+        "brush": "3b23dd749671ab897bb5de245234cd78341106cbb903fce97e193b3f354b68c4"
+      }
+    },
+    {
+      "system": "echarts",
+      "round": 1,
+      "browserVersion": "160.0.8195.19",
+      "identity": null,
+      "adapter": null,
+      "first": {
+        "initMs": 125.39999997615814,
+        "rendererMs": 54.199999928474426,
+        "readyMs": 58.5,
+        "totalReadyMs": 183.89999997615814,
+        "nodeCaptureMs": 367.6377939999984
+      },
+      "warm": {
+        "recolor": [
+          {
+            "rendererMs": 9.300000071525574,
+            "readyMs": 28.800000071525574
+          },
+          {
+            "rendererMs": 15,
+            "readyMs": 67.39999997615814
+          }
+        ],
+        "brush": [
+          {
+            "rendererMs": 70.90000009536743,
+            "readyMs": 72.10000002384186
+          },
+          {
+            "rendererMs": 32.799999952316284,
+            "readyMs": 168.39999997615814
+          }
+        ]
+      },
+      "validation": {
+        "rows": 2000,
+        "selected": 505,
+        "maxDelta": 0,
+        "tolerance": 0.0001,
+        "wasmMemoryBytes": null
+      },
+      "memory": {
+        "v8UsedBytes": 7725408,
+        "browserRssSnapshot": {
+          "bytes": 1072742400,
+          "sampled": 7,
+          "listed": 7,
+          "processes": [
+            {
+              "type": "browser",
+              "bytes": 230031360
+            },
+            {
+              "type": "renderer",
+              "bytes": 81379328
+            },
+            {
+              "type": "renderer",
+              "bytes": 169361408
+            },
+            {
+              "type": "renderer",
+              "bytes": 144883712
+            },
+            {
+              "type": "GPU",
+              "bytes": 280068096
+            },
+            {
+              "type": "network.mojom.NetworkService",
+              "bytes": 110051328
+            },
+            {
+              "type": "storage.mojom.StorageService",
+              "bytes": 56967168
+            }
+          ]
+        },
+        "gpuMemoryBytes": null
+      },
+      "displayHashes": {
+        "first": "469c7728a062cd824364470a8b5d9854aab11f591df7627d9a61184f2b316ef8",
+        "recolor": "1ba13a097ae41c2f086e780e5fccf7a244b33f751f4b6f66c0c708e6e229bfea",
+        "brush": "a5ecdc0c44612eba892145cd3fb220785c81d1764216f916eee81c11bdf67251"
+      }
+    },
+    {
+      "system": "plotly",
+      "round": 1,
+      "browserVersion": "160.0.8195.19",
+      "identity": null,
+      "adapter": null,
+      "first": {
+        "initMs": 853.6999999284744,
+        "rendererMs": 184.89999997615814,
+        "readyMs": 189.70000004768372,
+        "totalReadyMs": 1043.3999999761581,
+        "nodeCaptureMs": 1217.1435390000006
+      },
+      "warm": {
+        "recolor": [
+          {
+            "rendererMs": 12.399999976158142,
+            "readyMs": 37
+          },
+          {
+            "rendererMs": 17.59999990463257,
+            "readyMs": 33.09999990463257
+          }
+        ],
+        "brush": [
+          {
+            "rendererMs": 20.299999952316284,
+            "readyMs": 23.299999952316284
+          },
+          {
+            "rendererMs": 16,
+            "readyMs": 48.300000071525574
+          }
+        ]
+      },
+      "validation": {
+        "rows": 2000,
+        "selected": 505,
+        "maxDelta": 0.005000000000002558,
+        "tolerance": 0.01,
+        "wasmMemoryBytes": null
+      },
+      "memory": {
+        "v8UsedBytes": 13555176,
+        "browserRssSnapshot": {
+          "bytes": 1125531648,
+          "sampled": 7,
+          "listed": 7,
+          "processes": [
+            {
+              "type": "browser",
+              "bytes": 236945408
+            },
+            {
+              "type": "renderer",
+              "bytes": 81494016
+            },
+            {
+              "type": "renderer",
+              "bytes": 192397312
+            },
+            {
+              "type": "renderer",
+              "bytes": 144818176
+            },
+            {
+              "type": "GPU",
+              "bytes": 302874624
+            },
+            {
+              "type": "network.mojom.NetworkService",
+              "bytes": 110100480
+            },
+            {
+              "type": "storage.mojom.StorageService",
+              "bytes": 56901632
+            }
+          ]
+        },
+        "gpuMemoryBytes": null
+      },
+      "displayHashes": {
+        "first": "dd8f0e4fae3f2c47150f3756807a80ea3920954cda56e3ae47486d77c0efdfe1",
+        "recolor": "ddd0041a88c340d29b67e1f62a895e91d76a3ed51dac0681cf58f77b3785c981",
+        "brush": "6ccb75416adbee256d5ecff7b1f656041425b9700383dcfb57c05f67302d440e"
+      }
+    },
+    {
+      "system": "chartjs",
+      "round": 1,
+      "browserVersion": "160.0.8195.19",
+      "identity": null,
+      "adapter": null,
+      "first": {
+        "initMs": 46.89999997615814,
+        "rendererMs": 57.299999952316284,
+        "readyMs": 61,
+        "totalReadyMs": 107.89999997615814,
+        "nodeCaptureMs": 264.1463500000009
+      },
+      "warm": {
+        "recolor": [
+          {
+            "rendererMs": 11.5,
+            "readyMs": 18.300000071525574
+          },
+          {
+            "rendererMs": 7,
+            "readyMs": 46.09999990463257
+          }
+        ],
+        "brush": [
+          {
+            "rendererMs": 54.89999997615814,
+            "readyMs": 55.5
+          },
+          {
+            "rendererMs": 59.300000071525574,
+            "readyMs": 63.60000002384186
+          }
+        ]
+      },
+      "validation": {
+        "rows": 2000,
+        "selected": 505,
+        "maxDelta": 0,
+        "tolerance": 0.0001,
+        "wasmMemoryBytes": null
+      },
+      "memory": {
+        "v8UsedBytes": 5492148,
+        "browserRssSnapshot": {
+          "bytes": 1039466496,
+          "sampled": 7,
+          "listed": 7,
+          "processes": [
+            {
+              "type": "browser",
+              "bytes": 229376000
+            },
+            {
+              "type": "renderer",
+              "bytes": 81477632
+            },
+            {
+              "type": "renderer",
+              "bytes": 161415168
+            },
+            {
+              "type": "renderer",
+              "bytes": 144998400
+            },
+            {
+              "type": "GPU",
+              "bytes": 255148032
+            },
+            {
+              "type": "network.mojom.NetworkService",
+              "bytes": 110133248
+            },
+            {
+              "type": "storage.mojom.StorageService",
+              "bytes": 56918016
+            }
+          ]
+        },
+        "gpuMemoryBytes": null
+      },
+      "displayHashes": {
+        "first": "aac78aae03a30f0d9a2224a96c2498b181592e6815dfc927d83a1cd057366ffe",
+        "recolor": "3f509bf7c1986aa1ef6b44036afb9b7832601b3407d3c078762f7751b1dd283e",
+        "brush": "05350423501df21290ebd5467f6e5c9bf053f535e34ae600b6b73035a2b8719b"
+      }
+    },
+    {
+      "system": "vega",
+      "round": 2,
+      "browserVersion": "160.0.8195.19",
+      "identity": null,
+      "adapter": null,
+      "first": {
+        "initMs": 68.79999995231628,
+        "rendererMs": 53.800000071525574,
+        "readyMs": 57.60000002384186,
+        "totalReadyMs": 126.39999997615814,
+        "nodeCaptureMs": 286.7604360000005
+      },
+      "warm": {
+        "recolor": [
+          {
+            "rendererMs": 10.800000071525574,
+            "readyMs": 16.5
+          },
+          {
+            "rendererMs": 9.600000023841858,
+            "readyMs": 66.60000002384186
+          }
+        ],
+        "brush": [
+          {
+            "rendererMs": 3.100000023841858,
+            "readyMs": 19.5
+          },
+          {
+            "rendererMs": 6.800000071525574,
+            "readyMs": 67.60000002384186
+          }
+        ]
+      },
+      "validation": {
+        "rows": 2000,
+        "selected": 505,
+        "maxDelta": 0,
+        "tolerance": 0.0001,
+        "wasmMemoryBytes": null
+      },
+      "memory": {
+        "v8UsedBytes": 5512600,
+        "browserRssSnapshot": {
+          "bytes": 1035632640,
+          "sampled": 7,
+          "listed": 7,
+          "processes": [
+            {
+              "type": "browser",
+              "bytes": 228556800
+            },
+            {
+              "type": "renderer",
+              "bytes": 81494016
+            },
+            {
+              "type": "renderer",
+              "bytes": 154796032
+            },
+            {
+              "type": "renderer",
+              "bytes": 145178624
+            },
+            {
+              "type": "GPU",
+              "bytes": 258473984
+            },
+            {
+              "type": "network.mojom.NetworkService",
+              "bytes": 110084096
+            },
+            {
+              "type": "storage.mojom.StorageService",
+              "bytes": 57049088
+            }
+          ]
+        },
+        "gpuMemoryBytes": null
+      },
+      "displayHashes": {
+        "first": "76344f7e1ceb76c69723eee6705e09173190bbde63446e037416dd7ec8881bd2",
+        "recolor": "de016327682fb34518f06e11d3c8059be16c8317b6c5ea9b3892a63b6056ba0d",
+        "brush": "3b23dd749671ab897bb5de245234cd78341106cbb903fce97e193b3f354b68c4"
+      }
+    },
+    {
+      "system": "echarts",
+      "round": 2,
+      "browserVersion": "160.0.8195.19",
+      "identity": null,
+      "adapter": null,
+      "first": {
+        "initMs": 128.89999997615814,
+        "rendererMs": 43.700000047683716,
+        "readyMs": 46.60000002384186,
+        "totalReadyMs": 175.5,
+        "nodeCaptureMs": 351.76318900000115
+      },
+      "warm": {
+        "recolor": [
+          {
+            "rendererMs": 9.199999928474426,
+            "readyMs": 26.199999928474426
+          },
+          {
+            "rendererMs": 9.200000047683716,
+            "readyMs": 49.89999997615814
+          }
+        ],
+        "brush": [
+          {
+            "rendererMs": 37.799999952316284,
+            "readyMs": 38.700000047683716
+          },
+          {
+            "rendererMs": 35.699999928474426,
+            "readyMs": 104.89999997615814
+          }
+        ]
+      },
+      "validation": {
+        "rows": 2000,
+        "selected": 505,
+        "maxDelta": 0,
+        "tolerance": 0.0001,
+        "wasmMemoryBytes": null
+      },
+      "memory": {
+        "v8UsedBytes": 7490780,
+        "browserRssSnapshot": {
+          "bytes": 1070678016,
+          "sampled": 7,
+          "listed": 7,
+          "processes": [
+            {
+              "type": "browser",
+              "bytes": 230342656
+            },
+            {
+              "type": "renderer",
+              "bytes": 81035264
+            },
+            {
+              "type": "renderer",
+              "bytes": 169426944
+            },
+            {
+              "type": "renderer",
+              "bytes": 144850944
+            },
+            {
+              "type": "GPU",
+              "bytes": 277889024
+            },
+            {
+              "type": "network.mojom.NetworkService",
+              "bytes": 110166016
+            },
+            {
+              "type": "storage.mojom.StorageService",
+              "bytes": 56967168
+            }
+          ]
+        },
+        "gpuMemoryBytes": null
+      },
+      "displayHashes": {
+        "first": "469c7728a062cd824364470a8b5d9854aab11f591df7627d9a61184f2b316ef8",
+        "recolor": "1ba13a097ae41c2f086e780e5fccf7a244b33f751f4b6f66c0c708e6e229bfea",
+        "brush": "a5ecdc0c44612eba892145cd3fb220785c81d1764216f916eee81c11bdf67251"
+      }
+    },
+    {
+      "system": "plotly",
+      "round": 2,
+      "browserVersion": "160.0.8195.19",
+      "identity": null,
+      "adapter": null,
+      "first": {
+        "initMs": 787.7999999523163,
+        "rendererMs": 155,
+        "readyMs": 157.70000004768372,
+        "totalReadyMs": 945.5,
+        "nodeCaptureMs": 1105.9966590000004
+      },
+      "warm": {
+        "recolor": [
+          {
+            "rendererMs": 11.300000071525574,
+            "readyMs": 19.5
+          },
+          {
+            "rendererMs": 12.200000047683716,
+            "readyMs": 47.60000002384186
+          }
+        ],
+        "brush": [
+          {
+            "rendererMs": 20.200000047683716,
+            "readyMs": 23.399999976158142
+          },
+          {
+            "rendererMs": 20.299999952316284,
+            "readyMs": 52
+          }
+        ]
+      },
+      "validation": {
+        "rows": 2000,
+        "selected": 505,
+        "maxDelta": 0.005000000000002558,
+        "tolerance": 0.01,
+        "wasmMemoryBytes": null
+      },
+      "memory": {
+        "v8UsedBytes": 13560608,
+        "browserRssSnapshot": {
+          "bytes": 1128120320,
+          "sampled": 7,
+          "listed": 7,
+          "processes": [
+            {
+              "type": "browser",
+              "bytes": 238862336
+            },
+            {
+              "type": "renderer",
+              "bytes": 81313792
+            },
+            {
+              "type": "renderer",
+              "bytes": 192856064
+            },
+            {
+              "type": "renderer",
+              "bytes": 144900096
+            },
+            {
+              "type": "GPU",
+              "bytes": 303104000
+            },
+            {
+              "type": "network.mojom.NetworkService",
+              "bytes": 110067712
+            },
+            {
+              "type": "storage.mojom.StorageService",
+              "bytes": 57016320
+            }
+          ]
+        },
+        "gpuMemoryBytes": null
+      },
+      "displayHashes": {
+        "first": "dd8f0e4fae3f2c47150f3756807a80ea3920954cda56e3ae47486d77c0efdfe1",
+        "recolor": "ddd0041a88c340d29b67e1f62a895e91d76a3ed51dac0681cf58f77b3785c981",
+        "brush": "6ccb75416adbee256d5ecff7b1f656041425b9700383dcfb57c05f67302d440e"
+      }
+    },
+    {
+      "system": "chartjs",
+      "round": 2,
+      "browserVersion": "160.0.8195.19",
+      "identity": null,
+      "adapter": null,
+      "first": {
+        "initMs": 33.60000002384186,
+        "rendererMs": 48.699999928474426,
+        "readyMs": 54.5,
+        "totalReadyMs": 88.10000002384186,
+        "nodeCaptureMs": 256.3959990000003
+      },
+      "warm": {
+        "recolor": [
+          {
+            "rendererMs": 9.200000047683716,
+            "readyMs": 18.200000047683716
+          },
+          {
+            "rendererMs": 8.699999928474426,
+            "readyMs": 33.199999928474426
+          }
+        ],
+        "brush": [
+          {
+            "rendererMs": 46,
+            "readyMs": 46.60000002384186
+          },
+          {
+            "rendererMs": 63.699999928474426,
+            "readyMs": 69.10000002384186
+          }
+        ]
+      },
+      "validation": {
+        "rows": 2000,
+        "selected": 505,
+        "maxDelta": 0,
+        "tolerance": 0.0001,
+        "wasmMemoryBytes": null
+      },
+      "memory": {
+        "v8UsedBytes": 4797432,
+        "browserRssSnapshot": {
+          "bytes": 1040187392,
+          "sampled": 7,
+          "listed": 7,
+          "processes": [
+            {
+              "type": "browser",
+              "bytes": 231178240
+            },
+            {
+              "type": "renderer",
+              "bytes": 81494016
+            },
+            {
+              "type": "renderer",
+              "bytes": 161349632
+            },
+            {
+              "type": "renderer",
+              "bytes": 144932864
+            },
+            {
+              "type": "GPU",
+              "bytes": 254263296
+            },
+            {
+              "type": "network.mojom.NetworkService",
+              "bytes": 110084096
+            },
+            {
+              "type": "storage.mojom.StorageService",
+              "bytes": 56885248
+            }
+          ]
+        },
+        "gpuMemoryBytes": null
+      },
+      "displayHashes": {
+        "first": "aac78aae03a30f0d9a2224a96c2498b181592e6815dfc927d83a1cd057366ffe",
+        "recolor": "3f509bf7c1986aa1ef6b44036afb9b7832601b3407d3c078762f7751b1dd283e",
+        "brush": "05350423501df21290ebd5467f6e5c9bf053f535e34ae600b6b73035a2b8719b"
+      }
+    },
+    {
+      "system": "viz",
+      "round": 2,
+      "browserVersion": "160.0.8195.19",
+      "identity": {
+        "name": "scatter",
+        "checker": "92fcb52e9e256565502a24bf8df9a45bb3c1f11fc95d82741293a165a7bc23af",
+        "definition": "e2e6d3cc19391d1e2035dbf806db0296f91a46fb95eb265745e369962084ff2b"
+      },
+      "adapter": {
+        "vendor": "google",
+        "architecture": "swiftshader",
+        "device": "",
+        "description": "",
+        "software": true
+      },
+      "first": {
+        "initMs": 143.19999992847443,
+        "rendererMs": 362.60000002384186,
+        "readyMs": 371.5,
+        "totalReadyMs": 514.6999999284744,
+        "nodeCaptureMs": 606.9269480000003
+      },
+      "warm": {
+        "recolor": [
+          {
+            "rendererMs": 33.200000047683716,
+            "readyMs": 43.200000047683716
+          },
+          {
+            "rendererMs": 32.299999952316284,
+            "readyMs": 40.799999952316284
+          }
+        ],
+        "brush": [
+          {
+            "rendererMs": 39.799999952316284,
+            "readyMs": 56.5
+          },
+          {
+            "rendererMs": 33.700000047683716,
+            "readyMs": 50.10000002384186
+          }
+        ]
+      },
+      "validation": {
+        "rows": 2000,
+        "selected": 505,
+        "maxDelta": 0,
+        "tolerance": 0.0001,
+        "wasmMemoryBytes": 2228224
+      },
+      "memory": {
+        "v8UsedBytes": 3748884,
+        "browserRssSnapshot": {
+          "bytes": 1104920576,
+          "sampled": 7,
+          "listed": 7,
+          "processes": [
+            {
+              "type": "browser",
+              "bytes": 236879872
+            },
+            {
+              "type": "renderer",
+              "bytes": 80461824
+            },
+            {
+              "type": "renderer",
+              "bytes": 166936576
+            },
+            {
+              "type": "renderer",
+              "bytes": 145047552
+            },
+            {
+              "type": "GPU",
+              "bytes": 308379648
+            },
+            {
+              "type": "network.mojom.NetworkService",
+              "bytes": 110231552
+            },
+            {
+              "type": "storage.mojom.StorageService",
+              "bytes": 56983552
+            }
+          ]
+        },
+        "gpuMemoryBytes": null
+      },
+      "displayHashes": {
+        "first": "98788ef54c66a14188a968d334dc072fcaf01580ae9c860a9ac723359c42ab19",
+        "recolor": "22da4d76ac1fe83bd8de9189a3a92d862ccb3dce38c5807887f045b753ae21ab",
+        "brush": "5ea81938d12465889a6103073d4194a49289837f24ef942609624742f2db5bac"
+      }
+    }
+  ]
+}
