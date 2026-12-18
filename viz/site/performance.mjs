@@ -65,9 +65,14 @@ const machineName=environment=>escapeHtml(environment.model??environment.cpu)
 function where(environment){
   return `<strong>Measured on ${machineName(environment)}.</strong> ${escapeHtml(environment.cpu)} × ${environment.logicalCpuCount}, ${memory(environment.hostMemoryBytes)} memory, ${escapeHtml(environment.platform)} ${escapeHtml(environment.release)} ${escapeHtml(environment.architecture)}`
 }
+// Each clause names a reading the run actually made. Computers without the
+// Raspberry Pi firmware's clock report record null and make no clock claim.
 function quiet(machine){
-  const temperature=Number.isFinite(machine.maxTemperatureC)?`, CPU at most ${machine.maxTemperatureC.toFixed(1)} °C with no clock limit`:""
-  return `The machine stayed quiet through all ${machine.samples.length} readings: processor use of ${machine.start.busyPercent}% of one core at the start across ${machine.start.logicalCpus} cores, other programs using at most ${machine.maxOtherCpuPercent}% of one core, at least ${machine.minFreeMemoryPercent}% of memory free${temperature}.`
+  const clocked=machine.samples.every(sample=>Number.isInteger(sample.throttled))
+  const memory=Number.isFinite(machine.minFreeMemoryPercent)?`, at least ${machine.minFreeMemoryPercent}% of memory free`:""
+  const temperature=Number.isFinite(machine.maxTemperatureC)?`, CPU at most ${machine.maxTemperatureC.toFixed(1)} °C`:""
+  const clock=clocked?(temperature?" with":",")+" no clock limit":""
+  return `The machine stayed quiet through all ${machine.samples.length} readings: processor use of ${machine.start.busyPercent}% of one core at the start across ${machine.start.logicalCpus} cores, other programs using at most ${machine.maxOtherCpuPercent}% of one core${memory}${temperature}${clock}.`
 }
 
 function languageSection(language,charts){

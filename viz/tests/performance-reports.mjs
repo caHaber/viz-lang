@@ -1,9 +1,9 @@
 // The performance page shows only reports that may be published, and every
-// number it shows is the number in its report. The intent is the request for
-// a performance page that compares viz-lang with other chart libraries and
-// shows metrics on the language itself, rendered from committed reports with
-// no placeholder numbers. Chart speed appears only for the sizes whose
-// hardware reports are committed.
+// number it shows is the number in its report. The intent is a performance
+// page that compares viz-lang with other chart libraries and shows metrics on
+// the language itself, rendered from committed reports with no placeholder
+// numbers. Chart speed appears only for the sizes whose hardware reports are
+// committed.
 import assert from "node:assert/strict"
 import {mkdtempSync,readFileSync,rmSync,unlinkSync,writeFileSync} from "node:fs"
 import {tmpdir} from "node:os"
@@ -53,6 +53,21 @@ try{
   const slots=renderPerformance(data)
   const html=Object.values(slots).join("\n")
   const charts=chartData(html)
+
+  // The machine sentence names only readings the run made: the committed Pi
+  // run read its clock and memory, and a computer without the Pi firmware's
+  // clock report or a memory reading gets neither clause.
+  const measuredOn=html=>html.match(/<p class="perf-where"><strong>Measured on[^]*?<\/p>/)[0]
+  assert.match(measuredOn(html),/% of memory free, CPU at most \d+\.\d °C with no clock limit\.<\/p>$/)
+  const unread=Object.values(renderPerformance(loadPerformance(variant(folder=>rewrite(folder,languageFile,report=>{
+    for(const sample of [report.machine.start,report.machine.end,...report.machine.samples]){
+      sample.throttled=null
+      sample.freeMemoryPercent=null
+    }
+    report.machine.minFreeMemoryPercent=null
+  }))))).join("\n")
+  assert.match(measuredOn(unread),/% of one core, CPU at most \d+\.\d °C\.<\/p>$/)
+  assert.doesNotMatch(measuredOn(unread),/clock|memory free|null/)
   const language=read(reportsFolder.pathname,languageFile)
   const sizes=read(reportsFolder.pathname,sizesFile)
 
@@ -137,7 +152,6 @@ try{
   refused(folder=>writeFileSync(join(folder,scatter),JSON.stringify(quiet(structuredClone(run)))),/hardware WebGPU adapter/)
   refused(folder=>writeFileSync(join(folder,"scatter-10000.json"),JSON.stringify(publishable(run))),
     /file name must give the fixture's row count/)
-
   // Sizes are shown together only when the same library versions drew them.
   const [small,large]=softwareRuns().map(publishable)
   refused(folder=>{
