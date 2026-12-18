@@ -1,5 +1,7 @@
 # viz-lang language reference
 
+The [site reference](https://cahaber.github.io/viz-lang/reference.html) lists every construct, chart clause, library definition and command, checked against the compiler; the [Learn page](https://cahaber.github.io/viz-lang/learn.html) introduces the language in order. This page explains the design in more depth.
+
 A `.viz` file defines a set of named functions, specification helpers, Rust imports, executable laws, kernels and [charts](visualization.md). Names must be unique across declarations. Declaration order is immaterial. Calls, including calls in contracts, must form an acyclic graph.
 
 ## A complete program

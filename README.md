@@ -2,7 +2,7 @@
 
 **An independent, agent-first visualization language with a Rust bootstrap compiler.** Write a chart in a `.viz` file, call real Rust crates through Cargo, and inspect the checked computation before it runs. The compiler emits scalar WebAssembly and WGSL directly. Rust source generation is available for integration. The native GPU runtime uses wgpu.
 
-[Website](https://cahaber.github.io/viz-lang/) · [Tutorial](https://cahaber.github.io/viz-lang/tutorial.html) · [Playground](https://cahaber.github.io/viz-lang/playground.html) · [Examples](https://cahaber.github.io/viz-lang/examples.html) · [Architecture](https://cahaber.github.io/viz-lang/architecture.html) · [Performance](https://cahaber.github.io/viz-lang/performance.html) · [Edit a chart](https://cahaber.github.io/viz-lang/viz-lang-Studio.html#summary) · [Project handoff](HANDOFF.md) · [Roadmap](ROADMAP.md)
+[Website](https://cahaber.github.io/viz-lang/) · [Learn](https://cahaber.github.io/viz-lang/learn.html) · [Reference](https://cahaber.github.io/viz-lang/reference.html) · [Tutorial](https://cahaber.github.io/viz-lang/tutorial.html) · [Playground](https://cahaber.github.io/viz-lang/playground.html) · [Examples](https://cahaber.github.io/viz-lang/examples.html) · [Architecture](https://cahaber.github.io/viz-lang/architecture.html) · [Performance](https://cahaber.github.io/viz-lang/performance.html) · [Edit a chart](https://cahaber.github.io/viz-lang/viz-lang-Studio.html#summary) · [Project handoff](HANDOFF.md) · [Roadmap](ROADMAP.md)
 
 [![A million points in three linked views](docs/preview/linked.png)](https://cahaber.github.io/viz-lang/viz-lang-Studio.html#braid)
 
@@ -26,7 +26,7 @@ A checkout includes the prebuilt examples. Search the [gallery](viz/docs/gallery
 node viz/serve.mjs
 ```
 
-The server's front page is the language overview. The [tutorial](http://127.0.0.1:4173/tutorial) runs eight checked programs, the [playground](http://127.0.0.1:4173/playground) checks, runs and compiles them in the browser, the [architecture description](http://127.0.0.1:4173/architecture.html) explains the compiler stages, and the [performance page](http://127.0.0.1:4173/performance) shows the language timings, download sizes and chart library comparisons with how each was measured.
+The server's front page is the language overview. [Learn](http://127.0.0.1:4173/learn) introduces the language concept by concept, the [reference](http://127.0.0.1:4173/reference) lists every construct, library definition, command and JavaScript entry point, the [tutorial](http://127.0.0.1:4173/tutorial) runs eight checked programs, the [playground](http://127.0.0.1:4173/playground) checks, runs and compiles them in the browser, the [architecture description](http://127.0.0.1:4173/architecture.html) explains the compiler stages, and the [performance page](http://127.0.0.1:4173/performance) shows the language timings, download sizes and chart library comparisons with how each was measured.
 
 From [localhost:4173/examples](http://127.0.0.1:4173/examples), try these connected studies.
 

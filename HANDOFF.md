@@ -96,11 +96,13 @@ git status --short
 node viz/serve.mjs
 ```
 
-Open [localhost:4173](http://127.0.0.1:4173/) on that computer for the language overview, tutorial, playground and architecture description, or [localhost:4173/examples](http://127.0.0.1:4173/examples) for the gallery. The loopback server serves the bundled snapshots and prefers rebuilt pages when present. It binds only to the local machine. The [public site](https://cahaber.github.io/viz-lang/) works independently of this server. The individual `docs/viz-lang-*.html` demos can also be opened as standalone files. The gallery itself loads a JS module and a Wasm binary over HTTP.
+Open [localhost:4173](http://127.0.0.1:4173/) on that computer for the language overview, Learn introduction, tutorial, reference, playground and architecture description, or [localhost:4173/examples](http://127.0.0.1:4173/examples) for the gallery. The loopback server serves the bundled snapshots and prefers rebuilt pages when present. It binds only to the local machine. The [public site](https://cahaber.github.io/viz-lang/) works independently of this server. The individual `docs/viz-lang-*.html` demos can also be opened as standalone files. The gallery itself loads a JS module and a Wasm binary over HTTP.
 
 | Local route | What to exercise |
 | --- | --- |
+| [Learn](http://127.0.0.1:4173/learn) | Read the introduction in order: what viz-lang is, a first chart, the core ideas, then thirteen concepts, each with a checked program and its command output. |
 | [Tutorial](http://127.0.0.1:4173/tutorial) | Follow eight steps from a first function to the standard library. Each program, command and printed output on the page is checked. |
+| [Reference](http://127.0.0.1:4173/reference) | Look up every declaration, chart clause, mark, statistic, library definition, `viz` command, JavaScript method and Wasm operation, with checked examples and diagnostics. |
 | [Playground](http://127.0.0.1:4173/playground?program=gauge) | Check a program, run a definition in the interpreter and Wasm, compute chart rows on the Wasm reference path, compile WGSL and save the module. |
 | [Architecture and goals](http://127.0.0.1:4173/architecture) | Follow a frame or a revision, trace a row population and inspect library dependencies. Edit the [diagram](docs/diagrams.md), reject a broken graph and export the last valid SVG. |
 | [Trace a chart](http://127.0.0.1:4173/architecture#trace) | Inspect the actual ridge histogram dependencies. Follow a node or paste a local program, then export the chart and edge table. |
@@ -345,11 +347,12 @@ VIZ_PAGES_URL=https://cahaber.github.io/viz-lang/ node viz/tests/pages.mjs
 VIZ_ATLAS_URL=https://cahaber.github.io/viz-lang/viz-lang-Atlas.html node viz/tests/atlas.mjs
 ```
 
-The overview, tutorial, playground, examples, architecture and performance pages are rendered from [viz/site](viz/site). The page list in [shell.mjs](viz/site/shell.mjs) drives the shared header and footer, the generated files and the loopback routes, so a new page is one entry and one template in `viz/site/pages`. The tutorial's programs, commands and expected output live in [viz/site/tutorial](viz/site/tutorial). The following commands regenerate the pages from the last build's gallery index, or from `docs/gallery.json` without a Rust build, and check them. Set `VIZ_BIN` to a CLI built from the same commit to also run every printed command. The site check needs Chrome but no GPU.
+The overview, Learn, tutorial, reference, playground, examples, architecture and performance pages are rendered from [viz/site](viz/site). The page list in [shell.mjs](viz/site/shell.mjs) drives the shared header and footer, the generated files and the loopback routes, so a new page is one entry and one template in `viz/site/pages`; the tutorial sits under Learn in the header. The tutorial's and the Learn page's programs, commands and expected output live in [viz/site/tutorial](viz/site/tutorial) and [viz/site/learn](viz/site/learn), with unique file names and command ids across both. [reference.mjs](viz/site/reference.mjs) renders the Reference page: the standard library from the catalog in `docs/viz.wasm`, the commands from the help text in `src/main.rs`, and the language and JavaScript tables from [viz/site/reference](viz/site/reference). [api-reference.mjs](viz/tests/api-reference.mjs) fails when a published page is stale or the reference disagrees with the compiler, the library, the CLI or `docs/engine.js`; a change to any of them updates the Learn and Reference sources in the same change. The following commands regenerate the pages from the last build's gallery index, or from `docs/gallery.json` without a Rust build, and check them. Set `VIZ_BIN` to a CLI built from the same commit to also run every printed command. The site check needs Chrome but no GPU.
 
 ```sh
 npm --prefix viz run site:pages
 node viz/tests/tutorial.mjs
+node viz/tests/api-reference.mjs
 node viz/tests/site.mjs
 ```
 
