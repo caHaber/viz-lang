@@ -605,13 +605,27 @@ pub fn edit(
             let index = index
                 .parse::<usize>()
                 .map_err(|_| bad("invalid guide index"))?;
-            let guide = plot
+            let interaction = plot
                 .interaction
                 .as_mut()
-                .and_then(|interaction| interaction.guides.get_mut(index))
+                .ok_or_else(|| bad("guide is unavailable"))?;
+            let guide = interaction
+                .guides
+                .get_mut(index)
                 .ok_or_else(|| bad("guide is unavailable"))?;
             match property {
-                "label" => guide.label = val.into(),
+                "label" => {
+                    // A brush names its region by label, and its own label field only offers
+                    // regions present before the edit, so the brush follows a renamed region.
+                    if let Some(brush) = interaction
+                        .brush
+                        .as_mut()
+                        .filter(|brush| brush.label == guide.label)
+                    {
+                        brush.label = val.into();
+                    }
+                    guide.label = val.into();
+                }
                 "axis" => {
                     guide.axis = if val == "x" {
                         GuideAxis::X

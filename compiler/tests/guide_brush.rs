@@ -312,3 +312,34 @@ fn inward_gap_requirement_is_exact_at_binades_and_subnormals() {
     assert!(validate_brush_range([0.0, 0.0], minimum).is_err());
     assert!(validate_brush_range([-f64::MAX, f64::MAX], f64::MAX).is_ok());
 }
+
+// Defect: renaming the brushed region through its guide label must move the
+// brush with it, or Studio cannot rename a brushed region.
+#[test]
+fn renaming_the_brushed_region_moves_the_brush_with_it() {
+    let base = parse(&chart(&format!("{REGIONS} {BRUSH}"))).unwrap();
+    let facts = verify(&base).unwrap().facts;
+    let descriptors = editor::fields(&base, &facts, "trace").unwrap();
+    let rename = |index: usize, value: &str| {
+        let id = format!("interaction/guide/{index}/label");
+        let field = descriptors.iter().find(|field| field.id == id).unwrap();
+        editor::FieldEdit {
+            id,
+            hash: field.hash.clone(),
+            value: json!(value),
+        }
+    };
+
+    let renamed = editor::edit(&base, &facts, "trace", &[rename(0, "Outage")]).unwrap();
+    verify(&renamed).unwrap();
+    let spec = interaction(&renamed);
+    assert_eq!(spec.brush.as_ref().unwrap().label, "Outage");
+    assert_eq!(spec.brush_region(), Some(&spec.guides[0]));
+    assert_eq!(parse(&render(&renamed)).unwrap(), renamed);
+
+    let other = editor::edit(&base, &facts, "trace", &[rename(1, "Transect")]).unwrap();
+    verify(&other).unwrap();
+    let spec = interaction(&other);
+    assert_eq!(spec.brush.as_ref().unwrap().label, "Interval");
+    assert_eq!(spec.guides[1].label, "Transect");
+}
