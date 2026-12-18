@@ -241,6 +241,33 @@ The JIT process read its own Linux VmHWM after compilation and execution. Peak o
 
 The experiment verified all 25 frozen inputs, 36 additional non-finite inputs and the 4,096-row batch for each applicable method. Failure paths leave the output untouched. There is no default CPU generator yet. Reproduce on both physical architectures, extend the admitted IR and retest rejected source and diagnostics before making that decision.
 
+## Loading LLVM on demand
+
+A `viz` built with both native generators used to record `libLLVM.so.19.1` as a load-time dependency, so every process loaded LLVM before reading its arguments. The [CPU lab](../tools/cpu-lab/README.md) now opens the library at the first `llvm` request in a process. [Native code generation](native.md) describes the behavior without the library.
+
+On the same Pi 5, four release executables were compared: the default build without native generators, a Cranelift-only build, and builds with both generators linked at load time and loaded on demand. Each round ran 201 `viz --version` calls, the [standalone harness](../bench/standalone.py) with 31 samples and the [session client](../bench/session.py) with 501 samples per executable. The order rotated between three rounds. Each value is the median of the three round medians.
+
+| Measurement | Default | Cranelift only | Both, linked at load | Both, on demand |
+| --- | ---: | ---: | ---: | ---: |
+| Dynamic relocations at startup | 337 | 339 | 14,336 | 339 |
+| `viz --version`, ms | 1.16 | 1.43 | 14.13 | 1.41 |
+| Fresh check, ms | 3.78 | 3.78 | 15.69 | 3.71 |
+| Fresh check peak RSS, MiB | 7.6 | 8.1 | 50.6 | 7.6 |
+| Session, warm check, ms | 0.060 | 0.083 | 0.059 | 0.057 |
+| Session, edit through Wasm bytes, ms | 0.79 | 0.98 | 0.78 | 0.75 |
+| Session peak RSS, MiB | 10.6 | 11.0 | 52.2 | 10.9 |
+
+The Pi was not idle. Load averages were 3.2–9.1, the processor reached 74.7–87.3 °C and the soft temperature limit flag was set at times. Every build measured slower than in the earlier sections. A second run alternated the four executables on every sample for 300 cycles. The on-demand build took a paired median of 0.13 ms longer than the default build for `viz --version` and 0.12 ms longer for a check, within interquartile ranges of about 0.7 and 1.6 ms. The build linked at load took 15.6 and 15.8 ms longer than the on-demand build. HTML export times were too noisy to compare.
+
+Both builds with two generators produced byte-identical ARM64 and x86-64 objects for the four frozen functions. The lowering identity in generator metadata changed for both generators because it covers the loader source.
+
+```sh
+readelf -d target/release/viz | grep NEEDED
+LD_DEBUG=statistics target/release/viz --version
+python3 bench/standalone.py target/release/viz --without-llvm --samples 0
+python3 bench/native_session.py target/release/viz --without-llvm
+```
+
 ## Checked GPU routing
 
 On the same Pi 5, [the earlier build](https://github.com/caHaber/viz-lang/commit/ac8df59) selected stage and precision with Rust branches. The [checked policy](compiler-policy.md) parses and checks a sealed `.viz` function and evaluates a 48-entry table once per compiler instance. Existing operations still run through their previous shader generators.
