@@ -132,7 +132,7 @@ fn invalid_brushes_fail_syntax_or_semantic_validation_including_typed_packets() 
     assert!(parse(&chart(&format!("{BRUSH} {BRUSH} {REGIONS}"))).is_err());
 
     for invalid in [
-        format!("{BRUSH}"),
+        BRUSH.to_string(),
         format!("{REGIONS} {}", BRUSH.replace("Interval", "interval")),
         format!("{REGIONS} {}", BRUSH.replace("Interval", "Vertical")),
         format!("{REGIONS} {}", BRUSH.replace("Interval", "Rule")),

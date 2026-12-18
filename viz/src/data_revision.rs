@@ -39,7 +39,7 @@ const BUDGET_REASON: &str =
 pub enum DataRevisionReview {
     Compared {
         rows: SlotChanges,
-        categories: CategoryChanges,
+        categories: Box<CategoryChanges>,
     },
     Unavailable {
         unavailable: &'static str,
@@ -127,11 +127,11 @@ pub fn review_data(before: &SnapshotInput, after: &SnapshotInput) -> VizResult<D
     );
     Ok(DataRevisionReview::Compared {
         rows: SlotChanges::new(old_rows.len(), new_rows.len(), changed),
-        categories: CategoryChanges {
+        categories: Box::new(CategoryChanges {
             slots: SlotChanges::new(old_categories.len(), new_categories.len(), category_changes),
             keys_removed: missing_keys(&old_categories, &new_categories),
             keys_added: missing_keys(&new_categories, &old_categories),
-        },
+        }),
     })
 }
 

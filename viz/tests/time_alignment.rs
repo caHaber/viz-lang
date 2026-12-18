@@ -131,14 +131,15 @@ fn nonuniform_alignment_keeps_original_endpoints_gaps_and_independent_budgets() 
         for slot in &sampled.display {
             assert_eq!(json!(slot.time), rows[slot.ordinal][0]);
             assert_eq!(json!(slot.value), rows[slot.ordinal][1]);
-            if let Some((before, observed)) = previous {
-                if observed && slot.value.is_some() {
-                    assert!(
-                        rows[before..=slot.ordinal]
-                            .iter()
-                            .all(|row| !row[1].is_null())
-                    );
-                }
+            if let Some((before, observed)) = previous
+                && observed
+                && slot.value.is_some()
+            {
+                assert!(
+                    rows[before..=slot.ordinal]
+                        .iter()
+                        .all(|row| !row[1].is_null())
+                );
             }
             previous = Some((slot.ordinal, slot.value.is_some()));
         }
