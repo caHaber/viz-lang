@@ -7,8 +7,8 @@ import {readFileSync,statSync} from "node:fs"
 import {extname,resolve,sep} from "node:path"
 import {fileURLToPath} from "node:url"
 import {launchChrome} from "./chrome.mjs"
-import {manifest} from "../site/render.mjs"
-import {pages as sitePages} from "../site/shell.mjs"
+import {manifests} from "../site/render.mjs"
+import {navPages,pages as sitePages} from "../site/shell.mjs"
 
 // Split a command as a POSIX shell does with single quotes and backslashes,
 // and keep the characters left outside quotes, which a shell would interpret.
@@ -53,11 +53,17 @@ const server=createServer((req,res)=>{
 await new Promise(ok=>server.listen(0,"127.0.0.1",ok))
 const site=`http://127.0.0.1:${server.address().port}${base}`
 const pages=Object.fromEntries(sitePages.map(({file,label})=>[file,label]))
-// The site must keep an explanation, a tutorial, a playground, every example,
+// The site must keep an explanation, an introduction to the language, a
+// tutorial, a reference of the actual interfaces, a playground, every example,
 // an architecture description and a performance page; further pages join the
 // same navigation.
-for(const label of ["Overview","Tutorial","Playground","Examples","Architecture","Performance"])
+for(const label of ["Overview","Learn","Tutorial","Reference","Playground","Examples","Architecture","Performance"])
   assert.ok(Object.values(pages).includes(label),label)
+// The brand is the way to the overview, and a page inside a section, such as
+// the tutorial under Learn, marks that section as current.
+const sections=Object.fromEntries(navPages.map(({file,label})=>[file,label]))
+const currentOf=Object.fromEntries(sitePages.map(page=>[page.file,
+  page.nav===false?null:sitePages.find(other=>other.id===(page.section??page.id)).label]))
 
 const browser=await launchChrome()
 try{
@@ -67,12 +73,15 @@ try{
     const errors=[]
     page.on("pageerror",error=>errors.push(error.message))
     page.on("response",response=>{if(response.status()>=400)errors.push(response.status()+" "+response.url())})
-    for(const [file,current] of Object.entries(pages)){
+    for(const file of Object.keys(pages)){
       await page.goto(site+file,{waitUntil:"load"})
       const nav=page.getByRole("navigation",{name:"Site"})
-      assert.deepEqual(await nav.getByRole("link").allTextContents(),[...Object.values(pages),"GitHub"],file)
-      assert.equal(await nav.locator('[aria-current="page"]').textContent(),current,file)
-      for(const [target,label] of Object.entries(pages))
+      assert.deepEqual(await nav.getByRole("link").allTextContents(),[...Object.values(sections),"GitHub"],file)
+      if(currentOf[file])assert.equal(await nav.locator('[aria-current="page"]').textContent(),currentOf[file],file)
+      else assert.equal(await nav.locator('[aria-current="page"]').count(),0,file)
+      assert.equal(await page.locator('.brand[aria-current="page"]').count(),currentOf[file]?0:1,file)
+      assert.equal(await page.locator(".brand").getAttribute("href"),"./index.html")
+      for(const [target,label] of Object.entries(sections))
         assert.equal(await nav.getByRole("link",{name:label,exact:true}).getAttribute("href"),"./"+target)
       const links=await page.locator("a[href]").evaluateAll(links=>links.map(link=>link.getAttribute("href")))
       assert.deepEqual(links.filter(href=>href.startsWith("/")),[],file+" links must work below a repository subpath")
@@ -104,18 +113,35 @@ try{
   await page.waitForURL(site+"examples.html?example=studio-summary")
   await page.getByRole("dialog",{name:"Flower measurements"}).waitFor()
 
-  // Every command printed in the tutorial, typed into a POSIX shell, runs the
-  // arguments its manifest runs: no word splits and nothing expands.
-  await page.goto(site+"tutorial.html")
-  const shown=await page.locator("[data-command]").evaluateAll(panels=>
-    panels.map(panel=>[panel.dataset.command,panel.querySelector("pre").textContent.split("\n")[0]]))
-  assert.deepEqual(shown.map(([id])=>id),Object.keys(manifest.commands))
-  for(const [id,line] of shown){
-    assert.ok(line.startsWith("$ "),id)
-    const {words,bare}=shellWords(line.slice(2))
-    assert.deepEqual(words,["viz",...manifest.commands[id].args],id)
-    assert.doesNotMatch(bare,/[|&;<>()$`"*?[\]{}#~!\\]/,id+" leaves a shell character unquoted")
+  // Every command printed in the tutorial and on the Learn page, typed into a
+  // POSIX shell, runs the arguments its manifest runs: no word splits and
+  // nothing expands.
+  for(const [folder,manifest] of Object.entries(manifests)){
+    await page.goto(site+folder+".html")
+    const shown=await page.locator("[data-command]").evaluateAll(panels=>
+      panels.map(panel=>[panel.dataset.command,panel.querySelector("pre").textContent.split("\n")[0]]))
+    assert.deepEqual(shown.map(([id])=>id),Object.keys(manifest.commands))
+    for(const [id,line] of shown){
+      assert.ok(line.startsWith("$ "),id)
+      const {words,bare}=shellWords(line.slice(2))
+      assert.deepEqual(words,["viz",...manifest.commands[id].args],id)
+      assert.doesNotMatch(bare,/[|&;<>()$`"*?[\]{}#~!\\]/,id+" leaves a shell character unquoted")
+    }
   }
+
+  // A Learn program opens in the playground, runs there and links back to
+  // its section on the Learn page.
+  await page.goto(site+"learn.html#values")
+  await page.locator("#values").getByRole("link",{name:"Open in the playground →"}).click()
+  await page.waitForURL(site+"playground.html?program=values")
+  await page.waitForFunction(()=>document.getElementById("status").textContent.startsWith("Checked"))
+  assert.equal(await page.inputValue("#definition"),"depth_band")
+  await page.click("#run")
+  // Scalar WebAssembly takes numbers and bools only, so a Result of a String
+  // runs in the interpreter alone.
+  assert.equal(await page.textContent("#result"),'Interpreter  {"Ok":"deep"}')
+  const back=page.getByRole("link",{name:"Learn section"})
+  assert.equal(await back.getAttribute("href"),"./learn.html#values")
 
   await page.goto(site+"playground.html?program=gauge")
   await page.waitForFunction(()=>document.getElementById("status").textContent.startsWith("Checked 2 definitions"))
