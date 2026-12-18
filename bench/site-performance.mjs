@@ -141,18 +141,37 @@ export function checkScatter(report,file){
   const match=file.match(scatterPattern)
   if(!match||Number(match[1])!==report.fixture?.rows)throw new ReportError(file,"the file name must give the fixture's row count")
   const systems=report.reproduction.systems
-  if(!Array.isArray(systems)||!systems.includes("viz")||systems.some(id=>id!=="viz"&&!Object.hasOwn(libraries,id)))
+  if(!Array.isArray(systems)||!systems.includes("viz")||new Set(systems).size!==systems.length||
+    systems.some(id=>id!=="viz"&&!Object.hasOwn(libraries,id)))
     throw new ReportError(file,"unexpected systems")
+  if(!Array.isArray(report.parity))throw new ReportError(file,"missing parity checks")
   for(const id of systems){
     for(const {key} of speedStages){
       const metric=report.metrics?.[id]?.[key]
       if(!metric)throw new ReportError(file,"missing "+key+" for "+id)
       checkSummary(file,id+" "+key,metric.rawMs,metric.p50Ms,metric.p95Ms,metric.n)
     }
-    if(id!=="viz"&&report.parity.filter(entry=>entry.system===id).length!==report.rounds)
-      throw new ReportError(file,id+" lacks a parity check for every round")
+    if(id==="viz")continue
+    const checks=report.parity.filter(entry=>entry.system===id)
+    if(checks.length!==report.rounds)throw new ReportError(file,id+" lacks a parity check for every round")
+    // The harness stops a round whose frames disagree with viz-lang's. A
+    // report is shown only when every recorded frame still meets those limits.
+    for(const check of checks)for(const frame of parityFrames)
+      if(!parityHolds(check[frame]))
+        throw new ReportError(file,`${id} round ${check.round} ${frame} frame does not match viz-lang's marks`)
   }
   return report
+}
+
+// Frames and limits of bench/browser/compare.mjs: every foreground pixel of
+// each drawing within one CSS pixel of the other's, and total ink within the
+// pigment limit the harness recorded for that library.
+const parityFrames=["first","recolor","brush"]
+function parityHolds(frame){
+  const near=frame?.nearbyForeground
+  return Array.isArray(near)&&near.length===2&&near.every(share=>Number.isFinite(share)&&share>=.995)&&
+    Number.isFinite(frame.pigmentLimit)&&Number.isFinite(frame.rgbPigmentDelta)&&
+    frame.rgbPigmentDelta>=0&&frame.rgbPigmentDelta<=frame.pigmentLimit
 }
 
 const readJson=(folder,file)=>JSON.parse(readFileSync(new URL(file,folder),"utf8"))

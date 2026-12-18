@@ -152,6 +152,23 @@ try{
   refused(folder=>writeFileSync(join(folder,scatter),JSON.stringify(quiet(structuredClone(run)))),/hardware WebGPU adapter/)
   refused(folder=>writeFileSync(join(folder,"scatter-10000.json"),JSON.stringify(publishable(run))),
     /file name must give the fixture's row count/)
+  // Each library's parity record must still meet the harness limits for
+  // every round and frame, and no library may be listed twice.
+  const listed=publishable(run)
+  const parityEdit=(edit,message)=>refused(folder=>{
+    const report=structuredClone(listed)
+    edit(report)
+    writeFileSync(join(folder,scatter),JSON.stringify(report))
+  },message)
+  parityEdit(report=>report.reproduction.systems.push("vega"),/unexpected systems/)
+  parityEdit(report=>{report.parity=null},/missing parity checks/)
+  parityEdit(report=>{report.parity.find(check=>check.system==="vega").brush.nearbyForeground[1]=.99},
+    /vega round 1 brush frame does not match/)
+  parityEdit(report=>{
+    const frame=report.parity.find(check=>check.system==="plotly").recolor
+    frame.rgbPigmentDelta=frame.pigmentLimit+.01
+  },/plotly round 1 recolor frame does not match/)
+
   // Sizes are shown together only when the same library versions drew them.
   const [small,large]=softwareRuns().map(publishable)
   refused(folder=>{
