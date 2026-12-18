@@ -27,11 +27,13 @@ async function gaugeStudy(){
   const clockText=minute=>time(minute)+" · minute "+minute
   const set=(id,value)=>{el(id).textContent=value}
   const file=location.protocol==="file:"
+  if(file||location.pathname.endsWith(".html")){
+    el("gaugesWindow").href="./viz-lang-Studio.html#tide_window"
+    el("gaugesDay").href="./viz-lang-Studio.html#tide_watch"
+  }
   if(file){
     el("gaugesGallery").href="./viz-lang-Studio.html"
     el("gaugesGallery").textContent="Studio"
-    el("gaugesWindow").href="./viz-lang-Studio.html#tide_window"
-    el("gaugesDay").href="./viz-lang-Studio.html#tide_watch"
   }else if(location.pathname.endsWith(".html"))el("gaugesGallery").href="./examples.html"
   let runtime,latest,closed=false,updating=false,revision=0
   let at=Number(clock.value),completion=Promise.resolve()

@@ -142,6 +142,22 @@ try{
   assert.equal(new URL(phone.url()).searchParams.get("gallery"),context)
   const back=phone.locator("#volumeGallery")
   assert.equal(await back.evaluate(el=>el.href),expectedGallery)
+  // Every study page is a host, so an inline link to Gauges or Buoys keeps the gallery context.
+  const carried=await phone.evaluate(()=>{
+    const seen=[]
+    const record=event=>{seen.push(new URL(event.target.href).searchParams.get("gallery"));event.preventDefault()}
+    document.addEventListener("click",record)
+    for(const name of ["Gauges","Buoys"]){
+      const link=document.createElement("a")
+      link.href="./viz-lang-"+name+".html"
+      document.querySelector("main").append(link)
+      link.click()
+      link.remove()
+    }
+    document.removeEventListener("click",record)
+    return seen
+  })
+  assert.deepEqual(carried,[context,context])
 
   await phone.getByRole("button",{name:"Related studies"}).tap()
   const related=phone.getByRole("dialog",{name:"Related studies"})

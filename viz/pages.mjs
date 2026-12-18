@@ -24,7 +24,6 @@ for (const page of ["Atlas", "Studio", "Instruments", "Plan", "Volume", "Stream"
   let html = readFileSync(resolve(target, `viz-lang-${page}.html`), "utf8")
   html = html.replaceAll(' href="/examples"', ' href="./examples.html"')
   html = html.replaceAll(' href="/studio"', ' href="./viz-lang-Studio.html"')
-  if(page==="Gauges")html=html.replaceAll(' href="/studio#', ' href="./viz-lang-Studio.html#')
   html = html.replaceAll(' href="/atlas#placement"', ' href="./viz-lang-Atlas.html#placement"')
   html = html.replaceAll(' href="/atlas"', ' href="./viz-lang-Atlas.html"')
   html = html.replaceAll(' href="/instruments"', ' href="./viz-lang-Instruments.html"')
