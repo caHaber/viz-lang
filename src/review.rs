@@ -40,7 +40,7 @@ pub fn compare(
         ));
     }
     let input = Input::load(data)?;
-    let data_id = input.identity(&input.categories());
+    let data_id = input.identity();
     if let Some(guard) = &patch.studio
         && (guard.name != chart || guard.data_id != data_id)
     {

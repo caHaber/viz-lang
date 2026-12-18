@@ -10,7 +10,7 @@ use viz_lang::{
     Snapshot,
     prove::{ProofReport, chart_gate},
 };
-use viz_lang_compiler::{CHECKER, Diagnostic, Fact, Program, VizResult, hash, parse, verify};
+use viz_lang_compiler::{CHECKER, Diagnostic, Fact, Program, VizResult, parse, verify};
 use viz_runtime::input::Frame;
 
 #[derive(Deserialize)]
@@ -82,9 +82,13 @@ impl Input {
             Self::Arrow(_) => Vec::new(),
         }
     }
-    pub fn identity(&self, categories: &[String]) -> String {
+    /// The input as given: JSON rows with their own categories, or the exact
+    /// Arrow bytes. A grouped chart draws group names and a missing-drop chart
+    /// draws only retained rows' categories; neither may reach this identity,
+    /// which Studio snapshots, web exports, reviews and review_data also pin.
+    pub fn identity(&self) -> String {
         match self {
-            Self::Json(d) => hash(&("viz-lang-data-1", &d.rows, &categories)),
+            Self::Json(d) => viz_runtime::expectation::dataset_id(&d.rows, &d.categories),
             Self::Arrow(bytes) => format!("{:x}", Sha256::digest(bytes)),
         }
     }
@@ -159,7 +163,7 @@ fn describe(
     if full {
         return serde_json::to_value(chart).map_err(json_error);
     }
-    let data_hash = input.identity(&chart.categories);
+    let data_hash = input.identity();
     let columns: Vec<_> = program[name]
         .params
         .iter()

@@ -449,6 +449,7 @@ pub chart stations(station: String, level: f64) {
 <div class="code shell" data-command="summary-plot"><div class="label">Terminal · excerpt of the output</div><pre><span class="prompt">$ </span>viz plot summary.viz stations summary.json
 <span class="out">…&quot;series&quot;:[{&quot;name&quot;:&quot;Median ± half IQR&quot;,&quot;omitted&quot;:0,&quot;plotted&quot;:2,&quot;submitted&quot;:2}]…
 …&quot;dropped_rows&quot;:1,&quot;group_counts&quot;:[4,4],&quot;groups&quot;:[&quot;Lagoon&quot;,&quot;North Jetty&quot;]…</span></pre></div>
+<p>The summary's <code>data_hash</code> identifies the input as given, before grouping and the dropped row, so another chart over the same file reports the same value.</p>
 <p class="note">Eleven statistics are available, from <code>count</code> to <code>quantile</code>. Reference: <a href="./reference.html#table-verbs">table verbs</a>.</p>
 </section>
 

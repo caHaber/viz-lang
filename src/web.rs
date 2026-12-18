@@ -143,7 +143,7 @@ pub fn export_unit(unit: Unit, name: &str, data: &str, dest: &str) -> VizResult<
     }
     let id = &unit.report.facts[name].id;
     let mut packet = json!({"source":source,"name":name,"categories":categories,
-        "id":id,"build":{"revision":unit.revision,"cache":unit.cache_status(),"checker":&*CHECKER,"data":raw.identity(&categories)}});
+        "id":id,"build":{"revision":unit.revision,"cache":unit.cache_status(),"checker":&*CHECKER,"data":raw.identity()}});
     match raw {
         Input::Json(d) => packet["rows"] = Value::Array(d.rows),
         Input::Arrow(bytes) => packet["ipc"] = Value::String(STANDARD.encode(bytes)),
@@ -210,7 +210,7 @@ pub fn studio(snapshot: &viz_lang::Snapshot, name: &str, data: &str) -> VizResul
             (count > 0).then_some((n, count))
         })
         .collect();
-    let data_id = raw.identity(&categories);
+    let data_id = raw.identity();
     let mut packet = json!({
         "outside_callers":outside_callers,
         "format":"viz-studio-1","source":source,"name":name,"revision":snapshot.revision,

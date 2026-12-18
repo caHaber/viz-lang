@@ -1740,6 +1740,7 @@ table.ref code.block{display:block;white-space:pre;overflow-wrap:normal;overflow
 <p class="note">Plot DATA is Arrow IPC (.arrow, .arrows) or JSON with an array of rows or {&quot;rows&quot;:[...],&quot;categories&quot;:[...]}.</p>
 <p class="note">Rows may be arrays or named objects. Omitted counts include nulls and filtered rows.</p>
 <p class="note">Append --json-chart to plot or plot-db for the complete bound chart.</p>
+<p class="note">Plot and plot-db report data_hash for DATA as given, before grouping or dropped rows; studio-db reports it as data_id.</p>
 <p class="note">Use .viz for source files. FILE, DATA and PATCH accept - for stdin. Default store: .viz-lang/store.sqlite</p>
 <p class="note">Example patch: {&quot;base&quot;:1,&quot;put&quot;:&quot;fn rate() -&gt; i64 { 8 }&quot;}</p>
 <p class="note">Success is JSON except help, version, fmt, emit, wgsl, smt and export. Errors are JSON on stderr.</p>

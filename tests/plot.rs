@@ -170,6 +170,82 @@ fn data_identity_is_independent_of_whitespace_and_separate_from_program_identity
     assert_ne!(a["data_hash"], d["data_hash"]);
 }
 
+// Studio snapshots, web exports, `viz review` and review_data pin a dataset by
+// its rows and categories as given, so plot's data_hash must agree with them.
+// A grouped chart draws its group names and a missing-drop chart only the
+// retained rows' categories; neither may change the input's identity.
+const GAUGES: &str = r#"
+    pub chart by_station(station: String, hour: f64, level: f64) {
+        missing drop;
+        data rows |> group_by(station) |> summarize(middle = median(level), low = q1(level), high = q3(level));
+        interval(group_index, middle, (high - low) / 2.0) as "Median";
+    }
+    pub chart readings(station: String, hour: f64, level: f64) {
+        missing drop;
+        line(hour, level) as "Level";
+    }
+    pub chart gauge(station: String, hour: f64, level: f64) {
+        missing gap;
+        line(hour, level) as "Level";
+    }
+"#;
+const READINGS: &str = r#"{"rows":[["North Jetty",0,2.4],["North Jetty",1,2.1],["North Jetty",2,2.9],["Lagoon",3,0.8],["Lagoon",4,null],["Lagoon",5,1.1]],"categories":["NJ-00","NJ-01","NJ-02","LG-03","LG-04","LG-05"]}"#;
+
+#[test]
+fn data_hash_identifies_the_input_as_given_whatever_the_chart_groups_or_drops() {
+    use std::collections::{BTreeMap, BTreeSet};
+    use viz_runtime::data_revision::{SnapshotInput, review_data};
+    let work = Work::new();
+    fs::write(work.0.join("gauges.viz"), GAUGES).unwrap();
+    fs::write(work.0.join("readings.json"), READINGS).unwrap();
+    let rows = serde_json::from_str::<Value>(READINGS).unwrap()["rows"].to_string();
+    fs::write(work.0.join("rows.json"), rows).unwrap();
+    work.ok(&["init", "gauges.viz"], "");
+    let mut identities = BTreeMap::<&str, BTreeSet<String>>::new();
+    for (chart, data, groups, dropped) in [
+        (
+            "by_station",
+            "rows.json",
+            json!(["North Jetty", "Lagoon"]),
+            1,
+        ),
+        (
+            "by_station",
+            "readings.json",
+            json!(["North Jetty", "Lagoon"]),
+            1,
+        ),
+        ("readings", "readings.json", json!([]), 1),
+        ("gauge", "readings.json", json!([]), 0),
+    ] {
+        let plot = work.ok(&["plot", "gauges.viz", chart, data], "");
+        assert_eq!(plot["table"]["groups"], groups, "{chart} {data}");
+        assert_eq!(plot["table"]["dropped_rows"], dropped, "{chart} {data}");
+        let studio = work.ok(&["studio-db", chart, data], "");
+        assert_eq!(plot["data_hash"], studio["data_id"], "{chart} {data}");
+        assert_eq!(
+            work.ok(&["plot-db", chart, data], "")["data_hash"],
+            plot["data_hash"],
+            "{chart} {data}"
+        );
+        let pinned: SnapshotInput =
+            serde_json::from_value(json!({"json": studio["json"], "data_id": plot["data_hash"]}))
+                .unwrap();
+        if let Err(error) = review_data(&pinned, &pinned) {
+            panic!("{chart} {data}: review_data rejected plot's data_hash: {error:?}");
+        }
+        identities
+            .entry(data)
+            .or_default()
+            .insert(plot["data_hash"].as_str().unwrap().to_owned());
+    }
+    assert!(
+        identities.values().all(|set| set.len() == 1),
+        "{identities:?}"
+    );
+    assert_ne!(identities["rows.json"], identities["readings.json"]);
+}
+
 #[test]
 fn diagnostics_are_structured_for_data_layout_and_language_failures() {
     let work = Work::new();

@@ -128,6 +128,7 @@ Charts with eligible integer transforms require Z3 on PATH or VIZ_Z3.
 Plot DATA is Arrow IPC (.arrow, .arrows) or JSON with an array of rows or {"rows":[...],"categories":[...]}.
 Rows may be arrays or named objects. Omitted counts include nulls and filtered rows.
 Append --json-chart to plot or plot-db for the complete bound chart.
+Plot and plot-db report data_hash for DATA as given, before grouping or dropped rows; studio-db reports it as data_id.
 Use .viz for source files. FILE, DATA and PATCH accept - for stdin. Default store: .viz-lang/store.sqlite
 Example patch: {"base":1,"put":"fn rate() -> i64 { 8 }"}
 Success is JSON except help, version, fmt, emit, wgsl, smt and export. Errors are JSON on stderr.
