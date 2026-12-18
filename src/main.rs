@@ -36,6 +36,7 @@ Usage: viz [--db PATH] COMMAND [ARGS...]
   jit BACKEND FILE NAME JSON   Execute a checked f64 plan with an optional native generator
   object BACKEND FILE NAME TARGET OUT   Emit a relocatable ELF object for Linux
                          BACKEND is cranelift or llvm in builds that include the selected generator
+                         llvm loads libLLVM.so.19.1 at its first request in a process
   ir FILE NAME           Inspect a checked scalar instruction sequence
   ir FILE NAME --flow    Emit its data dependencies as a flow_map table
   ir FILE NAME --trace JSON   Report executed values and the first failure

@@ -23,6 +23,8 @@ import subprocess
 import tempfile
 import time
 
+from sandbox import library_mounts
+
 BACKENDS = ("cranelift", "llvm")
 TARGETS = {"aarch64-unknown-linux-gnu": 183, "x86_64-unknown-linux-gnu": 62}
 MAX_REPLY = 16 * 1024 * 1024
@@ -62,7 +64,7 @@ def no_tools_environment(work):
     return {"PATH": str(work / "empty-path"), "HOME": str(work), "LC_ALL": "C"}
 
 
-def isolated(binary, work):
+def isolated(binary, work, without_llvm=False):
     wrapper = shutil.which("bwrap")
     require(wrapper and platform.system() == "Linux", "--isolate needs Linux and bubblewrap")
     command = [
@@ -71,9 +73,8 @@ def isolated(binary, work):
         "--chdir", "/work", "--setenv", "PATH", "/bin", "--setenv", "HOME", "/work",
         "--setenv", "LC_ALL", "C", "--dev", "/dev",
     ]
-    for directory in ("/lib", "/lib64", "/usr/lib", "/usr/lib64"):
-        if Path(directory).is_dir():
-            command.extend(["--ro-bind", directory, directory])
+    for path in library_mounts(binary, without_llvm):
+        command.extend(["--ro-bind", path, path])
     return [*command, "/bin/viz"]
 
 
@@ -301,6 +302,49 @@ def conformance(command, work, source, cases, backends):
     }
 
 
+def missing_llvm(command, work, source):
+    """A build with both generators on a system without libLLVM: checking and
+    Cranelift keep working, and every llvm request fails with one reason."""
+    argv = [2.0, 1.25, 0.5]
+    reasons = []
+    with client(command, work) as session:
+        program = session.request(op="check", source=source)["program"]
+        request = {"program": program, "name": "affine", "backend": "llvm"}
+        # The second round reads the load failure the first one kept.
+        for _ in range(2):
+            reasons.append(session.request(op="jit", args=argv, error="E_NATIVE_UNAVAILABLE", **request))
+            reasons.append(session.request(op="object", target="aarch64-unknown-linux-gnu",
+                                           error="E_NATIVE_UNAVAILABLE", **request))
+        check_native(session.request(op="jit", program=program, name="affine", backend="cranelift", args=argv),
+                     bits(3), False)
+    messages = {reason["message"] for reason in reasons}
+    require(len(messages) == 1 and "libLLVM.so.19.1" in next(iter(messages)), f"Unclear llvm reasons: {messages}")
+
+    def cli(*args):
+        return subprocess.run([*command, *args], cwd=work, env=no_tools_environment(work),
+                              capture_output=True, timeout=TIMEOUT)
+
+    (work / "numeric.viz").write_text(source, encoding="utf8")
+    try:
+        support = cli("capabilities")
+        require(support.returncode == 0, support.stderr.decode(errors="replace"))
+        generators = [g["backend"] for g in json.loads(support.stdout)["native"]["generators"]]
+        require(generators == ["cranelift"], f"Capabilities listed {generators}")
+        jit = cli("jit", "cranelift", "numeric.viz", "affine", json.dumps(argv))
+        require(jit.returncode == 0 and json.loads(jit.stdout)["bits"] == bits(3), "CLI Cranelift JIT failed")
+        for args in (["jit", "llvm", "numeric.viz", "affine", json.dumps(argv)],
+                     ["object", "llvm", "numeric.viz", "affine", "aarch64-unknown-linux-gnu", "llvm.o"]):
+            out = cli(*args)
+            require(out.returncode and not out.stdout, f"{args[0]} llvm did not fail")
+            error = json.loads(out.stderr)
+            require(error["code"] == "E_NATIVE_UNAVAILABLE" and error["message"] in messages,
+                    f"{args[0]} llvm returned {error}")
+        require(not (work / "llvm.o").exists(), "A failed llvm object request wrote a file")
+    finally:
+        (work / "numeric.viz").unlink()
+    return {"generators": generators, "llvm_reason": next(iter(messages)), "cranelift_bits": bits(3)}
+
+
 def summary(values):
     ordered = sorted(values)
     return {"raw": values, "p50": statistics.median(values),
@@ -339,6 +383,9 @@ def main():
     parser.add_argument("--samples", type=int, default=0, help="Warm timing samples per backend. Zero runs correctness only.")
     parser.add_argument("--cold-samples", type=int, default=3, help="Fresh first-JIT timing sessions per backend when timing.")
     parser.add_argument("--isolate", action="store_true", help="Run correctness in Linux bubblewrap.")
+    parser.add_argument("--without-llvm", action="store_true",
+                        help="Run correctness in bubblewrap with only the executable's load-time libraries, minus "
+                             "libLLVM. Conformance covers Cranelift; every llvm request must fail cleanly.")
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
     if not 0 <= args.samples <= 2000 or not 1 <= args.cold_samples <= 20:
@@ -346,10 +393,17 @@ def main():
     binary = args.binary.resolve(strict=True)
     source, cases, fixture_ids = load_fixtures(args.fixtures or fixture_dir())
     backends = tuple(dict.fromkeys(args.backend or BACKENDS))
+    if args.without_llvm:
+        backends = tuple(backend for backend in backends if backend != "llvm")
+        if not backends or args.samples:
+            parser.error("--without-llvm checks Cranelift conformance and takes no timing samples")
+    isolate = args.isolate or args.without_llvm
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
-        validation = conformance(isolated(binary, work) if args.isolate else [str(binary)],
-                                 work, source, cases, backends)
+        command = isolated(binary, work, args.without_llvm) if isolate else [str(binary)]
+        validation = conformance(command, work, source, cases, backends)
+        if args.without_llvm:
+            validation["without_llvm"] = missing_llvm(command, work, source)
         timing = measure([str(binary)], work, source, backends, args.samples, args.cold_samples) if args.samples else None
         require(not list(work.iterdir()), "Session created files in its working directory")
     with binary.open("rb") as file:
@@ -358,7 +412,7 @@ def main():
         "schema": "viz-lang:native-session-bench@1",
         "system": platform.system(), "machine": platform.machine(), "client": platform.python_version(),
         "binary_sha256": binary_sha256, "fixtures": fixture_ids,
-        "validation": "bubblewrap" if args.isolate else "empty_path",
+        "validation": "bubblewrap_without_llvm" if args.without_llvm else "bubblewrap" if isolate else "empty_path",
         "checks": validation, "timing_ms": timing,
         "warm_samples": args.samples, "cold_samples": args.cold_samples if args.samples else 0,
         "measurement": "First JIT requests include native artifact creation and invocation at the session boundary. "

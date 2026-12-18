@@ -188,7 +188,32 @@ fn public_jit_retains_plan_and_matches_interpreter_diagnostics() {
         assert_eq!(arm["symbol"], "viz_entry");
         assert_eq!(arm["object_format"], "ELF64");
         assert!(!arm["version"].as_str().unwrap().is_empty());
+        if name == "llvm" {
+            assert!(arm["version"].as_str().unwrap().starts_with("19."));
+        }
         assert_ne!(arm["codegen_id"], x86["codegen_id"]);
         assert!(engine.info("wasm32-unknown-unknown").is_err());
     }
+}
+
+// The llvm generator opens libLLVM at run time, so a missing or foreign
+// library has to come back as a reason the caller can show, never a crash.
+#[cfg(feature = "llvm")]
+#[test]
+fn llvm_loader_explains_a_library_it_cannot_use() {
+    use super::libllvm::{open, require_major};
+    let absent = open(c"libLLVM-absent.so.19.1").err().unwrap();
+    assert!(
+        absent.starts_with("libLLVM-absent.so.19.1: cannot open shared object file"),
+        "{absent}"
+    );
+    let foreign = open(c"libc.so.6").err().unwrap();
+    assert_eq!(foreign, "libc.so.6 has no LLVMGetVersion");
+
+    assert_eq!(require_major("libLLVM.so.19.1", [19, 1, 7]), Ok(()));
+    assert_eq!(
+        require_major("libLLVM.so.19.1", [18, 1, 8]),
+        Err("libLLVM.so.19.1 reports LLVM 18.1.8; this build needs LLVM 19".into())
+    );
+    assert!(require_major("libLLVM.so.19.1", [20, 1, 0]).is_err());
 }

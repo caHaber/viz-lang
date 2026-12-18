@@ -347,3 +347,29 @@ fn session_reuses_only_compatible_native_objects_and_code() {
     }
     assert_eq!(fs::read_dir(&scratch.0).unwrap().count(), 1);
 }
+
+// docs/native.md: a build with the llvm generator opens libLLVM at the first
+// llvm request, so checking and Cranelift work never map the library.
+#[cfg(all(target_os = "linux", feature = "native-llvm"))]
+#[test]
+fn session_maps_libllvm_only_at_the_first_llvm_request() {
+    let scratch = Scratch::new();
+    let mut session = Session::open(&scratch);
+    let maps = format!("/proc/{}/maps", session.child.id());
+    let llvm_mapped = || fs::read_to_string(&maps).unwrap().contains("/libLLVM");
+    let jit = |program: &Value, backend: &str| json!({"op":"jit","program":program,"name":"minimum","backend":backend,"args":[5e-324,1.0]});
+    // A reply proves the child has replaced the test's mappings with viz's.
+    let program = session.check(SOURCE);
+    assert!(!llvm_mapped(), "checking a program mapped libLLVM");
+    if cfg!(feature = "native-cranelift") {
+        check_bits(&session.ok(jit(&program, "cranelift")), f64::from_bits(1));
+        let object = json!({"op":"object","program":program,"name":"minimum","backend":"cranelift","target":ARM});
+        session.ok(object);
+        assert!(!llvm_mapped(), "Cranelift work mapped libLLVM");
+    }
+    check_bits(&session.ok(jit(&program, "llvm")), f64::from_bits(1));
+    assert!(
+        llvm_mapped(),
+        "an llvm request returned without libLLVM mapped"
+    );
+}
