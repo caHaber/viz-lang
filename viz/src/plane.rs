@@ -317,11 +317,7 @@ fn steps(pixels: f32, spacing: f32) -> usize {
 }
 
 pub fn layout(chart: &Chart, width: f32, height: f32) -> Result<Scene, String> {
-    if chart
-        .interaction
-        .as_ref()
-        .is_some_and(|spec| !spec.guides.is_empty())
-    {
+    if chart.interaction.is_some() {
         crate::interaction::validate(chart).map_err(|error| error.message)?;
     }
     layout_validated(chart, width, height)

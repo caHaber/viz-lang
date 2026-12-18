@@ -1497,26 +1497,6 @@ fn compute(b: &mut Exchange, request: Request, packed: bool) -> VizResult<Value>
                     "choose resident axes or fixed comparison domains",
                 ));
             } else if let Some(r) = ranges {
-                if chart
-                    .interaction
-                    .as_ref()
-                    .is_some_and(|spec| spec.brush.is_some())
-                {
-                    return Err(Diagnostic::new(
-                        "E_INTERACTION",
-                        "brush requires a materialized line or scatter layout",
-                    ));
-                }
-                if chart
-                    .interaction
-                    .as_ref()
-                    .is_some_and(|spec| !spec.guides.is_empty())
-                {
-                    return Err(Diagnostic::new(
-                        "E_INTERACTION",
-                        "guides require a materialized line or scatter layout",
-                    ));
-                }
                 if r.iter()
                     .any(|[lo, hi]| !lo.is_finite() || !hi.is_finite() || lo > hi)
                 {
