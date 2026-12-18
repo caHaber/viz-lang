@@ -87,9 +87,9 @@ function languageSection(language,charts){
     const label=`Bar chart, ${title.toLowerCase()}: `+entries.map(entry=>entry.label+" "+formatMs(metric(entry.id).median_ms)+" ms").join(", ")
     return `<h3>${title}</h3>
 ${figure(charts,{id:"language-"+chart,name:"timing",rows,categories:entries.map(entry=>entry.label),label,caption})}
-${table(["Operation","Median","p95","Samples"],[{rows:entries.map(entry=>{
+${table(["Operation","Median ms","p95 ms","Samples"],[{rows:entries.map(entry=>{
   const value=metric(entry.id)
-  return [described(entry.label,escapeHtml(entry.what)),formatMs(value.median_ms)+" ms",formatMs(value.p95_ms)+" ms",grouped.format(value.n)]
+  return [described(entry.label,escapeHtml(entry.what)),formatMs(value.median_ms),formatMs(value.p95_ms),grouped.format(value.n)]
 })}])}`
   }).join("\n")
   const environment=language.environment
@@ -113,7 +113,7 @@ function sizeSection(sizes,charts){
 ${figure(charts,{id:"size",name:"download",rows,categories:systems.map(system=>barNames[system.id]),label,
   caption:"Bytes sent over the network with gzip compression, in kilobytes of 1,000 bytes. Lower downloads sooner."})}
 ${table(["Library","Raw bytes","Gzip bytes"],[{rows:systems.map(system=>[
-  described(escapeHtml(system.name),escapeHtml(system.version)+" · "+system.files.map(file=>"<code>"+escapeHtml(file.file)+"</code>").join(" + ")),
+  described(escapeHtml(system.name),escapeHtml(system.version)+" · "+system.files.map(file=>"<code>"+escapeHtml(file.file).replaceAll("/","/<wbr>")+"</code>").join(" + ")),
   grouped.format(system.bytes),grouped.format(system.gzipBytes)])}])}
 <p class="perf-where">Weighed with ${escapeHtml(sizes.compression)} on ${day(sizes.generatedAt)}. The viz-lang files were built from this repository; their SHA-256 hashes are in the <a href="${reports}${sizesFile}">size report</a>.</p>
 </section>`
@@ -211,7 +211,9 @@ ${speedNote}
 <div class="code shell"><div class="label">Terminal · from the repository root</div><pre><span class="prompt">$ </span>cargo build --release --locked --bin viz
 <span class="prompt">$ </span>VIZ_BIN=target/release/viz node viz/build.mjs
 <span class="prompt">$ </span>npm --prefix bench/browser ci --ignore-scripts
-<span class="prompt">$ </span>node bench/headless.mjs 31 --out=bench/reference/performance/${languageFile}
+<span class="prompt">$ </span>python3 -m venv target/solver
+<span class="prompt">$ </span>target/solver/bin/python -m pip install z3-solver==5.5.0.0
+<span class="prompt">$ </span>VIZ_Z3="$PWD/target/solver/bin/z3" node bench/headless.mjs 31 --out=bench/reference/performance/${languageFile}
 <span class="prompt">$ </span>node bench/sizes.mjs --out=bench/reference/performance/${sizesFile}
 ${speedCommands(data.speed).map(command=>`<span class="prompt">$ </span>${command}\n`).join("")}<span class="prompt">$ </span>npm --prefix viz run site:pages</pre></div>
 <p>The reports are in <a href="${repository}/tree/main/bench/reference/performance"><code>bench/reference/performance</code></a>. The page's charts are drawn by viz-lang through WebGPU from <a href="${repository}/blob/main/viz/site/performance.viz"><code>performance.viz</code></a>. Without WebGPU each chart says so, and the tables carry the same numbers.</p>
