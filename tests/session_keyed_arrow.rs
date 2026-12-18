@@ -4,7 +4,7 @@ use std::{
     io::Write,
     process::{Command, Stdio},
 };
-use viz_runtime::arrow_revision::{MAX_IPC_BYTES, arrow_ipc_id, review_arrow_keyed};
+use viz_runtime::arrow_revision::{MAX_IPC_BYTES, arrow_ipc_id, review_arrow, review_arrow_keyed};
 
 const BEFORE: &[u8] = include_bytes!("../arrow/fixtures/buoy-before.arrows");
 const AFTER: &[u8] = include_bytes!("../arrow/fixtures/buoy-after.arrows");
@@ -62,8 +62,9 @@ fn session_keyed_arrow_review_preserves_positional_wire_and_rejects_invalid_requ
         .map(|line| serde_json::from_str(line).unwrap())
         .collect();
     assert_eq!(replies.len(), 9);
-    assert!(replies[0]["ok"].is_object());
-    assert!(replies[0]["ok"].get("keyed_equal").is_none());
+    let positional =
+        review_arrow(BEFORE, &arrow_ipc_id(BEFORE), AFTER, &arrow_ipc_id(AFTER)).unwrap();
+    assert_eq!(replies[0]["ok"], serde_json::to_value(positional).unwrap());
     let exact = review_arrow_keyed(
         BEFORE,
         &arrow_ipc_id(BEFORE),

@@ -5,7 +5,7 @@ import assert from "node:assert/strict"
 import {spawnSync} from "node:child_process"
 import {existsSync,mkdtempSync,readFileSync,readdirSync,rmSync,writeFileSync} from "node:fs"
 import {tmpdir} from "node:os"
-import {join} from "node:path"
+import {join,resolve} from "node:path"
 import {commandLine,manifest,tutorialFile} from "../site/render.mjs"
 
 const site=new URL("../site/",import.meta.url)
@@ -34,12 +34,15 @@ for(const name of files)assert.ok(used.has(name)||Object.values(manifest.command
 assert.equal(new Set(manifest.playground.map(p=>p.id)).size,manifest.playground.length,"playground ids are unique")
 
 // The bundled compiler accepts every program and reproduces each scalar result.
+// Each expected result is worked out from the program's source and arguments.
+const playgroundResults={first:"2.5",halves:"8",gauge:"2.5",library:"0.5",normalize:"0.375"}
 let checks=0
 for(const program of manifest.playground){
   const source=tutorialFile(program.file)
   const report=compiler.check(source)
   assert.ok(report.definitions[program.select],program.file+" defines "+program.select)
-  if(program.args)assert.ok(compiler.evaluate(source,program.select,program.args).result,program.id)
+  if(program.args)assert.equal(compiler.evaluate(source,program.select,program.args).result,
+    playgroundResults[program.id],program.id)
   checks++
 }
 for(const [id,command] of Object.entries(manifest.commands)){
@@ -76,11 +79,14 @@ for(const [file,{chart,data,series}] of Object.entries(manifest.charts)){
 
 let commands=0
 if(process.env.VIZ_BIN){
+  // Commands run inside the scratch folder, so a relative executable path
+  // must be resolved against the caller's folder first.
+  const executable=resolve(process.env.VIZ_BIN)
   const scratch=mkdtempSync(join(tmpdir(),"viz-tutorial-"))
   try{
     for(const name of files)writeFileSync(join(scratch,name),tutorialFile(name))
     for(const [id,command] of Object.entries(manifest.commands)){
-      const result=spawnSync(process.env.VIZ_BIN,command.args,{cwd:scratch,encoding:"utf8"})
+      const result=spawnSync(executable,command.args,{cwd:scratch,encoding:"utf8"})
       const detail=commandLine(command)+"\n"+result.stdout+result.stderr
       assert.equal(result.status,command.exit??0,detail)
       if(command.stdout!==undefined)assert.equal(result.stdout.trim(),command.stdout,detail)
