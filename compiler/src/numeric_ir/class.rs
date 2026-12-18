@@ -143,7 +143,8 @@ pub(super) fn policy() -> VizResult<&'static Policy> {
         .map_err(Clone::clone)
 }
 
-/// Serialized separately from the existing guard decisions.
+/// The operand class of each IR slot, serialized beside the guard decisions
+/// with the identity of the policy that produced it.
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct OperandClasses {
     symbol: &'static str,

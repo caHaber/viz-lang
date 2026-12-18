@@ -18,20 +18,6 @@ pub fn numeric_class_policy_id() -> VizResult<&'static str> {
     Ok(&class::policy()?.id)
 }
 
-/// Compatibility query for the guard policy alone. Artifact keys should
-/// use numeric_policy_dependencies to also bind the operand transfer policy.
-pub fn numeric_guard_dependency(closure: &Program) -> VizResult<Option<&'static str>> {
-    numeric_guard_dependency_of(closure.values())
-}
-
-pub(crate) fn numeric_guard_dependency_of<'a>(
-    definitions: impl IntoIterator<Item = &'a Def>,
-) -> VizResult<Option<&'static str>> {
-    uses_numeric_policies(definitions)
-        .then(numeric_guard_policy_id)
-        .transpose()
-}
-
 /// Both sealed policies used when any member of the named transitive closure
 /// has a bounded numeric lowering with arithmetic. Identity-only and other
 /// scalar profiles keep their existing artifact dependency set.

@@ -93,20 +93,6 @@ impl Policy {
         Ok(Self { id, guards })
     }
 
-    /// Pass Some only for a direct or directly negated literal. Unknown
-    /// finite operands use the general class. Invalid literals fail closed.
-    #[cfg(test)]
-    fn check(&self, kind: Arithmetic, left: Option<f64>, right: Option<f64>) -> bool {
-        let classify = |value| match value {
-            Some(value) => Operand::literal(value),
-            None => Some(Operand::General),
-        };
-        let (Some(left), Some(right)) = (classify(left), classify(right)) else {
-            return true;
-        };
-        self.required(kind, left, right)
-    }
-
     fn required(&self, kind: Arithmetic, left: Operand, right: Operand) -> bool {
         self.guards[index(kind)][left as usize][right as usize]
     }
@@ -269,32 +255,33 @@ mod tests {
     #[test]
     fn exact_literal_classes_keep_unproved_guards() {
         let checked = policy().unwrap();
+        let class = |value: f64| Operand::literal(value).unwrap();
+        let unknown = Operand::General;
         for zero in [0.0, -0.0] {
             for kind in [Arithmetic::Add, Arithmetic::Subtract, Arithmetic::Multiply] {
-                assert!(!checked.check(kind, None, Some(zero)));
-                assert!(!checked.check(kind, Some(zero), None));
+                assert!(!checked.required(kind, unknown, class(zero)));
+                assert!(!checked.required(kind, class(zero), unknown));
             }
-            assert!(checked.check(Arithmetic::Divide, None, Some(zero)));
-            assert!(checked.check(Arithmetic::Divide, Some(zero), None));
+            assert!(checked.required(Arithmetic::Divide, unknown, class(zero)));
+            assert!(checked.required(Arithmetic::Divide, class(zero), unknown));
         }
         for unit in [1.0, -1.0] {
-            assert!(checked.check(Arithmetic::Add, None, Some(unit)));
-            assert!(checked.check(Arithmetic::Subtract, Some(unit), None));
-            assert!(!checked.check(Arithmetic::Multiply, None, Some(unit)));
-            assert!(!checked.check(Arithmetic::Divide, None, Some(unit)));
-            assert!(checked.check(Arithmetic::Divide, Some(unit), None));
+            assert!(checked.required(Arithmetic::Add, unknown, class(unit)));
+            assert!(checked.required(Arithmetic::Subtract, class(unit), unknown));
+            assert!(!checked.required(Arithmetic::Multiply, unknown, class(unit)));
+            assert!(!checked.required(Arithmetic::Divide, unknown, class(unit)));
+            assert!(checked.required(Arithmetic::Divide, class(unit), unknown));
         }
         for general in [f64::from_bits(1), 1.0 - f64::EPSILON, f64::MAX] {
+            assert_eq!(class(general), Operand::General);
             for kind in OPERATIONS {
-                assert!(checked.check(kind, Some(general), None));
-                assert!(checked.check(kind, None, Some(general)));
+                assert!(checked.required(kind, class(general), unknown));
+                assert!(checked.required(kind, unknown, class(general)));
             }
         }
+        // A non-finite literal has no class, so finite_guards rejects it instead of choosing.
         for invalid in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
-            for kind in OPERATIONS {
-                assert!(checked.check(kind, Some(invalid), Some(1.0)));
-                assert!(checked.check(kind, Some(0.0), Some(invalid)));
-            }
+            assert_eq!(Operand::literal(invalid), None);
         }
     }
 
