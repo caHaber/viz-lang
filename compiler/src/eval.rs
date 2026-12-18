@@ -28,7 +28,13 @@ pub fn run(program: &Program, name: &str, args: Vec<Json>) -> VizResult<Json> {
         .params
         .iter()
         .zip(&args)
-        .map(|(p, arg)| Val::decode(arg, &p.ty).ok_or_else(|| argument_type(name, p)))
+        .map(|(p, arg)| {
+            Val::decode(arg, &p.ty).ok_or_else(|| {
+                Diagnostic::new("E_ARG", format!("argument {} must be {}", p.name, p.ty))
+                    .at(name)
+                    .hint("Pass a JSON value, using a single Ok or Err key for each Result")
+            })
+        })
         .collect::<VizResult<Vec<_>>>()?;
     Interpreter::new(program)
         .invoke(def, &values, 0)
@@ -41,15 +47,6 @@ fn arity(def: &Def, count: usize) -> Diagnostic {
         format!("expected {} arguments, received {count}", def.params.len()),
     )
     .at(&def.name)
-}
-
-fn argument_type(name: &str, param: &crate::Param) -> Diagnostic {
-    Diagnostic::new(
-        "E_ARG",
-        format!("argument {} must be {}", param.name, param.ty),
-    )
-    .at(name)
-    .hint("Pass a JSON value, using a single Ok or Err key for each Result")
 }
 
 /// Count a finite law domain without executing its predicate.
@@ -220,7 +217,13 @@ impl<'a> Interpreter<'a> {
     }
 
     fn invoke(&mut self, def: &'a Def, args: &[Val<'a>], depth: usize) -> VizResult<Val<'a>> {
-        at_definition(def, self.call(def, args, depth))
+        self.call(def, args, depth).map_err(|e| {
+            if e.definition.is_none() {
+                e.at(&def.name)
+            } else {
+                e
+            }
+        })
     }
 
     fn call(&mut self, def: &'a Def, args: &[Val<'a>], depth: usize) -> VizResult<Val<'a>> {
@@ -247,25 +250,15 @@ impl<'a> Interpreter<'a> {
             .zip(args)
             .map(|(p, v)| (p.name.as_str(), v.clone()))
             .collect();
-        self.call_bound(def, body, &mut env, depth)
-    }
-
-    fn call_bound(
-        &mut self,
-        def: &'a Def,
-        body: &'a Expr,
-        env: &mut Env<'a>,
-        depth: usize,
-    ) -> VizResult<Val<'a>> {
-        self.contracts(&def.requires, "requires", "E_REQUIRES", env, depth)?;
-        let result = match self.eval(body, env, depth) {
+        self.contracts(&def.requires, "requires", "E_REQUIRES", &mut env, depth)?;
+        let result = match self.eval(body, &mut env, depth) {
             Ok(value) => value,
             Err(Stop::ReturnErr(e)) => Val::Err(e),
             Err(Stop::Fault(d)) => return Err(*d),
         };
         if !def.ensures.is_empty() {
             env.insert("result", result.clone());
-            self.contracts(&def.ensures, "ensures", "E_ENSURES", env, depth)?;
+            self.contracts(&def.ensures, "ensures", "E_ENSURES", &mut env, depth)?;
         }
         Ok(result)
     }
@@ -421,101 +414,6 @@ impl<'a> Interpreter<'a> {
                 }
             }
         })
-    }
-}
-
-fn at_definition<T>(def: &Def, result: VizResult<T>) -> VizResult<T> {
-    result.map_err(|error| {
-        if error.definition.is_none() {
-            error.at(&def.name)
-        } else {
-            error
-        }
-    })
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum PolicyValue {
-    Int(i64),
-    Bool(bool),
-}
-
-/// Reuse the interpreter's ordinary argument frame when admitting all
-/// descriptors of a sealed, already verified policy. No expressions, results,
-/// or fuel carry across calls. The checked loader owns the descriptor bounds.
-pub(crate) struct PolicyInterpreter<'a> {
-    interpreter: Interpreter<'a>,
-    def: &'a Def,
-    body: &'a Expr,
-    env: Env<'a>,
-}
-
-impl<'a> PolicyInterpreter<'a> {
-    pub(crate) fn new(program: &'a Program, def: &'a Def) -> VizResult<Self> {
-        let unsupported = || {
-            Diagnostic::new("E_EVAL", "expected a sealed integer or boolean policy").at(&def.name)
-        };
-        let Body::Fn(body) = &def.body else {
-            return Err(unsupported());
-        };
-        // The calling loader already checks the exact named signature and
-        // excludes dependencies before verifying the program.
-        if program.len() != 1
-            || !program
-                .get(&def.name)
-                .is_some_and(|member| std::ptr::eq(member, def))
-            || !def.needs.is_empty()
-            || !matches!(def.ret, Type::I64 | Type::Bool)
-            || def.params.len() > 5
-        {
-            return Err(unsupported());
-        }
-        let mut env = Env::new();
-        for param in &def.params {
-            let value = match param.ty {
-                Type::I64 => Val::Int(0),
-                Type::Bool => Val::Bool(false),
-                _ => return Err(unsupported()),
-            };
-            if param.name == "result" || env.insert(param.name.as_str(), value).is_some() {
-                return Err(unsupported());
-            }
-        }
-        Ok(Self {
-            interpreter: Interpreter::new(program),
-            def,
-            body,
-            env,
-        })
-    }
-
-    pub(crate) fn run(&mut self, args: &[PolicyValue]) -> VizResult<PolicyValue> {
-        if args.len() != self.def.params.len() {
-            return Err(arity(self.def, args.len()));
-        }
-        for (param, arg) in self.def.params.iter().zip(args) {
-            let value = match (&param.ty, arg) {
-                (Type::I64, PolicyValue::Int(i)) => Val::Int(*i),
-                (Type::Bool, PolicyValue::Bool(b)) => Val::Bool(*b),
-                _ => return Err(argument_type(&self.def.name, param)),
-            };
-            *self
-                .env
-                .get_mut(param.name.as_str())
-                .expect("checked policy parameter") = value;
-        }
-        self.interpreter.remaining = MAX_STEPS;
-        let result = self
-            .interpreter
-            .call_bound(self.def, self.body, &mut self.env, 0);
-        self.env.remove("result");
-        match at_definition(self.def, result)? {
-            Val::Int(i) => Ok(PolicyValue::Int(i)),
-            Val::Bool(b) => Ok(PolicyValue::Bool(b)),
-            _ => {
-                Err(Diagnostic::new("E_EVAL", "expected a scalar policy result").at(&self.def.name))
-            }
-        }
     }
 }
 
@@ -860,135 +758,6 @@ pub fn project_table_with_layers(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn compare_policy_case(
-        frame: &mut PolicyInterpreter<'_>,
-        program: &Program,
-        args: &[PolicyValue],
-    ) -> usize {
-        let def = &program[frame.def.name.as_str()];
-        let args_json = args
-            .iter()
-            .map(|arg| match *arg {
-                PolicyValue::Int(i) => Json::from(i),
-                PolicyValue::Bool(b) => Json::from(b),
-            })
-            .collect();
-        let direct = run(program, &def.name, args_json);
-        let reused = frame.run(args).map(|value| match value {
-            PolicyValue::Int(i) => Json::from(i),
-            PolicyValue::Bool(b) => Json::from(b),
-        });
-        assert_eq!(reused, direct, "{} {args:?}", def.name);
-        // Count existing VM fuel, independent of wall time. Compare it with
-        // a fresh interpreter even when the first fault stops a call early.
-        let mut fresh = Interpreter::new(program);
-        let input: Vec<_> = args
-            .iter()
-            .map(|arg| match *arg {
-                PolicyValue::Int(i) => Val::Int(i),
-                PolicyValue::Bool(b) => Val::Bool(b),
-            })
-            .collect();
-        let _fresh_result = fresh.invoke(def, &input, 0);
-        assert_eq!(frame.interpreter.remaining, fresh.remaining);
-        assert_eq!(frame.env.len(), def.params.len());
-        assert!(!frame.env.contains_key("result"));
-        MAX_STEPS - fresh.remaining
-    }
-
-    #[test]
-    fn reused_policy_frame_matches_fresh_evaluation_and_fuel() {
-        use PolicyValue::{Bool, Int};
-        for (name, operation_count) in [
-            ("gpu_lowering", 3),
-            ("numeric_guard", 4),
-            ("numeric_class", 6),
-        ] {
-            let program = crate::stdlib::linked("compiler", name).unwrap();
-            crate::verify(&program).unwrap();
-            let mut frame = PolicyInterpreter::new(&program, &program[name]).unwrap();
-            let mut steps = 0;
-            if name == "gpu_lowering" {
-                for body in 0..operation_count {
-                    for flags in 0..16 {
-                        let bits = [1, 2, 4, 8].map(|bit| Bool(flags & bit != 0));
-                        steps += compare_policy_case(
-                            &mut frame,
-                            &program,
-                            &[Int(body), bits[0], bits[1], bits[2], bits[3]],
-                        );
-                    }
-                }
-                for body in [-1, operation_count, 0] {
-                    compare_policy_case(
-                        &mut frame,
-                        &program,
-                        &[
-                            Int(body),
-                            Bool(false),
-                            Bool(false),
-                            Bool(false),
-                            Bool(false),
-                        ],
-                    );
-                }
-            } else {
-                for op in 0..operation_count {
-                    for left in 0..3 {
-                        for right in 0..3 {
-                            steps += compare_policy_case(
-                                &mut frame,
-                                &program,
-                                &[Int(op), Int(left), Int(right)],
-                            );
-                        }
-                    }
-                }
-                for arg in [i64::MIN, -1, operation_count, i64::MAX, 0] {
-                    compare_policy_case(&mut frame, &program, &[Int(arg), Int(0), Int(0)]);
-                }
-            }
-            eprintln!("{name}: {steps} evaluator steps over valid descriptors");
-        }
-    }
-
-    #[test]
-    fn reused_policy_frame_clears_result_after_contract_failures_and_short_circuits() {
-        use PolicyValue::{Bool, Int};
-        let program = crate::parse(
-            "fn test(divisor:i64, skip:bool)->i64
-                requires divisor >= 0
-                requires skip || 10 / divisor > 0
-                ensures result != 3
-             { if skip { divisor } else { 10 / divisor } }",
-        )
-        .unwrap();
-        crate::verify(&program).unwrap();
-        let mut frame = PolicyInterpreter::new(&program, &program["test"]).unwrap();
-        for args in [
-            [Int(3), Bool(true)],   // postcondition rejection after writing result
-            [Int(-1), Bool(false)], // first precondition fails
-            [Int(0), Bool(false)],  // second precondition traps
-            [Int(0), Bool(true)],   // short circuit keeps divisor unobserved
-            [Int(2), Bool(false)],  // fresh successful result
-        ] {
-            compare_policy_case(&mut frame, &program, &args);
-        }
-        let bad_args = [Int(0), Int(0)];
-        assert_eq!(
-            frame.run(&bad_args).unwrap_err(),
-            run(&program, "test", vec![Json::from(0), Json::from(0)]).unwrap_err()
-        );
-        assert_eq!(
-            frame.run(&[]).unwrap_err(),
-            run(&program, "test", vec![]).unwrap_err()
-        );
-        compare_policy_case(&mut frame, &program, &[Int(4), Bool(true)]);
-
-        let alien = program["test"].clone();
-        assert!(PolicyInterpreter::new(&program, &alien).is_err());
-    }
 
     #[test]
     fn direct_budget_counts_the_first_missing_coordinate_and_skips_empty_rows() {

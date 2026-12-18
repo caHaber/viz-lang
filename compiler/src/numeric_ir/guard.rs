@@ -5,11 +5,7 @@ use super::{
     Arithmetic, MAX_STEPS, NumericCode, NumericOp,
     class::{self, CLASSES, Operand, OperandClasses, Transfer},
 };
-use crate::{
-    Body, Diagnostic, Program, Type, VizResult,
-    eval::{PolicyInterpreter, PolicyValue},
-    stdlib, verify,
-};
+use crate::{Body, Diagnostic, Program, Type, VizResult, run, stdlib, verify};
 use serde::Serialize;
 use std::sync::OnceLock;
 
@@ -74,16 +70,17 @@ impl Policy {
             return Err(bad());
         }
         let id = verify(program)?.facts.remove(SYMBOL).ok_or_else(bad)?.id;
-        let mut evaluator = PolicyInterpreter::new(program, def)?;
         let mut guards = [[[true; CLASSES.len()]; CLASSES.len()]; OPERATIONS.len()];
         for kind in OPERATIONS {
             let op = index(kind);
             for (left, row) in CLASSES.into_iter().zip(&mut guards[op]) {
                 for (right, guard) in CLASSES.into_iter().zip(row) {
-                    let args = [op as i64, left as i64, right as i64].map(PolicyValue::Int);
-                    let PolicyValue::Bool(decision) = evaluator.run(&args)? else {
-                        return Err(bad());
-                    };
+                    let args = vec![
+                        (op as i64).into(),
+                        (left as i64).into(),
+                        (right as i64).into(),
+                    ];
+                    let decision = run(program, SYMBOL, args)?.as_bool().ok_or_else(bad)?;
                     if decision != retain(kind, left, right) {
                         return Err(bad().details(serde_json::json!({
                             "op":op, "left":left as usize, "right":right as usize,
@@ -236,7 +233,6 @@ impl NumericCode {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::run;
 
     const SOURCE: &str = include_str!("../../std/compiler.viz");
 

@@ -1,11 +1,7 @@
 //! Sealed transfer table for facts about successfully evaluated f64 slots.
 //! This lattice tracks exact zero and absolute unit without tracking their sign.
 use super::{Arithmetic, OrderedPair};
-use crate::{
-    Body, Diagnostic, Program, Type, VizResult,
-    eval::{PolicyInterpreter, PolicyValue},
-    stdlib, verify,
-};
+use crate::{Body, Diagnostic, Program, Type, VizResult, run, stdlib, verify};
 use serde::Serialize;
 use std::sync::OnceLock;
 
@@ -110,18 +106,19 @@ impl Policy {
             return Err(bad());
         }
         let id = verify(program)?.facts.remove(SYMBOL).ok_or_else(bad)?.id;
-        let mut evaluator = PolicyInterpreter::new(program, def)?;
         let mut table = [[[Operand::General; CLASSES.len()]; CLASSES.len()]; OPERATIONS.len()];
         for op in OPERATIONS {
             let index = op.index();
             for (left, row) in CLASSES.into_iter().zip(&mut table[index]) {
                 for (right, cell) in CLASSES.into_iter().zip(row) {
                     let descriptor = [index as i64, left as i64, right as i64];
+                    let args = descriptor.into_iter().map(Into::into).collect();
                     let expected = reference(op, left, right);
-                    *cell = match evaluator.run(&descriptor.map(PolicyValue::Int))? {
-                        PolicyValue::Int(0) => Operand::General,
-                        PolicyValue::Int(1) => Operand::Zero,
-                        PolicyValue::Int(2) => Operand::Unit,
+                    let decision = run(program, SYMBOL, args)?.as_i64();
+                    *cell = match decision {
+                        Some(0) => Operand::General,
+                        Some(1) => Operand::Zero,
+                        Some(2) => Operand::Unit,
                         _ => return Err(bad()),
                     };
                     if *cell != expected {
