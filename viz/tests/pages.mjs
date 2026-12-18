@@ -55,6 +55,18 @@ try {
   assert.ok(paths.includes("https://github.com/caHaber/viz-lang/blob/main/docs/design.md"))
   assert.ok(paths.every(path => !path.startsWith("/")), "gallery links must work below a repository subpath")
   assert.ok(paths.includes("./viz-lang-Atlas.html#orbit")&&paths.includes("./viz-lang-Atlas.html#launch"))
+  const shown=()=>page.locator(".example-card:not([hidden]) a[data-example]").evaluateAll(links=>links.map(link=>link.dataset.example))
+  const everyCard=await shown()
+  assert.equal(everyCard.length,await page.locator(".hero, .tile, .chart-list li").count())
+  const reached=new Set()
+  for(const topic of await page.locator("#topic option").evaluateAll(options=>options.map(option=>option.value).filter(Boolean))){
+    await page.selectOption("#topic",topic)
+    for(const id of await shown())reached.add(id)
+  }
+  assert.deepEqual(everyCard.filter(id=>!reached.has(id)),[],"published cards hidden under every topic")
+  await page.selectOption("#topic","cargo")
+  assert.ok(await page.locator('a[data-example="proof"]').isVisible(),"Cargo projects shows the Guarded latency card")
+  await page.selectOption("#topic","")
   await page.goto(new URL("?def=migration%3A%3Adiscount#library",address).href)
   await page.waitForFunction(()=>document.getElementById("definition-result").textContent.includes("interpreter and Wasm agree"))
   assert.equal(await page.inputValue("#definition"),"migration::discount")

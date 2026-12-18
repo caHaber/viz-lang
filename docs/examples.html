@@ -523,7 +523,10 @@ a[data-example]{scroll-margin-block:14px}
     footer.append(button)
     el.append(footer)
     const page=link.pathname.split("/").pop().replace(/^viz-lang-/i,"").replace(/\.html$/i,"").toLowerCase()
-    const route=link.hash.slice(1)||page
+    // Pages publishes some routes under another file name (/proof becomes
+    // viz-lang-Proved-GPU.html), so a card without a hash takes its route from
+    // its gallery id, which both builds share.
+    const route=link.hash.slice(1)||link.dataset.example
     const tags=Object.keys(families).filter(tag=>families[tag].split(" ").includes(route))
     if(route.startsWith("std_"))tags.push("standard")
     const hints=[
