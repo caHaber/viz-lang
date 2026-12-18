@@ -29,7 +29,6 @@
 .field-change span{color:var(--light);text-align:right;overflow-wrap:anywhere}
 .field-timings{color:var(--accent);flex-wrap:wrap;margin-top:5px}
 @media(max-width:420px){.field-top{gap:7px}.field-revision{font-size:9px}.field-revision input{width:43px}.field-top button{font-size:10px;padding:7px 6px}}
-#fieldEditor .field-row input,#fieldEditor .field-row select{color:var(--ink)}
 @media(max-width:420px){.field-title span{display:none}.field-title strong{white-space:nowrap}.field-revision{font-size:0}.field-revision input{font-size:12px}}
 .field-definition{padding-top:9px}
 .field-body{grid-template-columns:1fr;gap:5px}

@@ -2,6 +2,7 @@ import {buildStandalone} from "./build.mjs"
 import assert from "node:assert/strict"
 import {fileURLToPath} from "node:url"
 import {launchChrome} from "./chrome.mjs"
+import {palettes} from "../web/palettes.js"
 
 const root=new URL("../../",import.meta.url)
 buildStandalone()
@@ -15,7 +16,18 @@ try{
  await page.click("#editTab")
  await page.waitForSelector("#fieldEditor .field-row")
  assert.ok(await page.locator("#fieldEditor .field-group-head").count()>=2)
+ // Intent: the base revision number in the Edit header reads in the same ink
+ // on paper as the field inputs, in every Studio palette.
+ const rgb=hex=>`rgb(${[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)).join(", ")})`
+ const inkOnPaper=key=>({color:rgb(palettes[key][4]),background:rgb(palettes[key][6])})
+ const colours=control=>control.evaluate(n=>{const s=getComputedStyle(n);return {color:s.color,background:s.backgroundColor}})
+ const revision=page.getByLabel("Base revision")
  const title=page.locator('#fieldEditor [aria-label="Chart title"]')
+ for(const key of [...Object.keys(palettes),"coast"]){
+  await page.click(`#palette [data-theme=${key}]`)
+  assert.deepEqual(await colours(revision),inkOnPaper(key),"Base revision in "+key)
+  assert.deepEqual(await colours(title),inkOnPaper(key),"Chart title in "+key)
+ }
  await title.fill("Edited chart title")
  await page.click("#fieldEditor .field-actions button:first-child")
  await page.waitForFunction(()=>document.querySelector("#fieldEditor .field-message")?.textContent.includes("Preview ready"))
@@ -26,7 +38,7 @@ try{
  await page.waitForFunction(()=>document.querySelector("#fieldEditor .field-message")?.textContent.includes("Changes applied"))
  assert.equal(await title.inputValue(),"Edited chart title")
  await title.fill("Draft patch")
- await page.getByLabel("Base revision").fill("7")
+ await revision.fill("7")
  const download=page.waitForEvent("download")
  await page.click("#fieldEditor .field-top button")
  const item=await download
@@ -39,6 +51,7 @@ try{
  await page.click("#editTab")
  const target=page.getByLabel("Edit definition")
  await target.selectOption("normalize")
+ assert.deepEqual(await colours(target),inkOnPaper("coast"),"Edit definition select")
  const body=page.getByRole("textbox",{name:"Expression",exact:true})
  const original=await body.inputValue()
  assert.match(original,/x.*max/)
