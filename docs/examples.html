@@ -29,10 +29,15 @@
   .site-header .brand svg{width:24px;height:24px}
   .site-nav{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:0 10px;font-size:16px}
   .site-nav a{padding-block:9px;min-height:44px;display:flex;align-items:center}
+  /* GitHub moves to the brand row, so the six pages take two rows and a filtered gallery result
+     on a 320 by 730 phone starts in the first screen. */
+  .site-nav .external{position:absolute;top:8px;right:clamp(18px,5vw,88px)}
 }
-/* Three columns of the seven links need 312px in Arial, measured with the current page's link in bold.
-   Helvetica Neue, the first choice where installed, is about 3% wider, so two columns start below 322px. */
-@media(max-width:321px){.site-nav{grid-template-columns:repeat(2,auto)}}
+/* Three columns of the six pages need a 313px viewport at 16px and 297px at 15px in Arial, measured
+   with the current page's link in bold. Helvetica Neue, the first choice where installed, is about 3%
+   wider, so narrow phones use 15px links and two columns start at 305px. */
+@media(max-width:321px){.site-nav{font-size:15px}}
+@media(max-width:305px){.site-nav{grid-template-columns:repeat(2,auto)}}
 
 *{box-sizing:border-box}body{margin:0;color:#161e4a;background:#f7f6f1;font:16px "Helvetica Neue",Arial,sans-serif}
 :root{--blue:#202d85;--ink:#161e4a;--orange:#de4500;--sea:#a6e6db;--line:#c6ccc9;--mono:ui-monospace,"SFMono-Regular",monospace}
@@ -452,7 +457,7 @@ a[data-example]{scroll-margin-block:14px}
   const labels=new Map([...action.options].slice(1).map(option=>[option.value,option.textContent]))
   const sections=["studies","charts","projects","standard"].map(id=>document.getElementById(id))
   const families={
-    diagrams:"architecture review population dependencies trace targets std_flow_map std_row_flow std_dependency_matrix",
+    diagrams:"architecture review population dependencies trace targets ir std_flow_map std_row_flow std_dependency_matrix",
     linked:"motion gauges buoys coastal_height coastal_airspeed extrema signal ridge_east ridge_north flow_speed flow cell plume_profile shelf_profile volume strata plume-surface strata-surface orbit_depth braid spiral compare station_shift lunar_features apollo_sites stream instruments basin coastal_speed basin_path launch orbit",
     statistics:"extrema signal fixture_station iris_scores mean_error latency_classes summary station_shift faceted_bands tide_watch percentiles quartiles means petals lengths shares flowers compare iris_row iris_summary std_histogram std_interval std_proportions",
     large:"braid scatter surface spiral interference stream envelope tide_watch",
