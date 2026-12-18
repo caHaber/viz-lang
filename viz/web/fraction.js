@@ -27,7 +27,7 @@ const unselectedFraction={
     compute gpu;
     missing reject;
     title "Unselected fraction by bin";
-    axes "Normalized elevation", "Unselected fraction";
+    axes "Normalized histogram axis", "Unselected fraction";
     scatter((bin + 0.5) / bins, (total - selected) / total) when total > 0.0;
 }`,
 }
@@ -38,9 +38,14 @@ export function createFractionControls({changed=()=>{},replacementProducer=null}
   const standalone=location.protocol==="file:"||location.pathname.endsWith(".html")
   $("example").href=(standalone?"./viz-lang-Studio.html":"/studio")+"#std_brush_fraction"
   let runtime,chart,view,child,plan,canvas,generation=0,request=0,busy=false,pending=false,inspection=null
+  let producer=replacementProducer,independentPeer=false,histogramBin=null
   let density,direction=null,movement=0,moving=false,sharedBin=null
   let variant=selectedFraction,staged=null,swapBusy=false,swapCanvas=null,swapAbort=null,lastSwap=null
-  const replacementAvailable=()=>!!replacementProducer&&typeof runtime?.replaceHistogramChart==="function"
+  const replacementAvailable=()=>!!producer&&typeof runtime?.replaceHistogramChart==="function"
+  const portAvailable=()=>replacementAvailable()&&typeof runtime.replaceLinkedChart==="function"&&
+    !!chart?.resident?.projectionDensity&&(!!direction||!!density?.cell)
+  const portOrientation=$("swap-orientation"),portIndex=$("swap-index")
+  const sharedPeer=()=>!!direction&&!independentPeer
   const fixedIndex=()=>direction==="row"?1:0
   const slotName=()=>direction==="row"?"Column":"Row"
   const fixedName=()=>direction==="row"?"Row":"Column"
@@ -57,7 +62,7 @@ export function createFractionControls({changed=()=>{},replacementProducer=null}
   const addLine=$("add-line")
   const peerLine=$("peer-line"),peerDirection=$("peer-direction")
   const peerSlider=$("peer-bin")
-  const peerBin=()=>direction?bin():peerSlider.valueAsNumber
+  const peerBin=()=>sharedPeer()?bin():peerSlider.valueAsNumber
   let peer=null,peerCanvas=null,peerInspection=null,peerOpening=false,peerMoving=false
   let peerReading=false,peerGeneration=0,peerMovement=0,peerRequest=0
   function clearPeerRead(){
@@ -98,6 +103,12 @@ export function createFractionControls({changed=()=>{},replacementProducer=null}
     $("peer-guide").style.left=(peerBin()+.5)/32*100+"%"
     $("peer-read").textContent="Read "+slot.toLowerCase()
   }
+  function describePeerMode(){
+    $("peer-selector").hidden=sharedPeer()
+    $("peer-help").textContent=sharedPeer()?
+      "Both guides follow the same index. Move this line independently. Reading one cell transfers 32 B.":
+      "Choose the comparison cell independently. The panels may show different axes. Both use the same brush and slice. Reading one cell transfers 32 B."
+  }
   function peerSelector(){
     return {[peerDirection.value]:peerLine.valueAsNumber}
   }
@@ -108,10 +119,7 @@ export function createFractionControls({changed=()=>{},replacementProducer=null}
     peerDirection.value=orientation
     peerLine.value=String(index)
     peerSlider.value=String(sample)
-    $("peer-selector").hidden=!!direction
-    $("peer-help").textContent=direction?
-      "Both guides follow the same index. Move this line independently. Reading one cell transfers 32 B.":
-      "Choose the density cell independently of the histogram bin. Both charts use the same brush and slice. Reading one cell transfers 32 B."
+    describePeerMode()
     peerPanel.hidden=false
     $("plots").classList.add("has-peer")
     const trigger=direction?pin:addLine
@@ -172,7 +180,7 @@ export function createFractionControls({changed=()=>{},replacementProducer=null}
     if(cell)void pinLine("row",cell[1],true,cell[0])
   }
   function choosePeer(){
-    if(!stable()||direction||!peer)return
+    if(!stable()||sharedPeer()||!peer)return
     clearPeerRead()
     describePeer()
     controls()
@@ -218,14 +226,25 @@ export function createFractionControls({changed=()=>{},replacementProducer=null}
     const disabled=!stable()
     for(const name of ["inspect","slice","half","reset","bin","direction","line"])$(name).disabled=disabled
     if(pending||moving)$("inspect").disabled=true
-    if(direction)$("title").textContent=peer||peerOpening?"Compare selected shares":"Selected share by "+slotName().toLowerCase()
+    if(direction)$("title").textContent=independentPeer?
+      (variant.outside?"Unselected":"Selected")+" share along a density line":
+      peer||peerOpening?"Compare selected shares":"Selected share by "+slotName().toLowerCase()
     pin.hidden=!direction||peerOpening||!!peer
     addLine.hidden=!!direction||!chart?.resident?.projectionDensity||peerOpening||!!peer
     pin.disabled=addLine.disabled=disabled||moving
     peerLine.disabled=peerDirection.disabled=disabled||peerOpening||!peer
     peerSlider.disabled=peerLine.disabled
     $("peer-read").disabled=peerLine.disabled||peerReading||peerMoving
-    $("swap").hidden=!replacementAvailable()||!!direction||!child
+    const port=portAvailable()
+    $("swap").hidden=!child||(!replacementAvailable()||!!direction)&&!port
+    $("swap-summary").textContent=port?"Replace the main chart":"Replace the histogram calculation"
+    $("swap-stage").hidden=!!direction
+    $("swap-port").hidden=!port
+    $("swap-port-coordinates").hidden=!!direction
+    $("swap-port-stage").textContent=direction?"Stage histogram":"Stage density line"
+    $("swap-port-stage").disabled=disabled||swapBusy||moving||(!direction&&
+      (!portIndex.validity.valid||!Number.isInteger(portIndex.valueAsNumber)))
+    portOrientation.disabled=portIndex.disabled=swapBusy
     $("swap-stage").disabled=disabled||swapBusy
     $("swap-stage").textContent="Stage "+(variant.outside?"selected share":"unselected share")
     $("swap-apply").disabled=disabled||swapBusy||!staged
@@ -266,6 +285,10 @@ export function createFractionControls({changed=()=>{},replacementProducer=null}
     staged=lastSwap=null
     swapBusy=false
     variant=selectedFraction
+    independentPeer=false
+    histogramBin=null
+    portOrientation.value="row"
+    portIndex.value="11"
     $("swap").open=false
     $("swap-status").textContent=""
     $("swap-preview").hidden=true
@@ -296,9 +319,9 @@ export function createFractionControls({changed=()=>{},replacementProducer=null}
     const label=(direction?slotName():"Bin")+" "+bin()+" of 0–"+(plan.bins-1)
     $("index").textContent=label
     slider.setAttribute("aria-valuetext",label)
-    if(peer&&direction)describePeer()
+    if(peer&&sharedPeer())describePeer()
     $("guide").style.left=(bin()+.5)/plan.bins*100+"%"
-    invalidate(!!direction&&binChanged)
+    invalidate(sharedPeer()&&binChanged)
     changed()
   }
   function note(text){
@@ -327,7 +350,8 @@ export function createFractionControls({changed=()=>{},replacementProducer=null}
   // Changing the fixed coordinate moves just the companion. Changing its
   // inspected slot only updates the crosshair on the annotation canvas.
   async function followCell(cell){
-    if(!direction||!child)return
+    if(!child)return
+    if(!direction){controls();return}
     if(!cell){invalidate();return}
     const token=++movement
     const fixed=cell[fixedIndex()]
@@ -353,40 +377,86 @@ export function createFractionControls({changed=()=>{},replacementProducer=null}
   }
   function describeHistogram(){
     $("title").textContent=plan.title
-    $("axis").textContent=plan.axes[0]
+    $("axis").textContent=axisName(plan.axis)+" · normalized"
     $("note").textContent=axisName(plan.axis)+" · "+plan.bins+" bins · "+
       (variant.outside?"Dots show the fraction excluded by the brush or slice.":"Dots show the share of each bin inside the brush and slice.")
   }
-  async function stageReplacement(){
-    if(!replacementAvailable()||direction||!stable()||swapBusy)return
+  function portLabel(line){
+    if(!line)return "Histogram"
+    const [axis,index]=Object.entries(line)[0]
+    return "Density "+axis+" "+index
+  }
+  async function stageReplacement(crossPort=false){
+    if(!stable()||swapBusy||moving||
+      (crossPort?!portAvailable():!replacementAvailable()||!!direction))return
     const token=generation
-    const candidate=variant.outside?selectedFraction:unselectedFraction
+    const candidate=crossPort?variant:variant.outside?selectedFraction:unselectedFraction
+    const line=crossPort&&!direction?{[portOrientation.value]:portIndex.valueAsNumber}:undefined
+    if(line&&(!portIndex.validity.valid||!Number.isInteger(portIndex.valueAsNumber)))return
+    const label=crossPort?portLabel(line)+" · "+candidate.label.toLowerCase():candidate.label
     staged=null
     swapBusy=true
     $("swap-preview").hidden=true
-    $("swap-status").textContent="Checking the proposed histogram…"
+    $("swap-status").textContent="Checking the proposed "+(line?"density line":"histogram")+"…"
     controls()
     try{
       await view.ready()
       if(token!==generation)return
       const expected=child.state().revision
-      if(!expected)throw Error("Draw the current histogram before staging a replacement.")
-      const {source,name,rows,counted}=replacementProducer
-      const planned=runtime.compiler.histogramChart(source,name,rows,{counted,source:candidate.source,name:candidate.name})
+      if(!expected)throw Error("Draw the current chart before staging a replacement.")
+      const {source,name,rows,counted}=producer
+      const planned=runtime.compiler.histogramChart(source,name,rows,{
+        counted,source:candidate.source,name:candidate.name,...(line?{port:"density-line"}:{})
+      })
       const closure=runtime.compiler.closure(candidate.source,candidate.name)
       if(planned.definition!==closure.id)throw Error("The checked replacement source differs from the plan.")
-      staged={candidate,expected,id:planned.id,definition:planned.definition,source:closure.source}
-      $("swap-revision").textContent="Histogram revision "+expected.histogram+" · attachment "+expected.attachment
+      staged={candidate,expected,id:planned.id,definition:planned.definition,source:closure.source,crossPort,line,label}
+      $("swap-revision").textContent=(direction?"Density revision "+expected.density+" · selector "+expected.line:
+        "Histogram revision "+expected.histogram)+" · attachment "+expected.attachment
       $("swap-source").textContent=closure.source
       $("swap-preview").hidden=false
-      $("swap-status").textContent=candidate.label+" staged. Apply uses the exact rendered revision shown below."
+      $("swap-status").textContent=label+" staged. Apply uses the exact rendered revision shown below."
     }catch(error){if(token===generation)$("swap-status").textContent=error.message}
     finally{if(token===generation){swapBusy=false;controls()}}
   }
+  function presentPrimary(initial){
+    $("line-controls").hidden=!direction
+    slider.max=String(plan.bins-1)
+    $("inspect").textContent=direction?"Read share":"Inspect bin"
+    $("slice").textContent=direction?"Brush this cell":"Slice this bin"
+    $("reset").textContent=direction?"Brush all":"Clear slice"
+    $("cost").textContent=number.format(plan.storageBytes)+" B of additional storage and 176 B of display settings. "+
+      (direction?"The density map is shared. Moving the line writes only 4 B to its selector. ":"")+
+      "Three GPU compute passes per update. No automatic readback. "+$("inspect").textContent+" reads 32 B."
+    $("help").textContent=direction?
+      "Each dot shows the "+(variant.outside?"unselected":"selected")+" share of that cell. Empty cells have no dot. Tap the plot or use the sliders to focus a cell on the map.":
+      "Tap the plot or use the slider. An empty bin has no dot. Inspect bin reads its counts from the GPU."
+    if(direction)describeLine(density.cell)
+    else{
+      describeHistogram()
+      $("half").textContent="Brush left half"
+      slider.setAttribute("aria-label","Choose a histogram bin")
+      choose(Math.min(plan.bins-1,initial??Math.floor(plan.bins/2)))
+    }
+  }
+  function applyPort(line){
+    if(!direction)histogramBin=bin()
+    if(peer&&sharedPeer())peerSlider.value=String(peerBin())
+    direction=line?Object.keys(line)[0]:null
+    independentPeer=true
+    density.comparing(!!direction)
+    if(direction){
+      const cell=density.cell
+      cell[fixedIndex()]=line[direction]
+      density.select(cell)
+    }else view.setProjectionLine(null)
+    if(peer){describePeerMode();describePeer()}
+    presentPrimary(histogramBin)
+  }
   async function applyReplacement(){
-    if(!staged||direction||!stable()||swapBusy)return
+    if(!staged||!stable()||swapBusy||moving||(!staged.crossPort&&direction))return
     const token=generation
-    const {candidate,expected,id,definition,source}=staged
+    const {candidate,expected,id,definition,source,crossPort,line,label}=staged
     const before=plan.id
     const returnFocus=document.activeElement===$("swap-apply")
     const target=document.createElement("canvas")
@@ -402,8 +472,9 @@ export function createFractionControls({changed=()=>{},replacementProducer=null}
     $("swap-status").textContent="Submitting the checked replacement. The current chart stays live until the GPU finishes."
     controls()
     try{
-      const next=await runtime.replaceHistogramChart(chart,{
-        canvas:target,source:candidate.source,name:candidate.name,expected,expectedId:id,signal:controller.signal,
+      const replace=crossPort?runtime.replaceLinkedChart:runtime.replaceHistogramChart
+      const next=await replace(chart,{
+        canvas:target,source:candidate.source,name:candidate.name,expected,expectedId:id,line,signal:controller.signal,
       })
       if(token!==generation){next.destroy();return}
       canvas.remove()
@@ -413,28 +484,34 @@ export function createFractionControls({changed=()=>{},replacementProducer=null}
       variant=candidate
       plan=child.plan()
       $("source").textContent=source
-      describeHistogram()
+      if(crossPort)applyPort(line)
+      else describeHistogram()
       invalidate(false)
       const activity=next.state()
       const receipt=next.replacement()
       const {work}=receipt
-      lastSwap={...receipt,before,after:plan.id,definition,expected,revision:activity.revision}
-      $("swap-status").textContent=candidate.label+" is live. The brush and slice are preserved."+
-        (peer?" The density line is unchanged.":"")
+      const chartIds=crossPort?{fromChart:before,toChart:plan.id}:{before,after:plan.id}
+      lastSwap={...receipt,...chartIds,definition,expected,revision:activity.revision}
+      $("swap-status").textContent=label+" is live. The brush and slice are preserved."+
+        (peer?(crossPort?" The comparison line is unchanged.":" The density line is unchanged."):"")
       $("swap-cost").textContent=work.submissions+" child submission · "+work.computePasses+" compute passes · "+
-        work.draws+" draw · "+work.settingsUploadBytes+" B settings upload · "+work.automaticReadbackBytes+" B automatic readback"
+        work.draws+" draw · "+work.settingsUploadBytes+" B settings upload · "+
+        (crossPort?work.selectorUploadBytes+" B selector upload · "+work.completedSubmissions+" queue completion · ":"")+
+        work.automaticReadbackBytes+" B automatic readback"
     }catch(error){
       target.remove()
       if(token!==generation)return
-      lastSwap={status:"rejected",...error.replacement,before,proposed:id,definition,expected,
+      lastSwap={status:"rejected",...error.replacement,...(crossPort?{fromChart:before}:{before}),proposed:id,definition,expected,
         code:error.code??null,message:error.message}
       $("swap-status").textContent=error.code==="E_STALE"?
-        "The histogram changed after staging. The current chart is still live. Stage again to use its latest revision.":
+        (crossPort?"The chart or its source changed after staging.":"The histogram changed after staging.")+
+          " The current chart is still live. Stage again to use its latest revision.":
         "Replacement rejected. "+error.message
       if(error.replacement){
         const {work}=error.replacement
         $("swap-cost").textContent=work.submissions+" discarded child submission · "+work.computePasses+
-          " compute passes · "+work.settingsUploadBytes+" B settings upload · 0 B automatic readback"
+          " compute passes · "+work.settingsUploadBytes+" B settings upload · "+
+          (crossPort?work.selectorUploadBytes+" B selector upload · ":"")+"0 B automatic readback"
       }
     }finally{
       if(token===generation){
@@ -445,20 +522,31 @@ export function createFractionControls({changed=()=>{},replacementProducer=null}
         $("swap-preview").hidden=true
         controls()
         if(returnFocus&&(document.activeElement===document.body||document.activeElement===$("swap-apply")))
-          $("swap-stage").focus({preventScroll:true})
+          $(crossPort?"swap-port-stage":"swap-stage").focus({preventScroll:true})
         changed()
       }
     }
   }
   $("swap-stage").onclick=()=>void stageReplacement()
+  $("swap-port-stage").onclick=()=>void stageReplacement(true)
+  const updatePortSelector=()=>{
+    if(staged?.crossPort){
+      staged=null
+      $("swap-preview").hidden=true
+      $("swap-status").textContent="The proposed selector changed. Stage it again before applying."
+    }
+    controls()
+  }
+  portOrientation.onchange=portIndex.oninput=updatePortSelector
   $("swap-apply").onclick=()=>void applyReplacement()
   $("swap-discard").onclick=()=>{
     if(!staged||swapBusy)return
+    const crossPort=staged.crossPort
     staged=null
     $("swap-preview").hidden=true
     $("swap-status").textContent="Staged replacement discarded."
     controls()
-    $("swap-stage").focus({preventScroll:true})
+    $(crossPort?"swap-port-stage":"swap-stage").focus({preventScroll:true})
   }
   async function open(initial=null,line=null,replayBrush=initial!==null){
     if(!eligible()||busy||!panel.hidden)return
@@ -481,28 +569,11 @@ export function createFractionControls({changed=()=>{},replacementProducer=null}
       if(token!==generation){handle.destroy();return}
       child=handle
       plan=handle.plan()
-      slider.max=String(plan.bins-1)
       const source=runtime.compiler.closure("use std::charts::brush_fraction;","brush_fraction")
       if(source.id!==plan.definition)throw Error("Histogram chart definition changed")
       $("source").textContent=source.source
-      $("inspect").textContent=direction?"Read share":"Inspect bin"
-      $("slice").textContent=direction?"Brush this cell":"Slice this bin"
-      $("reset").textContent=direction?"Brush all":"Clear slice"
-      $("cost").textContent=number.format(plan.storageBytes)+" B of additional storage and 176 B of display settings. "+
-        (direction?"The density map is shared. Moving the line writes only 4 B to its selector. ":"")+
-        "Three GPU compute passes per update. No automatic readback. "+$("inspect").textContent+" reads 32 B."
-      $("help").textContent=direction?
-        "Each dot shows the share of that cell inside the brush and histogram slice. Empty cells have no dot. Tap the plot or use the sliders to focus a cell on the map.":
-        "Tap the plot or use the slider. An empty bin has no dot. Inspect bin reads its counts from the GPU."
-      if(direction){
-        if(!density.cell){close();return}
-        describeLine(density.cell)
-      }else{
-        describeHistogram()
-        $("half").textContent="Brush left half"
-        slider.setAttribute("aria-label","Choose a histogram bin")
-        choose(Math.min(plan.bins-1,initial??Math.floor(plan.bins/2)))
-      }
+      if(direction&&!density.cell){close();return}
+      presentPrimary(initial)
       observer.observe(plot)
       if(replayBrush)view.brush(half())
       else view.redraw()
@@ -518,13 +589,14 @@ export function createFractionControls({changed=()=>{},replacementProducer=null}
       note(error.message)
     }
   }
-  function attach(nextRuntime,nextView,nextChart,disabled=false){
+  function attach(nextRuntime,nextView,nextChart,disabled=false,nextProducer=replacementProducer){
     if(chart!==nextChart||view!==nextView){
       close()
       chart=nextChart
       runtime=nextRuntime
       view=nextView
     }
+    producer=nextProducer
     busy=disabled
     controls()
   }
@@ -579,7 +651,7 @@ export function createFractionControls({changed=()=>{},replacementProducer=null}
     const bounds=event.currentTarget.getBoundingClientRect()
     const x=(event.clientX-bounds.left-72)/(bounds.width-90)
     if(x<0||x>1)return
-    if(event.currentTarget===peerPlot&&!direction){
+    if(event.currentTarget===peerPlot&&!sharedPeer()){
       peerSlider.value=String(Math.min(31,Math.floor(x*32)))
       choosePeer()
       peerSlider.focus({preventScroll:true})

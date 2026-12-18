@@ -3,7 +3,7 @@ use crate::{Chart, Scene, plane};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::HashMap;
-use viz_lang_compiler::{CalloutAnchor, Diagnostic, VizResult};
+use viz_lang_compiler::{CalloutAnchor, Diagnostic, GuideAxis, VizResult};
 use viz_lang_compiler::{Param, Plot, Table, Type};
 
 #[derive(Debug, Serialize)]
@@ -17,6 +17,31 @@ pub struct CalloutPlacement {
     pub leader: [f32; 2],
     /// The fitted text is centered within these edges.
     pub bounds: [f32; 4],
+}
+
+/// Visibility in the projected CSS-pixel geometry, before browser rasterization.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GuideVisibility {
+    Visible,
+    Clipped,
+    Outside,
+    BelowResolution,
+}
+
+/// Checked guide values and their clipped CSS-pixel position. A vertical or
+/// horizontal rule has a degenerate bounding box; an invisible guide has none.
+#[derive(Debug, Serialize)]
+pub struct GuidePlacement {
+    pub label: String,
+    pub axis: GuideAxis,
+    pub start: f64,
+    pub end: Option<f64>,
+    /// True when either original endpoint was outside the domain, even
+    /// when the remaining interval is below resolution.
+    pub clipped: bool,
+    pub visibility: GuideVisibility,
+    pub bounds: Option<[f32; 4]>,
 }
 
 fn error(message: &str) -> Diagnostic {
@@ -93,6 +118,120 @@ pub(crate) fn keys(
     }))
 }
 
+/// Timed observation counts. Duration is the span in the declared x input's
+/// units; period_ms is the wall-clock delay between successive playback slots.
+#[derive(Debug, Serialize)]
+pub struct TimelineSummary {
+    pub period_ms: u32,
+    pub frames: usize,
+    pub gaps: usize,
+    pub duration: f64,
+}
+
+pub(crate) fn frame_times(
+    plot: &Plot,
+    params: &[Param],
+    table: &Table,
+) -> VizResult<Option<Vec<f64>>> {
+    let Some(spec) = &plot.interaction else {
+        return Ok(None);
+    };
+    let Some((column, param)) = spec.timeline_column(params)? else {
+        return Ok(None);
+    };
+    if table.dropped != 0 || !table.retained.iter().copied().eq(0..table.rows.len()) {
+        return Err(error("a timeline requires every original input slot"));
+    }
+    validate_frame_count(table.rows.len())?;
+    let times = table
+        .rows
+        .iter()
+        .enumerate()
+        .map(|(row, fields)| {
+            fields
+                .get(column)
+                .and_then(|cell| cell.as_f64())
+                .filter(|time| time.is_finite())
+                .ok_or_else(|| {
+                    error("every timeline input slot needs a finite time")
+                        .details(json!({"row":row,"column":param.name}))
+                })
+        })
+        .collect::<VizResult<Vec<_>>>()?;
+    Ok(Some(times))
+}
+
+fn validate_frame_count(frames: usize) -> VizResult<()> {
+    if !(1..=crate::MAX_POINTS).contains(&frames) {
+        return Err(error(
+            "a timeline requires 1 through 50,000 original input slots",
+        ));
+    }
+    Ok(())
+}
+
+pub(crate) fn timeline_summary(chart: &Chart) -> VizResult<Option<TimelineSummary>> {
+    let descriptor = chart
+        .interaction
+        .as_ref()
+        .and_then(|spec| spec.timeline.as_ref().map(|timeline| (spec, timeline)));
+    let (spec, timeline, times) = match (descriptor, &chart.frame_times) {
+        (None, None) => return Ok(None),
+        (Some((spec, timeline)), Some(times)) => (spec, timeline, times),
+        _ => {
+            return Err(error(
+                "timeline declaration and frame times must both be present",
+            ));
+        }
+    };
+    let [series] = chart.series.as_slice() else {
+        return Err(error("timeline times require one projected series"));
+    };
+    spec.validate(chart.kind, 1)?;
+    if !chart.facets.is_empty() || chart.uncertainty.is_some() {
+        return Err(error(
+            "a timeline requires a plain materialized reference chart",
+        ));
+    }
+    validate_frame_count(times.len())?;
+    if times.len() != series.points.len() {
+        return Err(error(
+            "timeline times must match the original projected slots",
+        ));
+    }
+    let mut previous = None;
+    let mut gaps = 0;
+    for (slot, (&time, point)) in times.iter().zip(&series.points).enumerate() {
+        if !time.is_finite() || previous.is_some_and(|last| time <= last) {
+            return Err(
+                error("timeline times must be finite and strictly increasing")
+                    .details(json!({"row":slot,"column":timeline.column})),
+            );
+        }
+        if let Some(point) = point {
+            if time.to_bits() != point[0].to_bits() {
+                return Err(
+                    error("timeline time disagrees with the projected x coordinate")
+                        .details(json!({"row":slot,"column":timeline.column})),
+                );
+            }
+        } else {
+            gaps += 1;
+        }
+        previous = Some(time);
+    }
+    let duration = times[times.len() - 1] - times[0];
+    if !duration.is_finite() {
+        return Err(error("timeline observation span must be finite"));
+    }
+    Ok(Some(TimelineSummary {
+        period_ms: timeline.period_ms,
+        frames: times.len(),
+        gaps,
+        duration,
+    }))
+}
+
 fn validate_keys(chart: &Chart) -> VizResult<()> {
     let declared = chart
         .interaction
@@ -133,6 +272,7 @@ fn validate_keys(chart: &Chart) -> VizResult<()> {
 
 pub(crate) fn validate(chart: &Chart) -> VizResult<()> {
     validate_keys(chart)?;
+    let timeline = timeline_summary(chart)?;
     let Some(interaction) = &chart.interaction else {
         return Ok(());
     };
@@ -141,7 +281,9 @@ pub(crate) fn validate(chart: &Chart) -> VizResult<()> {
             "interactions require a plain materialized reference chart",
         ));
     }
-    interaction.validate(chart.kind, chart.series.len())?;
+    if timeline.is_none() {
+        interaction.validate(chart.kind, chart.series.len())?;
+    }
     for callout in &interaction.callouts {
         match callout.anchor {
             CalloutAnchor::Mark { series, index } => {

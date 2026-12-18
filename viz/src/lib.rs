@@ -35,6 +35,9 @@ pub struct Chart {
     /// Original typed identity per projected slot, including gaps.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub selection_keys: Option<SelectionKeys>,
+    /// Original f64 x input for each timeline slot, including gaps.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frame_times: Option<Vec<f64>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -84,6 +87,10 @@ pub struct Scene {
     pub diagram: Option<plane::diagram::Diagram>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub callouts: Vec<CalloutPlacement>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub guides: Vec<GuidePlacement>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub brush: Option<BrushPlacement>,
 }
 impl Scene {
     pub fn triangle(&mut self, a: [f32; 3], b: [f32; 3], c: [f32; 3], color: u8) {
@@ -130,8 +137,13 @@ impl Scene {
         });
     }
 }
+mod brush;
+pub use brush::{BrushEndpoint, BrushPlacement, BrushProposal, brush_endpoint, brush_step};
 mod interaction;
-pub use interaction::{CalloutPlacement, SelectionKeyType, SelectionKeys};
+pub use interaction::{
+    CalloutPlacement, GuidePlacement, GuideVisibility, SelectionKeyType, SelectionKeys,
+    TimelineSummary,
+};
 pub mod plane;
 pub use plane::diagram::{GraphFlow, graph_flow, numeric_flow};
 pub use plane::{cartesian_tick_layout_id, reference_layout_helpers};
@@ -208,6 +220,8 @@ pub fn bind_table_with_sampling(
     };
     plot.check_interaction_with_params(&def.params)
         .map_err(|error| error.at(name))?;
+    let frame_times =
+        interaction::frame_times(plot, &def.params, table).map_err(|error| error.at(name))?;
     let selection_keys =
         interaction::keys(plot, &def.params, table).map_err(|error| error.at(name))?;
     if plot.sampling.is_some() && !categories.is_empty() {
@@ -298,6 +312,7 @@ pub fn bind_table_with_sampling(
     };
     let mut chart = chart_shell(plot, table, categories);
     chart.selection_keys = selection_keys;
+    chart.frame_times = frame_times;
     chart.facets = facets;
     chart.uncertainty = uncertainty;
     for (series, points) in chart.series.iter_mut().zip(columns) {
@@ -467,10 +482,16 @@ fn chart_shell(
         uncertainty: None,
         interaction: plot.interaction.clone(),
         selection_keys: None,
+        frame_times: None,
     }
 }
 
 impl Chart {
+    /// Summarize a checked timeline without exposing original observation times.
+    pub fn timeline_summary(&self) -> VizResult<Option<TimelineSummary>> {
+        interaction::timeline_summary(self)
+    }
+
     pub fn layout(&self, width: f32, height: f32) -> VizResult<Scene> {
         self.layout_with_domains(width, height, None)
     }
@@ -544,7 +565,7 @@ impl Chart {
         } else if self.kind.spatial() {
             space::layout(self)
         } else {
-            plane::layout(self, width, height)
+            plane::layout_validated(self, width, height)
         }
         .map_err(|s| error(&s))?;
         if scene
@@ -597,3 +618,5 @@ pub mod ridge_profile;
 pub mod signal;
 pub mod volume;
 pub mod volume_profile;
+
+pub mod time_alignment;

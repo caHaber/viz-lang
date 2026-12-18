@@ -13,7 +13,7 @@ const architectureStudies=/*ARCHITECTURE*/null
   const tabs=[...document.querySelectorAll("[data-arch]")]
   const neighboring=location.protocol==="file:"||location.pathname.endsWith(".html")
   if(neighboring){
-    for(const id of ["Gallery","Home"])by(id).href="./index.html"
+    for(const id of ["Gallery","Home"])by(id).href="./examples.html"
     by("Braid").href="./viz-lang-Studio.html#braid"
   }
   const fmt=n=>n.toLocaleString("en-US",{maximumSignificantDigits:6})
@@ -116,6 +116,27 @@ const architectureStudies=/*ARCHITECTURE*/null
       if(step){
         native("dt",counts,"Value")
         native("dd",counts,step.value)
+        if(step.fact){
+          native("dt",counts,"Inferred result class")
+          native("dd",counts,step.fact)
+          if(step.operands?.every(Boolean)){
+            native("dt",counts,"Operand classes")
+            native("dd",counts,step.operands.join(" / "))
+          }
+          native("dt",counts,"Operand class policy").className="arch-fact-policy"
+          const policy=native("dd",counts)
+          policy.className="arch-fact-policy"
+          native("span",policy,step.classPolicy.symbol)
+          native("code",policy,step.classPolicy.definition_id)
+          if(step.skipped||step.failed)
+            by("Note").textContent+=" The inferred class describes successful evaluation."
+        }
+        if(step.guard){
+          native("dt",counts,"Finite result test")
+          const check=native("dd",counts,step.guard.required?"Retained":"Omitted")
+          check.title=step.policy.symbol+" · "+step.policy.definition_id
+          by("Note").textContent+=" · "+step.policy.symbol+" · "+step.policy.definition_id.slice(0,12)
+        }
         stat("Inputs",from.length)
         stat("Consumers",to.length)
       }else if(node){
@@ -291,10 +312,12 @@ const architectureStudies=/*ARCHITECTURE*/null
       const fill=dark?blue:node.outgoing===0?"#c3eee5":"#fffefa"
       // The focus outline follows the square corners of the checked GPU mesh.
       const rect=box(g,node.bounds,fill,blue)
-      const w=r-l-8,font=w>124?15:w<65?11:13
+      // Allow six letters in a 44 px portrait node. The text fitter
+      // measures the actual face and fits wider words within the border.
+      const w=r-l-(diagram.vertical&&r-l<56?6:8),font=w>124?15:w<65?11:13
       const short={"Brushable projection":"Project","linked selected":"Select","linked bin":"Bin",
         "Samples z":"Z input","Linked distribution":"Counts","Eligible GPU kernel":"GPU",
-        "Optional Rust":"Rust opt.","Portable CPU":"Wasm CPU","CPU layout":"Layout","Evaluate":"Eval"}
+        "Checked graph":"Check graph","JIT or ELF":"JIT ELF","Optional Rust":"Rust opt.","Portable CPU":"Wasm CPU","CPU layout":"Layout","Evaluate":"Eval"}
       const visible=state.stock&&w<73&&Object.hasOwn(short,label)?short[label]:label
       const split=visible.indexOf(" ")
       if(state.ir){

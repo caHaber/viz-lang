@@ -54,20 +54,7 @@ pub(crate) fn emit_checked(p: &Program, names: &[String], report: &Report) -> Vi
     if exports.is_empty() {
         return Err(error("no scalar exports selected"));
     }
-    let mut pending = exports.iter().collect::<Vec<_>>();
-    let mut needed = BTreeSet::new();
-    while let Some(n) = pending.pop() {
-        if !needed.insert(n) {
-            continue;
-        }
-        let d = p
-            .get(n)
-            .ok_or_else(|| error("unknown scalar export").at(n))?;
-        if !matches!(d.body, Body::Fn(_) | Body::Kernel(_) | Body::Spec(_)) || !d.needs.is_empty() {
-            return Err(error("expected a pure viz-lang scalar function").at(n));
-        }
-        pending.extend(&report.facts[n].calls);
-    }
+    let needed = export_closure(p, &exports, report)?;
     let indices = needed
         .iter()
         .enumerate()
@@ -128,6 +115,30 @@ pub(crate) fn emit_checked(p: &Program, names: &[String], report: &Report) -> Vi
     Ok(wasm)
 }
 
+/// Match the emitter's actual transitive export scope when binding artifact
+/// dependencies. The report has already resolved and checked these calls.
+pub(crate) fn export_closure<'a>(
+    p: &Program,
+    exports: impl IntoIterator<Item = &'a String>,
+    report: &'a Report,
+) -> VizResult<BTreeSet<&'a String>> {
+    let mut pending = exports.into_iter().collect::<Vec<_>>();
+    let mut needed = BTreeSet::new();
+    while let Some(n) = pending.pop() {
+        if !needed.insert(n) {
+            continue;
+        }
+        let d = p
+            .get(n)
+            .ok_or_else(|| error("unknown scalar export").at(n))?;
+        if !matches!(d.body, Body::Fn(_) | Body::Kernel(_) | Body::Spec(_)) || !d.needs.is_empty() {
+            return Err(error("expected a pure viz-lang scalar function").at(n));
+        }
+        pending.extend(&report.facts[n].calls);
+    }
+    Ok(needed)
+}
+
 struct Gen<'a> {
     p: &'a Program,
     indices: &'a BTreeMap<String, u32>,
@@ -177,7 +188,7 @@ impl Gen<'_> {
             unreachable!()
         };
         if let Some(code) = numeric_ir::NumericCode::lower(d) {
-            self.numeric(&code);
+            self.numeric(&code)?;
         } else {
             self.clauses(&d.requires)?;
             let typ = self.expr(body)?;
@@ -195,14 +206,16 @@ impl Gen<'_> {
         }
         Ok(f)
     }
-    fn arithmetic(&mut self, kind: Arithmetic) {
+    fn arithmetic(&mut self, kind: Arithmetic, guard: bool) {
         self.emit([match kind {
             Arithmetic::Add => F64Add,
             Arithmetic::Subtract => F64Sub,
             Arithmetic::Multiply => F64Mul,
             Arithmetic::Divide => F64Div,
         }]);
-        self.finite_top();
+        if guard {
+            self.finite_top();
+        }
     }
 
     fn pair(&mut self, pair: OrderedPair) {
@@ -225,7 +238,8 @@ impl Gen<'_> {
 
     // The common IR has tree postorder. Wasm can consume the values from
     // its operand stack. Only a postcondition needs an extra result local.
-    fn numeric(&mut self, code: &numeric_ir::NumericCode) {
+    fn numeric(&mut self, code: &numeric_ir::NumericCode) -> VizResult<()> {
+        let guards = code.finite_guards()?;
         let mut result = None;
         for (slot, step) in code.steps.iter().enumerate() {
             if slot == code.result + 1 {
@@ -240,7 +254,9 @@ impl Gen<'_> {
                     self.emit([LocalGet(result.expect("result precedes ensures"))])
                 }
                 NumericOp::Negate { .. } => self.emit([F64Neg]),
-                NumericOp::Binary { kind, .. } => self.arithmetic(kind),
+                NumericOp::Binary { kind, .. } => {
+                    self.arithmetic(kind, guards.as_ref().is_none_or(|g| g.needs_guard(slot)))
+                }
                 NumericOp::Select { kind, .. } => self.pair(kind),
                 NumericOp::Guard { test, .. } => {
                     self.emit([
@@ -258,6 +274,7 @@ impl Gen<'_> {
                 }
             }
         }
+        Ok(())
     }
 
     fn expr(&mut self, e: &Expr) -> VizResult<ValType> {
@@ -338,7 +355,7 @@ impl Gen<'_> {
                         I64
                     } // traps on zero and MIN/-1
                     (F64, op) if let Some(kind) = Arithmetic::parse(op) => {
-                        self.arithmetic(kind);
+                        self.arithmetic(kind, true);
                         F64
                     }
                     (F64, "%") => {

@@ -2,7 +2,7 @@
 
 **An independent, agent-first visualization language with a Rust bootstrap compiler.** Write a chart in a `.viz` file, call real Rust crates through Cargo, and inspect the checked computation before it runs. The compiler emits scalar WebAssembly and WGSL directly. Rust source generation is available for integration. The native GPU runtime uses wgpu.
 
-[Open the gallery](https://cahaber.github.io/viz-lang/) · [Architecture and goals](https://cahaber.github.io/viz-lang/viz-lang-Architecture.html) · [Edit a chart](https://cahaber.github.io/viz-lang/viz-lang-Studio.html#summary) · [Project handoff](HANDOFF.md) · [Roadmap](ROADMAP.md)
+[Website](https://cahaber.github.io/viz-lang/) · [Tutorial](https://cahaber.github.io/viz-lang/tutorial.html) · [Playground](https://cahaber.github.io/viz-lang/playground.html) · [Examples](https://cahaber.github.io/viz-lang/examples.html) · [Architecture](https://cahaber.github.io/viz-lang/architecture.html) · [Performance](https://cahaber.github.io/viz-lang/performance.html) · [Edit a chart](https://cahaber.github.io/viz-lang/viz-lang-Studio.html#summary) · [Project handoff](HANDOFF.md) · [Roadmap](ROADMAP.md)
 
 [![A million points in three linked views](docs/preview/linked.png)](https://cahaber.github.io/viz-lang/viz-lang-Studio.html#braid)
 
@@ -12,7 +12,7 @@ The [braided field](https://cahaber.github.io/viz-lang/viz-lang-Studio.html#brai
 | --- | --- | --- |
 | [![Earth and Moon on a modeled orbit](docs/preview/orbit.png)](https://cahaber.github.io/viz-lang/viz-lang-Atlas.html#orbit) | [![A spacecraft above Earth's limb](docs/preview/launch.png)](https://cahaber.github.io/viz-lang/viz-lang-Atlas.html#launch) | [![Density of an iterated map](docs/preview/attractor.png)](https://cahaber.github.io/viz-lang/viz-lang-Studio.html#scatter) |
 
-The [compiler roadmap](ROADMAP.md#6-direct-compilation-and-compiler-independence) keeps Rust and Cargo integration optional for authors. It targets a standalone edit and run cycle, direct native code on ARM64 and x86-64, and a compiler written progressively in viz-lang. The separate [native experiment](tools/cpu-lab/README.md) has [ARM64 results](docs/local-performance.md#direct-cpu-experiment-on-arm64) for Cranelift and LLVM.
+The [compiler roadmap](ROADMAP.md#6-direct-compilation-and-compiler-independence) keeps Rust and Cargo integration optional for authors. It targets a standalone edit and run cycle, direct native code on ARM64 and x86-64, and a compiler written progressively in viz-lang. [Optional native generators](docs/native.md) execute checked scalar functions in memory and emit Linux object files. The [comparison](tools/cpu-lab/README.md) has [ARM64 results](docs/local-performance.md#direct-cpu-experiment-on-arm64) for Cranelift and LLVM.
 
 **Browser requirement**  Live plots require WebGPU. Open the gallery over HTTPS or localhost in a browser with WebGPU enabled. The page displays a warning if it cannot use a device. You can still check programs, inspect plans and run portable CPU computations without a GPU.
 
@@ -20,20 +20,23 @@ The [compiler roadmap](ROADMAP.md#6-direct-compilation-and-compiler-independence
 
 Open [Architecture and goals](http://127.0.0.1:4173/architecture) to follow the compiler and review cycle, inspect a Sankey of selected rows or examine a dependency matrix. Each [diagram](docs/diagrams.md) includes editable .viz source and data, keyboard navigation and SVG export.
 
-A checkout includes the prebuilt examples. Search the [gallery](viz/docs/gallery.md) by name, topic or interaction, follow a dependency through the library, and try numeric functions in both the interpreter and generated Wasm. Studio includes [comparison across two independent tables](viz/docs/comparison.md) and [project snapshot editing](viz/docs/studio-edits.md). With Node installed, run the following from the repository root and open [the gallery](http://127.0.0.1:4173/examples). Use a WebGPU-enabled browser for resident charts. The planetary atlas has a software mode.
+A checkout includes the prebuilt examples. Search the [gallery](viz/docs/gallery.md) by name, topic or interaction, follow a dependency through the library, and try numeric functions in both the interpreter and generated Wasm. Studio includes [comparison across two independent tables](viz/docs/comparison.md) and [project snapshot editing](viz/docs/studio-edits.md). With Node installed, run the following from the repository root and open [the gallery](http://127.0.0.1:4173/examples). Use a WebGPU-enabled browser for every live chart, including the planetary atlas. Without WebGPU each plot shows an error while source, checks and tables stay available.
 
 ```sh
 node viz/serve.mjs
 ```
 
+The server's front page is the language overview. The [tutorial](http://127.0.0.1:4173/tutorial) runs eight checked programs, the [playground](http://127.0.0.1:4173/playground) checks, runs and compiles them in the browser, the [architecture description](http://127.0.0.1:4173/architecture.html) explains the compiler stages, and the [performance page](http://127.0.0.1:4173/performance) shows the language timings, download sizes and chart library comparisons with how each was measured.
+
 From [localhost:4173/examples](http://127.0.0.1:4173/examples), try these connected studies.
 
 - Follow a [single specimen](viz/docs/iris.md) across four Iris charts and a reordered comparison.
-- [Measure a gap](https://cahaber.github.io/viz-lang/?action=interval) in a one-second tide record, [compare two Arrow inputs](https://cahaber.github.io/viz-lang/viz-lang-Studio.html?reviewArrow=sample#envelope), or [replace a histogram calculation](https://cahaber.github.io/viz-lang/?action=swap) while another chart follows the same brush.
+- [Measure a gap](https://cahaber.github.io/viz-lang/examples.html?action=interval) in a one-second tide record, [compare two Arrow inputs](https://cahaber.github.io/viz-lang/viz-lang-Studio.html?reviewArrow=sample#envelope), or [replace a histogram calculation](https://cahaber.github.io/viz-lang/examples.html?action=swap) while another chart follows the same brush.
 - Brush the [streamed ridge](viz/docs/stream-grid.md) and see each retained sample at its input ordinal. Request one point or inspect the upload and readback counters.
 - [Align two voltage traces](https://cahaber.github.io/viz-lang/viz-lang-Signal.html) across a known synthetic delay. Compare the correlation to the observed pairs and inspect the original timestamps.
 - [Compare two density lines](https://cahaber.github.io/viz-lang/viz-lang-Stream.html?density=14,10&line=row&compareLine=column,14) in Stream with WebGPU. Pin one line, move the other and read the selected count for a single cell. The charts share one density grid.
 - [Follow a buoy across four readings](https://cahaber.github.io/viz-lang/viz-lang-Buoys.html). A typed station key keeps the pin attached through row changes. [See the checked animation](docs/interactions.md#follow-a-station-through-a-data-update).
+- [Play the tide outage](https://cahaber.github.io/viz-lang/viz-lang-Studio.html#tide_window). Seek through missing observations, change a reference line and adjust the shaded region with a guarded edit.
 - [Play the coastal flight log](https://cahaber.github.io/viz-lang/viz-lang-Motion.html). Pin a sample and follow it through two charts, Studio and the instruments. [Write selection, callouts and animation](docs/interactions.md) in the chart itself.
 - [Compare a density row](https://cahaber.github.io/viz-lang/viz-lang-Stream.html?density=14,10&line=row). Drag the line across the map, switch to a column or read one exact selected share. The second plot reuses the resident counts.
 - Open [selected fractions](http://127.0.0.1:4173/stream?fraction=8). A [second checked chart](docs/histogram-chart.md) consumes the linked histogram on the GPU. Use [both a histogram and a density line](http://127.0.0.1:4173/stream?density=14,10&line=histogram&compareLine=column,14) to inspect one selection. Compare the [fixed ridge reference](http://127.0.0.1:4173/studio#std_brush_fraction) and cross the [ridge profiles](docs/ridge-profile.md) at the same source ordinal.
@@ -46,6 +49,8 @@ Use [native gallery discovery](docs/gallery-query.md) to find a checked example 
 
 ## Run with the installed executable
 
+Start with `viz capabilities` to see which targets the executable includes. Use [`viz test --std`](docs/session.md#test-an-installed-compiler) for a local test of the bundled library, chart graphs, scalar Wasm and WebGPU modules. It needs no source checkout, device or Rust installation.
+
 With `viz` on PATH, save the [small program](bench/fixtures/standalone.viz) and [its data](bench/fixtures/standalone.json) together. The program checks, runs and exports an offline HTML chart without a Rust toolchain.
 
 ```sh
@@ -56,7 +61,9 @@ viz wgsl standalone.viz scale > scale.wgsl
 viz web standalone.viz profile standalone.json profile.html
 ```
 
-For repeated edits, keep [`viz session`](docs/session.md) open. Its JSON Lines protocol checks source, runs a function, emits Wasm or WGSL and exposes chart fields and graph data. Each accepted program has an immutable handle. A failed edit leaves the last successful one available.
+Try [Two gauges, one clock](https://cahaber.github.io/viz-lang/viz-lang-Gauges.html) to compare unevenly timed readings through an outage. Change the number of visible points and see which minutes remain observed on both schedules. Use [`viz align-time`](docs/time-alignment.md) to repeat the measurement.
+
+For repeated edits, keep [`viz session`](docs/session.md) open. Its JSON Lines protocol checks source, runs a function, emits Wasm or WGSL and exposes chart fields and graph data. Use [`preview`](docs/session.md#preview-an-implementation-edit) to check an edit against the fields you inspected. Keep input and output buffers on the device across compatible edits with a [WebGPU session](docs/session-device.md). Each accepted program has an immutable handle. A failed edit leaves the last successful one available. Use [`--cache-dir`](docs/session.md#reuse-scalar-wasm-between-processes) with a trusted directory to retain scalar Wasm across processes. With a native generator included, try `viz jit cranelift standalone.viz scale '[2]'`.
 
 The scalar result is `3.0`. Open `profile.html` in a browser. The [distribution checks](docs/research/direct-compilation.md) explain how to verify a standalone executable, which commands need a device or solver, and how to measure an edit.
 

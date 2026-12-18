@@ -1,6 +1,6 @@
 # Direct CPU code generation experiment
 
-This isolated Cargo workspace compares two generators for the [checked numeric plan](../../docs/numeric-ir.md). The default `viz` distribution has no dependency on either generator. The lab accepts source files, runs the ordinary parser and checker, and emits code only for a supported plan. It has no facility to execute caller-supplied machine code.
+This isolated Cargo workspace compares two generators for the [checked numeric plan](../../docs/numeric-ir.md). The default `viz` distribution has no dependency on either generator. [Optional distribution features](../../docs/native.md) link these same generators into the CLI and JSON session. The lab accepts source files, runs the ordinary parser and checker, and emits code only for a supported plan. It has no facility to execute caller-supplied machine code.
 
 ## Build and exercise the lab
 

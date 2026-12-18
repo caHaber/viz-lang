@@ -1,3 +1,4 @@
+import {studioTimeline} from "./studio-timeline.js"
 import {studioTideLinks} from "./studio-tide.js"
 import {irisSpecimenFromURL,isIrisStudy,setIrisSpecimen,studioIrisLinks} from "./studio-iris.js"
 import {studioFlowLinks} from "./studio-flow.js"
@@ -130,6 +131,7 @@ function profileNotice(message){
   notice.textContent=message
 }
 const lunarLinks=lunarStudyLinks(()=>{lastLocation=location.href})
+const timelineControls=studioTimeline($("plot"))
 const tideLinks=studioTideLinks(()=>{lastLocation=location.href},profileNotice)
 function navigate(sample,time,specimen=null,ridge=null){
   if(!sample)return
@@ -338,6 +340,7 @@ function diagnostic(e){
   status([prefix,e.hint,current&&view?"The last valid plot is still visible.":""].filter(Boolean).join("\n"),true)
 }
 function cancel(){
+  timelineControls.hide()
   clearTimeout(timeout)
   return ++version
 }
@@ -467,6 +470,7 @@ function legend(){
 }
 
 function showUnavailable(result,accept=true){
+  timelineControls.hide()
   const {name,model,info}=result
   current=result
   if(accept&&!result.preview)doc.accepted=result
@@ -502,6 +506,7 @@ function showUnavailable(result,accept=true){
 }
 
 function show(result,keepView=false){
+  timelineControls.hide()
   const {model,hidden,name,info,tableLayout}=result
   if(!view){showUnavailable(result);return}
   if(tableLayout){
@@ -522,7 +527,9 @@ function show(result,keepView=false){
   $("distributionMode").value=view.distribution
   densityControls.attach(view)
   densityControls.invalidate()
-  fractionControls.attach(runtime,view,linked?model:null)
+  const producer=linked?{source:result.source,name,rows:model.resident.grid.points,
+    counted:!!model.resident.compacted}:null
+  fractionControls.attach(runtime,view,linked?model:null,false,producer)
   if(linked&&!doc.changed&&!keepView){
     densityControls.openFromURL()
     void fractionControls.openFromURL()
@@ -563,6 +570,7 @@ function show(result,keepView=false){
   volumeLinks.show(doc,result,view)
   flowLinks.show(doc,result,view)
   irisLinks.show(doc,result,view)
+  timelineControls.show(runtime,view)
 }
 
 async function run(proposal=null,opening=false){
@@ -1261,7 +1269,7 @@ document.addEventListener("keydown",e=>{
 })
 if(/^https?:$/.test(location.protocol)){
   const link=node("a",document.querySelector("header .actions"),"Examples")
-  link.href=location.pathname.endsWith(".html")?"./index.html":"/examples"
+  link.href=location.pathname.endsWith(".html")?"./examples.html":"/examples"
   $("galleryBack").href=link.href
   $("galleryBack").setAttribute("aria-label","viz-lang gallery")
   link.className="secondary"
@@ -1369,7 +1377,10 @@ try{
         $("selection").textContent=changed?"Selection active":""
         $("clearBrush").disabled=!changed
       },
-      onSelect(hit){flightLinks.pick(hit,true)},
+      onSelect(hit){
+        flightLinks.pick(hit,true)
+        timelineControls.pick(hit)
+      },
       onPick(hit){
         orbitLinks.pick(hit)
         lunarLinks.pick(hit)

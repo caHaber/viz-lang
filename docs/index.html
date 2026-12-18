@@ -1,807 +1,312 @@
 <!doctype html>
 <html lang="en">
 <head>
-<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns=%22http%3A//www.w3.org/2000/svg%22%20viewBox=%220%200%2040%2040%22%3E%3Cpath%20fill=%22%23202d85%22%20d=%22M1%2013%2020%202l19%2011-19%2011z%22/%3E%3Cpath%20fill=%22%23de4500%22%20d=%22M1%2018v7l19%2011v-7z%22/%3E%3Cpath%20fill=%22%23d99e73%22%20d=%22M39%2018v7L20%2036v-7z%22/%3E%3C/svg%3E">
+<script>
+// The gallery used to live at this address. Forward its search, filter,
+// detail and library links so links shared before the move keep working.
+{
+  const query=new URLSearchParams(location.search)
+  const gallery=["q","topic","action","example","def"].some(key=>query.has(key))||/^#(studies|charts|projects|standard|library)$/.test(location.hash)
+  if(location.hash==="#compiler")location.replace("./playground.html?program=normalize")
+  else if(gallery)location.replace("./examples.html"+location.search+location.hash)
+}
+</script>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>viz-lang · Examples and compiler</title>
-<style>
-*{box-sizing:border-box}body{margin:0;color:#161e4a;background:#f7f6f1;font:16px "Helvetica Neue",Arial,sans-serif}
-:root{--blue:#202d85;--ink:#161e4a;--orange:#de4500;--sea:#a6e6db;--line:#c6ccc9;--mono:ui-monospace,"SFMono-Regular",monospace}
-a{color:inherit;text-decoration:none}a:hover,button:hover{color:var(--orange)}
-a:focus-visible,button:focus-visible,textarea:focus-visible,pre:focus-visible,.section:focus-visible{outline:3px solid var(--orange);outline-offset:4px}
-main,header,footer{max-width:1500px;margin:auto;padding:0 clamp(18px,5vw,88px)}
-header,nav,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:24px}
-header{min-height:80px;border-bottom:1px solid var(--line);position:relative}
-nav{font-size:14px;gap:8px clamp(14px,calc(7vw - 53px),42px);flex-wrap:wrap;justify-content:flex-start}
-@media(max-width:930px) and (min-width:611px){nav{display:grid;grid-template-columns:repeat(4,auto);gap:0 2vw}header{padding-block:8px}}
-nav a{padding-block:8px;text-decoration:underline;text-underline-offset:4px}
-.skip{position:absolute;top:8px;left:8px;padding:12px;background:var(--sea);z-index:2}.skip:not(:focus){clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
-.brand{flex:none;white-space:nowrap;letter-spacing:-.055em;font-size:27px;font-weight:600;display:flex;align-items:center;gap:10px}
-.brand svg{width:32px;height:32px}p{line-height:1.55;margin:12px 0}h1,h2,h3{font-family:Georgia,serif;font-weight:400;letter-spacing:-.05em;line-height:1.02;margin:0}
-h1{font-size:clamp(54px,6vw,110px)}h2{font-size:clamp(40px,4.4vw,72px)}h3{font-size:clamp(33px,3vw,46px)}
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns=%22http%3A//www.w3.org/2000/svg%22%20viewBox=%220%200%2040%2040%22%3E%3Cpath%20fill=%22%23202d85%22%20d=%22M1%2013%2020%202l19%2011-19%2011z%22/%3E%3Cpath%20fill=%22%23de4500%22%20d=%22M1%2018v7l19%2011v-7z%22/%3E%3Cpath%20fill=%22%23d99e73%22%20d=%22M39%2018v7L20%2036v-7z%22/%3E%3C/svg%3E">
+<title>viz-lang · A typed visualization language</title>
+<meta name="description" content="viz-lang is a small, checked language for charts. Write functions, kernels and charts, check them, and compile them to WebAssembly and WebGPU.">
+<style>/* Header, navigation and footer shared by every site page and the examples gallery. */
+:root{--blue:#202d85;--ink:#161e4a;--orange:#de4500;--sea:#a6e6db;--line:#c6ccc9;--muted:#4d5870;--paper:#f7f6f1;--mono:ui-monospace,"SFMono-Regular",Menlo,monospace}
+.skip{position:absolute;top:8px;left:8px;padding:12px;background:var(--sea);color:var(--ink);z-index:3}
+.skip:not(:focus){clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.site-header{max-width:1500px;margin:auto;padding:0 clamp(18px,5vw,88px);min-height:80px;display:flex;align-items:center;justify-content:space-between;gap:12px 28px;border-bottom:1px solid var(--line);position:relative}
+.site-header .brand{flex:none;white-space:nowrap;letter-spacing:-.055em;font-size:27px;font-weight:600;display:flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none}
+.site-header .brand svg{width:32px;height:32px}
+.site-nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:4px clamp(14px,2.6vw,38px);font:15px "Helvetica Neue",Arial,sans-serif}
+.site-nav a{color:var(--ink);padding-block:10px;text-decoration:underline;text-decoration-color:transparent;text-underline-offset:6px;text-decoration-thickness:2px}
+.site-nav a:hover{color:var(--orange)}
+.site-nav a[aria-current=page]{font-weight:600;text-decoration-color:var(--orange)}
+.site-nav .external::after{content:" ↗";color:var(--orange)}
+.site-header a:focus-visible,.site-footer a:focus-visible{outline:3px solid var(--orange);outline-offset:4px}
+.site-footer{max-width:1500px;margin:58px auto 0;padding:25px clamp(18px,5vw,88px) 45px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;justify-content:space-between;gap:14px 28px;font:14px/1.5 "Helvetica Neue",Arial,sans-serif;color:var(--muted)}
+.site-footer nav{display:flex;flex-wrap:wrap;gap:6px 22px}
+.site-footer a{color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+.site-footer a:hover{color:var(--orange)}
+@media(max-width:760px){
+  .site-header{flex-direction:column;align-items:stretch;padding-block:10px 4px;min-height:0;gap:2px}
+  .site-header .brand{font-size:23px;gap:6px;min-height:40px}
+  .site-header .brand svg{width:24px;height:24px}
+  .site-nav{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:0 10px;font-size:16px}
+  .site-nav a{padding-block:9px;min-height:44px;display:flex;align-items:center}
+  /* GitHub moves to the brand row, so the six pages take two rows and a filtered gallery result
+     on a 320 by 730 phone starts in the first screen. */
+  .site-nav .external{position:absolute;top:8px;right:clamp(18px,5vw,88px)}
+}
+/* Three columns of the six pages need a 313px viewport at 16px and 297px at 15px in Arial, measured
+   with the current page's link in bold. Helvetica Neue, the first choice where installed, is about 3%
+   wider, so narrow phones use 15px links and two columns start at 305px. */
+@media(max-width:321px){.site-nav{font-size:15px}}
+@media(max-width:305px){.site-nav{grid-template-columns:repeat(2,auto)}}
+/* Content styles for the overview, tutorial, playground, architecture and performance pages. */
+*{box-sizing:border-box}
+html{scroll-padding-top:16px}
+body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.55 "Helvetica Neue",Arial,sans-serif}
+a{color:inherit}
+a:hover{color:var(--orange)}
+:is(a,button,textarea,select,pre,summary):focus-visible{outline:3px solid var(--orange);outline-offset:4px}
+main{display:block;max-width:1500px;margin:auto;padding:0 clamp(18px,5vw,88px)}
+main:focus{outline:none}
+h1,h2,h3{font-family:Georgia,serif;font-weight:400;letter-spacing:-.05em;line-height:1.04;margin:0}
+h1{font-size:clamp(46px,6vw,96px)}
+h2{font-size:clamp(34px,4vw,60px)}
+h3{font-size:clamp(25px,2.4vw,34px);letter-spacing:-.035em}
+p{margin:12px 0}
+code,kbd{font:.9em var(--mono)}
 small,.tag{font:500 11px/1.4 var(--mono);letter-spacing:.085em;text-transform:uppercase}
-.lede{display:grid;grid-template-columns:2fr 1fr;align-items:end;padding:48px 0 30px;gap:32px}
-.lede p,.desc{color:#4d5870;max-width:465px;margin:0 0 3px}
-.hero{display:grid;grid-template-columns:minmax(0,2.4fr) 1fr;background:var(--ink);color:#fff;align-items:center}
-.hero:hover{color:var(--sea)}img{width:100%;display:block}.hero img{height:auto}
-.pitch{padding:clamp(20px,3vw,52px);border-left:1px solid #4d5870}
-.pitch h2{margin:23px 0}.pitch p{font:16px/1.6 Georgia,serif;max-width:340px}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:14px;font:600 14px Arial,sans-serif;padding:14px 21px;border:none;background:var(--sea);color:var(--ink);cursor:pointer;border-radius:0}
-.pitch .btn{margin-top:14px}.btn:hover{background:#fff;color:var(--ink)}
-.section{margin:64px 0 26px}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:40px 30px}
-.tile{display:grid;grid-template-columns:36% 1fr;align-items:center;gap:20px;padding-top:16px;border-top:1px solid var(--line)}
-.tile img{height:auto;aspect-ratio:1.4;object-fit:contain;object-position:50% 50%;background:#e6e7e3}
-.tile h3{margin:12px 0 8px}.tile p,.chart-link p{font-size:14px;color:#4d5870;margin:0}
-.chart-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 30px;list-style:none;margin:0;padding:0}
-.chart-link{display:block;border-top:1px solid var(--line);min-height:100%;padding:16px 0 24px}
-.chart-link h3{font-size:clamp(25px,2.5vw,36px);margin:4px 0 6px}
-.compile{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:#4d5870}
-.compile>div{min-width:0;background:var(--blue);color:#fff;padding:24px;display:flex;gap:16px;flex-direction:column}
-.compile>div+div{background:var(--ink)}
-textarea,pre{font:13px/1.56 var(--mono);tab-size:4;color:inherit;background:none;border:none;display:block;width:100%;height:325px;overflow:auto;resize:vertical;padding:8px 0;margin:0;white-space:pre}
-#status{font:12px/1.6 var(--mono);color:var(--sea)}button:disabled{opacity:.4;cursor:default}#stats{font:12px/1.55 var(--mono)}
-footer{margin-top:58px;padding-block:25px 45px;border-top:1px solid var(--line);font-size:14px;flex-wrap:wrap}footer a{text-decoration:underline;text-underline-offset:4px}
-@media(max-width:990px){.chart-list{grid-template-columns:repeat(2,minmax(0,1fr))}.grid{grid-template-columns:1fr}.hero{grid-template-columns:minmax(0,1.6fr) 1fr}.pitch{padding:21px}.pitch h2{margin:10px 0;font-size:36px}.tile img{max-height:200px}}
-@media(max-width:740px){.lede,.hero,.compile{grid-template-columns:1fr}.lede{gap:14px;padding:30px 0 23px}.pitch{border:none}.tile{grid-template-columns:32% 1fr;gap:13px}.tile img{max-height:135px}.tile h3{font-size:28px}.grid{gap:20px}.section{margin-top:40px}.section.row{align-items:start;gap:12px;flex-direction:column}.brand{font-size:23px;gap:5px}.brand svg{width:24px}header{min-height:64px;gap:10px}nav{font-size:13px;gap:0 12px}.tile p{font-size:13px}.compile>div{padding:16px}.row{flex-wrap:wrap}}
-@media(max-width:610px){
-  header{padding-block:10px 5px;flex-direction:column;align-items:stretch;gap:4px}
-  .brand{align-self:flex-start;min-height:40px}
-  nav{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:0 9px}
-  nav a{line-height:24px}
-  nav .studio-link{position:absolute;top:10px;right:clamp(18px,5vw,88px);font-weight:600}
-  nav .studio-link::after{content:" ↗";color:var(--orange)}
+.muted{color:var(--muted)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:44px;font:600 14px Arial,sans-serif;padding:12px 20px;border:none;background:var(--sea);color:var(--ink);cursor:pointer;border-radius:0;text-decoration:none}
+.btn:hover{background:var(--ink);color:#fff}
+.btn.quiet{background:transparent;box-shadow:inset 0 0 0 1px var(--ink)}
+.btn.quiet:hover{background:var(--ink)}
+button:disabled{opacity:.45;cursor:default}
+.actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
+.lede{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(24px,4vw,64px);align-items:end;padding:clamp(30px,5vw,64px) 0 clamp(22px,3vw,40px)}
+.lede p.lead,.lead{font:clamp(18px,1.6vw,21px)/1.55 Georgia,serif;color:var(--ink);max-width:640px}
+.lede h1+p{margin-top:20px}
+.band{margin-top:clamp(48px,6vw,88px)}
+.band>header{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 40px;align-items:end;margin-bottom:26px}
+.band>header p{color:var(--muted);max-width:520px;margin:0}
+.prose{max-width:720px}
+.prose p,.prose li{line-height:1.65}
+.prose h2{margin:56px 0 14px}
+.prose h3{margin:34px 0 10px}
+.prose :is(ul,ol){padding-left:1.3em}
+.prose li{margin:6px 0}
+.prose code{background:#e8e9e3;padding:1px 4px}
+.prose pre code{background:none;padding:0}
+/* Source and command panels share the deep blue of the gallery's compiler. */
+.code{background:var(--ink);color:#fff;margin:14px 0 18px;min-width:0}
+.code>.label{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid #3a4270;color:var(--sea);font:500 11px/1.4 var(--mono);letter-spacing:.06em}
+.code>.label a{color:var(--sea);text-transform:none;letter-spacing:0;font:12px var(--mono)}
+.code pre{margin:0;padding:14px 16px;overflow:auto;font:13px/1.6 var(--mono);tab-size:4;white-space:pre}
+.code.shell{background:var(--blue)}
+.code.shell pre .out{color:var(--sea)}
+.code.shell pre .prompt{color:#9ca5bc;user-select:none}
+.code+.note,.note{font-size:14px;color:var(--muted)}
+.steps{list-style:none;counter-reset:step;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 28px}
+.steps li{counter-increment:step;border-top:1px solid var(--line);padding:16px 0 8px}
+.steps li::before{content:counter(step,decimal-leading-zero);font:500 11px var(--mono);color:var(--orange);letter-spacing:.08em}
+.steps h3{margin:8px 0 6px}
+.steps p{font-size:15px;color:var(--muted);margin:0}
+.features{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 30px}
+.features>div{border-top:1px solid var(--line);padding:16px 0 26px;min-width:0}
+.features h3{font-size:clamp(23px,2vw,30px);margin:6px 0 8px}
+.features p{font-size:15px;color:var(--muted);margin:0 0 10px}
+.features>div>pre{margin:0;font:12.5px/1.55 var(--mono);color:var(--blue);white-space:pre-wrap;overflow-wrap:anywhere}
+.destinations{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line)}
+.destinations a{display:flex;flex-direction:column;gap:8px;background:var(--paper);padding:22px 20px 24px;text-decoration:none;min-width:0}
+.destinations a:hover{background:#fff}
+.destinations h3{font-size:clamp(26px,2.4vw,36px)}
+.destinations p{font-size:15px;color:var(--muted);margin:0}
+.destinations .go{margin-top:auto;font:600 14px Arial,sans-serif;color:var(--blue)}
+.showcase{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr);background:var(--ink);color:#fff;text-decoration:none;align-items:center}
+.showcase:hover{color:var(--sea)}
+.showcase img{width:100%;height:auto;display:block}
+.showcase>div{padding:clamp(20px,3vw,48px);border-left:1px solid var(--muted)}
+.showcase h2{margin:14px 0}
+.showcase p{font:16px/1.6 Georgia,serif;max-width:340px}
+.showcase .btn{margin-top:10px}
+.showcase:hover .btn{background:#fff;color:var(--ink)}
+table.facts{border-collapse:collapse;width:100%;font-size:15px;margin:14px 0 22px}
+table.facts th,table.facts td{text-align:left;vertical-align:top;padding:10px 14px 10px 0;border-top:1px solid var(--line)}
+table.facts th{font-weight:600;white-space:nowrap}
+table.facts thead th{font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border-top:0}
+table.facts code{background:none;padding:0}
+.table-scroll{overflow-x:auto;max-width:100%}
+/* Tutorial and architecture: a contents column beside the article. */
+.with-toc{display:grid;grid-template-columns:220px minmax(0,1fr);gap:clamp(28px,4vw,72px);align-items:start}
+.toc{position:sticky;top:20px;font-size:14px;border-top:1px solid var(--line);padding-top:14px}
+.toc ol{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:2px}
+.toc a{display:block;padding:6px 0;text-decoration:none;color:var(--muted)}
+.toc a:hover{color:var(--orange)}
+.step{border-top:1px solid var(--line);padding-top:8px;margin-top:48px}
+.step:first-of-type{margin-top:8px}
+.step>h2{margin:10px 0 14px}
+.step .tag{color:var(--orange)}
+.try{display:inline-flex;margin:2px 0 8px;font:600 14px Arial,sans-serif;color:var(--blue)}
+figure.diagram{margin:20px 0 26px}
+figure.diagram svg{display:block;width:100%;height:auto}
+figure.diagram figcaption{font-size:14px;color:var(--muted);margin-top:8px}
+.callout{border-left:3px solid var(--orange);padding:4px 0 4px 16px;margin:20px 0}
+/* The compiler pipeline reads left to right and stacks on narrow screens. */
+.pipeline{margin:0 0 clamp(30px,4vw,56px)}
+.pipeline ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.pipeline li{position:relative;background:var(--blue);color:#fff;padding:16px 16px 18px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.pipeline li:first-child{background:var(--ink)}
+.pipeline li.fan{background:var(--sea);color:var(--ink)}
+.pipeline li:not(:last-child)::after{content:"";position:absolute;right:-10px;top:50%;width:10px;height:2px;background:var(--orange)}
+.pipeline small{color:var(--sea)}
+.pipeline li.fan small{color:var(--blue)}
+.pipeline strong{font:400 22px/1.1 Georgia,serif;letter-spacing:-.03em}
+.pipeline span{font-size:13px;line-height:1.45;opacity:.9;overflow-wrap:anywhere}
+.pipeline code{font-size:12px}
+.pipeline figcaption{font-size:14px;color:var(--muted);margin-top:10px}
+/* Performance: headline figures, viz-lang plots with HTML labels over the
+   WebGPU canvas, small multiples and right-aligned numbers. */
+.perf-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin:0}
+.perf-summary>div{background:var(--paper);padding:18px 20px 20px;display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:8px;min-width:0}
+.perf-summary dd{margin:0;font:400 clamp(32px,3.4vw,52px)/1 Georgia,serif;letter-spacing:-.04em;color:var(--blue);white-space:nowrap}
+.perf-summary dt{font-size:14px;line-height:1.45;color:var(--muted)}
+.perf-summary-note{font-size:14px;margin:10px 0 clamp(30px,4vw,56px)}
+.perf>section:first-child>h2{margin-top:0}
+.perf-figure{margin:18px 0 10px}
+.perf-plot{position:relative;height:270px;background:var(--paper);box-shadow:inset 0 0 0 1px var(--line);overflow-x:auto;overflow-y:hidden}
+.perf-canvas{position:relative;height:100%}
+/* The layout refuses plots shorter than 240px; the rest leaves room for a sideways scrollbar. */
+.perf-small .perf-plot{height:260px}
+.perf-plot canvas{display:block;width:100%;height:100%}
+/* The WebGPU alert covers the whole plot as a drawn chart does; shorter, the
+   inset frame would show only around its lower part. */
+.perf-plot>[data-webgpu-error]{min-height:100%}
+.perf-detail{display:block;font-weight:400;font-size:14px;color:var(--muted);white-space:normal}
+th .perf-detail{min-width:10em}
+.perf-table code{overflow-wrap:break-word}
+.perf-labels{position:absolute;inset:0;pointer-events:none;font:12px system-ui,sans-serif;color:var(--muted)}
+.perf-labels span{position:absolute;white-space:nowrap;transform:translateY(-50%)}
+.perf-labels .strong{font-weight:600;color:var(--ink)}
+.perf-error{margin:0;padding:1.25rem;font-size:15px}
+.perf-figure figcaption{font-size:14px;color:var(--muted);margin-top:8px}
+.perf-source summary{font-size:14px;cursor:pointer;color:var(--blue);width:max-content}
+.perf-source pre{margin:8px 0 0;background:var(--ink);color:#fff;padding:12px 14px;overflow:auto;font:12.5px/1.6 var(--mono)}
+.prose .perf-source code{background:none;padding:0}
+/* The layout keeps all five bar labels from about 390px a plot, so two sizes
+   side by side need 802px, more than the 720px text column. From 1190px the
+   page has that room beside the column; narrower, the sizes stack. */
+.perf-multiples{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));gap:0 22px}
+@media(min-width:1190px){.perf-multiples{margin-right:-82px}}
+.perf-multiples .perf-figure{margin-top:8px}
+table.perf-table .num{text-align:right;font-variant-numeric:tabular-nums}
+table.perf-table td.num{white-space:nowrap}
+table.perf-table .perf-group th{padding-top:18px;font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink)}
+.perf-where{font-size:14px;color:var(--muted);border-left:3px solid var(--sea);padding-left:14px}
+@media(max-width:1100px){
+  .steps{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .destinations{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .features{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
-@media(max-width:470px){.chart-list{grid-template-columns:1fr}.tile{grid-template-columns:1fr}.tile img{max-height:none;aspect-ratio:auto}.tile h3{margin-block:5px}}
-[hidden]{display:none!important}
-.chart-link img{height:auto;margin-bottom:16px;aspect-ratio:8/5;background:#eeeee9}
-.find{display:grid;grid-template-columns:minmax(190px,1.4fr) repeat(2,minmax(140px,1fr));align-items:end;gap:8px 14px;margin-bottom:24px;max-width:920px}
-.find label{display:grid;gap:6px;font-size:14px;font-weight:600;min-width:0}
-.find :is(input,select){width:100%;min-width:0;min-height:44px;background:transparent;color:var(--ink);border:1px solid #768096;padding:9px 11px;font:400 16px Arial,sans-serif}
-.find :is(input,select):focus-visible{outline:3px solid var(--orange);outline-offset:3px}
-.find-summary{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;grid-column:1/-1;min-height:44px}
-#matches{font:12px var(--mono);color:#4d5870}
-.find-actions{display:flex;gap:10px;flex-wrap:wrap}
-a[data-example]{scroll-margin-block:14px}
-.find button{min-height:44px;font:600 14px Arial,sans-serif;color:var(--blue);background:transparent;border:0;text-decoration:underline;padding:8px 0 8px 10px;cursor:pointer}
-@media(max-width:740px){.find{grid-template-columns:repeat(2,minmax(0,1fr))}.find-search{grid-column:1/-1}}
-@media(max-width:345px){.find{grid-template-columns:1fr}}
-@media(max-width:470px){
-  #main[data-filtered=true] .lede{padding-block:17px 12px;gap:6px}
-  #main[data-filtered=true] .lede h1{font-size:44px}
-  #main[data-filtered=true] .lede p{font-size:14px;line-height:1.4}
-  #main[data-filtered=true] .find{margin-bottom:10px}
-  #main[data-filtered=true] .section{margin-block:14px 12px;font-size:32px}
+@media(max-width:900px){
+  .pipeline ol{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .pipeline li:nth-child(3)::after{display:none}
+  .lede,.band>header,.showcase{grid-template-columns:minmax(0,1fr)}
+  .showcase>div{border-left:0}
+  .with-toc{grid-template-columns:minmax(0,1fr)}
+  .toc{position:static}
+  .toc ol{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}
+  .perf-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
-#library{border-block:1px solid var(--line);margin-top:36px;padding:20px 0}
-#library summary{font:normal clamp(26px,3.5vw,48px)/1.2 Georgia,serif;letter-spacing:-.035em;cursor:pointer}
-#library summary::marker{color:var(--blue);font-size:.66em}
-#library :is(summary,select):focus-visible{outline:3px solid var(--orange);outline-offset:4px}
-#library select{color:var(--ink);border:1px solid var(--line);background:transparent;font:14px var(--mono);padding:10px;max-width:100%}
-#library label{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-block:20px}
-#definition-body{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);background:var(--ink);color:white}
-#definition-body>div{padding:22px;min-width:0}
-#definition-body>div+div{background:var(--blue)}
-#definition-body pre{height:auto;max-height:365px;resize:none}
-#definition-import,#definition-meta,#definition-identity{color:var(--sea);font:13px/1.6 var(--mono);overflow-wrap:anywhere}
-#definition-probe{margin-top:20px}
-#argument-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(125px,100%),1fr));gap:12px}
-#argument-list label{display:grid;gap:6px;margin:0;color:var(--sea);font:13px var(--mono);min-width:0}
-#argument-list input,#argument-list select{font:15px var(--mono);width:100%;padding:10px 8px;background:var(--ink);color:white;border:1px solid #9ca5bc;min-width:0}
-#argument-list input:focus-visible{outline:3px solid var(--sea);outline-offset:3px}
-#definition-body h3{line-height:1.2}
-#definition-result{font:14px/1.5 var(--mono);color:var(--sea);overflow-wrap:anywhere;max-width:100%}
-#definition-result[data-error=true]{color:#ffbea5}
-#definition-calls button,#definition-uses button{font:13px var(--mono);color:var(--sea);background:none;border:0;text-decoration:underline;padding:8px 12px 8px 0;cursor:pointer}
-#definition-routes{display:flex;max-height:14rem;overflow:auto;padding:4px;gap:10px 20px;flex-wrap:wrap}
-#definition-routes a{color:var(--sea);text-decoration:underline;text-underline-offset:4px;font:14px/1.6 Arial,sans-serif}
-#definition-body .row{justify-content:flex-start;gap:12px;margin-top:20px;flex-wrap:wrap}
-#definition-body h3{font-size:26px;margin-block:18px 6px}
-@media(max-width:740px){#definition-body{grid-template-columns:1fr}#definition-body>div{padding:15px}}
-/* Details is a sibling of each preview link. */
-.example-card{display:flex;flex-direction:column;min-width:0}
-.example-card .chart-link{min-height:0;flex:1;padding-bottom:8px}
-.example-foot{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;margin:5px 0 10px;min-width:0}
-.example-actions{font:12px/1.4 Arial,sans-serif;color:#4d5870;min-width:0}
-.example-detail{margin-left:auto;min-height:44px;padding:5px 3px;border:0;background:none;color:var(--blue);font:600 13px Arial,sans-serif;cursor:pointer;text-decoration:underline;text-underline-offset:4px}
-.example-card:has(.hero) .example-detail{padding-inline:10px}
-#example-inspector{box-sizing:border-box;width:min(875px,calc(100% - 26px));max-height:calc(100dvh - 22px);max-width:none;border:1px solid var(--line);background:#f7f6f1;color:var(--ink);padding:clamp(14px,3vw,34px);overscroll-behavior:contain}
-#example-inspector::backdrop{background:#161e4a99}
-#example-inspector .inspect-head{position:sticky;top:0;z-index:1;background:#f7f6f1;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding-bottom:8px}
-#inspect-title:focus{outline:none}
-#inspect-title{margin-top:6px;font-size:clamp(32px,5vw,56px);overflow-wrap:anywhere}
-#example-inspector h3{font:400 22px/1.2 Georgia,serif;letter-spacing:-.025em;margin-bottom:6px}
-#example-inspector p{font-size:14px;margin-block:8px;overflow-wrap:anywhere}
-#inspect-close,#inspect-retry,#inspect-save,#inspect-json,#inspect-generate,.inspect-related button{color:var(--blue);border:1px solid #768096;background:transparent;padding:8px 11px;min-height:40px;cursor:pointer;font:600 13px Arial,sans-serif;text-align:left}
-#example-inspector button:hover{color:var(--orange)}
-#inspect-body{margin-top:15px}
-#inspect-description{font:16px/1.5 Georgia,serif}
-#inspect-context{color:#4d5870}
-#example-inspector .inspect-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:16px 0}
-#example-inspector .inspect-actions .btn{min-height:40px;padding:8px 11px}
-#example-inspector section{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}
-#example-inspector label{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}
-#inspect-program,#inspect-row-count{max-width:100%;min-width:0;color:inherit;background:none;font:13px var(--mono);padding:7px;border:1px solid var(--line);min-height:38px}
-#example-inspector summary{color:var(--blue);cursor:pointer;padding-block:8px}
-#example-inspector :is(summary,select):focus-visible{outline:3px solid var(--orange);outline-offset:3px}
-#example-inspector pre{height:auto;max-height:20rem;resize:none;background:var(--ink);color:white;padding:12px}
-#inspect-command,#inspect-density-command,#inspect-line-command,#inspect-pair-command,#inspect-fraction-command,#inspect-grid-command,#inspect-contour-command,#inspect-generated-command{white-space:pre-wrap;overflow-wrap:anywhere}
-#example-inspector dl{display:grid;grid-template-columns:minmax(90px,auto) minmax(0,1fr);gap:5px 14px;font-size:13px}
-#example-inspector dt{font-weight:600}
-#example-inspector dd{margin:0;overflow-wrap:anywhere}
-#example-inspector dd code{font-size:12px}
-#example-inspector .inspect-related{display:flex;gap:7px 12px;flex-wrap:wrap;align-items:center}
-#inspect-input-meta{margin-block:8px 12px}
-#inspect-input-recipe{font-size:13px}
-#inspect-assets{padding-inline-start:20px}
-#inspect-dense .inspect-actions{margin-block:8px}
-#inspect-generate-status[data-error=true]{color:#962817}
-#inspect-assets li{margin:6px 0;font-size:13px;overflow-wrap:anywhere}
-#inspect-assets small{display:block;text-transform:none;letter-spacing:0;color:#4d5870}
-#inspect-assets a,#inspect-library a{color:var(--blue);text-decoration:underline;text-underline-offset:4px;overflow-wrap:anywhere}
-#inspect-error{color:#962817}
-@media(max-width:470px){#example-inspector{width:calc(100% - 12px);max-height:calc(100dvh - 12px)}#example-inspector dl{gap:4px 8px}#inspect-program{min-height:44px}#inspect-source{max-height:12rem}}
+@media(max-width:600px){
+  .pipeline ol{grid-template-columns:minmax(0,1fr);gap:8px}
+  .pipeline li{flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:12px 14px}
+  .pipeline li small{flex:0 0 100%}
+  .pipeline li::after{display:none}
+  .pipeline li:not(:last-child)::after{display:block;left:24px;right:auto;top:auto;bottom:-8px;width:2px;height:8px}
+  .pipeline li:nth-child(3)::after{display:block}
+  .steps,.features,.destinations{grid-template-columns:minmax(0,1fr)}
+  .code pre{font-size:12px;padding:12px}
+  .code>.label{padding:8px 12px}
+  .actions .btn{flex:1 1 auto}
+  table.facts{font-size:14px}
+  table.facts th{white-space:normal}
+  th .perf-detail{min-width:8em}
+  .toc ol{grid-template-columns:minmax(0,1fr)}
+  .perf-summary>div{padding:14px 14px 16px}
+  .perf-plot{margin-inline:calc(-1*clamp(18px,5vw,88px));box-shadow:inset 0 1px var(--line),inset 0 -1px var(--line)}
+}
 </style>
 </head>
 <body>
-<a class="skip" href="#main">Skip to examples</a>
-<header><a class="brand" href="./viz-lang-Studio.html"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#202d85" d="M1 13 20 2l19 11-19 11z"/><path fill="#de4500" d="M1 18v7l19 11v-7z"/><path fill="#d99e73" d="M39 18v7L20 36v-7z"/></svg>viz-lang</a>
-<nav aria-label="Gallery"><a href="./viz-lang-Architecture.html">Architecture &amp; goals</a><a href="#studies">Field studies</a><a href="#charts">Chart examples</a><a href="#projects">Projects</a><a href="#standard">Standard charts</a><a href="#library">Library</a><a href="#compiler">Compiler</a><a class="studio-link" href="./viz-lang-Studio.html">Plot Studio</a></nav></header>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header"><a class="brand" href="./index.html" aria-label="viz-lang overview"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#202d85" d="M1 13 20 2l19 11-19 11z"/><path fill="#de4500" d="M1 18v7l19 11v-7z"/><path fill="#d99e73" d="M39 18v7L20 36v-7z"/></svg>viz-lang</a>
+<nav class="site-nav" aria-label="Site"><a href="./index.html" aria-current="page">Overview</a><a href="./tutorial.html">Tutorial</a><a href="./playground.html">Playground</a><a href="./examples.html">Examples</a><a href="./architecture.html">Architecture</a><a href="./performance.html">Performance</a><a class="external" href="https://github.com/caHaber/viz-lang">GitHub</a></nav></header>
 <main id="main" tabindex="-1">
-<section class="lede"><h1>Field studies</h1><p>Explore plots and the viz-lang definitions behind them. Live views run locally and require WebGPU.</p></section>
-<p id="gpu-availability" role="alert" hidden><strong>WebGPU unavailable.</strong> To open live plots, use a browser with WebGPU enabled over HTTPS or localhost. Source and compiler tools are still available here.</p>
-<script>document.getElementById("gpu-availability").hidden=!!navigator.gpu</script>
-<div id="gallery-find" class="find" role="search" hidden>
-<label class="find-search" for="find">Find an example<input id="find" type="search" maxlength="120" aria-keyshortcuts="/" placeholder="Try “iris”, “3D” or “orbit”" autocomplete="off"></label>
-<label for="topic">Topic<select id="topic" aria-label="Filter by topic">
-<option value="">All topics</option>
-<option value="linked">Linked views</option>
-<option value="diagrams">Diagrams</option>
-<option value="statistics">Statistics</option>
-<option value="large">Large datasets</option>
-<option value="patterns">Patterns and form</option>
-<option value="spatial">3D and fields</option>
-<option value="maps">Maps and flight</option>
-<option value="time">Time and motion</option>
-<option value="cargo">Cargo projects</option>
-<option value="standard">Standard library</option>
-</select></label>
-<label for="gallery-action">What can I do?<select id="gallery-action">
-<option value="">All interactions</option>
-<option value="brush">Brush plots</option>
-<option value="orbit">Rotate or zoom</option>
-<option value="time">Scrub time</option>
-<option value="trace">Trace a row</option>
-<option value="follow">Follow a point</option>
-<option value="density">Explore density</option>
-<option value="density-line">Explore a density row or column</option>
-<option value="compare-lines">Compare two density lines</option>
-<option value="compare-histogram">Compare a histogram and a density line</option>
-<option value="fraction">Compare selected fractions</option>
-<option value="interval">Measure a recording gap</option>
-<option value="swap">Replace a live chart</option>
-<option value="arrow-review">Compare Arrow inputs</option>
-<option value="review">Test a chart edit</option>
-<option value="match">Match locations</option>
-<option value="slice">Inspect a slice</option>
-<option value="surface">Extract a level surface</option>
-<option value="local">Open local data</option>
-</select></label>
-<div class="find-summary"><span id="matches" aria-live="polite"></span><div class="find-actions">
-<button id="show-results" type="button" hidden>Show results</button><button id="reset-search" type="button" hidden>Clear</button></div></div>
+<section class="lede">
+<div>
+<small class="tag">A typed visualization language</small>
+<h1>Charts the compiler can check</h1>
+<p class="lead">viz-lang is a small language for data visualization. You write functions, kernels and charts in plain <code>.viz</code> files. The compiler checks types, contracts and missing values before anything runs, then evaluates the program, emits WebAssembly and WebGPU shaders, and draws on WebGPU.</p>
+<div class="actions"><a class="btn" href="./tutorial.html">Start the tutorial</a><a class="btn quiet" href="./playground.html">Open the playground</a><a class="btn quiet" href="./examples.html">See the examples</a></div>
 </div>
-<a class="hero" href="./viz-lang-Studio.html#braid" data-example="studio-braid" data-density-cell="16,24" data-fraction-bin="36" data-density-line="row" data-compare-line="column,16" data-library="charts::braid charts::brush_fraction compiler::gpu_lowering geometry::braid_height geometry::braid_radius geometry::polar_x geometry::polar_y geometry::wave_turn links::linked_bin links::linked_decile_rank links::linked_density_gain links::linked_selected links::linked_unit_fraction stats::cartesian_tick_multiple stats::cartesian_tick_step stats::spatial_tick_step viz::axis_fraction viz::padded_domain_endpoint viz::spatial_domain_endpoint" data-kernels="linked_bin linked_selected linked_density_gain braid_radius braid_height wave_turn" data-actions="brush orbit slice density fraction density-line compare-lines compare-histogram">
+<div>
+<div class="code"><div class="label"><span>gauge.viz</span><a href="./playground.html?program=gauge">Open in the playground →</a></div><pre><code>// A kernel is a scalar function that can also run on the GPU.
+pub kernel metres(cm: f64) -&gt; f64 {
+    cm / 100.0
+}
+
+// The gauge reports centimetres. The chart plots metres.
+pub chart gauge(hour: f64, cm: f64) {
+    missing gap;
+    title &quot;Harbour tide&quot;;
+    axes &quot;Hour&quot;, &quot;Level (m)&quot;;
+    line(hour, metres(cm)) as &quot;Level&quot;;
+}</code></pre></div>
+<div class="code shell" data-command="gauge-run"><div class="label">Terminal</div><pre><span class="prompt">$ </span>viz run gauge.viz metres '[250]'
+<span class="out">2.5</span></pre></div>
+</div>
+</section>
+
+<a class="showcase" href="./viz-lang-Studio.html#braid">
 <img src="./preview/linked.webp" width="1120" height="730" fetchpriority="high" decoding="async" alt="One million particles tracing a braided torus knot with a linked projection and histogram">
-<div class="pitch"><small>Linked views</small><h2>Braided field</h2><p>Orbit 1,048,576 points. Drag in either companion plot and watch the same filaments light up in three dimensions.</p><p>The plots share one set of GPU buffers.</p><span class="btn">Open in Studio ↗</span></div></a>
-<section id="studies" aria-labelledby="studies-heading">
-<h2 class="section" id="studies-heading">Explore the collection</h2>
-<div class="grid">
-<a class="tile" href="./viz-lang-Studio.html#compare" data-example="studio-compare" data-library="compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint" data-actions="brush local follow"><img src="./preview/paired.webp" width="640" height="224" loading="lazy" decoding="async" alt=""><div><small>Linked scatter plots</small><h3>One flower, two measurements</h3><p>Brush a cluster of irises in the sepal plot. Find the same specimens in the petal plot and compare their dimensions in centimetres.</p></div></a>
-<a class="tile" href="./viz-lang-Studio.html#station_shift" data-example="studio-station_shift" data-library="compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint" data-actions="brush local"><img src="./preview/stations.webp" width="640" height="224" loading="lazy" decoding="async" alt=""><div><small>Linked plots · Checked pair</small><h3>Across the coast</h3><p>Pick one of 24 synthetic stations to follow the change in temperature. Edit both charts while preserving their keys and units.</p></div></a>
-<a class="tile" href="./viz-lang-Signal.html" data-example="signal" data-library="compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step stats::pearson_from_centered viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint" data-actions="time follow"><img src="./preview/signal.webp" width="640" height="336" loading="lazy" decoding="async" alt=""><div><small>Signal alignment</small><h3>A delayed sensor pulse</h3><p>Slide two voltage traces into alignment. Read the strongest correlation and follow each pair back to its original timestamps.</p></div></a>
-<a class="tile" href="./viz-lang-Architecture.html" data-example="architecture" data-library="charts::flow_map compiler::gpu_lowering" data-actions="follow"><img src="./preview/architecture.webp" width="640" height="320" loading="lazy" decoding="async" alt=""><div><small>Architecture</small><h3>From source to a frame</h3><p>Trace a checked graph into Rust, Wasm and WebGPU. Run the compiler’s GPU routing policy on nine examples.</p></div></a>
-<a class="tile" href="./viz-lang-Architecture.html#review" data-example="architecture-review" data-library="charts::flow_map compiler::gpu_lowering" data-actions="follow"><img src="./preview/architecture-review.webp" width="640" height="320" loading="lazy" decoding="async" alt=""><div><small>Guarded changes</small><h3>From draft to revision</h3><p>Follow a private edit through review. See why a failed change returns to the author.</p></div></a>
-<a class="tile" href="./viz-lang-Architecture.html#population" data-example="architecture-population" data-library="charts::row_flow compiler::gpu_lowering" data-actions="follow"><img src="./preview/architecture-population.webp" width="640" height="320" loading="lazy" decoding="async" alt=""><div><small>Sankey diagram</small><h3>Where the rows go</h3><p>Follow 2,401 synthetic ridge samples through a brush and compare the two elevation bands.</p></div></a>
-<a class="tile" href="./viz-lang-Architecture.html#trace" data-example="architecture-trace" data-library="charts::flow_map compiler::gpu_lowering links::linked_bin links::linked_selected links::linked_unit_fraction stats::cartesian_tick_multiple stats::cartesian_tick_step stats::spatial_tick_step viz::axis_fraction viz::padded_domain_endpoint viz::spatial_domain_endpoint" data-actions="follow"><img src="./preview/architecture-trace.webp" width="640" height="320" loading="lazy" decoding="async" alt=""><div><small>Live compiler graph</small><h3>Inside a checked chart</h3><p>Trace the inputs and consumers of a ridge histogram. Paste a different chart to explore its dependencies in your browser.</p></div></a>
-<a class="tile" href="./viz-lang-Architecture.html#ir" data-example="architecture-ir" data-library="charts::flow_map compiler::gpu_lowering" data-actions="follow"><img src="./preview/architecture-ir.webp" width="640" height="320" loading="lazy" decoding="async" alt=""><div><small>Live instruction trace</small><h3>Inside a numeric kernel</h3><p>Change three measurements, follow the arithmetic and watch execution stop at a zero denominator.</p></div></a>
-<a class="tile" href="./viz-lang-Architecture.html#targets" data-example="architecture-targets" data-library="charts::flow_map compiler::gpu_lowering" data-actions="follow"><img src="./preview/architecture-targets.webp" width="640" height="320" loading="lazy" decoding="async" alt=""><div><small>CPU experiment</small><h3>Direct native compilation</h3><p>Compare Cranelift and LLVM on four measured ARM64 kernels. Follow the path from checked expressions to machine code.</p></div></a>
-<a class="tile" href="./viz-lang-Architecture.html#dependencies" data-example="architecture-dependencies" data-library="charts::dependency_matrix compiler::gpu_lowering" data-actions="follow"><img src="./preview/architecture-dependencies.webp" width="640" height="320" loading="lazy" decoding="async" alt=""><div><small>Dependency matrix</small><h3>Inside the standard library</h3><p>Pick a cell to see each direct call between two checked modules.</p></div></a>
-<a class="tile" href="./viz-lang-Studio.html#surface" data-example="studio-surface" data-library="charts::surface compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step stats::spatial_tick_step viz::axis_fraction viz::padded_domain_endpoint viz::spatial_domain_endpoint" data-actions="orbit"><img src="./preview/ridge.webp" width="640" height="455" loading="lazy" decoding="async" alt=""><div><small>Surface</small><h3>Ridge study</h3><p>Choose a grid of up to 1,024 × 1,024 samples. The GPU builds the mesh and computes its bounds.</p></div></a>
-<a class="tile" href="./viz-lang-Studio.html#scatter" data-example="studio-scatter" data-library="charts::scatter compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint" data-actions="orbit"><img src="./preview/attractor.webp" width="640" height="455" loading="lazy" decoding="async" alt=""><div><small>Scatter</small><h3>Attractor</h3><p>Zoom around a million points and pick an individual observation from the density field.</p></div></a>
-<a class="tile" href="./viz-lang-Studio.html#spiral" data-example="studio-spiral" data-density-cell="16,16" data-fraction-bin="32" data-density-line="column" data-compare-line="row,16" data-library="charts::brush_fraction charts::spiral compiler::gpu_lowering geometry::polar_x geometry::polar_y geometry::spiral_lift geometry::spiral_phase geometry::wave_turn links::linked_bin links::linked_decile_rank links::linked_density_gain links::linked_selected links::linked_unit_fraction stats::cartesian_tick_multiple stats::cartesian_tick_step stats::spatial_tick_step viz::axis_fraction viz::padded_domain_endpoint viz::spatial_domain_endpoint" data-kernels="linked_bin linked_selected linked_density_gain spiral_phase spiral_lift wave_turn" data-actions="brush orbit slice density fraction density-line compare-lines compare-histogram"><img src="./preview/spiral.webp" width="640" height="455" loading="lazy" decoding="async" alt=""><div><small>Linked scatter · WebGPU</small><h3>Spiral arms</h3><p>Brush a synthetic disk and slice its height distribution to separate the central cloud from the four arms.</p></div></a>
-<a class="tile" href="./viz-lang-Studio.html#interference" data-example="studio-interference" data-library="charts::interference compiler::gpu_lowering geometry::interference_height geometry::radial_wave geometry::wave_turn stats::cartesian_tick_multiple stats::cartesian_tick_step stats::spatial_tick_step viz::axis_fraction viz::padded_domain_endpoint viz::spatial_domain_endpoint" data-kernels="interference_height radial_wave wave_turn" data-actions="orbit"><img src="./preview/interference.webp" width="640" height="455" loading="lazy" decoding="async" alt=""><div><small>Surface · WebGPU</small><h3>Wave interference</h3><p>Orbit the crests and troughs of two synthetic waves. Edit the source spacing and compare the new pattern.</p></div></a>
-<a class="tile" href="./viz-lang-Stream.html" data-example="stream" data-density-cell="14,10" data-fraction-bin="8" data-density-line="row" data-compare-line="column,14" data-library="charts::brush_fraction compiler::gpu_lowering links::linked_bin links::linked_decile_rank links::linked_density_gain links::linked_selected links::linked_unit_disk_q10 links::linked_unit_fraction stats::cartesian_tick_multiple stats::cartesian_tick_step stats::spatial_tick_step viz::axis_fraction viz::padded_domain_endpoint viz::spatial_domain_endpoint" data-kernels="linked_bin linked_selected linked_density_gain linked_unit_disk_q10" data-actions="brush slice trace density follow fraction density-line compare-lines compare-histogram swap"><img src="./preview/stream.webp" width="640" height="444" loading="lazy" decoding="async" alt=""><div><small>Arrow stream · WebGPU</small><h3>Streamed ridge</h3><p>Trace a survey sample through five synthetic terrain batches. Brush the ridge, then swap selected and unselected shares alongside a density line.</p></div></a>
-<a class="tile" href="./viz-lang-Flow.html" data-example="flow" data-library="flow::flow_advance_axis flow::gyre_u flow::gyre_v geometry::wave_turn" data-kernels="gyre_u gyre_v wave_turn" data-actions="time follow"><img src="./preview/gyre.webp" width="640" height="348" loading="lazy" decoding="async" alt=""><div><small>Vector field · time</small><h3>Oscillating double gyre</h3><p>Release particles into two moving currents. Inspect a path or change the release time to watch the flow shift.</p></div></a>
-<a class="tile" href="./viz-lang-Flow.html#cell" data-example="flow-cell" data-library="flow::cell_u flow::cell_v flow::flow_advance_axis" data-kernels="cell_u cell_v" data-actions="time follow"><img src="./preview/cell.webp" width="640" height="348" loading="lazy" decoding="async" alt=""><div><small>Vector field · trajectories</small><h3>Circulation cell</h3><p>Follow a synthetic current around a basin. Compare particle speeds at the centre and near the walls.</p></div></a>
-<a class="tile" href="./viz-lang-Volume.html" data-example="volume" data-library="geometry::isoline_determinant geometry::isoline_fraction geometry::thermal_plume geometry::wave_turn" data-kernels="thermal_plume" data-actions="orbit slice local follow"><img src="./preview/plume.webp" width="640" height="391" loading="lazy" decoding="async" alt=""><div><small>Volume · WebGPU and slices</small><h3>Thermal plume</h3><p>Rotate two synthetic rising filaments, clip layers and trace contours of the temperature anomaly in kelvin.</p></div></a>
-<a class="tile" href="./viz-lang-Volume.html#strata" data-example="volume-strata" data-library="geometry::isoline_determinant geometry::isoline_fraction" data-actions="orbit slice local follow"><img src="./preview/strata.webp" width="640" height="391" loading="lazy" decoding="async" alt=""><div><small>Volume · Local grid</small><h3>Shelf thermocline</h3><p>Follow a warm lens through a synthetic shelf grid. Trace an isotherm, turn the slice and compare temperatures at the same voxel.</p></div></a>
-<a class="tile" href="./viz-lang-Volume.html#plume-surface" data-example="volume-plume-surface" data-library="geometry::level_crossing geometry::surface_lighting geometry::thermal_plume geometry::wave_turn" data-kernels="thermal_plume level_crossing surface_lighting" data-actions="surface orbit slice"><img src="./preview/plume-surface.webp" width="640" height="391" loading="lazy" decoding="async" alt=""><div><small>WebGPU surface · slice</small><h3>Plume isosurface</h3><p>Orbit the warm shell of a synthetic plume. Change the anomaly level to see where its two filaments separate.</p></div></a>
-<a class="tile" href="./viz-lang-Volume.html#strata-surface" data-example="volume-strata-surface" data-library="geometry::level_crossing geometry::surface_lighting" data-kernels="level_crossing surface_lighting" data-actions="surface orbit slice"><img src="./preview/strata-surface.webp" width="640" height="391" loading="lazy" decoding="async" alt=""><div><small>WebGPU surface · slice</small><h3>Shelf isotherm</h3><p>Follow an equal-temperature sheet across a synthetic shelf. Clip the mesh and trace the same level on a slice.</p></div></a>
-<a class="tile" href="./viz-lang-Atlas.html" data-example="atlas" data-actions="orbit"><img src="./preview/atlas.webp" width="640" height="471" loading="lazy" decoding="async" alt=""><div><small>Coordinates</small><h3>Earth atlas</h3><p>Zoom across continents and compare the globe with a flat map.</p></div></a>
-<a class="tile" href="./viz-lang-Atlas.html#local" data-example="atlas-local" data-actions="orbit local"><img src="./preview/pacific.webp" width="640" height="471" loading="lazy" decoding="async" alt=""><div><small>Local GeoJSON</small><h3>Across the Pacific</h3><p>Load the synthetic training scene or drop in your own Earth coordinates. Find points on both sides of the date line.</p></div></a>
-<a class="tile" href="./viz-lang-Atlas.html#match" data-example="atlas-match" data-actions="orbit match"><img src="./preview/dateline.webp" width="640" height="471" loading="lazy" decoding="async" alt=""><div><small>Spatial matching · CRS84</small><h3>Across the date line</h3><p>Match synthetic observations to nearby sites. Change the radius to find a neighbour across the Pacific, a tie and a missing match.</p></div></a>
-<a class="tile" href="./viz-lang-Atlas.html#placement" data-example="atlas-placement" data-actions="orbit local"><img src="./preview/placement.webp" width="640" height="471" loading="lazy" decoding="async" alt=""><div><small>Placed geometry · glTF</small><h3>Aircraft over Earth</h3><p>Orbit a synthetic aircraft above a reference sphere. Change the display scale and see where a true-size mesh disappears.</p></div></a>
-<a class="tile" href="./viz-lang-Atlas.html#moon" data-example="atlas-moon" data-library="compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint" data-actions="orbit follow"><img src="./preview/moon.webp" width="640" height="471" loading="lazy" decoding="async" alt=""><div><small>Coordinates</small><h3>Moon atlas</h3><p>Find craters and landing sites in satellite imagery.</p></div></a>
-<a class="tile" href="./viz-lang-Motion.html" data-example="motion" data-library="compiler::gpu_lowering geometry::ease_linear geometry::ease_smoothstep stats::cartesian_tick_multiple stats::cartesian_tick_step viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint" data-kernels="ease_smoothstep ease_linear" data-actions="time follow"><img src="./preview/motion.webp" width="640" height="221" loading="lazy" decoding="async" alt=""><div><small>Animation · linked callouts</small><h3>Coastal flight log</h3><p>Play a synthetic flight or select an observation. Watch height and airspeed change together as the aircraft passes its peak.</p></div></a>
-<a class="tile" href="./viz-lang-Buoys.html" data-example="buoys" data-library="compiler::gpu_lowering geometry::ease_smoothstep stats::cartesian_tick_multiple stats::cartesian_tick_step viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint" data-kernels="ease_smoothstep" data-actions="time follow"><img src="./preview/buoys.webp" width="640" height="360" loading="lazy" decoding="async" alt=""><div><small>Animation · Keyed observations</small><h3>Buoy Watch</h3><p>Pin North Jetty and scrub four synthetic snapshots. Follow the buoy as rows reorder, its reading changes, and it stops reporting.</p></div></a>
-<a class="tile" href="./viz-lang-Instruments.html" data-example="instruments" data-library="compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint" data-actions="orbit time local follow"><img src="./preview/flight.webp" width="640" height="328" loading="lazy" decoding="async" alt=""><div><small>Mesh and instruments</small><h3>Coastal transect</h3><p>Scrub a simulated altitude trace and move linked instruments around an original glTF model.</p></div></a>
-<a class="tile" href="./viz-lang-Instruments.html#basin" data-example="instruments-basin" data-library="compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step stats::spatial_tick_step viz::axis_fraction viz::padded_domain_endpoint viz::spatial_domain_endpoint" data-actions="orbit time local follow"><img src="./preview/basin.webp" width="640" height="329" loading="lazy" decoding="async" alt=""><div><small>Flight · NED to ENU</small><h3>Basin survey</h3><p>Scrub a synthetic survey loop, compare the ground track and altitude trace, or load a local flight scene.</p></div></a>
-<a class="tile" href="./viz-lang-Proved-GPU.html" data-example="proof" data-library="compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint"><img src="./preview/latency.webp" width="640" height="427" loading="lazy" decoding="async" alt=""><div><small>Contracts</small><h3>Guarded latency</h3><p>Inspect a checked integer transform on Arrow data and compare its WebGPU and Wasm outputs.</p></div></a>
-<a class="tile" href="./viz-lang-Atlas.html#orbit" data-example="atlas-orbit" data-library="compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint" data-actions="orbit time follow"><img src="./preview/orbit.webp" width="640" height="471" loading="lazy" decoding="async" alt=""><div><small>Orbital mechanics</small><h3>Lunar orbit</h3><p>Track the Moon through a modeled month. Scrub the distance chart or switch to true scale.</p></div></a>
-<a class="tile" href="./viz-lang-Atlas.html#launch" data-example="atlas-launch" data-library="compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step stats::spatial_tick_step viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint viz::spatial_domain_endpoint" data-kernels="ascent_height" data-actions="orbit time follow"><img src="./preview/launch.webp" width="640" height="471" loading="lazy" decoding="async" alt=""><div><small>Linked timeline</small><h3>To low orbit</h3><p>Follow a fictional research flight. A checked altitude curve moves the vehicle toward a circular orbit.</p></div></a>
+<div><small>Example · Linked views</small><h2>Braided field</h2><p>Orbit 1,048,576 points. Drag in either companion plot and watch the same filaments light up in three dimensions. All three views share one set of GPU buffers.</p><span class="btn">Open in Studio ↗</span></div>
+</a>
+
+<section class="band" aria-labelledby="how-title">
+<header><h2 id="how-title">From source to a frame</h2><p>Each stage produces something you can inspect. The <a href="./architecture.html">architecture page</a> follows a program through the compiler.</p></header>
+<ol class="steps">
+<li><h3>Write</h3><p>Declare functions, kernels and charts with typed parameters, contracts and a missing-value policy.</p></li>
+<li><h3>Check</h3><p>Resolve every name, type-check each definition, run finite laws and give it a content hash.</p></li>
+<li><h3>Plan</h3><p>Choose CPU or GPU for each stage. Report precision, residency and every byte moved.</p></li>
+<li><h3>Run</h3><p>Interpret it, run scalar WebAssembly or dispatch WGSL compute and drawing on WebGPU.</p></li>
+</ol>
+</section>
+
+<section class="band" aria-labelledby="features-title">
+<header><h2 id="features-title">What the language gives you</h2><p>viz-lang is built for people and coding agents who need to know what a chart computes before trusting it.</p></header>
+<div class="features">
+<div><small>Data</small><h3>Typed columns</h3><p>A chart declares its columns. Data that does not match fails with a diagnostic, and every chart chooses how to treat missing values.</p><pre>pub chart tide(hour: f64, level: f64) {
+    missing gap;</pre></div>
+<div><small>Correctness</small><h3>Contracts and laws</h3><p>State what a function requires and ensures. Laws check every case in a finite domain when the program is checked.</p><pre>requires cents >= 0
+ensures result &lt;= cents</pre></div>
+<div><small>Tables</small><h3>Table verbs</h3><p>Filter, derive, group, summarize and sort rows in a pipeline that the compiler can place on the CPU or GPU.</p><pre>data rows |> group_by(station)
+    |> summarize(center = mean(level))</pre></div>
+<div><small>Targets</small><h3>One program, several targets</h3><p>The same checked definition runs in the interpreter, compiles to scalar WebAssembly with no imports and lowers to WGSL.</p><pre>viz wasm gauge.viz metres metres.wasm
+viz wgsl gauge.viz metres</pre></div>
+<div><small>Devices</small><h3>Visible placement</h3><p>A plan says which stages run on the device, at what precision, and how many bytes are uploaded or read back.</p><pre>compute gpu;
+// plan: project → bounds → draw, f32</pre></div>
+<div><small>Agents</small><h3>Edits with evidence</h3><p>Definitions have content hashes. A local store keeps checked revisions, and guarded edits fail instead of overwriting newer work.</p><pre>viz fields gauge.viz gauge
+viz --db project.sqlite preview edit.json</pre></div>
 </div>
 </section>
-<section id="charts" aria-labelledby="charts-heading">
-<h2 class="section" id="charts-heading">Chart examples</h2>
-<ul class="chart-list" role="list">
-<li><a class="chart-link" href="./viz-lang-Studio.html#summary" data-example="studio-summary" data-library="compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step stats::sample_sd_from_norm viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint"><img src="./preview/chart-summary.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Interval</small><h3>Flower measurements</h3><p>Compare mean petal length and sample standard deviation across three species.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#extrema" data-example="studio-extrema" data-library="compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step stats::maximum_pair stats::minimum_pair viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint" data-kernels="minimum_pair maximum_pair" data-actions="follow"><img src="./preview/chart-extrema.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Range · Iris</small><h3>Shortest and longest petals</h3><p>Follow either end of each whisker to the flowers that set the observed range.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#mean_error" data-example="studio-mean_error" data-library="compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step stats::sample_sd_from_norm stats::sample_se_from_norm stats::standard_error viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint"><img src="./preview/chart-mean_error.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Interval · Iris</small><h3>Precision of the mean</h3><p>Compare standard error with the spread of individual petals. Inspect the group size behind each whisker.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#means" data-example="studio-means" data-library="compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint"><img src="./preview/chart-means.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Bar</small><h3>Iris lengths</h3><p>Compare mean sepal and petal lengths by species.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#profile" data-example="studio-profile" data-library="compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint"><img src="./preview/chart-profile.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Line</small><h3>Wave profile</h3><p>See how four missing observations leave gaps in two signals.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#calibration" data-example="studio-calibration" data-library="compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step viz::axis_fraction viz::cartesian_domain_endpoint viz::lerp viz::padded_domain_endpoint viz::saturate viz::unit_interval"><img src="./preview/chart-calibration.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Signal · calibration</small><h3>Where the dial stops</h3><p>Follow a simulated transducer beyond its rated range. Toggle the clipped display to reveal the linear estimate.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#area_plot" data-example="studio-area_plot" data-library="compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint"><img src="./preview/chart-area_plot.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Area</small><h3>Overlapping peaks</h3><p>Compare two functions filled down to zero.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#petals" data-example="studio-petals" data-library="compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint" data-actions="follow"><img src="./preview/chart-petals.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Scatter</small><h3>Petal dimensions</h3><p>Compare petal lengths and widths across the three iris species.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#iris_scores" data-example="studio-iris_scores" data-library="compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step stats::z_score viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint" data-actions="follow"><img src="./preview/chart-iris_scores.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Standard scores · Iris</small><h3>Lengths on a common scale</h3><p>Explore petal and sepal length in standard deviations from the pooled means. Isolate each species.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#lengths" data-example="studio-lengths" data-library="compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step stats::histogram_slot viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint" data-kernels="histogram_slot"><img src="./preview/chart-lengths.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Histogram</small><h3>Petal length distribution</h3><p>Change the bin count to see how the distribution changes.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#field" data-example="studio-field" data-library="compiler::gpu_lowering viz::axis_fraction"><img src="./preview/chart-field.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Heatmap</small><h3>Radial distance</h3><p>Read distance from the center in four bands of color.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#shares" data-example="studio-shares" data-library="compiler::gpu_lowering"><img src="./preview/chart-shares.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Donut</small><h3>Sepal length groups</h3><p>Count flowers within four sepal length intervals.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#terrain" data-example="studio-terrain" data-library="compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step stats::spatial_tick_step viz::axis_fraction viz::padded_domain_endpoint viz::spatial_domain_endpoint" data-actions="orbit"><img src="./preview/chart-terrain.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Surface</small><h3>Terrain grid</h3><p>Rotate a surface computed from a 49 × 49 coordinate grid.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#flowers" data-example="studio-flowers" data-library="compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step stats::spatial_tick_step viz::axis_fraction viz::padded_domain_endpoint viz::spatial_domain_endpoint" data-actions="orbit follow"><img src="./preview/chart-flowers.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>3D scatter</small><h3>Iris measurements in 3D</h3><p>Rotate three dimensions of iris measurements.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#coil" data-example="studio-coil" data-library="compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step stats::spatial_tick_step viz::axis_fraction viz::padded_domain_endpoint viz::spatial_domain_endpoint" data-actions="orbit"><img src="./preview/chart-coil.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>3D line</small><h3>Conical helix</h3><p>Follow a widening spiral across four turns.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#multiplication" data-example="studio-multiplication" data-library="compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step stats::spatial_tick_step viz::axis_fraction viz::padded_domain_endpoint viz::spatial_domain_endpoint" data-actions="orbit"><img src="./preview/chart-multiplication.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>3D bar</small><h3>Signed products</h3><p>Compare products above and below zero.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#polar" data-example="studio-polar" data-library="compiler::gpu_lowering geometry::polar_x geometry::polar_y geometry::wave_turn stats::cartesian_tick_multiple stats::cartesian_tick_step viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint"><img src="./preview/chart-polar.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Polar scatter</small><h3>Seasonal rose</h3><p>Follow a synthetic annual cycle around a circle.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#faceted_bands" data-example="studio-faceted_bands" data-library="compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint" data-kernels="axis_fraction cartesian_domain_endpoint cartesian_tick_step"><img src="./preview/chart-faceted_bands.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Facets · uncertainty</small><h3>Station bands</h3><p>Compare four synthetic signals on shared scales. Follow the supplied bounds through each gap.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#envelope" data-example="studio-envelope" data-library="compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint" data-actions="arrow-review"><img src="./preview/chart-envelope.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Min–max sampling</small><h3>Sensor trace</h3><p>Find three spikes in 100,000 synthetic voltage readings. Open Data to download the stream or compare two Arrow inputs.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#ridge_east" data-example="studio-ridge_east" data-library="compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint" data-actions="follow"><img src="./preview/chart-ridge_east.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>East transect · 49 samples</small><h3>East across the ridge</h3><p>Start at survey point 101. Follow the synthetic ridge east, then turn north at a crest.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#ridge_north" data-example="studio-ridge_north" data-library="compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint" data-actions="follow"><img src="./preview/chart-ridge_north.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>North transect · 49 samples</small><h3>North across the ridge</h3><p>Read elevation along a north–south section. Find the same point in Stream Lab’s source grid.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#flow_speed" data-example="studio-flow_speed" data-library="compiler::gpu_lowering flow::flow_advance_axis flow::gyre_u flow::gyre_v geometry::wave_turn stats::cartesian_tick_multiple stats::cartesian_tick_step viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint" data-actions="time follow"><img src="./preview/chart-flow_speed.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Flow · particle trajectory</small><h3>Particle speed</h3><p>Follow one seed through the oscillating gyre for ten seconds. Inspect its speed, then replay the selected instant in Flow.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#plume_profile" data-example="studio-plume_profile" data-library="compiler::gpu_lowering geometry::thermal_plume geometry::wave_turn stats::cartesian_tick_multiple stats::cartesian_tick_step viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint" data-actions="follow"><img src="./preview/chart-plume_profile.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Volume · line profile</small><h3>Through the plume</h3><p>Follow a column of 64 synthetic temperature anomalies. Select a sample to find its exact position in the volume.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#shelf_profile" data-example="studio-shelf_profile" data-library="compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint" data-actions="follow"><img src="./preview/chart-shelf_profile.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Volume · water column</small><h3>Shelf temperatures</h3><p>Find the steepest temperature change in a synthetic water column. Return to the shelf grid and explore another slice.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#tide_watch" data-example="studio-tide_watch" data-tide-interval="%7B%22format%22%3A%22viz-lang%3Atide-interval%401%22%2C%22data%22%3A%22abe6df8b3aeca7e0c588b4f845f4eb42780253a55578c4ec30c7bb86dbe4496b%22%2C%22gaps%22%3A%5B%5B25200%2C26100%5D%2C%5B55800%2C57600%5D%5D%2C%22interval%22%3A%5B25199%2C26101%5D%7D" data-library="compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint" data-actions="interval"><img src="./preview/chart-tide_watch.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Sampling · uncertainty</small><h3>Tide gauge bounds</h3><p>Measure a gap in 86,400 synthetic tide readings. Change the sample budget and compare original water levels with the shaded bounds.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#percentiles" data-example="studio-percentiles" data-library="compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step stats::type7_interpolate viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint" data-kernels="type7_interpolate"><img src="./preview/chart-percentiles.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Distributions · Iris</small><h3>Petal percentiles</h3><p>Compare the 10th, 50th and 90th percentiles in each species. Change the probability to explore the distribution.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#quartiles" data-example="studio-quartiles" data-library="compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step stats::type7_interpolate viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint" data-kernels="type7_interpolate"><img src="./preview/chart-quartiles.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Quartile bars</small><h3>Iris quartiles</h3><p>Compare the spread and median of each species.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#normalize" data-example="studio-normalize" data-library="compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step stats::spatial_tick_step viz::axis_fraction viz::padded_domain_endpoint viz::spatial_domain_endpoint" data-actions="orbit"><img src="./preview/chart-normalize.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Surface</small><h3>Normalized terrain</h3><p>Explore the synthetic terrain used in the compiler example.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#trajectory" data-example="studio-trajectory" data-library="compiler::gpu_lowering geometry::polar_x geometry::polar_y geometry::wave_turn stats::cartesian_tick_multiple stats::cartesian_tick_step stats::spatial_tick_step viz::axis_fraction viz::padded_domain_endpoint viz::spatial_domain_endpoint" data-actions="orbit"><img src="./preview/chart-trajectory.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>3D line</small><h3>Orbital ribbon</h3><p>Rotate a synthetic trajectory and follow its two edges.</p></a></li>
-</ul>
+
+<section class="band" aria-labelledby="explore-title">
+<header><h2 id="explore-title">Explore</h2><p>Everything here runs in your browser. Live charts need a browser with WebGPU enabled.</p></header>
+<nav class="destinations" aria-labelledby="explore-title">
+<a href="./tutorial.html"><small>Learn</small><h3>Tutorial</h3><p>Eight short steps from a first function to grouped statistics and the standard library.</p><span class="go">Start →</span></a>
+<a href="./playground.html"><small>Try</small><h3>Playground</h3><p>Check, run and compile programs with the compiler running locally as WebAssembly.</p><span class="go">Open →</span></a>
+<a href="./examples.html"><small>See</small><h3>Examples</h3><p>95 live studies and charts, from iris measurements to lunar orbits, each with its checked source.</p><span class="go">Browse →</span></a>
+<a href="./architecture.html"><small>Understand</small><h3>Architecture</h3><p>How the compiler parses, checks, plans and emits code, and what each piece of evidence means.</p><span class="go">Read →</span></a>
+</nav>
 </section>
-<section id="projects" aria-labelledby="projects-heading">
-<div class="section row"><h2 id="projects-heading">Project charts</h2><p class="desc">Edit definitions from Cargo projects, Atlas and Instruments. Each opens with its own data and the functions it calls.</p></div>
-<ul class="chart-list">
-<li><a class="chart-link" href="./viz-lang-Studio.html#iris_row" data-example="studio-iris_row" data-library="compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint" data-actions="follow"><img src="./preview/chart-iris_row.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Cargo · Iris</small><h3>Sepals and petals</h3><p>Compare two measurements in centimetres across 150 flowers from the Observatory crate.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#iris_summary" data-example="studio-iris_summary" data-library="compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint"><img src="./preview/chart-iris_summary.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Cargo · Groups</small><h3>Iris species means</h3><p>Group the same flowers by species, then compare the mean petal length.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#fixture_station" data-example="studio-fixture_station" data-library="compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint" data-actions="review"><img src="./preview/chart-fixture_station.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Visual requirements · Private edits</small><h3>Test a station chart</h3><p>Try two edits to the same synthetic signal. See why a title change passes and moving a reading outside its selection fails.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#latency" data-example="studio-latency" data-library="compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint" data-kernels="capped_ms"><img src="./preview/chart-latency.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Exact integer inputs</small><h3>Capped latency</h3><p>Inspect a synthetic latency trace and edit the guarded cap. The proof demo includes a native receipt.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#latency_classes" data-example="studio-latency_classes" data-library="compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step stats::clamp_i64 stats::histogram_bin_i64 viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint"><img src="./preview/chart-latency_classes.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Integers · binning</small><h3>Latency bands</h3><p>Sort the latency samples into ten 100 ms bands. Inspect how the upper edge and late responses share the final band.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#altitude" data-example="studio-altitude" data-library="compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint" data-kernels="ascent_height" data-actions="time follow"><img src="./preview/chart-altitude.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Atlas · Synthetic</small><h3>Ascent profile</h3><p>See how a checked easing function maps nine minutes to an illustrated ascent.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#lunar_features" data-example="studio-lunar_features" data-library="compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint" data-actions="follow"><img src="./preview/chart-lunar_features.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>USGS · Moon</small><h3>Lunar diameters</h3><p>Compare 15 named features by latitude and diameter. Locate a record on the lunar globe.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#apollo_sites" data-example="studio-apollo_sites" data-library="compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint" data-actions="follow"><img src="./preview/chart-apollo_sites.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>NASA · Landing sites</small><h3>Apollo landing sites</h3><p>Explore six Lunar Module positions in the DE421 reference frame. Find the same mission in Atlas.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#lunar_range" data-example="studio-lunar_range" data-library="compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint" data-actions="time follow"><img src="./preview/chart-lunar_range.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Atlas · Distance</small><h3>A month of distance</h3><p>Follow the Earth–Moon centre distance over one cycle of the educational model.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#orbit_depth" data-example="studio-orbit_depth" data-library="compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint viz::radius viz::radius3" data-actions="time follow"><img src="./preview/chart-orbit_depth.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Spatial projection · Atlas</small><h3>The missing dimension</h3><p>See how much distance a flat view hides. Follow a point to the lunar ellipse in Atlas at the same model time.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#orbit_path" data-example="studio-orbit_path" data-library="compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step stats::spatial_tick_step viz::axis_fraction viz::padded_domain_endpoint viz::spatial_domain_endpoint" data-actions="orbit time follow"><img src="./preview/chart-orbit_path.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Atlas · 3D</small><h3>Lunar ellipse</h3><p>Inspect and turn the orbit that supplies the Atlas distance curve.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#coastal_height" data-example="studio-coastal_height" data-library="compiler::gpu_lowering geometry::ease_smoothstep stats::cartesian_tick_multiple stats::cartesian_tick_step viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint" data-kernels="ease_smoothstep" data-actions="time follow"><img src="./preview/chart-coastal_height.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Callouts · Smoothstep</small><h3>Height above origin</h3><p>Pin the highest or lowest record of a simulated flight. Edit the annotations and the easing curve.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#coastal_airspeed" data-example="studio-coastal_airspeed" data-library="compiler::gpu_lowering geometry::ease_linear stats::cartesian_tick_multiple stats::cartesian_tick_step viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint" data-kernels="ease_linear" data-actions="time follow"><img src="./preview/chart-coastal_airspeed.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Callouts · Linear</small><h3>True airspeed</h3><p>Select a time on the speed curve, then open the same record beside its height in the flight log.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#coastal_speed" data-example="studio-coastal_speed" data-library="compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint" data-actions="time follow"><img src="./preview/chart-coastal_speed.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Flight · Speed profile</small><h3>Coastal flight speeds</h3><p>Compare true airspeed and wind speed in m/s, then open the same instant on the flight instruments.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#basin_path" data-example="studio-basin_path" data-library="compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step stats::spatial_tick_step viz::axis_fraction viz::padded_domain_endpoint viz::spatial_domain_endpoint" data-kernels="axis_fraction spatial_domain_endpoint spatial_tick_step" data-actions="orbit time follow"><img src="./preview/chart-basin_path.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Flight · 3D path</small><h3>Basin survey path</h3><p>Rotate the synthetic survey loop in local ENU metres and inspect height above the basin origin.</p></a></li>
-</ul>
-</section>
-<section id="standard" aria-labelledby="standard-heading">
-<div class="section row"><h2 id="standard-heading">Standard charts</h2><p class="desc">These synthetic studies open the checked library source in Studio. Inspect the fields or change a formula to make your own version.</p></div>
-<ul class="chart-list" role="list">
-<li><a class="chart-link" href="./viz-lang-Studio.html#std_profile" data-example="studio-std_profile" data-library="charts::profile compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint"><img src="./preview/chart-std_profile.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Line</small><h3>Tide gauge</h3><p>Find a missing reading in a simulated 48-hour tidal record.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#std_area" data-example="studio-std_area" data-library="charts::area compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint"><img src="./preview/chart-std_area.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Area</small><h3>Solar output</h3><p>Follow a day of power generation with a midday dip.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#std_bars" data-example="studio-std_bars" data-library="charts::bars compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint"><img src="./preview/chart-std_bars.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Bar</small><h3>Monthly change</h3><p>Read positive and negative temperature departures.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#std_histogram" data-example="studio-std_histogram" data-library="charts::histogram compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step stats::histogram_slot viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint" data-kernels="axis_fraction cartesian_tick_step histogram_slot"><img src="./preview/chart-std_histogram.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Histogram</small><h3>Two populations</h3><p>Reveal overlapping distributions by changing bin width.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#std_brush_fraction" data-example="studio-std_brush_fraction" data-library="charts::brush_fraction compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint"><img src="./preview/chart-std_brush_fraction.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Linked bins · fixed brush</small><h3>Selected fraction</h3><p>Compare the brushed share in each of 28 elevation bins from the synthetic ridge. Empty bins have no point. A populated bin with no selected rows shows zero.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#std_heatmap" data-example="studio-std_heatmap" data-library="charts::heatmap compiler::gpu_lowering viz::axis_fraction"><img src="./preview/chart-std_heatmap.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Heatmap</small><h3>Crossing waves</h3><p>Trace alternating peaks in a two-dimensional wave field.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#std_proportions" data-example="studio-std_proportions" data-library="charts::proportions compiler::gpu_lowering"><img src="./preview/chart-std_proportions.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Donut</small><h3>Day budget</h3><p>Read how 24 hours divide between five activities.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#std_interval" data-example="studio-std_interval" data-library="charts::interval compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step stats::sample_sd_from_norm viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint"><img src="./preview/chart-std_interval.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Mean ± SD</small><h3>Sensor spread</h3><p>Compare signal variation across three simulated sensors.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#std_path" data-example="studio-std_path" data-library="charts::path compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step stats::spatial_tick_step viz::axis_fraction viz::padded_domain_endpoint viz::spatial_domain_endpoint" data-kernels="spatial_tick_step" data-actions="orbit"><img src="./preview/chart-std_path.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>3D path</small><h3>Torus knot</h3><p>Turn a closed path to follow it across crossings.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#std_cloud" data-example="studio-std_cloud" data-library="charts::cloud compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step stats::spatial_tick_step viz::axis_fraction viz::padded_domain_endpoint viz::spatial_domain_endpoint" data-actions="orbit"><img src="./preview/chart-std_cloud.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>3D scatter</small><h3>Fibonacci sphere</h3><p>Orbit 1,600 points distributed on a unit sphere.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#std_columns" data-example="studio-std_columns" data-library="charts::columns compiler::gpu_lowering stats::cartesian_tick_multiple stats::cartesian_tick_step stats::spatial_tick_step viz::axis_fraction viz::padded_domain_endpoint viz::spatial_domain_endpoint" data-actions="orbit"><img src="./preview/chart-std_columns.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>3D columns</small><h3>Radial pulse</h3><p>Look down on a signed wave or tilt to see the height.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#std_flow_map" data-example="studio-std_flow_map" data-library="charts::flow_map compiler::gpu_lowering"><img src="./preview/chart-std_flow_map.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Flowchart</small><h3>Feedback loop</h3><p>See how a failed check returns to an earlier step.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#std_row_flow" data-example="studio-std_row_flow" data-library="charts::row_flow compiler::gpu_lowering"><img src="./preview/chart-std_row_flow.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Sankey diagram</small><h3>Filter balance</h3><p>Follow the branches of a 100-row table.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#std_dependency_matrix" data-example="studio-std_dependency_matrix" data-library="charts::dependency_matrix compiler::gpu_lowering"><img src="./preview/chart-std_dependency_matrix.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Dependency matrix</small><h3>Module calls</h3><p>Compare calls within and between four modules.</p></a></li>
-<li><a class="chart-link" href="./viz-lang-Studio.html#std_polar" data-example="studio-std_polar" data-library="charts::polar compiler::gpu_lowering geometry::polar_x geometry::polar_y geometry::wave_turn stats::cartesian_tick_multiple stats::cartesian_tick_step viz::axis_fraction viz::cartesian_domain_endpoint viz::padded_domain_endpoint" data-kernels="polar_x polar_y wave_turn"><img src="./preview/chart-std_polar.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Polar scatter</small><h3>Sunflower</h3><p>Explore phyllotaxis generated with the golden angle.</p></a></li>
-</ul>
-</section>
-<details id="library">
-<summary>Explore the checked library</summary>
-<div class="row"><label for="definition">Definition <select id="definition" disabled></select></label><span id="definition-info" aria-live="polite">Loading the local compiler…</span></div>
-<div id="definition-body" hidden>
-<div><code id="definition-import"></code>
-<pre tabindex="0" id="definition-source" aria-label="Source with dependencies"></pre>
-<div class="row"><button id="definition-save" class="btn">Save .viz ↓</button><a id="definition-open" class="btn">Open in Studio ↗</a></div></div>
-<div><span id="definition-meta"></span>
-<form id="definition-probe" hidden>
-<h3>Try the function</h3>
-<div id="argument-list"></div>
-<div class="row"><button class="btn" type="submit">Run both</button><span id="definition-result" aria-live="polite"></span></div>
-</form>
-<div id="definition-scenes" hidden><h3>Explore this function</h3><div id="definition-routes"></div></div>
-<div id="definition-dependencies"><h3>Calls</h3><div id="definition-calls"></div></div>
-<div id="definition-callers"><h3>Used by</h3><div id="definition-uses"></div></div>
-<h3>Editable fields</h3><pre tabindex="0" id="definition-fields" aria-label="Field descriptors"></pre>
-<h3>Semantic ID</h3><code id="definition-identity"></code>
-</div></div>
-</details>
-<section id="compiler" aria-labelledby="compiler-heading">
-<div class="section row"><h2 id="compiler-heading">Try the compiler</h2><p class="desc">Edit a kernel or a chart and compile it locally. The result includes a scalar Wasm function and a WebGPU shader.</p></div>
-<div class="compile">
-<div><div class="row"><label for="source"><small>normalize.viz</small></label><button class="btn" id="compile">Load compiler</button></div><textarea aria-describedby="compile-shortcut status" aria-keyshortcuts="Control+Enter Meta+Enter" id="source" spellcheck="false" readonly placeholder="Load the compiler to edit this chart."></textarea><small id="compile-shortcut">Ctrl or ⌘ + Enter to compile</small><div id="status" role="status">The compiler runs locally when you open this editor.</div></div>
-<div><div class="row"><small id="shader-label">Generated WGSL</small><button class="btn" id="save" disabled>Save Wasm ↓</button></div><pre id="shader" aria-labelledby="shader-label" tabindex="0"></pre><div id="stats"></div></div>
+
+<section class="band" aria-labelledby="install-title">
+<header><h2 id="install-title">Run it yourself</h2><p>The <code>viz</code> executable checks, runs and compiles programs without Rust or Cargo once it is built.</p></header>
+<div class="features">
+<div><small>Build</small><h3>The compiler</h3><p>Use stable Rust from a checkout of the repository.</p><div class="code shell"><pre><span class="prompt">$ </span>cargo build --locked --release --bin viz</pre></div></div>
+<div><small>Serve</small><h3>The site</h3><p>Open these pages and the examples from your own machine with Node.</p><div class="code shell"><pre><span class="prompt">$ </span>node viz/serve.mjs</pre></div></div>
+<div><small>Read</small><h3>The reference</h3><p>The <a href="https://github.com/caHaber/viz-lang/blob/main/docs/syntax.md">language reference</a>, the <a href="https://github.com/caHaber/viz-lang/blob/main/docs/visualization.md">chart guide</a> and the <a href="https://github.com/caHaber/viz-lang/blob/main/ROADMAP.md">roadmap</a> live in the repository.</p></div>
 </div>
 </section>
 </main>
-<footer><a href="./viz-lang-Studio.html">Open Studio</a><a href="https://github.com/caHaber/viz-lang/blob/main/docs/design.md">Read the language principles</a><a href="./viz-lang-Plan.html">Open the project plan</a><a href="./data/normalized.arrows" download>Download Arrow sample ↓</a></footer>
-<dialog id="example-inspector" aria-labelledby="inspect-title">
-  <div class="inspect-head">
-    <div><small id="inspect-category">Example details</small><h2 id="inspect-title" tabindex="-1">Example details</h2></div>
-    <button id="inspect-close" type="button" autofocus>Close</button>
-  </div>
-  <p id="inspect-status" role="status"></p>
-  <p id="inspect-error" role="alert" hidden></p>
-  <button id="inspect-retry" type="button" hidden>Retry</button>
-  <div id="inspect-body" hidden>
-    <p id="inspect-description"></p>
-    <p id="inspect-context"></p>
-    <div class="inspect-actions">
-      <a id="inspect-open" class="btn">Open example ↗</a>
-      <button id="inspect-json" type="button">Download example JSON</button>
-    </div>
-    <section id="inspect-related-section" hidden aria-labelledby="inspect-related-title">
-      <h3 id="inspect-related-title">Related examples</h3><div class="inspect-related" id="inspect-related"></div>
-    </section>
-    <section id="inspect-data" hidden aria-labelledby="inspect-data-title">
-      <h3 id="inspect-data-title">Input data</h3>
-      <dl id="inspect-input-meta" hidden></dl>
-      <details id="inspect-input-recipe" hidden><summary>Input recipe</summary><p id="inspect-recipe-text"></p></details>
-      <ul id="inspect-assets"></ul>
-      <div id="inspect-dense" hidden>
-        <div class="inspect-actions">
-          <label>Export rows <select id="inspect-row-count"></select></label>
-          <button id="inspect-generate" type="button">Generate Arrow IPC</button>
-        </div>
-        <p id="inspect-generate-status" role="status"></p>
-        <pre id="inspect-generated-command" tabindex="0" aria-label="Native plan command for generated Arrow data" hidden></pre>
-      </div>
-    </section>
-    <section id="inspect-programs" aria-labelledby="inspect-source-title">
-      <h3 id="inspect-source-title">Checked source</h3>
-      <label id="inspect-program-choice">Definition <select id="inspect-program"></select></label>
-      <dl id="inspect-arguments"></dl>
-      <div class="inspect-actions"><button id="inspect-save" type="button">Download .viz</button></div>
-      <pre id="inspect-source" tabindex="0" aria-label="Checked viz source"></pre>
-      <details id="inspect-fields"><summary>Editable field fingerprints</summary><dl id="inspect-field-list"></dl></details>
-    </section>
-    <section id="inspect-native" hidden aria-labelledby="inspect-native-title">
-      <h3 id="inspect-native-title">Run locally</h3><pre id="inspect-command" tabindex="0" aria-label="Native command"></pre>
-    </section>
-    <section id="inspect-density" hidden aria-labelledby="inspect-density-title">
-      <h3 id="inspect-density-title">Brush one density cell</h3>
-      <p id="inspect-density-summary"></p>
-      <div class="inspect-actions"><a id="inspect-density-open">Open density map</a></div>
-      <p id="inspect-density-replay"></p>
-      <pre id="inspect-density-command" tabindex="0" aria-label="Native density cell command"></pre>
-      <div id="inspect-line" hidden>
-        <h3>Compare a row or column</h3>
-        <p id="inspect-line-summary"></p>
-        <div class="inspect-actions"><a id="inspect-line-open">Plot a density line</a></div>
-        <pre id="inspect-line-command" tabindex="0" aria-label="Native density line command"></pre>
-        <h3>Compare two lines</h3>
-        <p>Move a row and a column independently on the same density map. Both charts follow one brush. Each exact cell reading transfers 32 bytes.</p>
-        <div class="inspect-actions"><a id="inspect-pair-open">Compare two lines</a></div>
-        <pre id="inspect-pair-command" tabindex="0" aria-label="Native two-line comparison command"></pre>
-        <h3>Compare a histogram and a density line</h3>
-        <p>Start with the left half brushed. Move the brush to see where the same selection falls in the histogram and along a row or column. Inspect either chart independently.</p>
-        <div class="inspect-actions"><a id="inspect-mixed-open">Compare with histogram</a></div>
-        <pre id="inspect-mixed-command" tabindex="0" aria-label="Native histogram and density line command"></pre>
-      </div>
-    </section>
-    <section id="inspect-fraction" hidden aria-labelledby="inspect-fraction-title">
-      <h3 id="inspect-fraction-title">Compare selected fractions</h3>
-      <p id="inspect-fraction-summary"></p>
-      <div class="inspect-actions"><a id="inspect-fraction-open">Open selected fraction</a></div>
-      <p id="inspect-fraction-replay"></p>
-      <pre id="inspect-fraction-command" tabindex="0" aria-label="Native selected fraction command"></pre>
-    </section>
-    <section id="inspect-grid" hidden aria-labelledby="inspect-grid-title">
-      <h3 id="inspect-grid-title">Follow one source row</h3>
-      <p id="inspect-grid-summary"></p>
-      <div class="inspect-actions"><a id="inspect-grid-open">Trace the row in Stream Lab</a></div>
-      <pre id="inspect-grid-command" tabindex="0" aria-label="Native source grid command"></pre>
-    </section>
-    <section id="inspect-contour" hidden aria-labelledby="inspect-contour-title">
-      <h3 id="inspect-contour-title">Trace a level on the CPU</h3>
-      <p id="inspect-contour-summary"></p>
-      <div class="inspect-actions"><a id="inspect-contour-open">Open this contour</a></div>
-      <pre id="inspect-contour-command" tabindex="0" aria-label="Native contour command"></pre>
-    </section>
-    <section id="inspect-surface" hidden aria-labelledby="inspect-surface-title">
-      <h3 id="inspect-surface-title">Replay the level surface</h3>
-      <p id="inspect-surface-summary"></p>
-    </section>
-    <section id="inspect-library-section" hidden aria-labelledby="inspect-library-title">
-      <h3 id="inspect-library-title">Standard library</h3><div class="inspect-related" id="inspect-library"></div>
-    </section>
-  </div>
-</dialog>
-<script>
-{
-  const input=document.getElementById("find"),clear=document.getElementById("reset-search")
-  const items=[...document.querySelectorAll(".hero,.tile,.chart-list li")]
-  const main=document.getElementById("main"),showResults=document.getElementById("show-results")
-  const topic=document.getElementById("topic"),action=document.getElementById("gallery-action")
-  const labels=new Map([...action.options].slice(1).map(option=>[option.value,option.textContent]))
-  const sections=["studies","charts","projects","standard"].map(id=>document.getElementById(id))
-  const families={
-    diagrams:"architecture review population dependencies trace targets std_flow_map std_row_flow std_dependency_matrix",
-    linked:"motion buoys coastal_height coastal_airspeed extrema signal ridge_east ridge_north flow_speed flow cell plume_profile shelf_profile volume strata plume-surface strata-surface orbit_depth braid spiral compare station_shift lunar_features apollo_sites stream instruments basin coastal_speed basin_path launch orbit",
-    statistics:"extrema signal fixture_station iris_scores mean_error latency_classes summary station_shift faceted_bands tide_watch percentiles quartiles means petals lengths shares flowers compare iris_row iris_summary std_histogram std_interval std_proportions",
-    large:"braid scatter surface spiral interference stream envelope tide_watch",
-    patterns:"braid spiral scatter interference flow cell volume strata plume-surface strata-surface field terrain normalize polar coil multiplication trajectory std_path std_polar std_columns",
-    spatial:"ridge_east ridge_north match plume_profile shelf_profile orbit_depth lunar_features apollo_sites braid scatter surface spiral interference stream flow cell volume strata plume-surface strata-surface trajectory terrain flowers coil multiplication normalize orbit_path orbit launch atlas moon placement instruments basin basin_path std_path std_cloud std_columns",
-    maps:"match orbit_depth lunar_features apollo_sites atlas moon orbit launch placement local local-file pacific instruments basin altitude lunar_range orbit_path",
-    time:"motion buoys coastal_height coastal_airspeed signal flow_speed calibration orbit_depth coastal_speed basin_path profile envelope tide_watch trajectory orbit launch flow cell instruments basin altitude lunar_range orbit_path std_profile std_area",
-    cargo:"fixture_station iris_row iris_summary latency proof",
-    standard:"braid scatter surface spiral interference"
-  }
-  const visualTerms={
-    architecture:"diagram flowchart goals compiler graph runtime webgpu wasm",
-    review:"diagram flowchart agent proposals requirements revisions",
-    population:"diagram sankey arrows population row counts",
-    targets:"diagram flowchart typed IR ARM64 x86-64 Cranelift LLVM JIT AOT compiler independence roadmap",
-    trace:"diagram flowchart live graph node dependency agent checked",
-    dependencies:"diagram matrix dependency library callers callees",
-    match:"dateline nearest neighbours radius ambiguity tie longitude geography distance",
-    fixture_station:"test agent edits fixture requirements selection gaps guarded revision snapshot",
-    stream:"source grid trace row ordinal heatmap bin density transect",
-    ridge_east:"profile cross section elevation local enu survey terrain source grid stream",
-    ridge_north:"profile cross section elevation local enu survey terrain source grid stream",
-    braid:"patterns geometry woven filaments weaving heatmap bin density",
-    spiral:"patterns geometry spirals heatmap bin density",
-    scatter:"patterns geometry fractal texture",
-    interference:"patterns symmetry geometry wave texture",
-    field:"patterns symmetry geometry radial texture",
-    signal:"signals time series lag Pearson correlation sensor pulses paired observations missing voltage millivolts",
-    flow:"patterns vortices fluid motion",
-    cell:"patterns vortices fluid motion",
-    volume:"patterns isotherm contour",
-    strata:"patterns isotherm contour",
-    "plume-surface":"3D patterns mesh shell thermal anomaly contour",
-    "strata-surface":"3D patterns mesh thermocline temperature contour",
-    polar:"patterns symmetry radial rose",
-    coil:"patterns geometry spiral helix",
-    trajectory:"patterns geometry ribbon",
-    std_path:"patterns geometry knot",
-    std_polar:"patterns symmetry geometry spiral seeds",
-    std_columns:"patterns symmetry geometry radial wave",
-  }
-  const entries=items.map(item=>{
-    const link=item.matches("a")?item:item.querySelector("a")
-    const el=link===item?document.createElement("div"):item
-    if(el!==item){item.before(el);el.append(item)}
-    el.classList.add("example-card")
-    const button=document.createElement("button")
-    button.type="button"
-    button.className="example-detail"
-    button.dataset.inspect=link.dataset.example
-    button.textContent="Details"
-    button.setAttribute("aria-label","Details for "+link.querySelector("h2,h3").textContent)
-    button.setAttribute("aria-haspopup","dialog")
-    const footer=document.createElement("div")
-    footer.className="example-foot"
-    const actions=link.dataset.actions?.split(" ").filter(action=>labels.has(action))??[]
-    if(actions.length){
-      const hints=document.createElement("span")
-      hints.className="example-actions"
-      hints.textContent=actions.map(action=>labels.get(action)).join(" · ")
-      footer.append(hints)
-    }
-    footer.append(button)
-    el.append(footer)
-    const page=link.pathname.split("/").pop().replace(/^viz-lang-/i,"").replace(/\.html$/i,"").toLowerCase()
-    const route=link.hash.slice(1)||page
-    const tags=Object.keys(families).filter(tag=>families[tag].split(" ").includes(route))
-    if(route.startsWith("std_"))tags.push("standard")
-    const hints=[
-      page==="flow"?"velocity current simulation particles advection vector field WebGPU Wasm":"",
-      page==="buoys"?"ocean temperature dissolved oxygen keyed snapshot animation water quality":"",
-      page==="motion"||page==="instruments"||["coastal_height","coastal_airspeed","coastal_speed","basin_path"].includes(route)?"aircraft gltf timeline trajectory instruments flight":"",
-      page==="stream"?"arrow IPC compaction GPU filtering elevation terrain ellipse rectangle brush":"",
-      ["moon","orbit","orbit_depth","lunar_range","orbit_path","lunar_features","apollo_sites"].includes(route)?"moon lunar":"",
-      ["faceted_bands","envelope","tide_watch","percentiles"].includes(route)?"statistics":"",
-      link.dataset.library||"",link.dataset.kernels||"",visualTerms[route]||"",
-      link.getAttribute("href").includes("olume")?"volume 3D texture synthetic":"",
-      ["extrema","percentiles","mean_error","iris_scores","summary","petals","lengths","means","shares","flowers","quartiles","compare","iris_row","iris_summary"].includes(route)?"iris flower data":"",
-      ["braid","scatter","surface","spiral","interference"].includes(route)?"WebGPU million":"",
-      ["braid","spiral","interference","surface","terrain","normalize","flowers","coil","multiplication","trajectory","orbit","launch","orbit_path","placement","basin_path"].includes(route)?"3D":"",
-    ]
-    return {el,link,tags,actions,text:[page,route,route.startsWith("std_")?"standard library synthetic":"",
-      link.textContent,...hints].join(" ").toLowerCase()}
-  })
-  const active=()=>Boolean(input.value||topic.value||action.value)
-  function filter(){
-    const words=input.value.trim().toLowerCase().split(/\s+/)
-    let count=0
-    for(const {el,tags,actions,text} of entries){
-      el.hidden=Boolean((topic.value&&!tags.includes(topic.value))||
-        (action.value&&!actions.includes(action.value))||!words.every(word=>text.includes(word)))
-      if(!el.hidden)count++
-    }
-    for(const group of sections)group.hidden=!group.querySelector(".example-card:not([hidden])")
-    const hasFilters=active()
-    clear.hidden=!hasFilters
-    showResults.hidden=!hasFilters||!count
-    main.dataset.filtered=String(hasFilters)
-    const status=document.getElementById("matches")
-    const message=count?(count+" of "+items.length):"No matches. Try another filter."
-    if(status.textContent!==message)status.textContent=message
-  }
-  function save(next,push=false){
-    if(next.href!==location.href)history[push?"pushState":"replaceState"](history.state,"",next)
-  }
-  function update(push=false){
-    const url=new URL(location.href)
-    for(const [name,value] of [["q",input.value.trim()?input.value:""],["topic",topic.value],["action",action.value]]){
-      if(value)url.searchParams.set(name,value)
-      else url.searchParams.delete(name)
-    }
-    save(url,push)
-    filter()
-  }
-  function restore(){
-    const focused=document.activeElement
-    const params=new URL(location.href).searchParams
-    const unique=name=>params.getAll(name).length===1?params.get(name):""
-    input.value=unique("q").slice(0,input.maxLength)
-    topic.value=Object.hasOwn(families,unique("topic"))?unique("topic"):""
-    action.value=labels.has(unique("action"))?unique("action"):""
-    update()
-    if(focused?.closest(".example-card[hidden], section[hidden]"))input.focus()
-  }
-  function focusFirstResult(){
-    entries.find(entry=>!entry.el.hidden)?.link.focus()
-  }
-  input.oninput=()=>update()
-  input.onkeydown=event=>{
-    if(event.key!=="Enter"||event.isComposing||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return
-    event.preventDefault()
-    focusFirstResult()
-  }
-  showResults.onclick=focusFirstResult
-  function carryFilters(event){
-    if(event.defaultPrevented)return
-    const link=event.target.closest?.("a[data-example],#inspect-open,#inspect-contour-open,#inspect-grid-open,#inspect-density-open,#inspect-line-open,#inspect-pair-open,#inspect-mixed-open,#inspect-fraction-open")
-    if(!link?.href)return
-    const fractionReplay=action.value==="fraction"&&link.dataset.fractionBin!==undefined
-    const mixed=action.value==="compare-histogram"||action.value==="swap"
-    const intervalReplay=action.value==="interval"&&link.dataset.tideInterval
-    const reviewReplay=action.value==="arrow-review"&&link.dataset.example==="studio-envelope"
-    const pair=(mixed||action.value==="compare-lines")&&link.dataset.compareLine
-    const lineReplay=(action.value==="density-line"||pair)&&link.dataset.densityLine&&link.dataset.densityCell
-    const densityReplay=action.value==="density"&&link.dataset.densityCell
-    const offline=location.protocol==="file:"
-    if(offline&&!fractionReplay&&!lineReplay&&!densityReplay&&!intervalReplay&&!reviewReplay)return
-    const url=new URL(link.href)
-    if(url.origin!==location.origin)return
-    const context=new URLSearchParams()
-    const query=input.value
-    if(query.trim()&&query.length<=120&&!/[\x00-\x1f\x7f]/.test(query))context.set("q",query)
-    if(topic.value)context.set("topic",topic.value)
-    if(action.value)context.set("action",action.value)
-    if(!context.size)return
-    const original=link.getAttribute("href")
-    if(densityReplay||lineReplay)url.searchParams.set("density",link.dataset.densityCell)
-    if(lineReplay)url.searchParams.set("line",mixed?"histogram":link.dataset.densityLine)
-    if(pair)url.searchParams.set("compareLine",pair)
-    if(intervalReplay)url.searchParams.set("interval",decodeURIComponent(intervalReplay))
-    if(reviewReplay)url.searchParams.set("reviewArrow","sample")
-    if(fractionReplay)url.searchParams.set("fraction",link.dataset.fractionBin)
-    if(!offline)url.searchParams.set("gallery",context)
-    link.href=url.href
-    setTimeout(()=>{
-      if(link.href===url.href)link.setAttribute("href",original)
-    },0)
-  }
-  document.addEventListener("click",carryFilters)
-  document.addEventListener("auxclick",carryFilters)
-  topic.onchange=action.onchange=()=>update(true)
-  function reset(){topic.value=action.value=input.value="";update(true)}
-  clear.onclick=()=>{reset();input.focus()}
-  for(const link of document.querySelectorAll('nav a[href^="#"]'))link.addEventListener("click",event=>{
-    if(!active()||event.button!==0||event.metaKey||event.ctrlKey||event.altKey||event.shiftKey)return
-    const section=sections.find(group=>"#"+group.id===link.hash)
-    if(!section)return
-    event.preventDefault()
-    const url=new URL(location.href)
-    for(const name of ["q","topic","action"])url.searchParams.delete(name)
-    url.hash=link.hash
-    save(url,true)
-    restore()
-    const heading=section.querySelector("h2")
-    heading.tabIndex=-1
-    heading.focus({preventScroll:true})
-    section.scrollIntoView()
-  })
-  document.addEventListener("keydown",event=>{
-    if(event.defaultPrevented||event.metaKey||event.ctrlKey||event.altKey||document.getElementById("example-inspector").open)return
-    if(event.key==="/"&&!event.target.closest("input,textarea,select,[contenteditable]")){
-      event.preventDefault()
-      input.focus()
-      input.select()
-    }else if(event.key==="Escape"&&event.target===input&&active()){
-      event.preventDefault()
-      reset()
-    }
-  })
-  document.getElementById("gallery-find").hidden=false
-  restore()
-  window.addEventListener("popstate",restore)
-  window.addEventListener("pageshow",restore)
-}
-</script>
-<script type="module">
-// The examples, search and filters work without requesting the compiler.
-// The editor and catalogue share one instance, including concurrent opens.
-const $=id=>document.getElementById(id)
-let compiler,scalar,loading,initializing,connecting
-function localCompiler(){
-  if(!loading)loading=import("./engine.js")
-    .then(({createCompiler})=>createCompiler())
-    .catch(error=>{loading=undefined;throw error})
-  return loading
-}
-function loadLibrary(){
-  if(connecting||!$("library").open)return
-  $("definition-info").textContent="Loading the local compiler…"
-  connecting=Promise.all([localCompiler(),import("./catalogue.js")])
-    .then(([instance,{connectCatalogue}])=>connectCatalogue(instance))
-    .catch(error=>{
-      connecting=undefined
-      $("definition-info").textContent=error.message+" · Close and reopen the library to retry."
-    })
-}
-function loadEditor(){
-  if(initializing)return initializing
-  const button=$("compile")
-  button.disabled=true
-  button.textContent="Loading…"
-  $("status").textContent="Loading the Wasm compiler…"
-  initializing=Promise.all([localCompiler(),fetch("./data/normalize.viz").then(response=>{
-    if(!response.ok)throw Error("Example source is unavailable")
-    return response.text()
-  })]).then(([instance,source])=>{
-    compiler=instance
-    $("source").value=source
-    $("source").readOnly=false
-    button.disabled=false
-    button.textContent="Compile ↗"
-    button.onclick=compile
-    compile()
-  }).catch(error=>{
-    initializing=undefined
-    button.disabled=false
-    button.textContent="Retry"
-    $("status").textContent=error.message
-  })
-  return initializing
-}
-$("compile").onclick=loadEditor
-$("source").addEventListener("focus",loadEditor)
-$("source").addEventListener("keydown",event=>{
-  if(event.key==="Enter"&&(event.ctrlKey||event.metaKey)){
-    event.preventDefault()
-    if(compiler)compile()
-    else loadEditor()
-  }
-})
-$("save").onclick=()=>{
-  const a=document.createElement("a")
-  a.href=URL.createObjectURL(new Blob([scalar],{type:"application/wasm"}))
-  a.download="normalize.wasm"
-  a.click()
-  setTimeout(()=>URL.revokeObjectURL(a.href),500)
-}
-$("library").addEventListener("toggle",loadLibrary)
-function followAnchor(){
-  if(location.hash==="#library"){
-    $("library").open=true
-    loadLibrary()
-  }
-  if(location.hash==="#compiler")loadEditor()
-}
-window.addEventListener("hashchange",followAnchor)
-followAnchor()
-const dialog=$("example-inspector")
-let galleryModule,inspection,mounting=0,attempt=0,invoker,activeDetail
-const examples=new Map([...document.querySelectorAll("a[data-example]")].map(link=>[link.dataset.example,link]))
-function detailRoute(id){
-  const url=new URL(location.href)
-  if(id)url.searchParams.set("example",id)
-  else url.searchParams.delete("example")
-  if(url.href!==location.href)history.replaceState(history.state,"",url)
-}
-async function openDetails(id,trigger){
-  const link=examples.get(id)
-  if(!link)return
-  invoker=trigger??invoker
-  inspection?.cancel()
-  const run=++mounting
-  const label=link.querySelector("h2,h3").textContent
-  activeDetail=id
-  detailRoute(id)
-  $("inspect-title").textContent=label
-  $("inspect-category").textContent=""
-  $("inspect-body").hidden=true
-  $("inspect-error").hidden=$("inspect-retry").hidden=true
-  $("inspect-status").textContent="Loading example details…"
-  if(!dialog.open)dialog.showModal()
-  dialog.scrollTop=0
-  $("inspect-title").focus({preventScroll:true})
-  function retry(){if(dialog.open)openDetails(id)}
-  $("inspect-retry").onclick=retry
-  try{
-    if(!galleryModule){
-      galleryModule=(attempt?import("./gallery-inspect.js?retry="+attempt):import("./gallery-inspect.js"))
-        .catch(error=>{galleryModule=undefined;attempt++;throw error})
-    }
-    const {createGalleryInspector}=await galleryModule
-    if(run!==mounting||!dialog.open)return
-    inspection??=createGalleryInspector({examples,openDetails})
-    await inspection.open(id,()=>run===mounting&&dialog.open)
-  }catch{
-    if(run!==mounting||!dialog.open)return
-    $("inspect-status").textContent=""
-    $("inspect-error").textContent="Example details could not be loaded. The gallery preview still opens the example."
-    $("inspect-error").hidden=$("inspect-retry").hidden=false
-    $("inspect-retry").focus()
-  }
-}
-function finishDetails(){
-  if(dialog.open||activeDetail===undefined)return
-  mounting++
-  inspection?.cancel()
-  activeDetail=undefined
-  detailRoute()
-  if(invoker?.getClientRects().length)invoker.focus({preventScroll:true})
-  else $("find").focus({preventScroll:true})
-  invoker=undefined
-}
-function closeDetails(){
-  dialog.close()
-  finishDetails()
-}
-$("inspect-close").onclick=closeDetails
-dialog.addEventListener("cancel",event=>{event.preventDefault();closeDetails()})
-dialog.addEventListener("close",finishDetails)
-document.querySelector("main").addEventListener("click",event=>{
-  const button=event.target.closest("button[data-inspect]")
-  if(button)openDetails(button.dataset.inspect,button)
-})
-function restoreDetails(){
-  const ids=new URLSearchParams(location.search).getAll("example")
-  if(ids.length===1&&examples.has(ids[0])){
-    if(!dialog.open||ids[0]!==activeDetail)openDetails(ids[0])
-  }else if(dialog.open)dialog.close()
-}
-restoreDetails()
-window.addEventListener("popstate",restoreDetails)
-function compile(){
-  const source=$("source").value
-  try{
-    const start=performance.now()
-    const report=compiler.check(source)
-    const cpu=compiler.compile(source,"normalize","wasm")
-    const gpu=compiler.compile(source,"terrain","webgpu")
-    const ms=performance.now()-start
-    const value=new WebAssembly.Instance(cpu.module).exports.normalize(37.5,100)
-    $("shader").textContent=gpu.wgsl
-    $("status").textContent="normalize(37.5, 100) = "+value+" · "+(report.cache_hit?"cached check":"new check")
-    $("stats").textContent=cpu.bytes.length+" B scalar Wasm · "+gpu.bytes.length+" B GPU module · "+ms.toFixed(2)+" ms local compile"
-    scalar=cpu.bytes
-    $("save").disabled=false
-  }catch(e){$("status").textContent=[e.code,e.message,e.hint].filter(Boolean).join(" · ");$("save").disabled=true;$("stats").textContent="Last successful shader shown"}
-}
-</script>
-</body></html>
+<footer class="site-footer"><span>viz-lang · a typed, agent-first visualization language</span>
+<nav aria-label="More"><a href="./index.html">Overview</a><a href="./tutorial.html">Tutorial</a><a href="./playground.html">Playground</a><a href="./examples.html">Examples</a><a href="./architecture.html">Architecture</a><a href="./performance.html">Performance</a><a href="./viz-lang-Studio.html">Plot Studio</a><a href="https://github.com/caHaber/viz-lang/blob/main/docs/syntax.md">Language reference</a><a href="https://github.com/caHaber/viz-lang/blob/main/ROADMAP.md">Roadmap</a></nav></footer>
+</body>
+</html>

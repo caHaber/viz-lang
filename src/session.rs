@@ -1,12 +1,19 @@
 //! A bounded, process-local JSON lines interface for agents. Only successful
 //! checks receive handles. A failed edit never replaces an accepted program.
+mod device;
+mod disk;
+mod preview;
+
 use super::{io_error, json_error};
+use crate::native;
 use base64::{Engine, engine::general_purpose::STANDARD};
+use disk::DiskCache;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, VecDeque},
     io::{self, BufRead, Read, Write},
+    path::Path,
     rc::Rc,
 };
 use viz_lang_compiler::{self as compiler, CHECKER, Diagnostic, VizResult, hash, prove};
@@ -20,14 +27,38 @@ const CACHE_BYTES: usize = 8 * 1024 * 1024;
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 enum Request {
+    Capabilities {},
+    Device {
+        request: device::DeviceRequest,
+    },
+    TestStd {
+        #[serde(default)]
+        details: bool,
+    },
     Check {
         source: String,
         #[serde(default)]
         canonical: bool,
     },
+    Preview {
+        program: String,
+        name: String,
+        changes: Vec<compiler::editor::FieldEdit>,
+    },
     ReviewArrow {
+        #[serde(deserialize_with = "viz_runtime::arrow_revision::deserialize_arrow_snapshot")]
         before: viz_runtime::arrow_revision::ArrowSnapshotInput,
+        #[serde(deserialize_with = "viz_runtime::arrow_revision::deserialize_arrow_snapshot")]
         after: viz_runtime::arrow_revision::ArrowSnapshotInput,
+        #[serde(
+            default,
+            deserialize_with = "viz_runtime::arrow_revision::deserialize_review_key"
+        )]
+        key: Option<String>,
+    },
+    AlignTime {
+        program: String,
+        request: viz_runtime::time_alignment::TimeAlignmentRequest,
     },
     ReviewData {
         before: viz_runtime::data_revision::SnapshotInput,
@@ -41,6 +72,18 @@ enum Request {
     Fields {
         program: String,
         name: String,
+    },
+    Jit {
+        program: String,
+        name: String,
+        backend: native::Backend,
+        args: Vec<f64>,
+    },
+    Object {
+        program: String,
+        name: String,
+        backend: native::Backend,
+        target: String,
     },
     Ir {
         program: String,
@@ -104,9 +147,12 @@ impl Artifact {
 #[derive(Default)]
 struct Session {
     programs: VecDeque<Rc<Accepted>>,
+    native: native::Cache,
+    device: device::DeviceSession,
     // This second cache allows unrelated source edits to reuse a closure.
     // It owns no solver receipts, inputs, queue state or live GPU resources.
     artifacts: VecDeque<(String, Artifact)>,
+    disk: Option<DiskCache>,
 }
 
 // Only a proof established by this process can satisfy a new obligation.
@@ -130,12 +176,7 @@ impl Session {
         let facts = &entry.report.facts;
         // Never infer a solver proof from the incremental type-check cache.
         let proofs = prove::chart_gate(&entry.program, facts, self)?;
-        let id = self
-            .programs
-            .iter()
-            .find(|p| Rc::ptr_eq(&p.entry, &entry))
-            .map(|p| p.id.clone())
-            .unwrap_or_else(|| hash(&("viz-lang:session@1", &*CHECKER, &entry.program)));
+        let id = self.program_id(&entry);
         let defs: BTreeMap<_, _> = facts
             .iter()
             .map(|(k, f)| {
@@ -162,21 +203,35 @@ impl Session {
         if canonical {
             report["canonical"] = json!(text);
         }
-        self.programs.retain(|p| p.id != id);
-        self.programs.truncate(PROGRAMS - 1);
-        self.programs
-            .push_front(Rc::new(Accepted { id, entry, proofs }));
+        self.remember(Accepted { id, entry, proofs });
         Ok(report)
     }
-    fn lookup(&mut self, id: &str) -> VizResult<Rc<Accepted>> {
-        let i = self
-            .programs
+
+    fn program_id(&self, entry: &Rc<ProgramEntry>) -> String {
+        self.programs
             .iter()
-            .position(|p| p.id == id)
+            .find(|p| Rc::ptr_eq(&p.entry, entry))
+            .map(|p| p.id.clone())
+            .unwrap_or_else(|| hash(&("viz-lang:session@1", &*CHECKER, &entry.program)))
+    }
+
+    fn remember(&mut self, accepted: Accepted) {
+        self.programs.retain(|p| p.id != accepted.id);
+        self.programs.truncate(PROGRAMS - 1);
+        self.programs.push_front(Rc::new(accepted));
+    }
+
+    fn program_index(&self, id: &str) -> VizResult<usize> {
+        self.programs
+            .iter()
+            .position(|program| program.id == id)
             .ok_or_else(|| {
                 Diagnostic::new("E_SESSION", "No active program with this handle")
                     .hint("Check the source again in this session.")
-            })?;
+            })
+    }
+    fn lookup(&mut self, id: &str) -> VizResult<Rc<Accepted>> {
+        let i = self.program_index(id)?;
         let accepted = self
             .programs
             .remove(i)
@@ -205,7 +260,10 @@ impl Session {
                 );
                 helpers
             }
-            Target::Wasm => BTreeMap::new(),
+            Target::Wasm => compiler::numeric_policy_dependencies(&closure)?
+                .into_iter()
+                .map(|(name, id)| (name.to_owned(), id.to_owned()))
+                .collect(),
         };
         let key = hash(&(
             "viz-lang:session-artifact@1",
@@ -217,24 +275,42 @@ impl Session {
             id,
             &closure,
         ));
-        let (artifact, hit) = if let Some(i) = self.artifacts.iter().position(|(k, _)| *k == key) {
-            (self.artifacts.remove(i).unwrap().1, true)
+        let (artifact, layer) = if let Some(i) = self.artifacts.iter().position(|(k, _)| *k == key)
+        {
+            (self.artifacts.remove(i).unwrap().1, "memory")
         } else {
             match target {
                 Target::Wasm => {
-                    let (bytes, hit) = entry.scalar(name)?;
-                    (Artifact::Scalar(bytes), hit)
+                    if let Some(bytes) = self
+                        .disk
+                        .as_ref()
+                        .and_then(|disk| disk.load(&key, name, &closure))
+                    {
+                        (Artifact::Scalar(bytes.into()), "disk")
+                    } else {
+                        let (bytes, hit) = entry.scalar(name)?;
+                        if let Some(disk) = &self.disk {
+                            disk.store(&key, &bytes);
+                        }
+                        (
+                            Artifact::Scalar(bytes),
+                            if hit { "memory" } else { "compiled" },
+                        )
+                    }
                 }
                 Target::Webgpu => {
                     let (gpu, hit) = entry.module(name)?;
-                    (Artifact::Gpu(gpu), hit)
+                    (Artifact::Gpu(gpu), if hit { "memory" } else { "compiled" })
                 }
             }
         };
         let bytes = artifact.bytes();
         let mut result = json!({"name":name,"id":id,"program":program,"target":target,
-            "cache":{"module":hit,"key":key},"module_hash":hash(&bytes),
+            "cache":{"module":layer!="compiled","key":key},"module_hash":hash(&bytes),
             "bytes":bytes.len(),"binary":STANDARD.encode(bytes)});
+        if self.disk.is_some() && matches!(target, Target::Wasm) {
+            result["cache"]["layer"] = json!(layer);
+        }
         if let Artifact::Gpu(module) = &artifact {
             let kernel = &module.kernel;
             let receipt = kernel.receipt(&entry.program, &entry.report.facts, &accepted.proofs)?;
@@ -257,10 +333,35 @@ impl Session {
         let req = serde_json::from_slice(line)
             .map_err(|e| Diagnostic::new("E_REQUEST", e.to_string()))?;
         match req {
+            Request::Capabilities {} => crate::capabilities::report(),
+            Request::Device { request } => {
+                let accepted = request.program().map(|id| self.lookup(id)).transpose()?;
+                self.device.execute(
+                    request,
+                    accepted.as_ref().map(|a| (a.entry.as_ref(), &a.proofs)),
+                )
+            }
+            Request::TestStd { details } => crate::library_test::test(details),
             Request::Check { source, canonical } => self.check(&source, canonical),
-            Request::ReviewArrow { before, after } => Ok(json!(
-                viz_runtime::arrow_revision::review_arrow_snapshots(&before, &after)?
+            Request::Preview {
+                program,
+                name,
+                changes,
+            } => self.preview(&program, &name, &changes),
+            Request::ReviewArrow { before, after, key } => Ok(json!(
+                viz_runtime::arrow_revision::review_arrow_snapshots_with_key(
+                    &before,
+                    &after,
+                    key.as_deref()
+                )?
             )),
+            Request::AlignTime { program, request } => {
+                let accepted = self.lookup(&program)?;
+                Ok(json!(viz_runtime::time_alignment::align_checked(
+                    &accepted.entry,
+                    &request
+                )?))
+            }
             Request::ReviewData { before, after } => Ok(json!(
                 viz_runtime::data_revision::review_data(&before, &after)?
             )),
@@ -282,6 +383,28 @@ impl Session {
                     &entry.report.facts,
                     &name
                 )?))
+            }
+            Request::Jit {
+                program,
+                name,
+                backend,
+                args,
+            } => {
+                let accepted = self.lookup(&program)?;
+                self.native.run(&accepted.entry, &name, backend, &args)
+            }
+            Request::Object {
+                program,
+                name,
+                backend,
+                target,
+            } => {
+                let accepted = self.lookup(&program)?;
+                let (bytes, mut report) =
+                    self.native
+                        .object(&accepted.entry, &name, backend, &target)?;
+                report["object_base64"] = json!(STANDARD.encode(bytes));
+                Ok(report)
             }
             Request::Ir {
                 program,
@@ -329,10 +452,13 @@ impl Session {
     }
 }
 
-pub fn serve() -> VizResult<String> {
+pub fn serve(cache_dir: Option<&Path>) -> VizResult<String> {
     let mut input = io::stdin().lock();
     let mut output = io::stdout().lock();
-    let mut state = Session::default();
+    let mut state = Session {
+        disk: cache_dir.map(DiskCache::open).transpose()?,
+        ..Session::default()
+    };
     let mut line = Vec::new();
     loop {
         line.clear();

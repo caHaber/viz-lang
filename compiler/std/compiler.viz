@@ -22,3 +22,53 @@ pub fn gpu_lowering(body: i64, interaction: bool, summary: bool, explicit: bool,
         } else { 0 }
     }
 }
+
+// Numeric descriptors: op 0 add, 1 subtract, 2 multiply, 3 divide.
+// Operand classes: 0 general finite, 1 either signed zero, 2 either unit.
+// A true decision keeps the finite-result guard. The zero-divisor guard is
+// separate and is never removed by this policy.
+pub fn numeric_guard(op: i64, left: i64, right: i64) -> bool
+    requires 0 <= op && op <= 3
+    requires 0 <= left && left <= 2
+    requires 0 <= right && right <= 2
+    ensures result == (((op == 0 || op == 1) && left != 1 && right != 1)
+        || (op == 2 && left == 0 && right == 0) || (op == 3 && right != 2))
+{
+    if op < 2 {
+        left != 1 && right != 1
+    } else {
+        if op == 2 { left == 0 && right == 0 } else { right != 2 }
+    }
+}
+
+// Result class after successful finite arithmetic. Operations 0..3 match
+// numeric_guard. 4 is ordered minimum and 5 ordered maximum. Class 0 means
+// finite with no additional fact, 1 means either signed zero and 2 either unit.
+// The host preserves evaluation order and every division-by-zero check.
+pub fn numeric_class(op: i64, left: i64, right: i64) -> i64
+    requires 0 <= op && op <= 5
+    requires 0 <= left && left <= 2
+    requires 0 <= right && right <= 2
+    ensures 0 <= result && result <= 2
+    ensures (result == 1) == (((op <= 1 || op >= 4) && left == 1 && right == 1)
+        || (op == 2 && (left == 1 || right == 1))
+        || (op == 3 && left == 1 && right != 1))
+    ensures (result == 2) == ((op <= 1 && ((left == 1 && right == 2) || (left == 2 && right == 1)))
+        || (op >= 2 && left == 2 && right == 2))
+{
+    if op <= 1 {
+        if left == 1 { right } else { if right == 1 { left } else { 0 } }
+    } else {
+        if op == 2 && (left == 1 || right == 1) {
+            1
+        } else {
+            if op == 3 && left == 1 && right != 1 {
+                1
+            } else {
+                if left == 2 && right == 2 { 2 } else {
+                    if op >= 4 && left == 1 && right == 1 { 1 } else { 0 }
+                }
+            }
+        }
+    }
+}

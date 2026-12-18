@@ -18,6 +18,15 @@ PROTOCOLS = {
         "webgpu-queue-or-vega-renderer-then-two-animation-frames",
     ),
 }
+# bench/browser/compare.mjs writes this protocol: viz beside up to four
+# libraries, one browser launch per system per round in rotating order, and a
+# parity record per library and round. The harness's allowances hold here
+# too: Plotly's WebGL dots fade at their edge, so their ink may differ from
+# viz's by more, and Plotly reports positions rounded to hundredths of a pixel.
+SCATTER_PROTOCOL = "matched-scatter@2"
+LIBRARIES = ("vega", "echarts", "plotly", "chartjs")
+PIGMENT_LIMITS = {"plotly": .2}
+POSITION_TOLERANCES = {"plotly": .01}
 GEOMETRY = dict(width=900, height=550, left=41, right=882, top=15, bottom=515, radius=2.25)
 LABEL = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,79}")
 SYSTEMS = ("viz", "vega")
@@ -89,10 +98,10 @@ def fixture_reference(rows):
     return hashlib.sha256(data).hexdigest(), selected
 
 
-def checked_fixture(report):
+def checked_fixture(report, largest):
     fixture = object_field(report, "fixture")
     rows = fixture.get("rows")
-    require(integer(rows, 1501, 50000), "fixture.rows")
+    require(integer(rows, 1501, largest), "fixture.rows")
     require(integer(fixture.get("bytes"), rows * 8, rows * 8), "fixture.bytes")
     require(fixture.get("encoding") == "little-endian interleaved f32 x,y", "fixture.encoding")
     for axis in ("xDomain", "yDomain"):
@@ -106,9 +115,15 @@ def checked_fixture(report):
     return rows, sha, selected
 
 
-def check_parity(value, round_number):
+def check_parity(value, round_number, system=None):
+    """Check one round's parity; a current report keeps one per library."""
     require(isinstance(value, dict) and integer(value.get("round"), round_number, round_number),
             "parity.round", "parity_failed")
+    limit = .1
+    if system is not None:
+        require(value.get("system") == system and value.get("against") == "viz",
+                "parity.system", "parity_failed")
+        limit = PIGMENT_LIMITS.get(system, .1)
     for stage in STAGES:
         stage_parity = value.get(stage)
         field = f"parity.{stage}"
@@ -119,7 +134,8 @@ def check_parity(value, round_number):
             isinstance(nearby, list) and len(nearby) == 2
             and all(numeric(score, .995, 1) for score in nearby)
             and integer(stage_parity.get("foregroundUnionPixels"), int(pixels * .015) + 1, pixels)
-            and numeric(stage_parity.get("rgbPigmentDelta"), 0, .1)
+            and numeric(stage_parity.get("rgbPigmentDelta"), 0, limit)
+            and (system is None or numeric(stage_parity.get("pigmentLimit"), limit, limit))
             and numeric(stage_parity.get("rgbMeanAbsoluteError"), 0, 255)
             and numeric(stage_parity.get("foregroundIoU"), 0, 1),
             field, "parity_failed",
@@ -137,14 +153,17 @@ def check_timing(record):
     require(timing(record, "rendererMs") <= timing(record, "readyMs"), "readyMs", "completion_failed")
 
 
-def check_session(run, system, round_number, rows, samples, selected):
+def check_session(run, system, round_number, rows, samples, selected, current):
     require(isinstance(run, dict) and run.get("system") == system
             and integer(run.get("round"), round_number, round_number),
             "runs.order", "sample_count_or_order")
     validation = object_field(run, "validation")
+    tolerance = POSITION_TOLERANCES.get(system, .0001) if current else .0001
     require(integer(validation.get("rows"), rows, rows)
             and integer(validation.get("selected"), selected, selected)
-            and numeric(validation.get("maxDelta"), 0, .0001), "runs.validation", "parity_failed")
+            and numeric(validation.get("maxDelta"), 0, tolerance)
+            and (not current or numeric(validation.get("tolerance"), tolerance, tolerance)),
+            "runs.validation", "parity_failed")
     images = object_field(run, "displayHashes")
     first_image = digest_field(images, "first")
     for stage in STAGES[1:]:
@@ -173,10 +192,10 @@ def summarize(values):
     }
 
 
-def checked_metrics(report, runs):
+def checked_metrics(report, runs, systems):
     metrics = object_field(report, "metrics")
     measured = {}
-    for system in SYSTEMS:
+    for system in systems:
         sessions = [run for run in runs if run["system"] == system]
         raw = {metric: [run["first"][key] for run in sessions] for metric, key in COLD.items()}
         raw.update({metric: [sample[key] for run in sessions for sample in run["warm"][phase]]
@@ -197,24 +216,44 @@ def checked_metrics(report, runs):
 
 
 def check_report(report):
-    require(isinstance(report, dict) and integer(report.get("schemaVersion"), 1, 1)
+    require(isinstance(report, dict) and integer(report.get("schemaVersion"), 1, 2)
             and isinstance(report.get("reproduction"), dict), "reproduction", "unsupported_report")
+    current = report["schemaVersion"] == 2
     reproduction = report["reproduction"]
     protocol = reproduction.get("protocol")
-    require(isinstance(protocol, str) and protocol in PROTOCOLS,
+    require(protocol == SCATTER_PROTOCOL if current else isinstance(protocol, str) and protocol in PROTOCOLS,
             "reproduction.protocol", "unsupported_report")
-    renderer, completion = PROTOCOLS[protocol]
-    require(reproduction.get("completion") == completion, "reproduction.completion", "completion_failed")
+    environment = object_field(report, "environment")
+    if current:
+        systems = reproduction.get("systems")
+        require(isinstance(systems, list) and "viz" in systems and len(set(systems)) == len(systems)
+                and all(system == "viz" or system in LIBRARIES for system in systems),
+                "reproduction.systems")
+        systems = tuple(systems)
+        completion = reproduction.get("completion")
+        require(isinstance(completion, dict) and set(completion) == set(systems)
+                and all(isinstance(text, str) and len(text) <= 200
+                        and text.endswith(", then two animation frames") for text in completion.values()),
+                "reproduction.completion", "completion_failed")
+        renderer = environment.get("renderer")
+        require(isinstance(renderer, dict) and set(renderer) == set(systems) and renderer["viz"] == "WebGPU"
+                and all(isinstance(text, str) and 0 < len(text) <= 200 for text in renderer.values()),
+                "environment.renderer")
+    else:
+        systems = SYSTEMS
+        renderer, completion = PROTOCOLS[protocol]
+        require(reproduction.get("completion") == completion, "reproduction.completion", "completion_failed")
+        require(environment.get("renderer") == renderer, "environment.renderer")
+    libraries = [system for system in systems if system != "viz"]
     transport = reproduction.get("transport")
     require(transport in ("rows", "typed"), "reproduction.transport")
-    rows, data_sha, selected = checked_fixture(report)
+    rows, data_sha, selected = checked_fixture(report, 1048576 if current else 50000)
     workload = {
         "protocol": protocol, "transport": transport, "rows": rows, "fixtureSha256": data_sha,
         **{key: digest_field(reproduction, key)
            for key in ("harnessSha256", "workloadSha256", "documentSha256")},
+        **({"systems": list(systems)} if current else {}),
     }
-    environment = object_field(report, "environment")
-    require(environment.get("renderer") == renderer, "environment.renderer")
     require(numeric(environment.get("devicePixelRatio"), 1, 1), "environment.devicePixelRatio")
     measurement = {"renderer": renderer, "devicePixelRatio": 1, "completion": completion}
     for key, low, high in (("rounds", 1, 20), ("samples", 2, 100), ("warmup", 0, 30)):
@@ -222,33 +261,48 @@ def check_report(report):
         require(integer(value, low, high), key, "sample_count_or_order")
         measurement[key] = value
     rounds, samples = measurement["rounds"], measurement["samples"]
-    order = [list(SYSTEMS[::(-1 if i % 2 else 1)]) for i in range(rounds)]
+    # Each round starts one system later; with two systems this alternates.
+    count = len(systems)
+    order = [[systems[(j + i) % count] for j in range(count)] for i in range(rounds)]
     require(report.get("order") == order, "order", "sample_count_or_order")
     measurement["order"] = order
     runs, parity = report.get("runs"), report.get("parity")
-    require(isinstance(runs, list) and len(runs) == rounds * 2, "runs", "sample_count_or_order")
-    require(isinstance(parity, list) and len(parity) == rounds, "parity", "parity_failed")
+    require(isinstance(runs, list) and len(runs) == rounds * count, "runs", "sample_count_or_order")
+    per_round = len(libraries) if current else 1
+    require(isinstance(parity, list) and len(parity) == rounds * per_round, "parity", "parity_failed")
     browsers = set()
-    for i, systems in enumerate(order):
-        check_parity(parity[i], i + 1)
-        for j, system in enumerate(systems):
-            browsers.add(check_session(runs[i * 2 + j], system, i + 1, rows, samples, selected))
+    for i, round_systems in enumerate(order):
+        if current:
+            for k, library in enumerate(libraries):
+                check_parity(parity[i * per_round + k], i + 1, library)
+        else:
+            check_parity(parity[i], i + 1)
+        for j, system in enumerate(round_systems):
+            browsers.add(check_session(runs[i * count + j], system, i + 1, rows, samples, selected, current))
     require(len(browsers) == 1, "runs.browserVersion", "mixed_browser_versions")
     overrides = object_field(environment, "overrides")
     args, headful = overrides.get("args"), overrides.get("headful")
     require(isinstance(args, list) and all(isinstance(arg, str) for arg in args), "environment.overrides.args")
     require(type(headful) is bool, "environment.overrides.headful")
-    systems = object_field(report, "systems")
-    viz, vega = [object_field(systems, system) for system in SYSTEMS]
+    entries = object_field(report, "systems")
+    viz = object_field(entries, "viz")
     toolchain = {
         "browserVersion": browsers.pop(), "node": text_field(environment, "node"),
         "headful": headful, "browserArgs": args,
-        "engineSha256": digest_field(viz, "engineSha256"),
-        "wasmSha256": digest_field(viz, "wasmSha256"),
-        "vegaVersion": text_field(vega, "version"), "vegaBundleSha256": digest_field(vega, "bundleSha256"),
     }
+    if current:
+        toolchain.update(engineSha256=digest_field(object_field(viz, "engine"), "sha256"),
+                         wasmSha256=digest_field(object_field(viz, "wasm"), "sha256"))
+        for library in libraries:
+            entry = object_field(entries, library)
+            toolchain[library + "Version"] = text_field(entry, "version")
+            toolchain[library + "BundleSha256"] = digest_field(object_field(entry, "bundle"), "sha256")
+    else:
+        vega = object_field(entries, "vega")
+        toolchain.update(engineSha256=digest_field(viz, "engineSha256"), wasmSha256=digest_field(viz, "wasmSha256"),
+                         vegaVersion=text_field(vega, "version"), vegaBundleSha256=digest_field(vega, "bundleSha256"))
     adapter_class = None
-    if protocol == WEBGPU_PROTOCOL:
+    if current or protocol == WEBGPU_PROTOCOL:
         chart = object_field(viz, "chart")
         require(chart.get("name") == "scatter", "systems.viz.chart.name")
         workload["chart"] = {
@@ -269,7 +323,7 @@ def check_report(report):
                         "runs.adapter")
     return {
         "workload": workload, "toolchain": toolchain, "measurement": measurement,
-        "selected": selected, "metrics": checked_metrics(report, runs),
+        "selected": selected, "metrics": checked_metrics(report, runs, systems),
         "adapter_class": adapter_class,
     }
 
@@ -308,8 +362,10 @@ def compare(left, right):
         return [{"side": "pair", "code": "metadata_mismatch", "field": "workload.protocol"}]
     reasons = []
     for section in ("workload", "measurement", "toolchain"):
-        for key, value in left[section].items():
-            if value != right[section][key]:
+        # Reports timing different libraries carry different toolchain keys.
+        keys = [*left[section], *(key for key in right[section] if key not in left[section])]
+        for key in keys:
+            if left[section].get(key) != right[section].get(key):
                 reasons.append({"side": "pair", "code": "metadata_mismatch", "field": f"{section}.{key}"})
     return reasons
 

@@ -1,7 +1,8 @@
 //! Connect a checked linked projection to stable compaction and indirect draws.
 use crate::{
-    Compaction, CompactionPlan, DeviceOwner, HistogramChartPlan, LinkedChartSlot, LinkedSurface,
-    ResidentProjection, Runtime, SelectionBox,
+    Compaction, CompactionPlan, DeviceOwner, HistogramChartPlan, HistogramChartRevision,
+    LinkedChartReplacement, LinkedChartSlot, LinkedSurface, ResidentProjection, Runtime,
+    SelectionBox,
     compact::Pass,
     error,
     linked::{CountedLinked, LINKED_ARGUMENT_BYTES, LINKED_SETTINGS_BYTES, LinkedInput},
@@ -55,7 +56,8 @@ impl LinkedCompactionPlan {
         "draw linked panels",
     ];
 
-    /// Stages in this graph, including the optional cumulative dispatch.
+    /// Stages in submission order, including each optional dispatch, the
+    /// source grid and the passes of attached consumer charts.
     pub fn stages(&self) -> impl Iterator<Item = &'static str> {
         let (before_draw, draw) = Self::STAGES.split_at(Self::STAGES.len() - 1);
         let indexed = self.source_grid.is_some();
@@ -409,6 +411,25 @@ impl Runtime {
     ) -> VizResult<()> {
         graph.validate_owner(self)?;
         self.attach_density_line_chart_at(&mut graph.surface, slot, chart, line, size)
+    }
+
+    /// Replace one rendered consumer while retaining the compacted graph and
+    /// its independent peer. The same sealed port checks apply as on a direct
+    /// linked surface.
+    pub fn replace_compacted_linked_chart_at(
+        &self,
+        graph: &mut LinkedCompaction,
+        slot: LinkedChartSlot,
+        expected: HistogramChartRevision,
+        chart: &HistogramChart,
+        line: Option<DensityLine>,
+        size: [u32; 2],
+    ) -> VizResult<LinkedChartReplacement> {
+        graph.validate_owner(self)?;
+        if !graph.ready {
+            return Err(error("linked compaction requires a submitted selection"));
+        }
+        self.replace_linked_chart_at(&mut graph.surface, slot, expected, chart, line, size)
     }
 
     pub fn detach_compacted_histogram_chart(&self, graph: &mut LinkedCompaction) -> VizResult<()> {

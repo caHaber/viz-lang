@@ -322,17 +322,21 @@ fn dependency_groups(
         layout_definitions,
         (),
     );
-    let animation_definitions = ["interaction/animation", "interaction/update"]
-        .into_iter()
-        .filter_map(|id| nodes.get(id))
-        .filter_map(|node| {
-            Some((
-                node.metadata["symbol"].as_str()?,
-                node.metadata["definition_id"].as_str()?,
-            ))
-        })
-        .map(|(symbol, id)| (symbol.to_owned(), id.to_owned()))
-        .collect();
+    let animation_definitions = [
+        "interaction/animation",
+        "interaction/update",
+        "interaction/timeline",
+    ]
+    .into_iter()
+    .filter_map(|id| nodes.get(id))
+    .filter_map(|node| {
+        Some((
+            node.metadata["symbol"].as_str()?,
+            node.metadata["definition_id"].as_str()?,
+        ))
+    })
+    .map(|(symbol, id)| (symbol.to_owned(), id.to_owned()))
+    .collect();
     let callout_inputs = nodes
         .values()
         .filter(|node| node.id.starts_with("interaction/"))
@@ -1121,6 +1125,70 @@ pub fn visual_graph(
                     serde_json::json!({"duration_ms":animation.duration_ms, "easing":animation.easing,
                         "symbol":format!("std::geometry::{name}"), "definition_id":definition})));
             }
+            if let Some((timeline, (column, param))) = interaction
+                .timeline
+                .as_ref()
+                .zip(interaction.timeline_column(&d.params)?)
+            {
+                let clock = stdlib::linked("geometry", Timeline::SYMBOL)?;
+                let checked = verify(&clock)?;
+                let definition = &checked.facts[Timeline::SYMBOL].id;
+                let id = "interaction/timeline";
+                let inputs = vec![
+                    "interaction/selection".into(),
+                    "schema".into(),
+                    "marks/0/geometry".into(),
+                ];
+                nodes.insert(id.into(), node(
+                    id, "animation", "Play the timeline", (timeline, definition, column),
+                    inputs.clone(), inputs, vec![param.ty.to_string()], None,
+                    serde_json::json!({"column":timeline.column,"input_index":column,
+                        "period_ms":timeline.period_ms,"symbol":format!("std::geometry::{}", Timeline::SYMBOL),
+                        "definition_id":definition}),
+                ));
+            }
+            for (index, guide) in interaction.guides.iter().enumerate() {
+                let id = format!("interaction/guide/{index}");
+                nodes.insert(
+                    id.clone(),
+                    node(
+                        &id,
+                        "guide",
+                        &guide.label,
+                        guide,
+                        vec![],
+                        vec![],
+                        vec!["f64".into()],
+                        None,
+                        serde_json::json!(guide),
+                    ),
+                );
+            }
+            if let Some(brush) = &interaction.brush {
+                let region = interaction.brush_region().expect("checked brush region");
+                let index = interaction
+                    .guides
+                    .iter()
+                    .position(|guide| guide.label == brush.label)
+                    .expect("checked brush region index");
+                let id = "interaction/brush";
+                let input = format!("interaction/guide/{index}");
+                nodes.insert(
+                    id.into(),
+                    node(
+                        id,
+                        "brush",
+                        &brush.label,
+                        (brush, region, index),
+                        vec![input.clone()],
+                        vec![input.clone()],
+                        vec!["f64".into()],
+                        None,
+                        serde_json::json!({"label":brush.label,"step":brush.step,
+                            "guide":input,"start":region.start,"end":region.end}),
+                    ),
+                );
+            }
         }
         let id = "presentation/title".to_string();
         nodes.insert(
@@ -1184,6 +1252,41 @@ pub fn visual_graph(
             ("kernel/body".to_string(), "kernel", "Kernel body")
         };
         nodes.insert(id.clone(),node(&id,kind,label,(&ce,&calls),calls.clone(),vec![],vec![d.ret.to_string()],Some(render_expr(e)),serde_json::json!({"parameters":d.params.iter().map(|x|(&x.name,&x.ty)).collect::<Vec<_>>()})));
+        if let Some(code) = numeric_ir::NumericCode::lower(d)
+            && let Some(guards) = code.finite_guards()?
+        {
+            let classes = "backend/numeric-classes";
+            nodes.insert(
+                classes.into(),
+                node(
+                    classes,
+                    "numeric_classes",
+                    "Known zero and unit operands",
+                    &guards.operand_classes,
+                    vec![id.clone()],
+                    vec![id],
+                    vec![],
+                    None,
+                    serde_json::json!(guards.operand_classes),
+                ),
+            );
+            let name = "backend/numeric-guards";
+            let metadata = serde_json::json!(guards);
+            nodes.insert(
+                name.into(),
+                node(
+                    name,
+                    "numeric_guards",
+                    "Scalar finite-result checks",
+                    (&guards, &guards.operand_classes),
+                    vec![classes.into()],
+                    vec![classes.into()],
+                    vec![],
+                    None,
+                    metadata,
+                ),
+            );
+        }
         if let Ok(k) = &kernel {
             let id = "backend/kernel".to_string();
             nodes.insert(id.clone(),node(&id,"kernel_plan","Eligible GPU kernel",(&k.id,k.stage,k.precision,k.columns,k.marks),vec!["kernel/body".into()],vec!["kernel/body".into()],vec![],None,serde_json::json!({"kernel_id":k.id,"lowering_policy_id":gpu_lowering_policy_id()?,"stage":k.stage,"precision":k.precision,"buffers":{"input":format!("{:?}",k.precision),"output":format!("{:?}",k.precision)},"transfers":["upload input if needed","read output if needed"],"runtime_residency":"determined at runtime"})));

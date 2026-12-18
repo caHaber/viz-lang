@@ -16,7 +16,7 @@ const demos=[
   ["Stream","#stream-chart-host","?renderer=canvas&density=14,10&line=histogram&compareLine=column,14"],
   ["Atlas",".canvas-wrap"],["Instruments","#flightHost"],["Flow","#flowStage"],
   ["Volume","#volumeApp","#plume-surface"],["Plan","#graph"],
-  ["Motion","#motionPlots"],["Buoys","#buoyPlot"],["Signal","#signalCurve"],["Architecture","#architecturePlot","#ir"],
+  ["Motion","#motionPlots"],["Buoys","#buoyPlot"],["Gauges","#gaugesPlots"],["Signal","#signalCurve"],["Architecture","#architecturePlot","#ir"],
   ["Export","#stage"],
 ]
 const urlFor=name=>pathToFileURL(name==="Export"?output:join(root,"viz-lang-"+name+".html")).href
@@ -24,7 +24,7 @@ const ready={
   Studio:'#plot[data-renderer="WebGPU"]',Stream:'#stream-status[data-ready="true"]',
   Instruments:'.workspace[data-ready="true"]',Flow:'#flowStage[data-ready="true"]',
   Volume:'#volumeStage[data-ready="true"]',Plan:'#graph[data-renderer="WebGPU"]',
-  Motion:'#motionStudy[data-ready="true"]',Buoys:'#buoyStudy[data-ready="true"]',Signal:'#signalStudy[data-ready="true"]',
+  Motion:'#motionStudy[data-ready="true"]',Buoys:'#buoyStudy[data-ready="true"]',Gauges:'#gaugesStudy[data-ready="true"]',Signal:'#signalStudy[data-ready="true"]',
   Architecture:'#architectureStudy[data-ready="true"]',Export:"#save:enabled",
 }
 const browser=await launchChrome()
@@ -77,6 +77,13 @@ async function warning(page,host,name){
     assert.ok(await page.locator("#buoyGallery").isVisible())
     assert.match(await page.textContent("#buoyCode"),/interact select by station/)
   }
+  if(name==="Gauges"){
+    await page.locator("#jettyPlot [data-webgpu-error]").waitFor()
+    await page.locator("#lagoonPlot [data-webgpu-error]").waitFor()
+    assert.ok(await page.locator("#gaugesGallery").isVisible())
+    assert.ok(await page.locator("#gaugesAt").isDisabled())
+    assert.equal(await page.getAttribute("#gaugesStudy","aria-busy"),"false")
+  }
   if(name==="Signal"){
     assert.equal(await page.locator("#signalAligned [data-webgpu-error]").count(),1)
     assert.ok(await page.locator("#signalLag").isDisabled())
@@ -100,10 +107,13 @@ try{
   }
   await missing.close()
   const modes=process.argv.includes("--unavailable-only")?["adapter","device"]:["adapter","device","surface","lost"]
+  const exhaustive=process.argv.includes("--exhaustive")
   for(const failure of modes){
     const page=await pageWith(failure)
     try{
-      const targets=failure==="lost"?demos:[demos[0],demos.find(([name])=>name==="Buoys"),demos.at(-2),demos.at(-1)]
+      const targets=failure==="lost"||exhaustive?demos:
+        demos.filter(([name,,suffix])=>name==="Studio"?suffix==="#summary":
+          ["Buoys","Gauges","Architecture","Export"].includes(name))
       for(const [name,host,suffix=""] of targets){
         // A hash change reuses the failed Studio document. Start each loss
         // scenario with a new device and check same-document routing below.

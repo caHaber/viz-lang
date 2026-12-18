@@ -7,11 +7,17 @@ The inspector loads its module and generated catalogue on demand. Search and fil
 Download the selected definition with **Download .viz**. Where the catalogue lists original inputs, their links preserve the published file and show its length and SHA-256 fingerprint. For dense studies, choose a row count and use **Generate Arrow IPC** to download the deterministic Float32 input columns for the checked chart. The exporter runs in a browser worker and uses Wasm to write an Arrow IPC stream with the generator recipe and checked definition identity. This step does not project the chart or dispatch a GPU workload. The finished control shows the row count, file size and a `viz plan` command for the downloaded inputs and source. Closing the panel or moving to a related study cancels in-progress generation. **Download example JSON** writes a `viz-lang:gallery-example@1` record with the checker fingerprint, example metadata, checked source and input references. The record describes the published study and does not carry live interaction state or verify a run.
 
 
+## Step across a recording gap
+
+Open [Two gauges, one clock](https://cahaber.github.io/viz-lang/viz-lang-Gauges.html) to align two independently sampled records. Explore the 17 shared minutes in a window of 40. A minute omitted from a plot still contributes to coverage. The two full-resolution logs, checked program and current request are downloadable for [native replay](../../docs/time-alignment.md).
+
+Open [The gauge went quiet](https://cahaber.github.io/viz-lang/viz-lang-Studio.html#tide_window). The shaded interval covers a synthetic 15-minute recorder outage. Advance through five missing readings before the gauge comes back at minute 45. The horizontal line marks 2 m. Compare the observations with the [full day](https://cahaber.github.io/viz-lang/viz-lang-Studio.html#tide_watch) or [read the declarations](../../docs/interactions.md#play-observations-on-a-checked-clock).
+
 ## Follow a moving observation
 
 Open the [coastal flight log](https://cahaber.github.io/viz-lang/viz-lang-Motion.html) and select **Highest point**. Compare the height and speed readings. Then choose **Fastest reading** and watch both pins move forward by 14 seconds. Each panel opens the same observation in Studio. [Selection and animation](../../docs/interactions.md) describes the checked source, linked time and offline export.
 
-In [Buoy Watch](https://cahaber.github.io/viz-lang/viz-lang-Buoys.html), follow North Jetty from 06:00 to 15:00 UTC. Its input row changes, then its reading moves, then the station is absent. Pin Harbor Outer to see a gap. All four synthetic snapshots are available in the [gallery inspector](https://cahaber.github.io/viz-lang/?example=buoys). The [chart declaration](../../docs/interactions.md#follow-a-station-through-a-data-update) gives each station a typed key.
+In [Buoy Watch](https://cahaber.github.io/viz-lang/viz-lang-Buoys.html), follow North Jetty from 06:00 to 15:00 UTC. Its input row changes, then its reading moves, then the station is absent. Pin Harbor Outer to see a gap. All four synthetic snapshots are available in the [gallery inspector](https://cahaber.github.io/viz-lang/examples.html?example=buoys). The [chart declaration](../../docs/interactions.md#follow-a-station-through-a-data-update) gives each station a typed key.
 
 ## Trace an observed range
 
@@ -23,7 +29,7 @@ Choose **Diagrams** to see the [architecture and goals](https://cahaber.github.i
 
 ## Find a study by its controls
 
-Try the [gap](../../docs/index.html?action=interval), [Arrow comparison](../../docs/index.html?action=arrow-review) and [live chart replacement](../../docs/index.html?action=swap) filters. Opening their cards starts a pinned tide interval, compares two synthetic buoy inputs or places the ridge histogram beside a density column. The index records the tide replay and the two downloadable Arrow fixtures with their digests and bounded change counts.
+Try the [gap](../../docs/examples.html?action=interval), [Arrow comparison](../../docs/examples.html?action=arrow-review) and [live chart replacement](../../docs/examples.html?action=swap) filters. Opening their cards starts a pinned tide interval, compares two synthetic buoy inputs or places the ridge histogram beside a density column. The index records the tide replay and the two downloadable Arrow fixtures with their digests and bounded change counts.
 
 Use **What can I do?** to find examples with brushing, camera motion, timeline controls, slices, local input, [geographic matching](atlas-match.md), [fixture review](studio-edits.md) or [tracing one source row](stream-grid.md). Choose **Compare two density lines** for the three GPU examples with two independently movable charts. Choose **Patterns and form** for studies such as braided filaments, wave interference, and sunflower phyllotaxis. A card lists the featured controls beneath its preview. Combine an interaction with a topic or text search. The address carries the active filters as `action`, `topic`, and `q`, so you can share the results or return after opening an example. **Compare a histogram and a density line** uses `action=compare-histogram` to open the histogram and a projection line from the same resident source.
 

@@ -4,9 +4,9 @@ const {page,studies,routes,filters}=/*GUIDE*/null
 const filePage=location.protocol==="file:"
 const offline=filePage||location.pathname.endsWith(".html")
 const adjacent=new URL("./",location.href).pathname
-const galleryPaths=offline?[adjacent,adjacent+"index.html"]:["/examples","/index.html"]
-const hosts=/^viz-lang-(?:Architecture|Motion|Signal|Atlas|Flow|Instruments|Plan|Proved-GPU|Stream|Studio|Volume)\.html$/
-const localHosts=new Set(["/architecture","/motion","/signal","/atlas","/flow","/instruments","/plan","/proof","/stream","/studio","/volume"])
+const galleryPaths=offline?[adjacent+"examples.html"]:["/examples","/examples.html"]
+const hosts=/^viz-lang-(?:Architecture|Motion|Signal|Atlas|Buoys|Flow|Gauges|Instruments|Plan|Proved-GPU|Stream|Studio|Volume)\.html$/
+const localHosts=new Set(["/architecture","/motion","/signal","/atlas","/buoys","/flow","/gauges","/instruments","/plan","/proof","/stream","/studio","/volume"])
 const element=(tag,text)=>{
   const node=document.createElement(tag)
   if(text!=null)node.textContent=text

@@ -145,11 +145,18 @@ footer.architecture-wrap{border-top:1px solid var(--grid);padding:28px 0;font-si
 #architectureNumeric input{font:16px var(--mono);padding:9px 8px;min-height:44px;border:1px solid #abc0c1;background:#fffefa;color:var(--ink);width:100%;min-width:0}
 #architectureNumericStatus{display:flex;min-height:44px;align-items:center;flex:1 1 144px;min-width:0;color:var(--primary);font:600 16px var(--mono);overflow-wrap:anywhere}
 #architectureNumericStatus[data-failed=true],#architectureNumericError{color:#932f08}
-.arch-input-bar button{min-height:44px;font-size:14px;color:var(--primary);border:1px solid currentColor;padding:10px 14px}
-.arch-input-bar button:hover{color:white;background:var(--primary)}
+.arch-input-bar button,#architectureNumericOverflow{min-height:44px;font-size:14px;color:var(--primary);border:1px solid currentColor;padding:10px 14px}
+.arch-input-bar button:hover,#architectureNumericOverflow:hover{color:white;background:var(--primary)}
 #architectureNumeric p{font-size:14px;line-height:1.5;margin-top:12px;overflow-wrap:anywhere}
 #architectureNumeric summary{cursor:pointer;font-size:14px;color:var(--primary);padding:16px 0 2px}
 #architectureNumericForm{margin-top:14px}
+#architectureNumericFactExample{display:flex;align-items:center;gap:6px 18px;flex-wrap:wrap;padding-top:8px}
+#architectureNumericFactHint{flex:1 1 260px;margin:0!important}
+#architectureCounts:has(.arch-fact-policy){grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+#architectureCounts .arch-fact-policy{grid-column:1/-1}
+#architectureCounts dt.arch-fact-policy{font-weight:600}
+#architectureCounts dd.arch-fact-policy :is(span,code){display:block;overflow-wrap:anywhere}
+#architectureCounts dd.arch-fact-policy code{font-size:11px;color:var(--primary)}
 #architectureNote{overflow-wrap:anywhere}
 #architectureStudy[data-study="architecture-ir"] #architecturePlot{overflow:auto;max-height:640px;overscroll-behavior:contain}
 #architectureStudy[data-study="architecture-ir"] #architecturePlot svg{flex-shrink:0}

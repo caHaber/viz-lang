@@ -3,21 +3,21 @@
 <head>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns=%22http%3A//www.w3.org/2000/svg%22%20viewBox=%220%200%2040%2040%22%3E%3Cpath%20fill=%22%23202d85%22%20d=%22M1%2013%2020%202l19%2011-19%2011z%22/%3E%3Cpath%20fill=%22%23de4500%22%20d=%22M1%2018v7l19%2011v-7z%22/%3E%3Cpath%20fill=%22%23d99e73%22%20d=%22M39%2018v7L20%2036v-7z%22/%3E%3C/svg%3E">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>viz-lang · Examples and compiler</title>
+<title>Examples · viz-lang</title>
+<meta name="description" content="Live viz-lang examples with their checked source: linked views, statistics, 3D fields, maps and animation.">
 <style>
+/*SITE_SHELL_CSS*/
 *{box-sizing:border-box}body{margin:0;color:#161e4a;background:#f7f6f1;font:16px "Helvetica Neue",Arial,sans-serif}
 :root{--blue:#202d85;--ink:#161e4a;--orange:#de4500;--sea:#a6e6db;--line:#c6ccc9;--mono:ui-monospace,"SFMono-Regular",monospace}
 a{color:inherit;text-decoration:none}a:hover,button:hover{color:var(--orange)}
 a:focus-visible,button:focus-visible,textarea:focus-visible,pre:focus-visible,.section:focus-visible{outline:3px solid var(--orange);outline-offset:4px}
-main,header,footer{max-width:1500px;margin:auto;padding:0 clamp(18px,5vw,88px)}
-header,nav,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:24px}
-header{min-height:80px;border-bottom:1px solid var(--line);position:relative}
-nav{font-size:14px;gap:8px clamp(14px,calc(7vw - 53px),42px);flex-wrap:wrap;justify-content:flex-start}
-@media(max-width:930px) and (min-width:611px){nav{display:grid;grid-template-columns:repeat(4,auto);gap:0 2vw}header{padding-block:8px}}
-nav a{padding-block:8px;text-decoration:underline;text-underline-offset:4px}
-.skip{position:absolute;top:8px;left:8px;padding:12px;background:var(--sea);z-index:2}.skip:not(:focus){clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
-.brand{flex:none;white-space:nowrap;letter-spacing:-.055em;font-size:27px;font-weight:600;display:flex;align-items:center;gap:10px}
-.brand svg{width:32px;height:32px}p{line-height:1.55;margin:12px 0}h1,h2,h3{font-family:Georgia,serif;font-weight:400;letter-spacing:-.05em;line-height:1.02;margin:0}
+main{display:block;max-width:1500px;margin:auto;padding:0 clamp(18px,5vw,88px)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:24px}
+.gallery-nav{display:flex;flex-wrap:wrap;gap:0 clamp(14px,2.4vw,34px);padding-top:14px;font-size:14px}
+.gallery-nav a{padding-block:10px;text-decoration:underline;text-underline-offset:4px;color:var(--blue)}
+.gallery-nav .studio-link::after{content:" ↗";color:var(--orange)}
+.more{display:flex;flex-wrap:wrap;gap:6px 24px;font-size:14px;margin-top:40px}.more a{text-decoration:underline;text-underline-offset:4px}
+p{line-height:1.55;margin:12px 0}h1,h2,h3{font-family:Georgia,serif;font-weight:400;letter-spacing:-.05em;line-height:1.02;margin:0}
 h1{font-size:clamp(54px,6vw,110px)}h2{font-size:clamp(40px,4.4vw,72px)}h3{font-size:clamp(33px,3vw,46px)}
 small,.tag{font:500 11px/1.4 var(--mono);letter-spacing:.085em;text-transform:uppercase}
 .lede{display:grid;grid-template-columns:2fr 1fr;align-items:end;padding:48px 0 30px;gap:32px}
@@ -36,22 +36,11 @@ small,.tag{font:500 11px/1.4 var(--mono);letter-spacing:.085em;text-transform:up
 .chart-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 30px;list-style:none;margin:0;padding:0}
 .chart-link{display:block;border-top:1px solid var(--line);min-height:100%;padding:16px 0 24px}
 .chart-link h3{font-size:clamp(25px,2.5vw,36px);margin:4px 0 6px}
-.compile{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:#4d5870}
-.compile>div{min-width:0;background:var(--blue);color:#fff;padding:24px;display:flex;gap:16px;flex-direction:column}
-.compile>div+div{background:var(--ink)}
 textarea,pre{font:13px/1.56 var(--mono);tab-size:4;color:inherit;background:none;border:none;display:block;width:100%;height:325px;overflow:auto;resize:vertical;padding:8px 0;margin:0;white-space:pre}
-#status{font:12px/1.6 var(--mono);color:var(--sea)}button:disabled{opacity:.4;cursor:default}#stats{font:12px/1.55 var(--mono)}
-footer{margin-top:58px;padding-block:25px 45px;border-top:1px solid var(--line);font-size:14px;flex-wrap:wrap}footer a{text-decoration:underline;text-underline-offset:4px}
+button:disabled{opacity:.4;cursor:default}
 @media(max-width:990px){.chart-list{grid-template-columns:repeat(2,minmax(0,1fr))}.grid{grid-template-columns:1fr}.hero{grid-template-columns:minmax(0,1.6fr) 1fr}.pitch{padding:21px}.pitch h2{margin:10px 0;font-size:36px}.tile img{max-height:200px}}
-@media(max-width:740px){.lede,.hero,.compile{grid-template-columns:1fr}.lede{gap:14px;padding:30px 0 23px}.pitch{border:none}.tile{grid-template-columns:32% 1fr;gap:13px}.tile img{max-height:135px}.tile h3{font-size:28px}.grid{gap:20px}.section{margin-top:40px}.section.row{align-items:start;gap:12px;flex-direction:column}.brand{font-size:23px;gap:5px}.brand svg{width:24px}header{min-height:64px;gap:10px}nav{font-size:13px;gap:0 12px}.tile p{font-size:13px}.compile>div{padding:16px}.row{flex-wrap:wrap}}
-@media(max-width:610px){
-  header{padding-block:10px 5px;flex-direction:column;align-items:stretch;gap:4px}
-  .brand{align-self:flex-start;min-height:40px}
-  nav{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:0 9px}
-  nav a{line-height:24px}
-  nav .studio-link{position:absolute;top:10px;right:clamp(18px,5vw,88px);font-weight:600}
-  nav .studio-link::after{content:" ↗";color:var(--orange)}
-}
+@media(max-width:740px){.lede,.hero{grid-template-columns:1fr}.lede{gap:14px;padding:30px 0 23px}.pitch{border:none}.tile{grid-template-columns:32% 1fr;gap:13px}.tile img{max-height:135px}.tile h3{font-size:28px}.grid{gap:20px}.section{margin-top:40px}.section.row{align-items:start;gap:12px;flex-direction:column}.tile p{font-size:13px}.compile>div{padding:16px}.row{flex-wrap:wrap}}
+@media(max-width:610px){.gallery-nav{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:0 12px}.gallery-nav a{min-height:44px;display:flex;align-items:center}}
 @media(max-width:470px){.chart-list{grid-template-columns:1fr}.tile{grid-template-columns:1fr}.tile img{max-height:none;aspect-ratio:auto}.tile h3{margin-block:5px}}
 [hidden]{display:none!important}
 .chart-link img{height:auto;margin-bottom:16px;aspect-ratio:8/5;background:#eeeee9}
@@ -67,6 +56,9 @@ a[data-example]{scroll-margin-block:14px}
 @media(max-width:740px){.find{grid-template-columns:repeat(2,minmax(0,1fr))}.find-search{grid-column:1/-1}}
 @media(max-width:345px){.find{grid-template-columns:1fr}}
 @media(max-width:470px){
+  /* While a filter is active the section links, which also clear it, shrink to one scrolling row so the first result stays in the first viewport.
+     The padding keeps focus outlines inside the scroll box, which would clip them. */
+  #main[data-filtered=true] .gallery-nav{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:0 18px;padding:7px;margin-inline:-7px;white-space:nowrap;scrollbar-width:thin}
   #main[data-filtered=true] .lede{padding-block:17px 12px;gap:6px}
   #main[data-filtered=true] .lede h1{font-size:44px}
   #main[data-filtered=true] .lede p{font-size:14px;line-height:1.4}
@@ -144,11 +136,10 @@ a[data-example]{scroll-margin-block:14px}
 </style>
 </head>
 <body>
-<a class="skip" href="#main">Skip to examples</a>
-<header><a class="brand" href="/studio"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#202d85" d="M1 13 20 2l19 11-19 11z"/><path fill="#de4500" d="M1 18v7l19 11v-7z"/><path fill="#d99e73" d="M39 18v7L20 36v-7z"/></svg>viz-lang</a>
-<nav aria-label="Gallery"><a href="/architecture">Architecture &amp; goals</a><a href="#studies">Field studies</a><a href="#charts">Chart examples</a><a href="#projects">Projects</a><a href="#standard">Standard charts</a><a href="#library">Library</a><a href="#compiler">Compiler</a><a class="studio-link" href="/studio">Plot Studio</a></nav></header>
+<!--SITE_HEADER-->
 <main id="main" tabindex="-1">
-<section class="lede"><h1>Field studies</h1><p>Explore plots and the viz-lang definitions behind them. Live views run locally and require WebGPU.</p></section>
+<nav class="gallery-nav" aria-label="Gallery"><a href="#studies">Field studies</a><a href="#charts">Chart examples</a><a href="#projects">Projects</a><a href="#standard">Standard charts</a><a href="#library">Library</a><a class="studio-link" href="/studio">Plot Studio</a></nav>
+<section class="lede"><h1>Examples</h1><p>Every example is a viz-lang program. Open one to explore it live, or choose Details for its checked source and data. Live views run locally and require WebGPU.</p></section>
 <p id="gpu-availability" role="alert" hidden><strong>WebGPU unavailable.</strong> To open live plots, use a browser with WebGPU enabled over HTTPS or localhost. Source and compiler tools are still available here.</p>
 <script>document.getElementById("gpu-availability").hidden=!!navigator.gpu</script>
 <div id="gallery-find" class="find" role="search" hidden>
@@ -223,6 +214,7 @@ a[data-example]{scroll-margin-block:14px}
 <a class="tile" href="/atlas#placement" data-example="atlas-placement" data-actions="orbit local"><img src="/preview/placement.webp" width="640" height="471" loading="lazy" decoding="async" alt=""><div><small>Placed geometry · glTF</small><h3>Aircraft over Earth</h3><p>Orbit a synthetic aircraft above a reference sphere. Change the display scale and see where a true-size mesh disappears.</p></div></a>
 <a class="tile" href="/atlas#moon" data-example="atlas-moon" data-actions="orbit follow"><img src="/preview/moon.webp" width="640" height="471" loading="lazy" decoding="async" alt=""><div><small>Coordinates</small><h3>Moon atlas</h3><p>Find craters and landing sites in satellite imagery.</p></div></a>
 <a class="tile" href="/motion" data-example="motion" data-kernels="ease_smoothstep ease_linear" data-actions="time follow"><img src="/preview/motion.webp" width="640" height="221" loading="lazy" decoding="async" alt=""><div><small>Animation · linked callouts</small><h3>Coastal flight log</h3><p>Play a synthetic flight or select an observation. Watch height and airspeed change together as the aircraft passes its peak.</p></div></a>
+<a class="tile" href="/gauges" data-example="gauges" data-actions="interval follow"><img src="/preview/gauges.webp" width="640" height="360" loading="lazy" decoding="async" alt=""><div><small>Time · coverage</small><h3>Two gauges, one clock</h3><p>Compare two fictional tide gauges on independent schedules. Move the interval to see where both recorded and how outages break the overlap.</p></div></a>
 <a class="tile" href="/buoys" data-example="buoys" data-kernels="ease_smoothstep" data-actions="time follow"><img src="/preview/buoys.webp" width="640" height="360" loading="lazy" decoding="async" alt=""><div><small>Animation · Keyed observations</small><h3>Buoy Watch</h3><p>Pin North Jetty and scrub four synthetic snapshots. Follow the buoy as rows reorder, its reading changes, and it stops reporting.</p></div></a>
 <a class="tile" href="/instruments" data-example="instruments" data-actions="orbit time local follow"><img src="/preview/flight.webp" width="640" height="328" loading="lazy" decoding="async" alt=""><div><small>Mesh and instruments</small><h3>Coastal transect</h3><p>Scrub a simulated altitude trace and move linked instruments around an original glTF model.</p></div></a>
 <a class="tile" href="/instruments#basin" data-example="instruments-basin" data-actions="orbit time local follow"><img src="/preview/basin.webp" width="640" height="329" loading="lazy" decoding="async" alt=""><div><small>Flight · NED to ENU</small><h3>Basin survey</h3><p>Scrub a synthetic survey loop, compare the ground track and altitude trace, or load a local flight scene.</p></div></a>
@@ -259,6 +251,7 @@ a[data-example]{scroll-margin-block:14px}
 <li><a class="chart-link" href="/studio#plume_profile" data-example="studio-plume_profile" data-actions="follow"><img src="/preview/chart-plume_profile.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Volume · line profile</small><h3>Through the plume</h3><p>Follow a column of 64 synthetic temperature anomalies. Select a sample to find its exact position in the volume.</p></a></li>
 <li><a class="chart-link" href="/studio#shelf_profile" data-example="studio-shelf_profile" data-actions="follow"><img src="/preview/chart-shelf_profile.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Volume · water column</small><h3>Shelf temperatures</h3><p>Find the steepest temperature change in a synthetic water column. Return to the shelf grid and explore another slice.</p></a></li>
 <li><a class="chart-link" href="/studio#tide_watch" data-example="studio-tide_watch" data-actions="interval"><img src="/preview/chart-tide_watch.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Sampling · uncertainty</small><h3>Tide gauge bounds</h3><p>Measure a gap in 86,400 synthetic tide readings. Change the sample budget and compare original water levels with the shaded bounds.</p></a></li>
+<li><a class="chart-link" href="/studio#tide_window" data-example="studio-tide_window" data-actions="time" data-kernels="timeline_frame ease_smoothstep"><img src="/preview/chart-tide_window.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Playback · reference guides</small><h3>The gauge went quiet</h3><p>Play 90 minutes at a synthetic tide gauge. Watch five readings go missing in the shaded interval and find when the water falls below 2 m.</p></a></li>
 <li><a class="chart-link" href="/studio#percentiles" data-example="studio-percentiles" data-kernels="type7_interpolate"><img src="/preview/chart-percentiles.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Distributions · Iris</small><h3>Petal percentiles</h3><p>Compare the 10th, 50th and 90th percentiles in each species. Change the probability to explore the distribution.</p></a></li>
 <li><a class="chart-link" href="/studio#quartiles" data-example="studio-quartiles" data-kernels="type7_interpolate"><img src="/preview/chart-quartiles.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Quartile bars</small><h3>Iris quartiles</h3><p>Compare the spread and median of each species.</p></a></li>
 <li><a class="chart-link" href="/studio#normalize" data-example="studio-normalize" data-actions="orbit"><img src="/preview/chart-normalize.webp" width="480" height="300" loading="lazy" decoding="async" alt=""><small>Surface</small><h3>Normalized terrain</h3><p>Explore the synthetic terrain used in the compiler example.</p></a></li>
@@ -325,15 +318,9 @@ a[data-example]{scroll-margin-block:14px}
 <h3>Semantic ID</h3><code id="definition-identity"></code>
 </div></div>
 </details>
-<section id="compiler" aria-labelledby="compiler-heading">
-<div class="section row"><h2 id="compiler-heading">Try the compiler</h2><p class="desc">Edit a kernel or a chart and compile it locally. The result includes a scalar Wasm function and a WebGPU shader.</p></div>
-<div class="compile">
-<div><div class="row"><label for="source"><small>normalize.viz</small></label><button class="btn" id="compile">Load compiler</button></div><textarea aria-describedby="compile-shortcut status" aria-keyshortcuts="Control+Enter Meta+Enter" id="source" spellcheck="false" readonly placeholder="Load the compiler to edit this chart."></textarea><small id="compile-shortcut">Ctrl or ⌘ + Enter to compile</small><div id="status" role="status">The compiler runs locally when you open this editor.</div></div>
-<div><div class="row"><small id="shader-label">Generated WGSL</small><button class="btn" id="save" disabled>Save Wasm ↓</button></div><pre id="shader" aria-labelledby="shader-label" tabindex="0"></pre><div id="stats"></div></div>
-</div>
-</section>
+<p class="more"><a href="/guide">Read the language principles</a><a href="/plan">Open the project plan</a><a href="/data/normalized.arrows" download>Download Arrow sample ↓</a></p>
 </main>
-<footer><a href="/studio">Open Studio</a><a href="/guide">Read the language principles</a><a href="/plan">Open the project plan</a><a href="/data/normalized.arrows" download>Download Arrow sample ↓</a></footer>
+<!--SITE_FOOTER-->
 <dialog id="example-inspector" aria-labelledby="inspect-title">
   <div class="inspect-head">
     <div><small id="inspect-category">Example details</small><h2 id="inspect-title" tabindex="-1">Example details</h2></div>
@@ -435,14 +422,14 @@ a[data-example]{scroll-margin-block:14px}
   const labels=new Map([...action.options].slice(1).map(option=>[option.value,option.textContent]))
   const sections=["studies","charts","projects","standard"].map(id=>document.getElementById(id))
   const families={
-    diagrams:"architecture review population dependencies trace targets std_flow_map std_row_flow std_dependency_matrix",
-    linked:"motion buoys coastal_height coastal_airspeed extrema signal ridge_east ridge_north flow_speed flow cell plume_profile shelf_profile volume strata plume-surface strata-surface orbit_depth braid spiral compare station_shift lunar_features apollo_sites stream instruments basin coastal_speed basin_path launch orbit",
+    diagrams:"architecture review population dependencies trace targets ir std_flow_map std_row_flow std_dependency_matrix",
+    linked:"motion gauges buoys coastal_height coastal_airspeed extrema signal ridge_east ridge_north flow_speed flow cell plume_profile shelf_profile volume strata plume-surface strata-surface orbit_depth braid spiral compare station_shift lunar_features apollo_sites stream instruments basin coastal_speed basin_path launch orbit",
     statistics:"extrema signal fixture_station iris_scores mean_error latency_classes summary station_shift faceted_bands tide_watch percentiles quartiles means petals lengths shares flowers compare iris_row iris_summary std_histogram std_interval std_proportions",
     large:"braid scatter surface spiral interference stream envelope tide_watch",
     patterns:"braid spiral scatter interference flow cell volume strata plume-surface strata-surface field terrain normalize polar coil multiplication trajectory std_path std_polar std_columns",
     spatial:"ridge_east ridge_north match plume_profile shelf_profile orbit_depth lunar_features apollo_sites braid scatter surface spiral interference stream flow cell volume strata plume-surface strata-surface trajectory terrain flowers coil multiplication normalize orbit_path orbit launch atlas moon placement instruments basin basin_path std_path std_cloud std_columns",
     maps:"match orbit_depth lunar_features apollo_sites atlas moon orbit launch placement local local-file pacific instruments basin altitude lunar_range orbit_path",
-    time:"motion buoys coastal_height coastal_airspeed signal flow_speed calibration orbit_depth coastal_speed basin_path profile envelope tide_watch trajectory orbit launch flow cell instruments basin altitude lunar_range orbit_path std_profile std_area",
+    time:"motion gauges buoys coastal_height coastal_airspeed signal flow_speed calibration orbit_depth coastal_speed basin_path profile envelope tide_watch tide_window trajectory orbit launch flow cell instruments basin altitude lunar_range orbit_path std_profile std_area",
     cargo:"fixture_station iris_row iris_summary latency proof",
     standard:"braid scatter surface spiral interference"
   }
@@ -506,6 +493,7 @@ a[data-example]{scroll-margin-block:14px}
     if(route.startsWith("std_"))tags.push("standard")
     const hints=[
       page==="flow"?"velocity current simulation particles advection vector field WebGPU Wasm":"",
+      page==="gauges"?"tide water level alignment coverage interval sampling clock outages jetty lagoon":"",
       page==="buoys"?"ocean temperature dissolved oxygen keyed snapshot animation water quality":"",
       page==="motion"||page==="instruments"||["coastal_height","coastal_airspeed","coastal_speed","basin_path"].includes(route)?"aircraft gltf timeline trajectory instruments flight":"",
       page==="stream"?"arrow IPC compaction GPU filtering elevation terrain ellipse rectangle brush":"",
@@ -643,9 +631,9 @@ a[data-example]{scroll-margin-block:14px}
 </script>
 <script type="module">
 // The examples, search and filters work without requesting the compiler.
-// The editor and catalogue share one instance, including concurrent opens.
+// Concurrent library opens share one compiler instance.
 const $=id=>document.getElementById(id)
-let compiler,scalar,loading,initializing,connecting
+let loading,connecting
 function localCompiler(){
   if(!loading)loading=import("./engine.js")
     .then(({createCompiler})=>createCompiler())
@@ -662,54 +650,13 @@ function loadLibrary(){
       $("definition-info").textContent=error.message+" · Close and reopen the library to retry."
     })
 }
-function loadEditor(){
-  if(initializing)return initializing
-  const button=$("compile")
-  button.disabled=true
-  button.textContent="Loading…"
-  $("status").textContent="Loading the Wasm compiler…"
-  initializing=Promise.all([localCompiler(),fetch("./data/normalize.viz").then(response=>{
-    if(!response.ok)throw Error("Example source is unavailable")
-    return response.text()
-  })]).then(([instance,source])=>{
-    compiler=instance
-    $("source").value=source
-    $("source").readOnly=false
-    button.disabled=false
-    button.textContent="Compile ↗"
-    button.onclick=compile
-    compile()
-  }).catch(error=>{
-    initializing=undefined
-    button.disabled=false
-    button.textContent="Retry"
-    $("status").textContent=error.message
-  })
-  return initializing
-}
-$("compile").onclick=loadEditor
-$("source").addEventListener("focus",loadEditor)
-$("source").addEventListener("keydown",event=>{
-  if(event.key==="Enter"&&(event.ctrlKey||event.metaKey)){
-    event.preventDefault()
-    if(compiler)compile()
-    else loadEditor()
-  }
-})
-$("save").onclick=()=>{
-  const a=document.createElement("a")
-  a.href=URL.createObjectURL(new Blob([scalar],{type:"application/wasm"}))
-  a.download="normalize.wasm"
-  a.click()
-  setTimeout(()=>URL.revokeObjectURL(a.href),500)
-}
 $("library").addEventListener("toggle",loadLibrary)
 function followAnchor(){
   if(location.hash==="#library"){
     $("library").open=true
     loadLibrary()
   }
-  if(location.hash==="#compiler")loadEditor()
+  if(location.hash==="#compiler")location.replace("./playground.html?program=normalize")
 }
 window.addEventListener("hashchange",followAnchor)
 followAnchor()
@@ -787,21 +734,5 @@ function restoreDetails(){
 }
 restoreDetails()
 window.addEventListener("popstate",restoreDetails)
-function compile(){
-  const source=$("source").value
-  try{
-    const start=performance.now()
-    const report=compiler.check(source)
-    const cpu=compiler.compile(source,"normalize","wasm")
-    const gpu=compiler.compile(source,"terrain","webgpu")
-    const ms=performance.now()-start
-    const value=new WebAssembly.Instance(cpu.module).exports.normalize(37.5,100)
-    $("shader").textContent=gpu.wgsl
-    $("status").textContent="normalize(37.5, 100) = "+value+" · "+(report.cache_hit?"cached check":"new check")
-    $("stats").textContent=cpu.bytes.length+" B scalar Wasm · "+gpu.bytes.length+" B GPU module · "+ms.toFixed(2)+" ms local compile"
-    scalar=cpu.bytes
-    $("save").disabled=false
-  }catch(e){$("status").textContent=[e.code,e.message,e.hint].filter(Boolean).join(" · ");$("save").disabled=true;$("stats").textContent="Last successful shader shown"}
-}
 </script>
 </body></html>

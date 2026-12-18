@@ -1,7 +1,7 @@
 import {createHash} from "node:crypto"
 import {readFileSync} from "node:fs"
 
-// Workflow diagrams describe the implementation and the native experiment. The other datasets
+// Workflow diagrams describe the installed paths and optional native generators. The other datasets
 // come directly from this compiler build and its checked ridge fixture.
 export function architectureStudies(library,bins,query,ridgeSource,numericSource){
   const {definitions}=library
@@ -15,8 +15,8 @@ export function architectureStudies(library,bins,query,ridgeSource,numericSource
     data:{categories:labels,rows:edges.map(([from,to])=>[from,to,1])}
   })
   const compiler=workflow("architecture","From source to a frame",
-    "Rust bootstraps the compiler. A checked .viz function chooses how to lower each kernel and chart. Open the routing policy below to try nine examples.",
-    [".viz source","Checked graph","Evaluate","Wasm","WGSL","Optional Rust","CPU layout","Portable CPU","WebGPU","Cargo"],
+    "Rust bootstraps viz. Three checked .viz functions select a GPU route, carry known zero and unit operands through arithmetic and decide which numeric results need a finite check. Select a branch to follow a program to the CPU or GPU.",
+    [".viz source","Checked graph","Evaluate","Wasm","WGSL","Optional Rust","CPU layout","Portable CPU","WebGPU","Cargo","Native","JIT or ELF"],
     [
       "A chart names typed columns, its missing-data policy and expressions for each mark. Agents can ask which fields they may edit.",
       "The checker resolves names, types, contracts and dependencies. With viz session, an agent can retain a checked program, try an edit and reuse unchanged compiled functions.",
@@ -24,22 +24,26 @@ export function architectureStudies(library,bins,query,ridgeSource,numericSource
       "viz wasm emits a portable scalar WebAssembly module directly. A WebGPU launch module has a different ABI and needs a GPU host.",
       "The checked gpu_lowering function selects a candidate stage and precision. Further checks can reject the candidate. viz wgsl emits WGSL and validates it with Naga.",
       "Choose viz emit to generate Rust for an existing project. Agents working with a standalone .viz program can skip this branch.",
-      "The bootstrap runtime performs reference layout on the CPU. This path is distinct from compiling a chart to native machine code.",
-      "An existing Wasm host can load the scalar module. Studio and the architecture page also carry the browser compiler and layout runtime.",
+      "The runtime can inspect geometry without drawing. Live charts require WebGPU and show a warning if it is unavailable.",
+      "A Wasm host runs the scalar module. The optional session disk cache reuses these modules by content across processes. Studio carries its own compiler and layout runtime.",
       "Native wgpu and browser WebGPU can keep projections and counters resident. Brushing reuses buffers. Inspection and export account for reads separately.",
-      "Rust callers can opt into Cargo builds and Rust crate interop. Building the bootstrap compiler is work for the distributor."
-    ],[[0,1],[1,2],[1,3],[1,4],[1,5],[2,6],[3,7],[4,8],[5,9]],1)
+      "Rust callers can opt into Cargo builds and Rust crate interop. Building the bootstrap compiler is work for the distributor.",
+      "An optional build of viz includes Cranelift or LLVM. It uses the same ordered numeric plan as the scalar Wasm compiler for supported f64 expressions. Inspect the plan with viz ir.",
+      "viz jit runs a supported function in memory. viz object writes a relocatable Linux object for ARM64 or x86-64. Open CPU targets to compare the generators."
+    ],[[0,1],[1,2],[1,3],[1,4],[1,5],[1,10],[2,6],[3,7],[4,8],[5,9],[10,11]],1)
   const targets=workflow("architecture-targets","Direct native compilation",
-    "Two experimental generators compile the same checked scalar operations. Select a generator for its costs. The installed viz CLI still uses the interpreter for native scalar calls.",
-    ["Typed IR","Cranelift","LLVM","CPU code","ARM64","x86-64"],
+    "An experimental build of viz can include either generator or both. Use viz jit for in-process execution and viz object for Linux object files. The table records the earlier ARM64 comparison on the four fixed kernels.",
+    ["Typed IR","Cranelift","LLVM","JIT","ELF object","Host CPU","ARM64","x86-64"],
     [
       "A checked numeric plan preserves operand order, types, guards and the first error. The experiment feeds this plan to both generators. Charts have a separate layout and buffer plan.",
       "Cranelift uses its speed setting. The first measurement includes code generation, finalization and entry lookup. Recompilation builds new code inside the same process.",
       "LLVM validates and optimizes the module at O2. LLJIT links its object in memory. A separate measurement covers emitting a relocatable object.",
-      "JIT makes code callable in the running process. Ahead-of-time compilation emits an object. The comparison links that object with the same C runner used for a hand-written control.",
+      "viz jit calls the machine code in this process. Keep viz session open to reuse compatible compiled functions. The argument values may change between calls.",
+      "viz object emits a relocatable file with a checked f64 entry point. A separate linker is needed to build a standalone native application from the object.",
+      "The in-process JIT uses the machine running viz. Contract and finite-number checks run in the generated function. The optional LLVM backend also needs its shared library.",
       "A Raspberry Pi 5 ran the ARM64 code. Both generators matched the frozen results and error statuses for the four numeric kernels, including signed zero and rejected inputs.",
-      "Both generators emitted x86-64 objects. The check covered ELF format, symbols and repeatable bytes. Execution on a physical x86-64 machine is still open."
-    ],[[0,1],[0,2],[1,3],[2,3],[3,4],[3,5]],1)
+      "Both generators emit x86-64 objects. A separate Linux test executes the results under emulation to compare values and guard failures. Speed measurements need physical x86-64 hardware."
+    ],[[0,1],[0,2],[1,3],[2,3],[1,4],[2,4],[3,5],[4,6],[4,7]],1)
   const measurement=JSON.parse(readFileSync("docs/research/cpu-arm64.json","utf8"))
   if(measurement.schema!=="viz-lang:cpu-summary@1"||measurement.target!=="aarch64-unknown-linux-gnu"||
      measurement.hashes.source!==createHash("sha256").update(numericSource).digest("hex"))

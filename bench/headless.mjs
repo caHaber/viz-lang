@@ -1,22 +1,35 @@
 // Time a tool invocation separately from a persistent, DOM-free Wasm compiler.
 // Run after cargo build --release --bin viz and node viz/build.mjs.
+// node bench/headless.mjs [samples] [--out=PATH]
 import {createCompiler} from "../viz/web/engine.js"
+import {finishMachine,hostDescription,requireQuiet,sampleMachine} from "./machine.mjs"
 import {execFileSync} from "node:child_process"
+import {createHash} from "node:crypto"
 import {mkdirSync,mkdtempSync,readFileSync,writeFileSync,rmSync} from "node:fs"
-import {resolve} from "node:path"
+import {dirname,resolve} from "node:path"
 import {fileURLToPath} from "node:url"
+import {parseArgs} from "node:util"
 import assert from "node:assert/strict"
 process.chdir(fileURLToPath(new URL("../",import.meta.url)))
+const {values:options,positionals}=parseArgs({allowPositionals:true,options:{
+  out:{type:"string",default:"target/bench/headless.json"},
+}})
 const target=resolve(process.env.CARGO_TARGET_DIR||"target")
 const viz=resolve(target,"release/viz")
-const n=Number(process.argv[2]||31)
+const n=Number(positionals[0]||31)
 if(!Number.isInteger(n)||n<1||n>2000)throw Error("Choose 1 through 2000 samples")
+const machine=await requireQuiet("Headless benchmark")
 mkdirSync("target/bench",{recursive:true})
 const dir=mkdtempSync("target/bench/headless-")
 const db=dir+"/library.sqlite"
 const cli=(...args)=>execFileSync(viz,["--db",db,...args],{encoding:"utf8"})
 const metrics={}
+// The CLI proves library laws with Z3 when VIZ_Z3 or z3 on PATH names one.
+function solverVersion(){
+  try{return execFileSync(process.env.VIZ_Z3||"z3",["--version"],{encoding:"utf8"}).trim()}catch{return null}
+}
 function measure(name,count,fn){
+  sampleMachine(machine)
   for(let i=0;i<3;i++)fn(-1-i)
   const samples=[]
   for(let i=0;i<count;i++){
@@ -64,7 +77,16 @@ try{
  measure("wasm.warm.preview_field",repeat,()=>compiler.preview(item.source,"scatter",fields))
  assert.equal(compiler.preview(item.source,"scatter",fields).affected[0],"scatter")
  compiler.destroy()
- const report={node:process.version,defs:init.edited.length,proofs:Object.keys(init.proofs.proved),metrics}
- writeFileSync("target/bench/headless.json",JSON.stringify(report,null,2))
+ const sha256=path=>createHash("sha256").update(readFileSync(path)).digest("hex")
+ const report={
+   node:process.version,defs:init.edited.length,proofs:Object.keys(init.proofs.proved),metrics,
+   schemaVersion:2,generatedAt:new Date().toISOString(),
+   environment:{...hostDescription(),solver:solverVersion(),
+     cliSha256:sha256(viz),wasmSha256:sha256("target/viz/viz.wasm"),
+     allowBusy:process.env.VIZ_BENCH_ALLOW_BUSY==="1"},
+   machine:finishMachine(machine),
+ }
+ mkdirSync(dirname(resolve(options.out)),{recursive:true})
+ writeFileSync(options.out,JSON.stringify(report,null,2)+"\n")
  console.log(JSON.stringify(report,null,2))
 }finally{rmSync(dir,{recursive:true,force:true})}

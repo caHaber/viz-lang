@@ -1,0 +1,31 @@
+// Synthetic water levels in a common local frame, starting at 06:30.
+// Both plots share an editable measurement interval. Empty observations break both curves.
+pub chart jetty(minute: f64, level: f64) {
+    title "North Jetty";
+    axes "Minutes from 06:30", "Water level";
+    units "min", "m";
+    missing gap;
+    interact select;
+    callout "Jetty" at selection;
+    region "Interval" at x(20.0, 60.0);
+    interact brush "Interval" step 1.0;
+    rule "Reference" at y(2.0);
+    animate timeline by minute every 550 ms;
+    animate selection 180 ms smoothstep;
+    line(minute, level) as "Jetty";
+}
+
+pub chart lagoon(minute: f64, level: f64) {
+    title "Inner lagoon";
+    axes "Minutes from 06:30", "Water level";
+    units "min", "m";
+    missing gap;
+    interact select;
+    callout "Lagoon" at selection;
+    region "Interval" at x(20.0, 60.0);
+    interact brush "Interval" step 1.0;
+    rule "Reference" at y(2.0);
+    animate timeline by minute every 550 ms;
+    animate selection 180 ms smoothstep;
+    line(minute, level) as "Lagoon";
+}

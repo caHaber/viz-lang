@@ -1,4 +1,5 @@
 [workspace]
+exclude = ["tools/cpu-lab"]
 members = ["runtime", "arrow", "compiler", "examples/migration", "examples/direct", "examples/observatory", "viz"]
 resolver = "3"
 
@@ -25,7 +26,12 @@ default-run = "viz"
 name = "viz"
 path = "src/main.rs"
 
+[features]
+native-cranelift = ["dep:viz-cpu-lab", "viz-cpu-lab/cranelift"]
+native-llvm = ["dep:viz-cpu-lab", "viz-cpu-lab/llvm"]
+
 [dependencies]
+viz-cpu-lab = { path = "tools/cpu-lab", default-features = false, optional = true }
 viz-lang-compiler.workspace = true
 wasmparser = { version = "0.264", default-features = false, features = ["std", "validate", "features"] }
 serde.workspace = true

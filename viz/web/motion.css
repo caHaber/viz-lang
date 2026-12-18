@@ -8,9 +8,12 @@
 .lead h1{font-size:clamp(44px,5.2vw,74px)}
 .lead p:last-child{max-width:50ch;color:var(--muted);padding-bottom:4px}
 #motionStatus{color:var(--accent);margin:14px 0}
-.transport{background:var(--primary);padding:12px 18px;display:grid;grid-template-columns:90px 44px minmax(60px,1fr) 44px auto;align-items:center;gap:12px;color:var(--major)}
+.transport{background:var(--primary);padding:12px 18px;display:grid;grid-template-columns:90px 86px 44px minmax(60px,1fr) 44px auto;align-items:center;gap:12px;color:var(--major)}
 #motionPlay{background:var(--light);color:var(--ink);height:44px}
 #motionPlay:hover{background:var(--major)}
+#motionReverse{height:44px;font-weight:600;color:var(--major);border:1px solid var(--middle);padding-inline:7px}
+#motionReverse[aria-pressed="true"],#motionReverse:hover{background:var(--light);color:var(--ink)}
+#motionReverse[aria-pressed="true"]{text-decoration:underline;text-underline-offset:4px}
 #motionBack,#motionNext{color:var(--major);font-size:24px;min-height:44px}
 #motionBack:enabled:hover,#motionNext:enabled:hover{background:var(--major);color:var(--ink)}
 #motionTime{width:100%;margin:0;min-height:44px;min-width:0;accent-color:var(--light);cursor:pointer}
@@ -53,7 +56,8 @@ h2{font-size:clamp(25px,2.3vw,35px);margin-top:4px}
   .lead p:last-child{font-size:14px}
   .lead .eyebrow{font-size:10px}
   .transport{padding:8px 10px;gap:2px;grid-template-columns:74px 44px minmax(50px,1fr) 44px}
-  #motionClock{grid-column:1/-1;grid-row:1;justify-content:space-between;min-width:0;padding:2px 2px 4px}
+  #motionReverse{grid-column:1;grid-row:1;font-size:13px}
+  #motionClock{grid-column:2/-1;grid-row:1;justify-content:space-between;min-width:0;padding:2px 2px 4px}
   #motionElapsed{font-size:16px}
   #motionPlots,.motion-notes{grid-template-columns:minmax(0,1fr);gap:24px}
   #motionPlots article{padding:0}

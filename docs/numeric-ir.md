@@ -2,6 +2,8 @@
 
 [Trace a kernel](https://cahaber.github.io/viz-lang/viz-lang-Architecture.html#ir) runs the local compiler in Wasm. Change the three numbers and follow the value on each arrow. Choose **Try division by zero** to stop at the division. The diagram uses the standard `flow_map` chart on an edge table produced by the compiler. Its inspector reports the instruction, canonical location, value and direct neighbors. A rejected source edit leaves the last checked diagram available. Private inputs are excluded from **Download IR**. An exported SVG includes the displayed values.
 
+Try **Trace finite checks** on the diagram to inspect the [checked guard policy](compiler-policy.md#finite-results-in-the-numeric-plan). An arithmetic plan carries per-operation decisions and the [operand class](compiler-policy.md#operand-classes-through-arithmetic) of each slot, each with the identity of its policy. An [optional native build](native.md) can JIT the function or write a Linux object directly from the same plan.
+
 ## Use the installed compiler
 
 The [test program](../bench/fixtures/numeric.viz) includes three kernels and one guarded function. Its contrast calculation is `(sample - background) / (sample + background) * gain`.
@@ -32,6 +34,7 @@ The same queries work in a [persistent session](session.md) and through the brow
 
 ```sh
 cargo test --locked -p viz-lang-compiler --test numeric_ir
+cargo test --locked -p viz-lang-compiler --lib numeric_ir -- --include-ignored
 cargo test --locked --test session
 VIZ_BIN=target/debug/viz node viz/tests/run.mjs numeric-ir diagram-parity architecture
 ```

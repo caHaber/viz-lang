@@ -1,0 +1,9 @@
+// Import a checked definition from the standard library.
+use std::viz::unit_interval;
+
+pub chart scaled(hour: f64, level: f64) {
+    missing gap;
+    title "Tide within its daily range";
+    axes "Hour", "Share of range";
+    line(hour, unit_interval(level, 1.1, 2.1)) as "Level";
+}

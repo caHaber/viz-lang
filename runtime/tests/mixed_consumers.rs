@@ -460,3 +460,277 @@ fn compacted_mixed_slots_reuse_on_same_size_reselection_and_partial_teardown() {
     assert_shared_refresh(before[1], state(surface, Secondary), true);
     assert_port(&runtime, surface, Secondary, None, &[[0; 2]; 8]);
 }
+
+#[test]
+#[ignore = "requires native WebGPU"]
+fn guarded_port_switch_keeps_direct_brush_and_peer() {
+    let mut runtime = pollster::block_on(Runtime::new()).unwrap();
+    let (projection, histogram, line) = fixture(&mut runtime, false);
+    let (_, _, wrong_line) = fixture(&mut runtime, true);
+    let mut surface = runtime
+        .render_linked_plan_with_density(
+            projection.resident(),
+            projection.plan(),
+            SIZE,
+            CAMERA,
+            LinkedViewOptions::default(),
+        )
+        .unwrap();
+    runtime
+        .attach_histogram_chart(&mut surface, &histogram, SIZE)
+        .unwrap();
+    runtime
+        .attach_density_line_chart_at(&mut surface, Secondary, &line, ROW, SIZE)
+        .unwrap();
+    let obsolete = state(&surface, Primary).revision.unwrap();
+    runtime
+        .set_linked_selection(&surface, BRUSH, SLICE)
+        .unwrap();
+    let previous = state(&surface, Primary);
+    let expected = previous.revision.unwrap();
+    let peer = state(&surface, Secondary);
+    let producer = surface.density_activity().unwrap();
+    let color = surface.histogram_chart_texture_at(Primary).unwrap().clone();
+    let peer_color = surface
+        .histogram_chart_texture_at(Secondary)
+        .unwrap()
+        .clone();
+    let before = surface.histogram_charts();
+
+    for (revision, recipe, selector, size) in [
+        (obsolete, &line, Some(ROW), SIZE),
+        (peer.revision.unwrap(), &line, Some(ROW), SIZE),
+        (expected, &wrong_line, Some(ROW), SIZE),
+        (expected, &histogram, Some(ROW), SIZE),
+        (expected, &line, None, SIZE),
+        (expected, &line, Some(DensityLine::Column(32)), SIZE),
+        (expected, &line, Some(ROW), [127, SIZE[1]]),
+    ] {
+        assert!(
+            runtime
+                .replace_linked_chart_at(&mut surface, Primary, revision, recipe, selector, size)
+                .is_err()
+        );
+        assert_eq!(surface.histogram_charts(), before);
+        assert_eq!(state(&surface, Primary), previous);
+        assert_eq!(state(&surface, Secondary), peer);
+        assert_eq!(surface.density_activity().unwrap(), producer);
+        assert_eq!(surface.histogram_chart_texture_at(Primary), Some(&color));
+    }
+
+    let column = DensityLine::Column(4);
+    let switched = runtime
+        .replace_linked_chart_at(&mut surface, Primary, expected, &line, Some(column), SIZE)
+        .unwrap();
+    let candidate = switched.after.primary.unwrap();
+    assert_eq!(switched.previous_revision, expected);
+    assert_eq!(
+        switched.revision,
+        state(&surface, Primary).revision.unwrap()
+    );
+    assert_ne!(switched.revision.attachment, expected.attachment);
+    assert_eq!(
+        (
+            switched.revision.producer,
+            switched.revision.histogram,
+            switched.revision.range,
+            switched.revision.density
+        ),
+        (
+            expected.producer,
+            expected.histogram,
+            expected.range,
+            expected.density
+        )
+    );
+    assert_eq!(switched.before, before);
+    assert_eq!(switched.after, surface.histogram_charts());
+    assert_eq!(switched.after.shared_histogram_bytes, 0);
+    assert_eq!(
+        switched.after.shared_density_bytes,
+        before.shared_density_bytes
+    );
+    assert_eq!(
+        switched.peak_additional_bytes,
+        before.additional_peak_bytes + candidate.additional_peak_bytes
+    );
+    assert_eq!(
+        switched.peak_referenced_bytes,
+        before.referenced_bytes + candidate.additional_peak_bytes
+    );
+    assert_eq!(
+        (
+            switched.settings_upload_bytes,
+            switched.selector_upload_bytes
+        ),
+        (176, 4)
+    );
+    assert_eq!(
+        (
+            switched.submissions,
+            switched.compute_dispatches,
+            switched.draws,
+            switched.automatic_readback_bytes
+        ),
+        (1, 3, 1, 0)
+    );
+    assert_eq!(state(&surface, Primary).inspection_bytes, 0);
+    assert_eq!(state(&surface, Secondary), peer);
+    assert_eq!(
+        surface.histogram_chart_texture_at(Secondary),
+        Some(&peer_color)
+    );
+    assert_eq!(surface.density_activity().unwrap(), producer);
+
+    // Only the attachment changed, so the old ticket must still be refused.
+    assert!(
+        runtime
+            .replace_linked_chart_at(&mut surface, Primary, expected, &histogram, None, SIZE)
+            .is_err()
+    );
+    assert_eq!(state(&surface, Primary).revision, Some(switched.revision));
+
+    let alien = pollster::block_on(Runtime::new()).unwrap();
+    let ownership = alien
+        .replace_linked_chart_at(
+            &mut surface,
+            Primary,
+            switched.revision,
+            &histogram,
+            None,
+            SIZE,
+        )
+        .unwrap_err();
+    assert!(ownership.message.contains("different runtime device"));
+    assert_eq!(state(&surface, Primary).revision, Some(switched.revision));
+    assert_eq!(surface.histogram_charts(), switched.after);
+
+    runtime.wait().unwrap();
+    let (_, counts) = oracle(&POINTS, (BRUSH, SLICE), column);
+    assert_port(&runtime, &surface, Primary, Some(column), &counts);
+    let moved = DensityLine::Column(28);
+    runtime
+        .set_density_line_chart_at(&surface, Primary, moved)
+        .unwrap();
+    let current = state(&surface, Primary).revision.unwrap();
+    assert_eq!(current.line, switched.revision.line + 1);
+    assert!(
+        runtime
+            .replace_linked_chart_at(
+                &mut surface,
+                Primary,
+                switched.revision,
+                &histogram,
+                None,
+                SIZE
+            )
+            .is_err()
+    );
+    assert!(
+        runtime
+            .replace_histogram_chart_at(&mut surface, Primary, current, &histogram, SIZE)
+            .is_err()
+    );
+    assert_eq!(state(&surface, Secondary), peer);
+    let back = runtime
+        .replace_linked_chart_at(&mut surface, Primary, current, &histogram, None, SIZE)
+        .unwrap();
+    let next = back.after.primary.unwrap();
+    assert_eq!(
+        back.peak_additional_bytes,
+        back.before.additional_peak_bytes + next.additional_peak_bytes
+    );
+    assert_eq!(
+        back.peak_referenced_bytes,
+        back.before.referenced_bytes + next.additional_peak_bytes + next.shared_histogram_bytes
+    );
+    assert_eq!(
+        (back.selector_upload_bytes, back.automatic_readback_bytes),
+        (0, 0)
+    );
+    assert_eq!(state(&surface, Secondary), peer);
+    assert_eq!(surface.density_activity().unwrap(), producer);
+    let (hist, _) = oracle(&POINTS, (BRUSH, SLICE), moved);
+    assert_port(&runtime, &surface, Primary, None, &hist);
+}
+
+#[test]
+#[ignore = "requires native WebGPU"]
+fn guarded_port_switch_refuses_obsolete_compacted_range_even_at_same_count() {
+    let mut runtime = pollster::block_on(Runtime::new()).unwrap();
+    let (projection, histogram, line) = fixture(&mut runtime, true);
+    let mut graph = runtime
+        .prepare_linked_compaction_with_density(
+            &projection,
+            SIZE,
+            CAMERA,
+            LinkedViewOptions::default(),
+            None,
+        )
+        .unwrap();
+    let base = graph.plan().peak_resident_bytes;
+    runtime
+        .attach_compacted_histogram_chart_at(&mut graph, Secondary, &histogram, SIZE)
+        .unwrap();
+    runtime
+        .attach_compacted_density_line_chart(&mut graph, &line, ROW, SIZE)
+        .unwrap();
+    let left = SelectionBox {
+        min: [0.; 3],
+        max: [0.25, 1., 1.],
+    };
+    let right = SelectionBox {
+        min: [0.75, 0., 0.],
+        max: [1.; 3],
+    };
+    runtime.select_linked_compaction(&mut graph, left).unwrap();
+    let obsolete = state(graph.surface().unwrap(), Secondary).revision.unwrap();
+    runtime.select_linked_compaction(&mut graph, right).unwrap();
+    let surface = graph.surface().unwrap();
+    let previous = state(surface, Secondary);
+    let peer = state(surface, Primary);
+    let before = surface.histogram_charts();
+    let expected = previous.revision.unwrap();
+    assert_eq!(expected.range, obsolete.range + 1);
+    assert!(
+        runtime
+            .replace_compacted_linked_chart_at(
+                &mut graph,
+                Secondary,
+                obsolete,
+                &line,
+                Some(ROW),
+                SIZE
+            )
+            .is_err()
+    );
+    assert_eq!(graph.surface().unwrap().histogram_charts(), before);
+    let replacement = runtime
+        .replace_compacted_linked_chart_at(
+            &mut graph,
+            Secondary,
+            expected,
+            &line,
+            Some(DensityLine::Column(16)),
+            SIZE,
+        )
+        .unwrap();
+    assert_eq!(replacement.after.shared_histogram_bytes, 0);
+    assert_eq!(
+        graph.plan().peak_resident_bytes,
+        base + replacement.after.additional_peak_bytes
+    );
+    assert_eq!(graph.plan().automatic_readback_bytes, 0);
+    let surface = graph.surface().unwrap();
+    assert_eq!(state(surface, Primary), peer);
+    assert_eq!(state(surface, Secondary).inspection_bytes, 0);
+    assert_eq!(replacement.revision.range, expected.range);
+    let (_, density) = oracle(&POINTS[5..], FULL, DensityLine::Column(16));
+    assert_port(
+        &runtime,
+        surface,
+        Secondary,
+        Some(DensityLine::Column(16)),
+        &density,
+    );
+}

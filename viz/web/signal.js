@@ -16,7 +16,7 @@ const signalDefaults=/*SIGNAL_REQUEST*/null
   const amplitude=n=>n.toLocaleString("en-US",{maximumSignificantDigits:6})+" mV"
   const gallery=el("Gallery")
   const adjacent=location.protocol==="file:"||location.pathname.endsWith(".html")
-  if(adjacent)gallery.href="./index.html"
+  if(adjacent)gallery.href="./examples.html"
   let runtime,curveView,traceView,receipt,pairIndex,curveHit=null,traceHit=null,queued,frame,stopped=false
 
   function announce(message){

@@ -1,0 +1,105 @@
+.gauge-header,#gaugesStudy{width:min(1180px,92%);margin:auto}
+.gauge-header{min-height:70px;border-bottom:1px solid var(--ink)}
+.gauge-header nav,.gauge-more{display:flex;align-items:center;flex-wrap:wrap;gap:0 20px}
+.gauge-header nav :is(a,button),.gauge-more :is(a,button){color:var(--primary);font-weight:650;
+  min-height:44px;display:inline-flex;align-items:center;font-size:14px;text-underline-offset:4px}
+.gauge-header nav :is(a,button):hover,.gauge-more :is(a,button):hover{color:var(--accent)}
+.gauge-lead{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,.46fr);align-items:end;
+  gap:22px 40px;margin:clamp(24px,4.2vh,55px) 0 28px}
+.gauge-lead h1{font-size:clamp(44px,5.2vw,76px);line-height:1.05;margin-bottom:12px}
+.gauge-lead em{color:var(--primary)}
+.gauge-lead p:not(.gauge-kicker){max-width:66ch;color:var(--muted)}
+.gauge-kicker,.gauge-total>span,.gauge-heading small{font:12px/1.5 var(--mono);
+  text-transform:uppercase;letter-spacing:.07em;color:var(--primary)}
+.gauge-kicker{margin-bottom:8px}
+.gauge-total{padding:14px 0 4px 26px;border-left:2px solid var(--primary);font-variant-numeric:tabular-nums}
+.gauge-total div{color:var(--primary);font:clamp(19px,1.65vw,26px)/1.1 var(--serif);white-space:nowrap}
+.gauge-total strong{font-size:clamp(60px,6vw,76px);font-weight:500;letter-spacing:-.06em}
+#gaugesRange{font-size:14px;margin-top:6px;color:var(--muted)}
+#gaugesControls{border:none;padding:0;margin:0;min-width:0;min-inline-size:0}
+#gaugesControls legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.gauge-toolbar,.gauge-inputs,.gauge-presets,.gauge-heading,.gauge-cursor>div{display:flex;align-items:center}
+.gauge-toolbar{background:var(--primary);padding:11px 17px;justify-content:space-between;flex-wrap:wrap;gap:10px;color:white}
+.gauge-inputs{gap:clamp(12px,2.5vw,32px);font-size:14px}
+.gauge-inputs label,.gauge-heading label{display:flex;align-items:center;gap:9px}
+.gauge-inputs input,.gauge-heading select{line-height:1.25;min-height:44px;background:var(--paper);color:var(--ink);
+  border:none;padding:6px 10px;font-weight:600;min-width:0;max-width:100%}
+.gauge-inputs input{font-size:16px}
+.gauge-inputs input:focus-visible,.gauge-heading select:focus-visible{outline:3px solid var(--accent)}
+.gauge-presets{gap:5px;flex-wrap:wrap}
+.gauge-presets button,.gauge-cursor button,#gaugesApply{min-width:44px;min-height:44px;
+  padding:7px 12px;line-height:1.2;border:1px solid #fff7;font-size:14px}
+.gauge-presets button:hover,.gauge-presets button[aria-pressed=true],#gaugesApply:enabled:hover{background:var(--light);color:var(--ink)}
+#gaugesApply:disabled{opacity:.55;cursor:not-allowed;color:inherit}
+.gauge-toolbar :focus-visible{outline:2px solid white;outline-offset:1px}
+.gauge-brush-help{margin:10px 0 0;color:var(--muted);font-size:14px}
+#gaugesError{color:var(--ink);border-left:3px solid var(--accent);margin:15px 0;padding-left:9px}
+#gaugesPlots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 34px;padding:23px 0 19px}
+.gauge-heading{justify-content:space-between;align-items:flex-start;gap:10px}
+.gauge-heading h2{font-size:clamp(25px,2.4vw,34px);line-height:1.12;margin-bottom:3px}
+.gauge-heading small{font-size:11px}
+.gauge-heading label{font-size:13px;flex-shrink:0}
+.gauge-heading select{border:1px solid var(--grid);font-size:16px}
+#gaugesPlots .plot{height:clamp(240px,29vh,340px);margin:8px 0}
+.gauge-support,.gauge-detail,.gauge-cursor{font-variant-numeric:tabular-nums}
+.gauge-support{font-weight:600;font-size:15px}
+.gauge-detail,.gauge-caption,.gauge-notes p{color:var(--muted);font-size:14px}
+.gauge-cursor{display:grid;grid-template-columns:auto minmax(160px,1fr) minmax(270px,auto);gap:8px 26px;
+  align-items:center;border-block:1px solid var(--grid);padding:14px 0;font-size:14px}
+.gauge-cursor label{display:grid;gap:2px}
+.gauge-cursor strong{font:28px/1.1 var(--serif);color:var(--primary)}
+.gauge-cursor>div{gap:14px}
+.gauge-cursor input{width:100%;min-width:0;min-height:44px;margin:0;accent-color:var(--primary)}
+.gauge-cursor button{border-color:var(--grid);font-size:20px}
+.gauge-cursor button:hover{background:var(--light);color:var(--ink)}
+#gaugesReadings{display:grid;gap:6px;font-weight:550;line-height:1.3}
+.gauge-caption{margin-top:16px;max-width:85ch}
+#gaugesRuns{font-size:14px;margin-top:11px}
+#gaugesIntervals{display:flex;flex-wrap:wrap;gap:4px 18px}
+#gaugesIntervals button{padding:5px 0;min-height:44px;color:var(--primary);font-weight:600;
+  text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+#gaugesIntervals button:is(:hover,[aria-pressed=true]){color:var(--accent);text-decoration-thickness:2px}
+.gauge-notes{border-top:1px solid var(--grid);margin-top:14px}
+.gauge-notes summary{cursor:pointer;font-weight:650;line-height:1.4;padding:14px 0}
+.gauge-notes p{margin-bottom:10px;max-width:84ch}
+.gauge-notes pre{font:13px/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;background:var(--major);padding:14px}
+#gaugesStudy{padding-bottom:48px}
+@media(max-width:955px){
+  .gauge-lead{grid-template-columns:minmax(0,1fr) 240px;gap:20px}
+  .gauge-toolbar{justify-content:flex-start}
+  .gauge-cursor{grid-template-columns:auto 1fr}
+  #gaugesReadings{grid-column:1/-1;display:flex;justify-content:space-between;flex-wrap:wrap}
+  .gauge-heading label{flex-direction:column;align-items:flex-end;gap:2px}
+}
+@media(max-width:735px){
+  .gauge-header{flex-wrap:wrap;min-height:60px;padding:6px 0}
+  .gauge-header .wordmark>span{display:none}
+  .gauge-header nav{gap:10px}
+  .gauge-header nav :is(a,button){font-size:13px}
+  .gauge-lead,#gaugesPlots{grid-template-columns:1fr}
+  .gauge-lead{gap:16px;margin-bottom:18px}
+  .gauge-lead p:not(.gauge-kicker){font-size:14px}
+  .gauge-total{padding:0 0 0 13px;display:grid;grid-template-columns:1fr auto;gap:0 8px;align-items:center}
+  .gauge-total div{grid-column:2;grid-row:1/3;font-size:16px}
+  .gauge-total strong{font-size:44px}
+  .gauge-total>span,.gauge-kicker{font-size:11px;letter-spacing:.04em}
+  #gaugesRange{font-size:12px;line-height:1.35;margin:0}
+  #gaugesPlots section+section{border-top:1px solid var(--grid);padding-top:20px}
+  .gauge-cursor{gap:12px}
+  .gauge-cursor>div{gap:6px}
+  #gaugesReadings{display:grid}
+}
+@media(max-width:490px){
+  .gauge-header .brand{font-size:17px}
+  .gauge-header .brand svg{width:25px}
+  .gauge-toolbar{padding:12px}
+  .gauge-inputs,.gauge-presets{display:grid;width:100%;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .gauge-inputs label{min-width:0;display:grid;gap:4px}
+  .gauge-inputs input{padding-inline:4px;width:100%}
+  #gaugesApply{grid-column:1/-1}
+  .gauge-presets{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .gauge-presets button{padding:6px;font-size:13px}
+  .gauge-lead h1{font-size:41px}
+  .gauge-cursor label{font-size:12px}
+  .gauge-more{gap:0 12px}
+}

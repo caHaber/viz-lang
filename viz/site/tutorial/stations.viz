@@ -1,0 +1,11 @@
+// One row per reading. Group the readings by station and summarize each group.
+pub chart stations(station: String, level: f64) {
+    missing drop;
+    title "Tide level by station";
+    axes "Station", "Level (m)";
+    data rows
+        |> group_by(station)
+        |> summarize(center = mean(level), spread = sd(level))
+        |> arrange(center);
+    interval(group_index, center, spread) as "Mean ± SD";
+}

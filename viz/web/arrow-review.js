@@ -21,6 +21,7 @@ export function createArrowReview(compiler,fixture){
   const by=id=>document.getElementById(id)
   const dialog=by("arrowReview"),opener=by("reviewArrow"),heading=by("arrowReviewTitle")
   const before=by("arrowReviewBefore"),after=by("arrowReviewAfter"),run=by("arrowReviewRun")
+  const key=by("arrowReviewKey")
   const sample=by("arrowReviewSample"),status=by("arrowReviewStatus"),result=by("arrowReviewResult")
   let revision=0,busy=false
 
@@ -47,13 +48,15 @@ export function createArrowReview(compiler,fixture){
   }
 
   function reset(){
-    before.value=after.value=""
+    before.value=after.value=key.value=""
     clear()
   }
 
   function describe(){
     clear()
-    status.textContent="Choose the before and after streams, then compare."
+    status.textContent=before.files.length&&after.files.length?
+      "Compare the selected files when ready.":
+      "Choose the before and after streams, then compare."
   }
 
   function show(report,first,second,description){
@@ -71,8 +74,11 @@ export function createArrowReview(compiler,fixture){
       status.textContent=report.unavailable
       return
     }
+    const keyed=Object.hasOwn(report,"key_column")
     status.textContent=report.bytes_equal?"The two streams have identical bytes.":
       report.logical_equal?"Different bytes, same ordered schema and values.":
+      keyed&&report.keyed_equal?"Same keys and values, different row order.":
+      keyed?"Differences found in the rows matched by key.":
         "Differences found in the aligned rows."
     const counts=append(result,"dl","")
     const count=(label,value)=>{
@@ -85,17 +91,22 @@ export function createArrowReview(compiler,fixture){
     const changes=[
       ["Rows with value changes",report.rows.values],
       ["Rows with missingness changes",report.rows.missingness],
-      ["Rows added at end",report.rows.added],
-      ["Rows removed at end",report.rows.removed],
+      [keyed?"Keys added":"Rows added at end",report.rows.added],
+      [keyed?"Keys removed":"Rows removed at end",report.rows.removed],
+      ...(keyed?[["Rows reordered",report.rows.reordered]]:[]),
       ["Cells with value changes",report.cells.values],
       ["Cells with missingness changes",report.cells.missingness],
     ]
     for(const [label,change] of changes)count(label,change.count)
-    append(result,"p","Rows align by position. A row can have both a value change and a missingness change in different cells.")
+    append(result,"p",keyed?
+      "Rows match by exact key in column "+(report.key_column+1)+". Reordering counts rank changes among keys present in both inputs.":
+      "Rows align by position. A row can have both a value change and a missingness change in different cells.")
     if(changes.some(([,change])=>change.sample.length)){
       const positions=append(result,"details","")
       append(positions,"summary","Example change positions")
-      append(positions,"p","Zero-based indices. Cell positions are [row, column].")
+      append(positions,"p",keyed?
+        "Zero-based indices. Added keys use after rows and removed keys use before rows. Matched positions are [before row, after row] or [before row, after row, column].":
+        "Zero-based indices. Cell positions are [row, column].")
       const list=append(positions,"ul","")
       for(const [label,change] of changes){
         if(change.sample.length)
@@ -106,6 +117,7 @@ export function createArrowReview(compiler,fixture){
 
   async function compare(load,description){
     clear()
+    const keyName=key.value||undefined
     const request=revision
     busy=true
     controls()
@@ -115,7 +127,7 @@ export function createArrowReview(compiler,fixture){
       const [first,second]=await load()
       if(!current())return
       const report=await compiler.reviewArrow(
-        {ipc:first.ipc,data_id:first.data_id},{ipc:second.ipc,data_id:second.data_id})
+        {ipc:first.ipc,data_id:first.data_id},{ipc:second.ipc,data_id:second.data_id},keyName)
       if(current())show(report,first,second,description)
     }catch(error){
       if(current()){
@@ -144,7 +156,7 @@ export function createArrowReview(compiler,fixture){
     reset()
     if(!opener.hidden)opener.focus({preventScroll:true})
   }
-  before.onchange=after.onchange=describe
+  before.onchange=after.onchange=key.oninput=describe
   by("arrowReviewForm").onsubmit=event=>{
     event.preventDefault()
     if(busy||run.disabled)return

@@ -65,7 +65,7 @@ function arrowReviewSample(){
 }
 const publicArrowReview=arrowReviewSample()
 function exampleSource(){
-  const files = readdirSync("viz/examples").filter(name=>name.endsWith(".viz")&&name!=="buoys.viz").sort()
+  const files = readdirSync("viz/examples").filter(name=>name.endsWith(".viz")&&!["buoys.viz","gauges.viz"].includes(name)).sort()
   const programs = Object.fromEntries(files.map(file=>[
     file.slice(0,-4),readFileSync("viz/examples/"+file,"utf8")
   ]))
@@ -87,13 +87,14 @@ function exampleSource(){
     .replace("/*EXAMPLES*/{}",()=>inline(programs))
 }
 let gallery
-for(const page of ["plan","studio","atlas","instruments","volume","stream-lab","flow","signal","architecture","motion","buoys"]){
+for(const page of ["plan","studio","atlas","instruments","volume","stream-lab","flow","signal","architecture","motion","buoys","gauges"]){
   if(!existsSync("viz/web/"+page+".html") || !existsSync("viz/web/"+page+".js"))continue
   const modules=["engine","stream","compact","histogram-chart","palettes","dot-motion","interaction","view"]
   if(page==="studio"||page==="stream-lab")modules.push("projection-density","fraction","studio-ridge")
   if(page==="instruments"||page==="studio"||page==="motion")modules.push("instruments-scene")
   if(page==="studio"||page==="atlas"||page==="instruments"||page==="motion")modules.push("timeline")
-  if(page==="studio")modules.push("arrow-review","tide-interval","studio-tide","studio-orbit","studio-lunar","studio-instruments","samples","dense","studio-iris","requirements","edit","compare-editor","compare")
+  if(page==="studio"||page==="motion")modules.push("playback")
+  if(page==="studio")modules.push("studio-timeline","arrow-review","tide-interval","studio-tide","studio-orbit","studio-lunar","studio-instruments","samples","dense","studio-iris","requirements","edit","compare-editor","compare")
   if(page==="atlas")modules.push("navigation","planets","space","atlas-scene","atlas-placement","atlas-match")
   if(page==="volume"||page==="studio")modules.push("studio-volume")
   if(page==="flow"||page==="studio")modules.push("studio-flow")
@@ -108,6 +109,10 @@ for(const page of ["plan","studio","atlas","instruments","volume","stream-lab","
     if(file==="buoys"){
       source=source.replace('/*BUOY_SOURCE*/""',()=>inline(readFileSync("viz/examples/buoys.viz","utf8")))
         .replace("/*BUOY_DATA*/null",()=>inline(JSON.parse(readFileSync("viz/examples/buoys.json","utf8"))))
+    }
+    if(file==="gauges"){
+      source=source.replace('/*GAUGES_SOURCE*/""',()=>inline(readFileSync("viz/examples/gauges.viz","utf8")))
+        .replace("/*GAUGES_DATA*/null",()=>inline(JSON.parse(readFileSync("viz/examples/gauges.json","utf8"))))
     }
     if(file==="signal"){
       const input=name=>inline(JSON.parse(readFileSync("viz/examples/signal/"+name+".json","utf8")))

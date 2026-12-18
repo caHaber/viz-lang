@@ -9,7 +9,7 @@ import {readFileSync,writeFileSync,mkdirSync} from "node:fs"
 const read=file=>readFileSync(file,"utf8")
 const plain=s=>s.replace(/<[^>]*>/g,"").replaceAll("&amp;","&").replaceAll("&lt;","<").replaceAll("&gt;",">").trim()
 const digest=bytes=>createHash("sha256").update(bytes).digest("hex")
-const pageNames={buoys:"Buoys",motion:"Motion",architecture:"Architecture",proof:"Proved-GPU",flow:"Flow",stream:"Stream",volume:"Volume",instruments:"Instruments",atlas:"Atlas",studio:"Studio",signal:"Signal"}
+const pageNames={gauges:"Gauges",buoys:"Buoys",motion:"Motion",architecture:"Architecture",proof:"Proved-GPU",flow:"Flow",stream:"Stream",volume:"Volume",instruments:"Instruments",atlas:"Atlas",studio:"Studio",signal:"Signal"}
 function cards(html){
   const options=html.match(/<select id="gallery-action">([\s\S]*?)<\/select>/)?.[1]
   if(!options)throw Error("Missing gallery interaction filter")
@@ -63,6 +63,9 @@ const sequences=[
   "volume volume-plume-surface volume-strata-surface volume-strata",
   "flow studio-flow_speed flow-cell",
   "studio-profile signal studio-tide_watch",
+  "studio-tide_watch studio-tide_window motion",
+  "studio-tide_watch gauges studio-tide_window",
+  "motion gauges buoys",
   "studio-std_flow_map architecture architecture-review studio-fixture_station",
   "architecture-review architecture-dependencies studio-std_dependency_matrix",
   "architecture architecture-population studio-std_row_flow stream",
@@ -344,6 +347,32 @@ export async function writeGallery(runtime,studioModules,output,fixtureLesson,ar
       recipe:"Four synthetic UTC snapshots of the same buoy network. Each chart rows file replays one snapshot."}
     e.command="viz plot "+p.name+".viz "+p.name+" "+snapshots[0].asset.split("/").at(-1)
   }
+  {
+    const e=card("gauges")
+    const inputPath="viz/examples/gauges.json",sourcePath="viz/examples/gauges.viz"
+    const source=read(sourcePath)
+    const request=JSON.parse(read(inputPath))
+    const checked=runtime.alignTime(source,request)
+    if(checked.format!=="viz-time-alignment@1"||checked.column!=="minute"||
+       checked.unit!=="min"||checked.interval?.length!==2||checked.interval[0]!==20||checked.interval[1]!==60)
+      throw Error("Unexpected Gauges alignment window")
+    const sides=["left","right"]
+    for(const [side,name] of [["left","jetty"],["right","lagoon"]]){
+      const p=program(e,source,name)
+      if(request[side].chart!==name||checked[side].chart!==name||
+         checked[side].definition_id!==p.id||checked[side].value_unit!=="m")
+        throw Error("Mismatched checked Gauges series "+name)
+    }
+    const describe=({chart,rows,clock,budget})=>({chart,rows:rows.length,clock,budget})
+    e.context="Synthetic jetty and lagoon observations of the Tide Watch water level. Independent sampling schedules share a declared clock in minutes since 06:30. Gaps break observed support."
+    e.input={kind:"time-alignment",rows:sides.map(side=>request[side].rows.length),
+      interval:checked.interval,left:describe(request.left),right:describe(request.right),
+      columns:["minute","level"],fields:{minute:{unit:"min"},level:{unit:"m"}},
+      recipe:"Independent gauge schedules. The checked interval compares observed time support without joining or filling the missing readings."}
+    fixture(e,"Both checked gauge charts · .viz",sourcePath)
+    fixture(e,"Source observations and alignment request · JSON",inputPath)
+    e.command="viz align-time gauges.viz gauges.json"
+  }
   const {packet,fixture_sha256,description,choices}=fixtureLesson
   const station=studioSample(fixtureLesson.name)
   const plot=program(station,packet.source,packet.name)
@@ -376,6 +405,8 @@ export async function writeGallery(runtime,studioModules,output,fixtureLesson,ar
       if(producer.id!==root||JSON.stringify(compiler.irFlow(source,name))!==JSON.stringify(study.data))
         throw Error("Numeric instructions differ from "+name)
       e.numeric_flow={name,root,args}
+      program(e,"use std::compiler::numeric_guard;","numeric_guard")
+      program(e,"use std::compiler::numeric_class;","numeric_class")
     }
     if(study.trace){
       const {name,source,focus,root}=study.trace

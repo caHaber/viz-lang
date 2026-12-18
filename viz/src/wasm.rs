@@ -316,8 +316,26 @@ enum Request {
         counts: Vec<usize>,
     },
     ReviewArrow {
+        #[serde(deserialize_with = "arrow_revision::deserialize_arrow_snapshot")]
         before: arrow_revision::ArrowSnapshotInput,
+        #[serde(deserialize_with = "arrow_revision::deserialize_arrow_snapshot")]
         after: arrow_revision::ArrowSnapshotInput,
+        #[serde(default, deserialize_with = "arrow_revision::deserialize_review_key")]
+        key: Option<String>,
+    },
+    BrushEndpoint {
+        brush: BrushPlacement,
+        endpoint: BrushEndpoint,
+        value: f64,
+    },
+    BrushStep {
+        brush: BrushPlacement,
+        endpoint: BrushEndpoint,
+        steps: i32,
+    },
+    AlignTime {
+        source: String,
+        request: time_alignment::TimeAlignmentRequest,
     },
     ReviewData {
         before: data_revision::SnapshotInput,
@@ -379,7 +397,30 @@ impl Exchange {
         if let Some(bounds) = &chart.uncertainty {
             bytes += size_of_val(bounds.as_slice());
         }
+        if let Some(times) = &chart.frame_times {
+            bytes += size_of_val(times.as_slice());
+        }
+        if let Some(keys) = &chart.selection_keys {
+            bytes += keys.column.len()
+                + size_of_val(keys.values.as_slice())
+                + keys.values.iter().map(String::len).sum::<usize>();
+        }
         if let Some(interaction) = &chart.interaction {
+            if let Some(timeline) = &interaction.timeline {
+                bytes += timeline.column.len();
+            }
+            if let Some(key) = &interaction.key {
+                bytes += key.len();
+            }
+            if let Some(brush) = &interaction.brush {
+                bytes += brush.label.len();
+            }
+            bytes += size_of_val(interaction.guides.as_slice())
+                + interaction
+                    .guides
+                    .iter()
+                    .map(|guide| guide.label.len())
+                    .sum::<usize>();
             bytes += size_of_val(interaction.callouts.as_slice())
                 + interaction
                     .callouts
@@ -1321,9 +1362,29 @@ fn compute(b: &mut Exchange, request: Request, packed: bool) -> VizResult<Value>
             labels,
             counts,
         } => prepare::finish(&source, &name, labels, counts, &b.words),
-        Request::ReviewArrow { before, after } => Ok(json!(
-            arrow_revision::review_arrow_snapshots(&before, &after)?
+        Request::ReviewArrow { before, after, key } => Ok(json!(
+            arrow_revision::review_arrow_snapshots_with_key(&before, &after, key.as_deref())?
         )),
+        Request::BrushEndpoint {
+            brush,
+            endpoint,
+            value,
+        } => Ok(json!(brush_endpoint(&brush, endpoint, value)?)),
+        Request::BrushStep {
+            brush,
+            endpoint,
+            steps,
+        } => Ok(json!(brush_step(&brush, endpoint, steps)?)),
+        Request::AlignTime { source, request } => {
+            if b.input.len() > time_alignment::MAX_REQUEST_BYTES {
+                return Err(
+                    Diagnostic::new("E_TIME_ALIGNMENT", "input exceeds the byte budget")
+                        .details(json!({"limit":time_alignment::MAX_REQUEST_BYTES})),
+                );
+            }
+            let (entry, _) = session::checked(&source)?;
+            Ok(json!(time_alignment::align_checked(&entry, &request)?))
+        }
         Request::ReviewData { before, after } => {
             Ok(json!(data_revision::review_data(&before, &after)?))
         }

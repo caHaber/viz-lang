@@ -193,7 +193,14 @@ fn check_program(
             .iter()
             .map(|n| (n, &report.facts[n].id))
             .collect::<Vec<_>>();
-        let key = hash(&("wasm-exports", &*CHECKER, exports));
+        let closure = wasm::export_closure(p, &kernels, &report)?;
+        let policies =
+            numeric_ir::numeric_policy_dependencies_of(closure.into_iter().map(|name| &p[name]))?;
+        let key = if policies.is_empty() {
+            hash(&("wasm-exports", &*CHECKER, exports))
+        } else {
+            hash(&("wasm-exports", &*CHECKER, exports, policies))
+        };
         if !cache.contains(&key)? {
             wasm::emit_checked(p, &kernels, &report)?;
         }

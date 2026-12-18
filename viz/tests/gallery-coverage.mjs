@@ -63,6 +63,9 @@ try {
   await search.fill("buoy dissolved oxygen")
   assert.equal(await matches.textContent(),"1 of "+all)
   assert.ok(await page.locator('a[href="/buoys"]').isVisible())
+  await search.fill("tide clock alignment")
+  assert.equal(await matches.textContent(),"1 of "+all)
+  assert.ok(await page.locator('a[href="/gauges"]').isVisible())
   await search.fill("ellipse")
   assert.ok(await page.locator('a[href="/stream"]').isVisible())
   await topic.selectOption("maps")
@@ -107,7 +110,7 @@ try {
   assert.equal(new Set(studio).size, studio.length)
   const atlas = links.filter(href => href.startsWith("/atlas")).sort()
   assert.deepEqual(atlas, ["/atlas", "/atlas#launch", "/atlas#local", "/atlas#match", "/atlas#moon", "/atlas#orbit", "/atlas#placement"])
-  for (const destination of ["/atlas", "/volume", "/stream", "/flow", "/motion", "/buoys", "/signal", "/studio", "/instruments", "/proof", "/plan", "/data/normalized.arrows"]) {
+  for (const destination of ["/atlas", "/volume", "/stream", "/flow", "/motion", "/buoys", "/gauges", "/signal", "/studio", "/instruments", "/proof", "/plan", "/data/normalized.arrows"]) {
     assert.ok(links.some(href => href.split("#")[0] === destination), destination)
     assert.ok((await page.request.head(origin + destination)).ok(), destination)
   }
@@ -122,31 +125,10 @@ try {
     await preview.evaluate(image => image.decode())
   }
 
-  await page.getByRole("navigation", {name: "Gallery"}).getByRole("link", {name: "Compiler"}).click()
-  assert.equal(new URL(page.url()).hash, "#compiler")
-  const source = page.getByLabel("normalize.viz")
-  const status = page.getByRole("status")
-  await page.waitForFunction(() => document.querySelector("#status").textContent.includes("0.375"))
-  const original = await source.inputValue()
-  await source.fill("chart invalid(){missing reject;}")
-  await source.press("Control+Enter")
-  assert.match(await status.textContent(), /E_/)
-  assert.ok(await page.getByRole("button", {name: /save wasm/i}).isDisabled())
-  await source.fill(original)
-  await page.getByRole("button", {name: /compile/i}).click()
-  assert.match(await status.textContent(), /0\.375/)
-  assert.match(await page.locator("#shader").textContent(), /@compute/)
-  const [download] = await Promise.all([
-    page.waitForEvent("download"),
-    page.getByRole("button", {name: /save wasm/i}).click(),
-  ])
-  assert.equal(download.suggestedFilename(), "normalize.wasm")
-  assert.deepEqual([...((await readFile(await download.path())).subarray(0, 4))], [0, 97, 115, 109])
-
   await page.getByRole("navigation",{name:"Gallery"}).getByRole("link",{name:"Library", exact:true}).click()
   await page.waitForFunction(()=>!document.getElementById("definition").disabled)
   assert.equal(await page.inputValue("#definition"),"charts::spiral")
-  assert.equal(requests.filter(p=>p==="/viz.wasm").length,1,"editor and catalogue share one compiler")
+  assert.equal(requests.filter(p=>p==="/viz.wasm").length,1,"the catalogue loads the compiler once")
   const charts = await page.locator('#definition optgroup[label="std::charts"] option').evaluateAll(
     options=>options.map(option=>option.value))
   assert.ok(charts.length>=16)
@@ -238,9 +220,34 @@ try {
   const bodies = await page.locator("[data-body]").evaluateAll(buttons => buttons.map(button => button.dataset.body))
   assert.deepEqual(atlas, [...bodies.map(body => body === "earth" ? "/atlas" : "/atlas#" + body),"/atlas#placement"].sort())
   assert.equal(await page.getByRole("button", {name: "Moon", exact: true}).getAttribute("aria-pressed"), "true")
+
+  // Compiler links from the gallery open the same program in the playground.
+  await page.goto(origin + "/examples#compiler")
+  await page.waitForURL(origin + "/playground.html?program=normalize")
+  const source = page.getByRole("textbox", {name: "normalize.viz"})
+  const status = page.getByRole("status")
+  const save = page.locator("#save")
+  await page.waitForFunction(() => document.querySelector("#status").textContent.startsWith("Checked"))
+  const original = await source.inputValue()
+  await page.getByRole("button", {name: "Compile", exact: true}).click()
+  assert.ok(await save.isEnabled())
+  await source.fill("chart invalid(){missing reject;}")
+  await source.press("Control+Enter")
+  assert.match(await status.textContent(), /E_/)
+  assert.ok(await save.isDisabled())
+  await source.fill(original)
+  await source.press("Control+Enter")
+  await page.getByRole("button", {name: "Run", exact: true}).click()
+  assert.match(await status.textContent(), /0\.375/)
+  await page.getByRole("button", {name: "Compile", exact: true}).click()
+  assert.match(await page.locator("#shader").textContent(), /@compute/)
+  const [download] = await Promise.all([page.waitForEvent("download"), save.click()])
+  assert.equal(download.suggestedFilename(), "normalize.wasm")
+  assert.deepEqual([...((await readFile(await download.path())).subarray(0, 4))], [0, 97, 115, 109])
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),"horizontal overflow at 390px")
   assert.deepEqual(errors, [])
   assert.deepEqual(studio, [...samples,"compare","station_shift"].sort(), "gallery should link once to every Studio sample and comparison")
-  console.log("Gallery navigation, Studio routes, preview loading, compiler, downloads and mobile layout passed")
+  console.log("Gallery navigation, Studio routes, preview loading, playground compiler, downloads and mobile layout passed")
 } finally {
   if (browser) await browser.close()
   if (server.exitCode === null && server.signalCode === null) {

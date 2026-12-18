@@ -13,7 +13,7 @@ import {parseFlowReplay,flowSeedRecipe,flowReplaySeedCount,flowProfileRequest,fl
   const cache=new Map()
   const gallery=get("Gallery")
   if(location.protocol==="file:"){gallery.textContent="Studio";gallery.href="./viz-lang-Studio.html"}
-  else if(location.pathname.endsWith(".html"))gallery.href="./index.html"
+  else if(location.pathname.endsWith(".html"))gallery.href="./examples.html"
   const controls=["Play","Step","Reset","Release","Phase","Seed","X","Y"].map(get)
   const status=message=>{get("Status").textContent=message}
   const previewSteps=60,seedCount=flowReplaySeedCount

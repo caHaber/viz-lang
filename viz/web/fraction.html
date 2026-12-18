@@ -70,9 +70,19 @@
     </div>
     <p class="fraction-guide" id="fraction-help">Tap the plot or use the slider. An empty bin has no dot. Only Inspect bin reads a result from the GPU.</p>
     <details id="fraction-swap" hidden>
-      <summary>Replace the histogram calculation</summary>
-      <p>Compare the selected share with the fraction excluded by the brush or slice. Stage a checked replacement, then apply it to that rendered revision. The device guard hides invalid marks. To check the guard result, inspect the replacement explicitly.</p>
+      <summary id="fraction-swap-summary">Replace the main chart</summary>
+      <p>Stage a checked replacement for the main chart, then apply it to that rendered revision. The comparison line and brush stay in place. Inspect explicitly to read a result from the device.</p>
       <p>Validation temporarily uses a second canvas and private chart buffers. It reuses the resident counts.</p>
+      <div id="fraction-swap-port" hidden>
+        <div id="fraction-swap-port-coordinates">
+          <label>Density selector
+            <select id="fraction-swap-orientation"><option value="row">Row</option><option value="column">Column</option></select>
+          </label>
+          <label>Index <input id="fraction-swap-index" type="number" min="0" max="31" step="1" required inputmode="numeric" value="11"></label>
+        </div>
+        <button id="fraction-swap-port-stage" type="button">Stage density line</button>
+        <p class="fraction-guide">The histogram bins its declared axis. Density lines use normalized projection coordinates. Reload returns to the original URL replay.</p>
+      </div>
       <div class="fraction-buttons">
         <button id="fraction-swap-stage" type="button">Stage unselected share</button>
         <button id="fraction-swap-apply" type="button" disabled>Apply staged chart</button>

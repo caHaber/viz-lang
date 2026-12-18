@@ -13,6 +13,7 @@ pub chart coastal_height(elapsed: f64, height: f64) {
     axes "Elapsed time", "Height";
     units "s", "m";
     interact select;
+    animate timeline by elapsed every 1000 ms;
     callout "Highest" at mark(0, 9);
     callout "Lowest" at mark(0, 26);
     callout "Height" at selection;
@@ -27,6 +28,58 @@ pub chart coastal_height(elapsed: f64, height: f64) {
 - `animate selection` moves only the selection indicator and its label. The duration is an integer from 1 through 10,000 ms. The [geometry library](../compiler/std/geometry.viz) defines `linear` and `smoothstep`. Each runtime compiles the corresponding scalar function once to Wasm. The listener receives the exact selected values immediately. The screen position between the two marks is never returned as a measurement.
 
 The feature covers materialized scatter, line, area, bar and interval charts, with explicit `missing reject` or `missing gap`. Summary tables, dropping rows, facets, uncertainty, sampling, linked resident projections, GPU compute and device requirements cannot currently be combined with these declarations. The checker rejects these combinations. Existing resident brushes and inspection methods remain separate.
+
+## Play observations on a checked clock
+
+Open [The gauge went quiet](https://cahaber.github.io/viz-lang/viz-lang-Studio.html#tide_window). Step from minute 27 through minute 45. The missing readings still take time. At minute 45 the level returns. In **Edit**, change the reference height, then reverse the region bounds to see the compiler reject the proposal.
+
+```viz
+// Synthetic readings from the one-second gauge, sampled every three minutes.
+// The five missing observations occupy their original playback slots.
+pub chart tide_window(minute: f64, level: f64) {
+    missing gap;
+    title "The gauge went quiet";
+    axes "Minutes from 06:30", "Water level";
+    units "min", "m";
+    interact select;
+    rule "Reference" at y(2.0);
+    region "Gauge offline" at x(30.0, 45.0);
+    callout "Level" at selection;
+    animate timeline by minute every 550 ms;
+    animate selection 180 ms smoothstep;
+    line(minute, level) as "Gauge";
+}
+```
+
+The [example data](gallery-data/tide_window.json) take every third minute from the [synthetic day](sampling.md#measure-a-recording-gap) at the tide gauge. Times are minutes since 06:30. The line breaks at the five absent readings. The shaded region explains the outage. It has no effect on the data or the gap schedule.
+
+A timeline needs selection and a single materialized line or scatter series. Its declared f64 column supplies the x coordinate directly. Its original values must be finite and strictly increasing, even on rows with a missing y value. The clock may be irregular. A frame advances one original slot every 16–60,000 ms, independently of how much measurement time passed between readings. A timeline and a keyed update animation cannot share the same chart.
+
+The [checked frame function](../compiler/std/geometry.viz) maps whole elapsed milliseconds to the current index, clamped at the last frame. The browser floors fractional milliseconds before the Wasm call. A late tick skips to the due frame. Pressing a step button or moving the slider stops the clock. A missing slot clears the pin in that view. Reduced motion settles the selection immediately. Playback begins only on request. A hidden document pauses it. A device failure leaves error text in the plot.
+
+The CLI reports the period, frame count, gap count and measured duration in `viz plot` under `timeline`. The measured duration uses x units. For example, 31 observations span 90 minutes here but playing from first to last takes 30 × 550 ms. The model preserves `frame_times` for every slot. The [browser controller](../viz/web/playback.js) shares a clock only between distinct views with matching column, x-axis label, period and original times. It validates models before announcing a frame and stops on incompatible edits. The flight log uses this path with different y units.
+
+## Mark a threshold or interval
+
+`rule "Target" at y(2.0);` marks one coordinate. `region "Window" at x(30.0, 45.0);` shades a span. Both use finite literals in the units of the named axis. Bounds must strictly increase. Use at most four guides per materialized line or scatter chart. Each label needs 1–96 non-control characters with visible text. Labels and positions must be distinct. Selection is optional.
+
+Rules and regions do not expand the domain. The scene includes the original coordinates, a clipping flag and visible CSS-pixel bounds where applicable. An offscreen region that only touches an edge is `outside`. A positive intersection too thin to survive projection is `below_resolution`. A guide crossing the viewport can be `clipped`. The browser includes the guide descriptions in the chart’s accessible text. The fitted labels avoid axis text and callouts as space allows. The WebGPU scene carries the lines and fills. The image export includes the annotations.
+
+Find the exact fields with `viz fields viz/examples/tide_window.viz tide_window`. Each indexed guide field binds its hash to the current guide. Reordering two guides invalidates a stale coordinate proposal. A successful edit changes the presentation dependency group. It leaves the original observations and layout domain intact.
+
+### Brush a region
+
+`interact brush "Window" step 5.0;` lets a person move the ends of one x-axis region. The brush names exactly one region by its label and declares a finite positive step in x units. The step must span at least one f64 gap inward from each end of the region. Like other guides, a brush needs a materialized reference line or scatter with `missing reject` or `missing gap`.
+
+Dragging an end snaps it to the nearest admissible tick, and an exact tie keeps the lower coordinate. Arrow and page keys move an end by whole steps and pass a position held by a sibling region. A proposal keeps original data coordinates, even when the region is clipped, and cannot repeat a sibling region's bounds. Source changes only when an edit is applied.
+
+`viz fields viz/examples/gauges.viz jetty` lists `interaction/brush/label`, which offers the chart's x regions, and `interaction/brush/step`. Each field binds its hash to the current brush and region. Renaming the brushed region through its guide label moves the brush with it.
+
+```sh
+cargo test --locked -p viz-lang-compiler --test guide_brush
+cargo test --locked -p viz-runtime --test brush
+VIZ_BIN=target/debug/viz node viz/tests/run.mjs guide-brush guide-editor
+```
 
 ## Follow a station through a data update
 
@@ -60,9 +113,9 @@ view.update(models[1])
 const pinned = view.selectedMark
 ```
 
-The [host](../viz/web/buoys.js) adds shared domains and a motion control. A keyed pin stays with the same checked definition, series, column, type and exact key. A changed index or value produces one selection event. An absent key or gap clears it. During an update, the callout and pointer follow the visible dot. Interrupting the animation starts the next motion at its current position. The view settles on resize, reduced motion or PNG export. Read `view.updateAnimating` and `view.updateProgress` for the current state. Call `view.finishUpdate()` to settle explicitly. `await view.ready()` covers the current submissions only.
+The [host](../viz/web/buoys.js) adds shared domains and a motion control. A keyed pin stays with the same checked definition, series, column, type and exact key. It also stays when the host keeps the view, `view.update(model, true)`, after a source edit such as a moved guide or brush that leaves every observation and key unchanged. A changed index or value produces one selection event. An absent key or gap clears it. During an update, the callout and pointer follow the visible dot. Interrupting the animation starts the next motion at its current position. The view settles on resize, reduced motion or PNG export. Read `view.updateAnimating` and `view.updateProgress` for the current state. Call `view.finishUpdate()` to settle explicitly. `await view.ready()` covers the current submissions only.
 
-The [WebGPU pipeline](../viz/web/engine.js) adds one XY origin per visible mark, eight bytes each. Each changed progress value then writes one four-byte word. The view reuses its geometry buffers and cached axis labels. It limits outstanding intermediate submissions using queue completion. There is no automatic buffer mapping. Browser charts require WebGPU. With the device unavailable or lost, the plot shows a warning. The [downloadable source and observations](https://cahaber.github.io/viz-lang/?example=buoys) remain available.
+The [WebGPU pipeline](../viz/web/engine.js) adds one XY origin per visible mark, eight bytes each. Each changed progress value then writes one four-byte word. The view reuses its geometry buffers and cached axis labels. It limits outstanding intermediate submissions using queue completion. There is no automatic buffer mapping. Browser charts require WebGPU. With the device unavailable or lost, the plot shows a warning. The [downloadable source and observations](https://cahaber.github.io/viz-lang/examples.html?example=buoys) remain available.
 
 ```sh
 viz gallery docs/gallery.json buoys --source buoy_watch
@@ -107,16 +160,17 @@ view.clearSelection()
 view.destroy()
 ```
 
-`selectMark(index, series = 0)` returns false for unavailable marks. Repeating a selection emits no second event. The selected value is a copy. `onSelect(null)` announces clearing. Selection survives a resize when the mark and values are unchanged. Replacing an unkeyed model clears the old pin. Hosts should resolve a **verified key** in each chart before carrying a selection across views. Here both charts have strictly ordered elapsed seconds in the same flight. The log matches that field exactly. A link from a continuously scrubbed instrument chooses the nearest observation, with ties going to the earlier time.
+`selectMark(index, series = 0)` returns false for unavailable marks. Repeating a selection emits no second event. The selected value is a copy. `onSelect(null)` announces clearing. Selection survives a resize when the mark and values are unchanged. Replacing an unkeyed model clears the old pin, unless the host keeps the view with `view.update(model, true)` and every slot, gap, category, series name and key is unchanged, as after a guide or brush edit. Hosts should resolve a **verified key** in each chart before carrying a selection across views. Here both charts have strictly ordered elapsed seconds in the same flight. The log matches that field exactly. A link from a continuously scrubbed instrument chooses the nearest observation, with ties going to the earlier time.
 
 New input interrupts a transition at its current displayed position. The monotonic frame clock advances toward the new endpoint. `view.selectionAnimating` reports work in progress. Reduced motion settles immediately, including changes to the OS preference while a pin is moving. Playback starts only on request. It pauses on manual selection or when the page is hidden.
 
 ## Reproduce the checks
 
 ```sh
-cargo test --locked -p viz-lang-compiler --test interaction
-cargo test --locked -p viz-runtime --test interaction
-VIZ_BIN=target/debug/viz node viz/tests/run.mjs interaction-view interaction-browser dot-motion dot-engine motion buoys
+cargo test --locked -p viz-lang-compiler --test interaction --test guides --test timeline -- --include-ignored
+cargo test --locked -p viz-runtime --test interaction --test guides
+VIZ_BIN=target/debug/viz node viz/tests/run.mjs interaction-view interaction-browser dot-motion dot-engine playback motion timeline-export studio-timeline guide-labels guide-browser guide-editor buoys
+node bench/playback.mjs --samples 34 --out target/bench/playback.json
 node bench/interaction.mjs --wasm=target/viz/viz.wasm --samples=13 --layout-samples=5
 node bench/motion.mjs --wasm target/viz/viz.wasm --rows 256 --samples 9 --out target/motion.json
 ```

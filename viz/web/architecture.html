@@ -66,10 +66,17 @@
       <div id="architectureArguments"></div>
       <output id="architectureNumericStatus" aria-live="polite"></output>
       <button id="architectureNumericTrip" type="button">Try division by zero</button>
+      <button id="architectureNumericGuards" type="button">Trace finite checks</button>
+      <button id="architectureNumericFacts" type="button">Trace inferred facts</button>
       <button id="architectureNumericRestore" type="button">Restore inputs &amp; source</button>
+    </div>
+    <div id="architectureNumericFactExample" hidden>
+      <p id="architectureNumericFactHint"></p>
+      <button id="architectureNumericOverflow" type="button">Try intermediate overflow</button>
     </div>
     <details>
       <summary>Change kernel or download instructions</summary>
+      <p>Trace finite checks to compare multiplication by two with division by −1. Select either operation to see which result needs a runtime test in Wasm and native code. The checked policy never removes the arithmetic.</p>
       <form id="architectureNumericForm">
         <div class="arch-edit-grid">
           <div>
@@ -205,7 +212,7 @@
         <thead><tr><th scope="col">Work</th><th scope="col">Cranelift</th><th scope="col">LLVM</th><th scope="col">C</th></tr></thead>
         <tbody id="architectureCosts"></tbody>
       </table>
-      <p>Each batch makes 4,096 calls. Compare across each row. JIT calls go through a function pointer. Linked objects and the C control use the same direct calls. A dash means the experiment has no equivalent measurement.</p>
+      <p>These timings come from the standalone comparison before the checked finite-result policy. Each batch makes 4,096 calls. Compare across each row. JIT calls go through a function pointer. Linked objects and the C control use the same direct calls. A dash means the experiment has no equivalent measurement.</p>
       <a href="https://github.com/caHaber/viz-lang/blob/main/tools/cpu-lab/README.md">Reproduce the experiment ↗</a>
     </div>
   </section>
@@ -251,8 +258,8 @@
   <section class="arch-progress" aria-labelledby="progress-title">
     <h2 id="progress-title">What works today</h2>
     <div class="arch-cases">
-      <article><small>Checked library</small><h3 id="architectureLibrary">Typed definitions</h3><p>A checked <code>.viz</code> function picks the GPU lowering route. Explore its inputs above. Rust still checks eligibility, traverses groups and schedules device work.</p><a data-arch-link href="#dependencies">Explore module calls →</a></article>
-      <article><small>Data movement</small><h3>Resident brushing</h3><p>The linked GPU path keeps point coordinates and histogram counts on the device during a brush. Asking for an exact count or image is a separate read.</p><a id="architectureBraid" href="/studio#braid">Brush a million points →</a></article>
+      <article><small>Checked library</small><h3 id="architectureLibrary">Typed definitions</h3><p>Three checked <code>.viz</code> functions pick GPU routes, carry known zero and unit operands through arithmetic and decide which operations need finite checks. Rust still parses source, verifies the program and schedules device work.</p><a data-arch-link href="#dependencies">Explore module calls →</a></article>
+      <article><small>Data movement</small><h3>Resident brushing</h3><p>WebGPU keeps coordinates and counts on the device through brushes and chart replacements. Reading a value is a separate action. If WebGPU is unavailable, plots show a warning.</p><a id="architectureBraid" href="/studio#braid">Brush a million points →</a></article>
       <article><small>Evidence</small><h3>Measured boundaries</h3><p>A solver proof covers its stated domain. Runtime guards handle unsupported values. Image checks and benchmarks describe particular inputs and devices.</p><a href="https://github.com/caHaber/viz-lang/blob/main/docs/local-performance.md">See the Pi measurements ↗</a></article>
     </div>
   </section>

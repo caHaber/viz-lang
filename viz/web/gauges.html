@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%23202d85' d='M1 13 20 2l19 11-19 11z'/%3E%3Cpath fill='%23de4500' d='M1 18v7l19 11-19 11z'/%3E%3C/svg%3E">
+<title>Two gauges, one clock · viz-lang</title>
+<style>/*BASE*/</style><style>/*CSS*/</style>
+</head>
+<body>
+<header class="gauge-header spread">
+  <div class="wordmark"><div class="brand"><!--MARK-->viz-lang</div><span>Coastal studies</span></div>
+  <nav aria-label="Explore"><button type="button" data-related-studies aria-haspopup="dialog">Related studies</button><a id="gaugesGallery" href="/examples">Gallery</a></nav>
+</header>
+<main id="gaugesStudy" data-ready="false">
+  <div class="gauge-lead">
+    <div>
+      <p class="gauge-kicker">Synthetic tide records &nbsp; / &nbsp; 06:30–08:00</p>
+      <h1>Two gauges, <em>one clock</em></h1>
+      <p>How long did both instruments record the tide? Compare a minute-by-minute log with a gauge that samples at uneven intervals. Each missed reading breaks the line.</p>
+    </div>
+    <div class="gauge-total">
+      <span>Observed together</span>
+      <div><strong id="gaugesShared">—</strong> <span id="gaugesElapsed"></span></div>
+      <p id="gaugesRange"></p>
+    </div>
+  </div>
+  <p id="gaugesStatus" role="status">Checking the observation schedules…</p>
+  <fieldset id="gaugesControls" disabled>
+    <legend>Compare an interval</legend>
+    <div class="gauge-toolbar">
+      <form class="gauge-inputs" id="gaugesTimes">
+        <label>From <input type="time" min="06:30" max="07:59" required id="gaugesStart" value="06:50"></label>
+        <label>To <input type="time" min="06:31" max="08:00" required id="gaugesEnd" value="07:30"></label>
+        <button type="submit" id="gaugesApply" disabled>Apply</button>
+      </form>
+      <div class="gauge-presets" aria-label="Suggested intervals">
+        <button type="button" data-window="20,60" aria-pressed="true">Across outages</button>
+        <button type="button" data-window="40,44" aria-pressed="false">Both offline</button>
+        <button type="button" data-window="0,90" aria-pressed="false">Full 90 min</button>
+      </div>
+    </div>
+    <p class="gauge-brush-help">Drag a handle in either plot, or focus it and use the arrow keys.</p>
+    <p id="gaugesError" role="alert" hidden></p>
+    <div id="gaugesPlots">
+      <section aria-labelledby="jettyTitle">
+        <div class="gauge-heading">
+          <div><h2 id="jettyTitle">North Jetty</h2><small>Every minute</small></div>
+          <label>Plot limit <select id="jettyBudget" aria-label="North Jetty plot limit">
+            <option>12</option><option selected>24</option><option>48</option><option value="91">All 91</option>
+          </select></label>
+        </div>
+        <div id="jettyPlot" class="plot"></div>
+        <p id="jettySupport" class="gauge-support"></p>
+        <p id="jettyDisplay" class="gauge-detail"></p>
+      </section>
+      <section aria-labelledby="lagoonTitle">
+        <div class="gauge-heading">
+          <div><h2 id="lagoonTitle">Inner lagoon</h2><small>Every 1–4 minutes</small></div>
+          <label>Plot limit <select id="lagoonBudget" aria-label="Inner lagoon plot limit">
+            <option>12</option><option selected>18</option><option>32</option><option value="47">All 47</option>
+          </select></label>
+        </div>
+        <div id="lagoonPlot" class="plot"></div>
+        <p id="lagoonSupport" class="gauge-support"></p>
+        <p id="lagoonDisplay" class="gauge-detail"></p>
+      </section>
+    </div>
+    <div class="gauge-cursor">
+      <label for="gaugesAt">Follow a minute <strong id="gaugesClock">—</strong></label>
+      <div>
+        <button id="gaugesBack" aria-label="Previous minute" type="button">←</button>
+        <input type="range" min="0" max="90" step="1" id="gaugesAt" value="20">
+        <button id="gaugesNext" aria-label="Next minute" type="button">→</button>
+      </div>
+      <div id="gaugesReadings" role="status" aria-atomic="true"><span id="jettyReading"></span><span id="lagoonReading"></span></div>
+    </div>
+    <p id="gaugesExplanation" class="gauge-caption" role="status"></p>
+    <div id="gaugesRuns" aria-label="Explore intervals with readings from both gauges" role="group" hidden>
+      <span>Focus on a continuous stretch</span><div id="gaugesIntervals"></div>
+    </div>
+    <div class="gauge-more">
+      <a id="gaugesReplay" href="./">Link to this comparison</a>
+      <a id="gaugesWindow" href="/studio#tide_window">Play the outage ↗</a>
+      <a id="gaugesDay" href="/studio#tide_watch">Measure the full day ↗</a>
+    </div>
+    <details class="gauge-notes">
+      <summary>How the minutes are counted</summary>
+      <p>Each observed pair of consecutive readings covers the time between them. The measurement counts the overlap of those stretches inside the shaded interval. A missing reading breaks coverage on both sides. The interval can cut through a stretch even when the interval itself contains no sample.</p>
+      <p id="gaugesEdges"></p>
+      <p>Changing a plot limit keeps run endpoints, selected extrema and breaks visible. The slider always uses the original records. A value omitted from the plot remains a reading. A minute with no scheduled sample has no value.</p>
+      <p>These synthetic data use one local clock and a common fictional vertical datum. The jetty records every minute of the same tide as the day view. The lagoon uses a separate schedule and a delayed, attenuated synthetic signal. The horizontal guide marks 2 m.</p>
+    </details>
+    <details class="gauge-notes">
+      <summary>Inspect or replay this measurement</summary>
+      <p>Save the current chart declarations and request in the same directory. Run the command below with the installed compiler to reproduce the comparison.</p>
+      <pre>viz align-time gauges.viz gauges.json</pre>
+      <div class="gauge-more"><button id="gaugesSource" type="button">Save .viz</button><button id="gaugesData" type="button">Save request</button><button id="gaugesReport" type="button">Save report</button></div>
+      <pre id="gaugesCode"></pre>
+    </details>
+  </fieldset>
+</main>
+<script type="module">
+/*BUNDLE*/
+</script>
+</body>
+</html>

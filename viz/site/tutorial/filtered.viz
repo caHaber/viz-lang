@@ -1,0 +1,9 @@
+// Each rows pipeline draws one series. filter and mutate prepare its columns.
+pub chart filtered(hour: f64, cm: f64, calibrated: bool) {
+    missing gap;
+    title "Calibrated readings";
+    axes "Hour", "Level (m)";
+    rows |> filter(calibrated)
+         |> mutate(level = cm / 100.0)
+         |> line(hour, level) as "Calibrated";
+}

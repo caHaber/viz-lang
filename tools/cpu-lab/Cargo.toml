@@ -1,5 +1,5 @@
-# Independent experiment. Neither native compiler is linked into the
-# distributed viz binary or its browser runtime by this workspace.
+# Build the comparison independently or opt in from the viz CLI. Neither
+# native compiler is a dependency of the default CLI or browser runtime.
 [workspace]
 resolver = "3"
 

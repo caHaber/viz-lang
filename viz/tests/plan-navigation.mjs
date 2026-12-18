@@ -9,7 +9,7 @@ try {
   const html = readFileSync(plan)
   for (const [address, label, target] of [
     [plan.href, "viz-lang Studio", new URL("./viz-lang-Studio.html", plan).href],
-    ["https://viz.test/project/viz-lang-Plan.html", "viz-lang gallery", "https://viz.test/project/index.html"],
+    ["https://viz.test/project/viz-lang-Plan.html", "viz-lang gallery", "https://viz.test/project/examples.html"],
     ["https://viz.test/plan", "viz-lang gallery", "https://viz.test/examples"],
   ]) {
     if (address.startsWith("https:")) {

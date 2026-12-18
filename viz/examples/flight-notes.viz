@@ -6,6 +6,7 @@ pub chart coastal_height(elapsed: f64, height: f64) {
     axes "Elapsed time", "Height";
     units "s", "m";
     interact select;
+    animate timeline by elapsed every 1000 ms;
     callout "Highest" at mark(0, 9);
     callout "Lowest" at mark(0, 26);
     callout "Height" at selection;
@@ -19,6 +20,7 @@ pub chart coastal_airspeed(elapsed: f64, airspeed: f64) {
     axes "Elapsed time", "Airspeed";
     units "s", "m/s";
     interact select;
+    animate timeline by elapsed every 1000 ms;
     callout "Fastest" at mark(0, 10);
     callout "Airspeed" at selection;
     animate selection 420 ms linear;

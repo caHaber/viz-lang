@@ -2,7 +2,49 @@
 //! instruction stream, caller-supplied fact or hand-built graph is executable.
 use crate::*;
 
+mod class;
+mod guard;
 mod inspect;
+use guard::FiniteGuards;
+
+/// Semantic identity of the sealed finite-result policy, independent
+/// of the caller's source, target machine and binder names.
+pub fn numeric_guard_policy_id() -> VizResult<&'static str> {
+    Ok(&guard::policy()?.id)
+}
+
+/// Semantic identity of the sealed forward transfer policy.
+pub fn numeric_class_policy_id() -> VizResult<&'static str> {
+    Ok(&class::policy()?.id)
+}
+
+/// Both sealed policies used when any member of the named transitive closure
+/// has a bounded numeric lowering with arithmetic. Identity-only and other
+/// scalar profiles keep their existing artifact dependency set.
+pub fn numeric_policy_dependencies(
+    closure: &Program,
+) -> VizResult<BTreeMap<&'static str, &'static str>> {
+    numeric_policy_dependencies_of(closure.values())
+}
+
+pub(crate) fn numeric_policy_dependencies_of<'a>(
+    definitions: impl IntoIterator<Item = &'a Def>,
+) -> VizResult<BTreeMap<&'static str, &'static str>> {
+    if !uses_numeric_policies(definitions) {
+        return Ok(BTreeMap::new());
+    }
+    Ok(BTreeMap::from([
+        (class::QUALIFIED, numeric_class_policy_id()?),
+        (guard::QUALIFIED, numeric_guard_policy_id()?),
+    ]))
+}
+
+fn uses_numeric_policies<'a>(definitions: impl IntoIterator<Item = &'a Def>) -> bool {
+    definitions
+        .into_iter()
+        .any(|def| NumericCode::lower(def).is_some_and(|code| code.uses_numeric_policies()))
+}
+
 pub use inspect::{NumericPlan, NumericTrace, NumericValue, numeric_plan};
 
 const MAX_STEPS: usize = 256;

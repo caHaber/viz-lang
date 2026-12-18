@@ -1,0 +1,13 @@
+// A kernel is a scalar function that can also run on the GPU.
+pub kernel metres(cm: f64) -> f64 {
+    cm / 100.0
+}
+
+// The gauge reports centimetres. The chart plots metres.
+pub chart gauge(hour: f64, cm: f64) {
+    missing gap;
+    compute gpu;
+    title "Harbour tide";
+    axes "Hour", "Level (m)";
+    line(hour, metres(cm)) as "Level";
+}

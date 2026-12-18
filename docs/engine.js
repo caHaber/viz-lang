@@ -391,13 +391,16 @@ export async function createRuntime(input = new URL("./viz.wasm", import.meta.ur
   const useDevice=options.compute!=="wasm"
   const nativeModules=new Map((options.modules||[]).map(m=>[m.id,m.bytes]))
   function encode(payload) {
+    const exactZero=payload.op==="preview"||payload.op==="preview_requirements"||
+      payload.op==="ir"||payload.op==="brush_endpoint"||payload.op==="brush_step"||payload.op==="align_time"||!!payload.chart?.interaction?.guides?.length
     const bytes = encoder.encode(JSON.stringify(payload, (_, v) => {
       if (typeof v === "number" && !Number.isFinite(v))
         throw new ChartError({code: "E_ROW", message: "Expected a finite value or an explicit null gap"})
-      if((payload.op==="preview_requirements"||payload.op==="ir")&&Object.is(v,-0)){
+      if(exactZero&&Object.is(v,-0)){
         if(!JSON.rawJSON)throw new ChartError(payload.op==="ir"?
           {code:"E_ARG",message:"This host cannot preserve signed zero for this input"}:
-          {code:"E_ASSERTION_EDIT",message:"This host cannot preserve a signed zero edit"})
+          {code:payload.op==="preview_requirements"?"E_ASSERTION_EDIT":"E_INTERACTION",
+            message:"This host cannot preserve a signed zero in the request"})
         return JSON.rawJSON("-0.0")
       }
       return v
@@ -724,9 +727,9 @@ export async function createRuntime(input = new URL("./viz.wasm", import.meta.ur
     histogramChart:(source,name,rows,options)=>histogramPlan(source,name,rows,options),
     projectionDensity:(source,name,counted=false)=>request(encode({op:"projection_density",source,name,counted})),
     fields:(source,name)=>request(encode({op:"fields",source,name})),
-    reviewArrow(before,after){
+    reviewArrow(before,after,key){
       if(destroyed)throw new Error("Runtime closed")
-      return request(encode({op:"review_arrow",before,after}))
+      return request(encode({op:"review_arrow",before,after,key}))
     },
     reviewData(before,after){
       if(destroyed)throw new Error("Runtime closed")
@@ -765,6 +768,19 @@ export async function createRuntime(input = new URL("./viz.wasm", import.meta.ur
   // Compile each checked geometry function once per runtime. Frame paints
   // call its scalar Wasm export directly, without a compiler or JSON request.
   const easings=new Map()
+  let timelineKernel
+  function timelineFrame(elapsedMs,periodMs,last){
+    if(destroyed)throw new Error("Runtime closed")
+    if(!Number.isSafeInteger(elapsedMs)||elapsedMs<0||elapsedMs>3_000_000_000||
+      !Number.isInteger(periodMs)||periodMs<16||periodMs>60_000||
+      !Number.isInteger(last)||last<0||last>=50_000)
+      throw new ChartError({code:"E_INTERACTION",message:"Invalid playback time, period or observation count"})
+    if(!timelineKernel){
+      const {module}=compiler.compile("use std::geometry::timeline_frame;","timeline_frame","wasm")
+      timelineKernel=new WebAssembly.Instance(module).exports.timeline_frame
+    }
+    return Number(timelineKernel(BigInt(elapsedMs),BigInt(periodMs),BigInt(last)))
+  }
   function selectionEase(easing,t){
     if(destroyed)throw new Error("Runtime closed")
     if(!["linear","smoothstep"].includes(easing)||!Number.isFinite(t)||t<0||t>1)
@@ -805,21 +821,23 @@ export async function createRuntime(input = new URL("./viz.wasm", import.meta.ur
       return workspace
     }catch(error){lease.release();throw error}
   }
+  function histogramMemory(views){
+    let sharedHistogramBytes=0,sharedDensityBytes=0,sharedDomainBytes=0,additionalPeakBytes=0
+    for(const view of views){
+      sharedHistogramBytes=Math.max(sharedHistogramBytes,view.sharedHistogramBytes)
+      sharedDensityBytes=Math.max(sharedDensityBytes,view.sharedDensityBytes)
+      sharedDomainBytes=Math.max(sharedDomainBytes,view.sharedDomainBytes)
+      additionalPeakBytes+=view.additionalPeakBytes
+    }
+    return {sharedHistogramBytes,sharedDensityBytes,sharedDomainBytes,additionalPeakBytes,
+      referencedBytes:sharedHistogramBytes+sharedDensityBytes+sharedDomainBytes+additionalPeakBytes}
+  }
+  const installedHistogramViews=origin=>Array.from(origin.outputs.values(),child=>child.handle.state())
   function histogramCharts(producer){
     const origin=checkedLinkedCharts.get(producer)
     if(!origin?.valid())throw Error("Expected this Runtime's live checked linked chart")
-    const views={}
-    let sharedHistogramBytes=0,sharedDensityBytes=0,sharedDomainBytes=0,additionalPeakBytes=0
-    for(const [slot,child] of origin.outputs){
-      const view=child.handle.state()
-      views[slot]=view
-      sharedDomainBytes=Math.max(sharedDomainBytes,view.sharedDomainBytes)
-      sharedHistogramBytes=Math.max(sharedHistogramBytes,view.sharedHistogramBytes)
-      sharedDensityBytes=Math.max(sharedDensityBytes,view.sharedDensityBytes)
-      additionalPeakBytes+=view.additionalPeakBytes
-    }
-    return {views,sharedDomainBytes,sharedHistogramBytes,sharedDensityBytes,additionalPeakBytes,
-      referencedBytes:sharedDomainBytes+sharedHistogramBytes+sharedDensityBytes+additionalPeakBytes,
+    const views=Object.fromEntries(Array.from(origin.outputs,([slot,child])=>[slot,child.handle.state()]))
+    return {views,...histogramMemory(Object.values(views)),
       ...(origin.replacementPeak?{replacement:{
         logicalBytes:Array.from(origin.replacements.values()).reduce((n,a)=>n+a.logicalBytes,0),
         colorBytes:Array.from(origin.replacements.values()).reduce((n,a)=>n+a.colorBytes,0),
@@ -868,29 +886,49 @@ export async function createRuntime(input = new URL("./viz.wasm", import.meta.ur
       return commitHistogramSlot(origin,slot,child)
     }finally{origin.pending.delete(slot)}
   }
-  async function replaceHistogramChart(producer,{canvas,source,name,expectedId,expected,slot="primary",signal}={}){
+  function replaceHistogramChart(producer,options){
+    return replaceLinkedSlot(producer,options,false)
+  }
+  function replaceLinkedChart(producer,options){
+    return replaceLinkedSlot(producer,options,true)
+  }
+  async function replaceLinkedSlot(producer,{canvas,source,name,expectedId,expected,slot="primary",line,signal}={},ports){
     const origin=histogramOrigin(producer,slot)
     const previous=origin.outputs.get(slot)
-    const revision=expected&&typeof expected==="object"?{...expected}:null
+    const revision=expected&&typeof expected==="object"?Object.freeze({...expected}):null
+    const selected=ports&&line!==undefined?Object.freeze({...line}):undefined
+    const density=ports?origin.densityPort():null
+    const densityVersion=density?.state.version,densityRange=density?.state.range
+    const densityActive=density?.active,densityOwner=density?.owner
     function requireCurrent(){
       const current=previous?.handle.state().revision
       if(!origin.valid()||origin.outputs.get(slot)!==previous||!current||!revision||
         Object.keys(current).length!==Object.keys(revision).length||
-        Object.keys(current).some(key=>current[key]!==revision[key]))
+        Object.keys(current).some(key=>current[key]!==revision[key])||
+        ports&&(previous.selectorPending()||origin.densityPort()!==density||
+          density?.state.version!==densityVersion||density?.state.range!==densityRange||
+          density?.active!==densityActive||density?.owner!==densityOwner))
         throw new ChartError({code:"E_STALE",message:"Histogram chart replacement requires the current rendered slot revision"})
     }
     requireCurrent()
-    if(previous.densityLine)throw Error("Histogram chart replacement requires a histogram slot")
+    if(!ports&&previous.densityLine)throw Error("Histogram chart replacement requires a histogram slot")
     if(origin.pending.has(slot))throw Error("A histogram chart update is already pending in the "+slot+" slot")
     signal?.throwIfAborted()
     const controller=new AbortController()
     const cancel=()=>controller.abort(signal.reason)
     signal?.addEventListener("abort",cancel,{once:true})
-    const work={submissions:0,computePasses:0,draws:0,settingsUploadBytes:0,automaticReadbackBytes:0}
+    const work={submissions:0,computePasses:0,draws:0,settingsUploadBytes:0,automaticReadbackBytes:0,
+      ...(ports?{selectorUploadBytes:0,completedSubmissions:0}:{})}
+    const before=ports?Object.freeze(histogramMemory(installedHistogramViews(origin))):null
     let peakLogicalBytes=0,peakColorBytes=0
-    const attempt={controller,work,logicalBytes:0,colorBytes:0,receipt:null,resources(logicalBytes,colorBytes){
+    let peakAdditionalBytes=before?.additionalPeakBytes??0,peakReferencedBytes=before?.referencedBytes??0
+    const attempt={controller,work,ports,logicalBytes:0,colorBytes:0,receipt:null,chargeOverlap(overlap){
+      peakAdditionalBytes=Math.max(peakAdditionalBytes,overlap.additionalPeakBytes)
+      peakReferencedBytes=Math.max(peakReferencedBytes,overlap.referencedBytes)
+    },resources(logicalBytes,colorBytes,shared){
       attempt.logicalBytes=logicalBytes
       attempt.colorBytes=colorBytes
+      attempt.memory=logicalBytes||colorBytes?{...shared,additionalPeakBytes:logicalBytes+colorBytes}:null
       peakLogicalBytes=Math.max(peakLogicalBytes,logicalBytes)
       peakColorBytes=Math.max(peakColorBytes,colorBytes)
       if(!logicalBytes&&!colorBytes)return
@@ -898,8 +936,19 @@ export async function createRuntime(input = new URL("./viz.wasm", import.meta.ur
       const peak=origin.replacementPeak??={}
       peak.peakLogicalBytes=Math.max(peak.peakLogicalBytes??0,active.reduce((n,a)=>n+a.logicalBytes,0))
       peak.peakColorBytes=Math.max(peak.peakColorBytes??0,active.reduce((n,a)=>n+a.colorBytes,0))
+      const measured=active.filter(a=>a.ports)
+      if(measured.length){
+        const overlap=histogramMemory([...installedHistogramViews(origin),...active.flatMap(a=>a.memory?[a.memory]:[])])
+        for(const a of measured)a.chargeOverlap(overlap)
+      }
     }}
-    const receipt=status=>Object.freeze({status,work:Object.freeze({...work}),peakLogicalBytes,peakColorBytes})
+    const receipt=(status,nextRevision=null)=>Object.freeze({
+      status,work:Object.freeze({...work}),peakLogicalBytes,peakColorBytes,
+      ...(ports?{slot,fromPort:previous.densityLine?"density-line":"histogram",
+        toPort:selected?"density-line":"histogram",previousRevision:revision,revision:nextRevision,
+        before,after:Object.freeze(histogramMemory(installedHistogramViews(origin))),
+        peakAdditionalBytes,peakReferencedBytes}:{})
+    })
     origin.pending.add(slot)
     origin.replacements.set(slot,attempt)
     const releaseSlot=()=>{
@@ -911,16 +960,17 @@ export async function createRuntime(input = new URL("./viz.wasm", import.meta.ur
     replacements.add(controller)
     let candidate
     try{
-      candidate=await createHistogramSlot(origin,slot,{canvas,source,name,expectedId,attempt})
+      candidate=await createHistogramSlot(origin,slot,{canvas,source,name,expectedId,line:selected,attempt})
       controller.signal.throwIfAborted()
       requireCurrent()
       await candidate.drawReplacement(previous,requireCurrent)
       controller.signal.throwIfAborted()
       requireCurrent()
-      if(!candidate.handle.state().revision)throw Error("The replacement histogram draw is no longer current")
-      attempt.receipt=receipt("committed")
+      const nextRevision=candidate.handle.state().revision
+      if(!nextRevision)throw Error("The replacement histogram draw is no longer current")
       const handle=commitHistogramSlot(origin,slot,candidate)
       previous.destroy()
+      attempt.receipt=receipt("committed",Object.freeze(nextRevision))
       return handle
     }catch(error){
       candidate?.destroy()
@@ -1214,7 +1264,9 @@ export async function createRuntime(input = new URL("./viz.wasm", import.meta.ur
     })
   }
   return {
-    flightPlan,flightScene,selectionEase,
+    flightPlan,flightScene,selectionEase,timelineFrame,
+    brushEndpoint:(brush,endpoint,value)=>request(encode({op:"brush_endpoint",brush,endpoint,value})),
+    brushStep:(brush,endpoint,steps)=>request(encode({op:"brush_step",brush,endpoint,steps})),
     volumeGrid,admitVolumeTexture,contours,
     thermalVolume:()=>volumeRecipe({}),
     volumeProfile(scene,axis=2,voxel=null,expectedGrid=null,expectedIdentity=null){
@@ -1226,6 +1278,7 @@ export async function createRuntime(input = new URL("./viz.wasm", import.meta.ur
       if(destroyed)throw new ChartError({code:"E_RIDGE_PROFILE",message:"Runtime closed"})
       return request(encode({op:"ridge_profile",request:spec}))
     },
+    alignTime:(source,spec)=>request(encode({op:"align_time",source,request:spec})),
     signalLag(input,spec){
       if(destroyed)throw new ChartError({code:"E_SIGNAL",message:"Runtime closed"})
       return request(encode({op:"signal_lag",input,request:spec}))
@@ -1233,7 +1286,7 @@ export async function createRuntime(input = new URL("./viz.wasm", import.meta.ur
     volumeShader:(style="ray_march")=>request(encode({op:"volume_shader",style})),
     retainLayout:typeof api.layout_close==="function"?retainLayout:undefined,
     retainTableLayout:typeof api.execute_packed==="function"?retainTableLayout:undefined,
-    compiler,std,bind,table,prepareTable,prepareArrowStream,prepareLinkedCompaction,attachHistogramChart,replaceHistogramChart,histogramCharts,device:()=>compute.device(),
+    compiler,std,bind,table,prepareTable,prepareArrowStream,prepareLinkedCompaction,attachHistogramChart,replaceHistogramChart,replaceLinkedChart,histogramCharts,device:()=>compute.device(),
     prepare:(source,name,rows,categories=[],opts={})=>project(source,name,rows,categories,null,opts),
     prepareSnapshot(source,name,json,data_id,opts={}){
       if(typeof json!=="string"||typeof data_id!=="string")

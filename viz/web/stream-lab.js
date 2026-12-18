@@ -45,8 +45,8 @@ import {createView} from "./view.js"
   $("source-replay").hidden=!sourceReplay
   for(const [kind,index] of [["filtered",6],["retained",0],["brushed",3]])
     sourceWrapper.style.setProperty("--source-"+kind,colors[index])
-  const loopback=["localhost","127.0.0.1","[::1]"].includes(location.hostname)
-  const galleryUrl=filePage?"./viz-lang-Studio.html":loopback?"/examples":"./index.html"
+  // The local server's routes have no extension; a published copy may sit on any host.
+  const galleryUrl=filePage?"./viz-lang-Studio.html":location.pathname.endsWith(".html")?"./examples.html":"/examples"
   for(const id of ["wordmark","gallery"])$(id).href=galleryUrl
   $("download-arrow").href=filePage&&embedded?"data:application/vnd.apache.arrow.stream;base64,"+embedded:dataUrl.href
   $("code").textContent=source
@@ -373,6 +373,7 @@ import {createView} from "./view.js"
     const draw=s.chart.resident.interaction
     const histogramChart=fractionControls.report
     const comparison=histogramChart?.peer?.activity
+    const primaryLabel=histogramChart?.activity.selectorBytes?"Density line":"Histogram chart"
     const replacement=s.runtime.histogramCharts(s.chart).replacement
     const input=s.stream.storage
     const group=(name,owner,bytes)=>({name,owner,bytes})
@@ -392,8 +393,8 @@ import {createView} from "./view.js"
       group("Projected positions","Workspace lease",graph.leasedProjectionBytes),...liveWorkspace,view,
       ...(graph.cumulativeBytes?[group("Cumulative bins","Linked view",graph.cumulativeBytes)]:[]),
       ...(histogramChart?[
-        group("Histogram chart storage","Checked scatter",histogramChart.activity.storageBytes),
-        group("Histogram chart settings","Checked scatter",histogramChart.activity.settingsBytes),
+        group(primaryLabel+" storage","Checked scatter",histogramChart.activity.storageBytes),
+        group(primaryLabel+" settings","Checked scatter",histogramChart.activity.settingsBytes),
         ...(histogramChart.activity.selectorBytes?[
           group("Density line selector","Checked scatter",histogramChart.activity.selectorBytes)]:[]),
       ]:[]),

@@ -110,3 +110,16 @@ pub kernel ease_linear(t: f64) -> f64 {
 pub kernel ease_smoothstep(t: f64) -> f64 {
     t * t * (3.0 - 2.0 * t)
 }
+
+// Step through original observations at the checked playback cadence.
+// Elapsed milliseconds belong to the playback clock, independently of the
+// observation's x coordinate and units. Hold the final frame after playback.
+pub fn timeline_frame(elapsed_ms: i64, period_ms: i64, last: i64) -> i64
+    requires 0 <= elapsed_ms && elapsed_ms <= 3000000000
+    requires 16 <= period_ms && period_ms <= 60000
+    requires 0 <= last && last <= 49999
+    ensures 0 <= result && result <= last
+{
+    let frame = elapsed_ms / period_ms;
+    if frame < last { frame } else { last }
+}
