@@ -16,9 +16,6 @@ const names={viz:"viz-lang",...Object.fromEntries(Object.entries(libraries).map(
 const barNames={...names,...Object.fromEntries(Object.entries(libraries).map(([id,library])=>[id,library.short??library.name]))}
 const grouped=new Intl.NumberFormat("en-US")
 
-// Milliseconds keep three significant digits below 100 ms and whole
-// milliseconds above, so sub-millisecond checks and multi-second frames
-// both read at a glance.
 // Three significant digits, so a warm check of a few hundredths of a
 // millisecond keeps its precision; whole milliseconds from 1,000 up.
 export function formatMs(value){
@@ -119,6 +116,9 @@ ${table(["Library","Raw bytes","Gzip bytes"],[{rows:systems.map(system=>[
 </section>`
 }
 
+// The loader admits several sizes only from one computer, browser, adapter
+// and set of library versions, so those come from the first report; each
+// run's date, counts and machine readings are its own.
 function speedSection(speed,charts){
   const first=speed[0]
   const systems=["viz",...Object.keys(libraries)].filter(id=>first.reproduction.systems.includes(id))
@@ -150,7 +150,8 @@ ${speed.map(report=>{
 <p>Each library draws the same scatter plot of ${list(sizes.map(rows=>grouped.format(rows)))} seeded points on a ${first.fixture.geometry.width} × ${first.fixture.geometry.height} canvas at device pixel ratio 1, with the same plot rectangle and ${first.fixture.geometry.radius*2} px round marks. Each library uses the settings its documentation recommends for large scatter plots. A timing ends at the library's own completion signal plus two animation frames, and each library's marks are checked against viz-lang's in a screenshot before its timings count. The sizes are the ones with a committed report; the <a href="#sizes">method</a> says why they stop at ${grouped.format(referenceRowLimit)} points for now.</p>
 ${panels}
 ${table(head,groups)}
-<p class="perf-where">${where(environment)}. Chrome ${escapeHtml(environment.browserVersion)} with the ${escapeHtml(adapter.vendor)} ${escapeHtml(adapter.architecture)} WebGPU adapter. ${list(versions)}. ${first.rounds} browser launches per library and ${first.samples} samples of each warm operation per launch, ${day(first.generatedAt)}. ${quiet(first.machine)}</p>
+<p class="perf-where">${where(environment)}. Chrome ${escapeHtml(environment.browserVersion)} with the ${escapeHtml(adapter.vendor)} ${escapeHtml(adapter.architecture)} WebGPU adapter. ${list(versions)}.</p>
+${speed.map(report=>`<p class="perf-where"><strong>${grouped.format(report.fixture.rows)} points</strong>, ${day(report.generatedAt)}: ${report.rounds} browser launches per library and ${report.samples} samples of each warm operation per launch. ${quiet(report.machine)}</p>`).join("\n")}
 </section>`
 }
 

@@ -75,7 +75,8 @@ function wakeTime(){
   return text.match(/sec = (\d+)/)?.[1]??null
 }
 
-// Share of all processors busy over two seconds, from the kernel's own
+// Busy time of all processors together over two seconds, in percent of one
+// processor (four fully busy processors read 400), from the kernel's own
 // per-processor counters. macOS also counts threads waiting on disk or the
 // network in its load average, which can read 30 on an idle machine that has
 // just woken, so the start of timing is judged by this measure instead.
@@ -128,16 +129,13 @@ export function hostDescription(){
 // quarter busy. Where the firmware reports it, nothing may be limiting the
 // processor clock. A run that leaves a limit or spans a sleep is marked
 // quiet: false and must not be published. Load averages are recorded only.
-export const quietLimits={
-  loadPerCpu:Number(process.env.VIZ_BENCH_QUIET_LOAD??0.25),
-  freeMemoryPercent:Number(process.env.VIZ_BENCH_QUIET_FREE??40),
-}
+export const quietLimits={loadPerCpu:0.25,freeMemoryPercent:40}
 
 export function quietProblems(state,limits=quietLimits,during=false){
   const problems=[]
   const limit=Math.round(state.logicalCpus*limits.loadPerCpu*100)
   if(!during&&state.busyPercent>limit)
-    problems.push(`processors are ${state.busyPercent}% busy, above ${limit}%`)
+    problems.push(`all processors together use ${state.busyPercent}% of a processor, above ${limit}%`)
   if(state.otherCpuPercent>limit)
     problems.push(`other programs use ${state.otherCpuPercent}% of a processor, above ${limit}%`)
   if(state.power.source&&state.power.source!=="AC Power")problems.push(`the computer runs on ${state.power.source}`)

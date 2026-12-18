@@ -6,6 +6,7 @@
 // chart speed section exists only for the sizes that have one.
 import {existsSync,readdirSync,readFileSync} from "node:fs"
 import {libraries} from "./browser/libraries.mjs"
+import {quietProblems} from "./machine.mjs"
 
 export const reportsFolder=new URL("./reference/performance/",import.meta.url)
 export const languageFile="language-pi5.json"
@@ -61,16 +62,31 @@ function checkSummary(file,name,raw,median,p95,n){
 function checkQuiet(file,machine,overrides){
   if(!machine||machine.quiet!==true||!Array.isArray(machine.problems)||machine.problems.length)
     throw new ReportError(file,"the machine was not quiet for the whole run")
-  if(!Array.isArray(machine.samples)||machine.samples.length<2)
+  const samples=machine.samples
+  if(!Array.isArray(samples)||samples.length<2)
     throw new ReportError(file,"the run did not record the machine state")
   // A run without these readings was judged by the load average, which
   // counts the benchmark's own browser; the page states only the
   // processor-use rule.
-  if(!machine.samples.every(sample=>Number.isFinite(sample.otherCpuPercent))||!Number.isFinite(machine.maxOtherCpuPercent))
+  if(!samples.every(sample=>Number.isFinite(sample.otherCpuPercent))||!Number.isFinite(machine.maxOtherCpuPercent))
     throw new ReportError(file,"the run did not record other programs' processor use")
-  if(!Number.isFinite(machine.start?.busyPercent))
+  const start=machine.start
+  if(!Number.isFinite(start?.busyPercent)||!Number.isInteger(start.logicalCpus))
     throw new ReportError(file,"the run did not measure processor use at its start")
   if(overrides.some(Boolean))throw new ReportError(file,"the run overrode a measurement gate")
+  // The quiet flag is the benchmark's own verdict; the page judges the
+  // readings again by the rules it states, and shows only summaries that
+  // match them.
+  const problems=[...quietProblems(start),
+    ...samples.flatMap(sample=>quietProblems({...sample,logicalCpus:start.logicalCpus},undefined,true)),
+    ...(samples.some(sample=>sample.wakeTime!==start.wakeTime)?["the computer slept and woke during the run"]:[])]
+  if(problems.length)throw new ReportError(file,"a reading left the quiet limits: "+problems[0])
+  const free=samples.map(sample=>sample.freeMemoryPercent).filter(value=>value!==null)
+  const temperatures=samples.map(sample=>sample.temperatureC).filter(Number.isFinite)
+  if(machine.maxOtherCpuPercent!==Math.max(...samples.map(sample=>sample.otherCpuPercent))||
+    machine.minFreeMemoryPercent!==(free.length?Math.min(...free):null)||
+    machine.maxTemperatureC!==(temperatures.length?Math.max(...temperatures):null))
+    throw new ReportError(file,"the machine summary does not match its readings")
 }
 
 function checkHost(file,environment){
@@ -114,6 +130,8 @@ export function checkSizes(report,file=sizesFile){
 export function checkScatter(report,file){
   if(report?.schemaVersion!==2||report.reproduction?.protocol!=="matched-scatter@2")
     throw new ReportError(file,"expected a bench/browser/compare.mjs report, protocol matched-scatter@2")
+  if(!Number.isInteger(report.rounds)||report.rounds<1||!Number.isInteger(report.samples)||report.samples<2)
+    throw new ReportError(file,"expected whole numbers of rounds and samples")
   const environment=report.environment
   checkHost(file,environment)
   const overrides=environment.overrides??{}
@@ -145,11 +163,14 @@ export function loadPerformance(folder=reportsFolder){
   const speed=readdirSync(folder).filter(file=>scatterPattern.test(file))
     .map(file=>checkScatter(readJson(folder,file),file))
     .sort((a,b)=>a.fixture.rows-b.fixture.rows)
-  // Small multiples compare sizes only when one browser on one adapter timed them.
+  // Small multiples compare sizes only when one browser on one adapter timed
+  // the same library versions drawing the same plot.
   const identity=report=>JSON.stringify([report.environment.model,report.environment.cpu,
-    report.environment.browserVersion,report.environment.adapter,report.reproduction.systems,report.reproduction.transport])
+    report.environment.browserVersion,report.environment.adapter,report.environment.renderer,
+    report.reproduction.systems,report.reproduction.transport,report.fixture.geometry,
+    Object.fromEntries(report.reproduction.systems.filter(id=>id!=="viz").map(id=>[id,report.systems[id]?.version]))])
   if(speed.some(report=>identity(report)!==identity(speed[0])))
-    throw new ReportError("scatter reports","every size must come from the same computer, browser, adapter and systems")
+    throw new ReportError("scatter reports","every size must come from the same computer, browser, adapter, library versions and plot")
   const language=checkLanguage(readJson(folder,languageFile))
   const sizes=checkSizes(readJson(folder,sizesFile))
   // The page describes one compiler: the one it weighed is the one it timed.

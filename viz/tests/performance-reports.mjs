@@ -10,7 +10,7 @@ import {tmpdir} from "node:os"
 import {join} from "node:path"
 import {languageFile,languageMetrics,loadPerformance,reportsFolder,sizesFile,speedStages} from "../../bench/site-performance.mjs"
 import {renderPerformance} from "../site/performance.mjs"
-import {publishable,quiet,reportsWith,scatterFile,softwareRun} from "./performance-fixture.mjs"
+import {publishable,quiet,reportsWith,scatterFile,softwareRun,softwareRuns} from "./performance-fixture.mjs"
 
 const read=(folder,file)=>JSON.parse(readFileSync(join(folder,file),"utf8"))
 const scratch=mkdtempSync(join(tmpdir(),"viz-performance-"))
@@ -113,6 +113,13 @@ try{
     for(const sample of report.machine.samples)delete sample.otherCpuPercent
   }),/other programs' processor use/)
   refused(folder=>rewrite(folder,languageFile,report=>{delete report.machine.start.busyPercent}),/processor use at its start/)
+  // The quiet flag alone is not trusted: each reading is judged again by the
+  // limits the page states, a quarter of the cores and 40% free memory.
+  refused(folder=>rewrite(folder,languageFile,report=>{report.machine.samples[3].otherCpuPercent=report.machine.start.logicalCpus*25+1}),
+    /left the quiet limits: other programs use/)
+  refused(folder=>rewrite(folder,languageFile,report=>{report.machine.samples[3].freeMemoryPercent=39}),/left the quiet limits: free memory 39%/)
+  refused(folder=>rewrite(folder,languageFile,report=>{report.machine.samples[3].wakeTime="1797000000"}),/left the quiet limits: the computer slept/)
+  refused(folder=>rewrite(folder,languageFile,report=>{report.machine.maxOtherCpuPercent-=1}),/summary does not match its readings/)
   refused(folder=>rewrite(folder,languageFile,report=>{delete report.environment}),/missing environment/)
   refused(folder=>rewrite(folder,languageFile,report=>{
     const metric=report.metrics["wasm.warm.terrain"]
@@ -131,31 +138,50 @@ try{
   refused(folder=>writeFileSync(join(folder,"scatter-10000.json"),JSON.stringify(publishable(run))),
     /file name must give the fixture's row count/)
 
-  // Once a report passes, the section shows exactly the sizes that have one,
-  // with every stage's median for every system in its table and its bars.
-  const withSpeed=loadPerformance(reportsWith(join(scratch,"speed"),[publishable(run)]))
+  // Sizes are shown together only when the same library versions drew them.
+  const [small,large]=softwareRuns().map(publishable)
+  refused(folder=>{
+    const other=structuredClone(large)
+    other.systems.echarts.version="6.0.0"
+    for(const report of [small,other])writeFileSync(join(folder,scatterFile(report)),JSON.stringify(report))
+  },/same computer, browser, adapter, library versions and plot/)
+  refused(folder=>writeFileSync(join(folder,scatterFile(small)),JSON.stringify({...small,rounds:1.5})),/whole numbers of rounds and samples/)
+
+  // Once reports pass, the section shows exactly the sizes that have one,
+  // with every stage's median for every system in its table and its bars,
+  // and each run's own date, counts and machine readings.
+  const runs=[small,large]
+  assert.notEqual(small.fixture.rows,large.fixture.rows)
+  const withSpeed=loadPerformance(reportsWith(join(scratch,"speed"),runs.toReversed()))
+  assert.deepEqual(withSpeed.speed.map(report=>report.fixture.rows),runs.map(run=>run.fixture.rows))
   const speedSlots=renderPerformance(withSpeed)
   const speedHtml=Object.values(speedSlots).join("\n")
   assert.match(speedSlots["<!--PERFORMANCE_TOC-->"],/href="#speed"/)
-  const rows=run.fixture.rows.toLocaleString("en-US")
-  assert.equal(speedHtml.match(/ points · median ms/g).length,speedStages.length)
-  assert.match(speedHtml,new RegExp(`${rows} points · median ms`))
+  assert.equal(speedHtml.match(/ points · median ms/g).length,speedStages.length*runs.length)
   assert.match(speedHtml,/the <a href="#sizes">method<\/a> says why they stop at 50,000 points for now/)
-  assert.match(speedHtml,new RegExp(`<th scope="rowgroup" colspan="${speedStages.length+1}">${rows} points</th>`))
+  const systems=["viz","vega","echarts","plotly","chartjs"].filter(id=>small.reproduction.systems.includes(id))
   const speedRows=tableAfter(speedHtml,"<h2 id=\"speed-title\">")
-  const systems=["viz","vega","echarts","plotly","chartjs"].filter(id=>run.reproduction.systems.includes(id))
-  assert.equal(speedRows.length,systems.length)
-  for(const [i,[,...cells]] of speedRows.entries())
-    for(const [j,stage] of speedStages.entries()){
-      const metric=run.metrics[systems[i]][stage.key]
-      const [median,p95]=cells[j].split("p95").map(part=>part.trim())
-      shows(median,metric.p50Ms,systems[i]+" "+stage.key+" median")
-      shows(p95,metric.p95Ms,systems[i]+" "+stage.key+" p95")
-    }
-  for(const stage of speedStages)
-    assert.deepEqual(chartData(speedHtml).find(chart=>chart.id===`speed-${stage.key}-${run.fixture.rows}`).rows.map(row=>row.milliseconds),
-      systems.map(id=>run.metrics[id][stage.key].p50Ms))
-  console.log(`Performance reports: ${languageMetrics.length} language metrics, ${sizes.systems.length} sizes and ${withSpeed.speed.length} speed size checked; ${refusals} unpublishable reports refused`)
+  assert.equal(speedRows.length,systems.length*runs.length)
+  for(const [k,run] of runs.entries()){
+    const rows=run.fixture.rows.toLocaleString("en-US")
+    assert.match(speedHtml,new RegExp(`${rows} points · median ms`))
+    assert.match(speedHtml,new RegExp(`<th scope="rowgroup" colspan="${speedStages.length+1}">${rows} points</th>`))
+    const footer=speedHtml.match(new RegExp(`<p class="perf-where"><strong>${rows} points</strong>, ([^:]+): (\\d+) browser launches per library and (\\d+) samples[^<]*all (\\d+) readings: processor use of (\\d+)% of one core at the start[^<]*at most (\\d+)% of one core`))
+    assert.ok(footer,rows+" points has a footer of its own")
+    assert.deepEqual(footer.slice(1).map(String),[new Date(run.generatedAt).toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric",timeZone:"UTC"}),
+      run.rounds,run.samples,run.machine.samples.length,run.machine.start.busyPercent,run.machine.maxOtherCpuPercent].map(String))
+    for(const [i,[,...cells]] of speedRows.slice(k*systems.length,(k+1)*systems.length).entries())
+      for(const [j,stage] of speedStages.entries()){
+        const metric=run.metrics[systems[i]][stage.key]
+        const [median,p95]=cells[j].split("p95").map(part=>part.trim())
+        shows(median,metric.p50Ms,rows+" "+systems[i]+" "+stage.key+" median")
+        shows(p95,metric.p95Ms,rows+" "+systems[i]+" "+stage.key+" p95")
+      }
+    for(const stage of speedStages)
+      assert.deepEqual(chartData(speedHtml).find(chart=>chart.id===`speed-${stage.key}-${run.fixture.rows}`).rows.map(row=>row.milliseconds),
+        systems.map(id=>run.metrics[id][stage.key].p50Ms))
+  }
+  console.log(`Performance reports: ${languageMetrics.length} language metrics, ${sizes.systems.length} sizes and ${withSpeed.speed.length} speed sizes checked; ${refusals} unpublishable reports refused`)
 }finally{
   rmSync(scratch,{recursive:true,force:true})
 }
