@@ -4,9 +4,10 @@
 // when the published pages and the code disagree:
 //   - every published site page equals a fresh render of its sources;
 //   - the library section lists exactly the catalog of the published viz.wasm;
-//   - every closed list on the Reference page (marks, missing policies,
-//     statistics, types, easings, guide axes, callout anchors, reserved
-//     words) equals what the compiler enumerates or names in a diagnostic;
+//   - every closed list on the Reference page equals what the compiler
+//     enumerates or names in a diagnostic (marks, missing policies,
+//     statistics, types, easings, guide axes, callout anchors) or what its
+//     source lists (built-ins, reserved words, chart and performance clauses);
 //   - every example checks, every expression and built-in evaluates to the
 //     value shown, and every diagnostic and limit example fails as shown;
 //   - the JavaScript and WebAssembly tables name exactly the exports, runtime
@@ -112,14 +113,40 @@ for(const e of language.easings){
   assert.ok(definitions.some(d=>d.module===module&&d.name===name),e.definition)
 }
 count(8)
+// The compiler has no request that lists its built-ins, reserved words or
+// clause keywords, so they are read from the match arms in its source.
+const compilerSource=file=>readFileSync(new URL("../../compiler/src/"+file,import.meta.url),"utf8")
+const lib=compilerSource("lib.rs"),syntax=compilerSource("syntax.rs")
+const body=(text,signature)=>{
+  const start=text.indexOf(signature)
+  assert.ok(start>=0,"the compiler source defines "+signature)
+  return text.slice(start,text.indexOf("\n}\n",start))
+}
+const quoted=text=>[...text.matchAll(/"([A-Za-z_]+)"/g)].map(m=>m[1])
+// The keys of the match that opens with this line, one level inside it.
+const armKeys=(text,signature,opening)=>{
+  const lines=body(text,signature).split("\n")
+  const at=lines.findIndex(line=>line.trim()===opening)
+  assert.ok(at>=0,signature+" matches on "+opening)
+  const indent=" ".repeat(lines[at].search(/\S/)+4)
+  return lines.slice(at+1).filter(line=>line.startsWith(indent+'"')).flatMap(line=>quoted(line.split("=>")[0]))
+}
+const builtins=quoted(body(lib,"fn builtin(name: &str)"))
+same(language.builtins.map(b=>b.name),builtins,"built-ins")
+same(language.reserved,[...quoted(body(syntax,"pub fn valid_name(")),...quoted(body(syntax,"fn rust_ident(")),...builtins],"reserved words")
+// The chart clause table describes interaction clauses together and marks in
+// the mark row; the interaction table lists each of their keywords.
+same([...language.chartClauses.map(c=>c.clause).filter(c=>c!=="interaction"&&c!=="mark"),
+  ...language.interactions.map(i=>i.keyword.split(" ")[0])],
+  armKeys(syntax,"fn chart_body(","match kw.to_string().as_str() {"),"chart clauses")
+same(language.performance.map(p=>p.clause.split(" ")[0]),
+  armKeys(syntax,"fn performance_body(","match field.as_str() {"),"performance clauses")
+count(4)
 // Reserved words and the Rust keywords the page names cannot name a function.
 for(const word of [...language.reserved,...language.rustKeywords]){
   assert.equal(failure(()=>compiler.check(`pub fn ${word}(x: i64) -> i64 { x }`),word).code,"E_PARSE",word)
   count()
 }
-// Every built-in is reserved, and nothing else outside the list is a built-in.
-for(const b of language.builtins)assert.ok(language.reserved.includes(b.name),b.name+" is reserved")
-assert.equal(failure(()=>compiler.check("pub fn f(x: f64) -> f64 { round(x) }"),"round").code,"E_UNKNOWN")
 
 // Examples check, and evaluated values match the page.
 const type=value=>value==="true"||value==="false"?"bool":value.includes(".")?"f64":"i64"

@@ -8,7 +8,7 @@ import {extname,resolve,sep} from "node:path"
 import {fileURLToPath} from "node:url"
 import {launchChrome} from "./chrome.mjs"
 import {manifests} from "../site/render.mjs"
-import {navPages,pages as sitePages} from "../site/shell.mjs"
+import {pages as sitePages} from "../site/shell.mjs"
 
 // Split a command as a POSIX shell does with single quotes and backslashes,
 // and keep the characters left outside quotes, which a shell would interpret.
@@ -59,11 +59,14 @@ const pages=Object.fromEntries(sitePages.map(({file,label})=>[file,label]))
 // same navigation.
 for(const label of ["Overview","Learn","Tutorial","Reference","Playground","Examples","Architecture","Performance"])
   assert.ok(Object.values(pages).includes(label),label)
-// The brand is the way to the overview, and a page inside a section, such as
-// the tutorial under Learn, marks that section as current.
-const sections=Object.fromEntries(navPages.map(({file,label})=>[file,label]))
-const currentOf=Object.fromEntries(sitePages.map(page=>[page.file,
-  page.nav===false?null:sitePages.find(other=>other.id===(page.section??page.id)).label]))
+// The header links in order. The brand is the way to the overview, and a page
+// inside a section, such as the tutorial under Learn, marks that section as
+// current.
+const sections={"learn.html":"Learn","reference.html":"Reference","playground.html":"Playground",
+  "examples.html":"Examples","architecture.html":"Architecture","performance.html":"Performance"}
+const currentOf={"index.html":null,"learn.html":"Learn","tutorial.html":"Learn","reference.html":"Reference",
+  "playground.html":"Playground","examples.html":"Examples","architecture.html":"Architecture","performance.html":"Performance"}
+assert.deepEqual(Object.keys(pages).sort(),Object.keys(currentOf).sort(),"each page has an expected current section")
 
 const browser=await launchChrome()
 try{
@@ -142,6 +145,18 @@ try{
   assert.equal(await page.textContent("#result"),'Interpreter  {"Ok":"deep"}')
   const back=page.getByRole("link",{name:"Learn section"})
   assert.equal(await back.getAttribute("href"),"./learn.html#values")
+  // The linked-views chart needs a device the playground does not run, so Run
+  // shows its six points from the CPU reference and says so.
+  await page.goto(site+"learn.html#linked")
+  await page.locator("#linked").getByRole("link",{name:"Open in the playground →"}).click()
+  await page.waitForURL(site+"playground.html?program=linked")
+  await page.waitForFunction(()=>document.getElementById("status").textContent.startsWith("Checked"))
+  assert.equal(await page.inputValue("#definition"),"cloud")
+  await page.click("#run")
+  await page.waitForFunction(()=>document.getElementById("result").textContent.startsWith("Chart"))
+  assert.equal(await page.textContent("#result"),["Chart        Linked cloud","Input rows   6",
+    "Target       WebAssembly reference inspection · f64","Series       Points  6 points",
+    "Note         This chart needs WebGPU. The playground shows its bounded CPU reference; no device plan ran."].join("\n"))
 
   await page.goto(site+"playground.html?program=gauge")
   await page.waitForFunction(()=>document.getElementById("status").textContent.startsWith("Checked 2 definitions"))
