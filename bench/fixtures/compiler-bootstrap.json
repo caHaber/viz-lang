@@ -1,6 +1,6 @@
 {
   "format": "viz-lang:compiler-bootstrap@1",
-  "checker": "4a12dc99c1a8f6133d54c3b2744c17cbe62f783d7d33659d1e945f04a8c6dda5",
+  "checker": "9d0182da71962cb58041c7c68af8ff01439bf42a59e18fd2a5e9d9f095645067",
   "source_sha256": "ea9fe8d1796afcda63547d283f6f8dcf62409307205731ab07c06423a7cbc807",
   "canonical_sha256": "ac46cf8b95d908e1ebb4934abf8deed407c8327bd69f0e942716982b1cf09082",
   "policies": [
