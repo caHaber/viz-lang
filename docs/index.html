@@ -38,11 +38,11 @@
   .site-header .brand svg{width:24px;height:24px}
   .site-nav{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:0 10px;font-size:16px}
   .site-nav a{padding-block:9px;min-height:44px;display:flex;align-items:center}
-  /* GitHub moves to the brand row, so the six pages take two rows and a filtered gallery result
+  /* GitHub moves to the brand row, so the six section links take two rows and a filtered gallery result
      on a 320 by 730 phone starts in the first screen. */
   .site-nav .external{position:absolute;top:8px;right:clamp(18px,5vw,88px)}
 }
-/* Three columns of the six pages need a 313px viewport at 16px and 297px at 15px in Arial, measured
+/* Three columns of the six section links need a 313px viewport at 16px and 297px at 15px in Arial, measured
    with the current page's link in bold. Helvetica Neue, the first choice where installed, is about 3%
    wider, so narrow phones use 15px links and two columns start at 305px. */
 @media(max-width:321px){.site-nav{font-size:15px}}
@@ -129,6 +129,9 @@ table.facts code{background:none;padding:0}
 .toc ol{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:2px}
 .toc a{display:block;padding:6px 0;text-decoration:none;color:var(--muted)}
 .toc a:hover{color:var(--orange)}
+.toc ol+small{display:block;margin-top:18px}
+/* Learn and Reference list more sections than a short window holds. */
+@media(min-width:901px){.toc{max-height:calc(100vh - 40px);overflow-y:auto}}
 .step{border-top:1px solid var(--line);padding-top:8px;margin-top:48px}
 .step:first-of-type{margin-top:8px}
 .step>h2{margin:10px 0 14px}
@@ -189,6 +192,24 @@ table.perf-table .num{text-align:right;font-variant-numeric:tabular-nums}
 table.perf-table td.num{white-space:nowrap}
 table.perf-table .perf-group th{padding-top:18px;font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink)}
 .perf-where{font-size:14px;color:var(--muted);border-left:3px solid var(--sea);padding-left:14px}
+/* Reference: syntax lines, checked examples and generated tables. */
+.reference :is(h2,h3) code{font-size:inherit;background:none;padding:0}
+.ref-syntax code{display:block;white-space:pre-wrap;overflow-wrap:anywhere;padding:8px 10px}
+pre.ref-code{background:var(--ink);color:#fff;margin:10px 0 18px;padding:12px 14px;overflow:auto;font:13px/1.6 var(--mono);tab-size:4}
+table.ref th[scope=row]{white-space:normal;min-width:7em}
+table.ref code{overflow-wrap:anywhere}
+table.ref code.block{display:block;white-space:pre;overflow-wrap:normal;overflow-x:auto;font-size:12.5px;line-height:1.5}
+.ref-modules{display:flex;flex-wrap:wrap;gap:4px 18px;list-style:none;padding:0}
+.ref-module h4{margin:22px 0 4px;font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.ref-defs{margin:0 0 24px}
+.ref-defs>div{border-top:1px solid var(--line);padding:10px 0}
+.ref-defs dt code{font-weight:600;overflow-wrap:anywhere}
+.ref-defs dd{margin:4px 0 0}
+.ref-defs dd p{margin:4px 0;font-size:15px}
+.ref-defs summary{font-size:14px;cursor:pointer;color:var(--blue);width:max-content}
+.api-status{font:500 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;color:var(--muted)}
+.api-status.core{color:var(--blue)}
+.status{border-left:3px solid var(--orange);padding-left:14px}
 @media(max-width:1100px){
   .steps{grid-template-columns:repeat(2,minmax(0,1fr))}
   .destinations{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -226,15 +247,15 @@ table.perf-table .perf-group th{padding-top:18px;font:500 11px var(--mono);lette
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="site-header"><a class="brand" href="./index.html" aria-label="viz-lang overview"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#202d85" d="M1 13 20 2l19 11-19 11z"/><path fill="#de4500" d="M1 18v7l19 11v-7z"/><path fill="#d99e73" d="M39 18v7L20 36v-7z"/></svg>viz-lang</a>
-<nav class="site-nav" aria-label="Site"><a href="./index.html" aria-current="page">Overview</a><a href="./tutorial.html">Tutorial</a><a href="./playground.html">Playground</a><a href="./examples.html">Examples</a><a href="./architecture.html">Architecture</a><a href="./performance.html">Performance</a><a class="external" href="https://github.com/caHaber/viz-lang">GitHub</a></nav></header>
+<header class="site-header"><a class="brand" href="./index.html" aria-label="viz-lang overview" aria-current="page"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#202d85" d="M1 13 20 2l19 11-19 11z"/><path fill="#de4500" d="M1 18v7l19 11v-7z"/><path fill="#d99e73" d="M39 18v7L20 36v-7z"/></svg>viz-lang</a>
+<nav class="site-nav" aria-label="Site"><a href="./learn.html">Learn</a><a href="./reference.html">Reference</a><a href="./playground.html">Playground</a><a href="./examples.html">Examples</a><a href="./architecture.html">Architecture</a><a href="./performance.html">Performance</a><a class="external" href="https://github.com/caHaber/viz-lang">GitHub</a></nav></header>
 <main id="main" tabindex="-1">
 <section class="lede">
 <div>
 <small class="tag">A typed visualization language</small>
 <h1>Charts the compiler can check</h1>
 <p class="lead">viz-lang is a small language for data visualization. You write functions, kernels and charts in plain <code>.viz</code> files. The compiler checks types, contracts and missing values before anything runs, then evaluates the program, emits WebAssembly and WebGPU shaders, and draws on WebGPU.</p>
-<div class="actions"><a class="btn" href="./tutorial.html">Start the tutorial</a><a class="btn quiet" href="./playground.html">Open the playground</a><a class="btn quiet" href="./examples.html">See the examples</a></div>
+<div class="actions"><a class="btn" href="./learn.html">Start learning</a><a class="btn quiet" href="./playground.html">Open the playground</a><a class="btn quiet" href="./examples.html">See the examples</a></div>
 </div>
 <div>
 <div class="code"><div class="label"><span>gauge.viz</span><a href="./playground.html?program=gauge">Open in the playground →</a></div><pre><code>// A kernel is a scalar function that can also run on the GPU.
@@ -290,10 +311,10 @@ viz --db project.sqlite preview edit.json</pre></div>
 <section class="band" aria-labelledby="explore-title">
 <header><h2 id="explore-title">Explore</h2><p>Everything here runs in your browser. Live charts need a browser with WebGPU enabled.</p></header>
 <nav class="destinations" aria-labelledby="explore-title">
-<a href="./tutorial.html"><small>Learn</small><h3>Tutorial</h3><p>Eight short steps from a first function to grouped statistics and the standard library.</p><span class="go">Start →</span></a>
+<a href="./learn.html"><small>Learn</small><h3>Introduction</h3><p>What viz-lang is, a first chart, the core ideas, then each concept with a program you can run.</p><span class="go">Start →</span></a>
+<a href="./reference.html"><small>Look up</small><h3>Reference</h3><p>Every clause, mark, library definition, command and JavaScript entry point, checked against the compiler.</p><span class="go">Open →</span></a>
 <a href="./playground.html"><small>Try</small><h3>Playground</h3><p>Check, run and compile programs with the compiler running locally as WebAssembly.</p><span class="go">Open →</span></a>
 <a href="./examples.html"><small>See</small><h3>Examples</h3><p>95 live studies and charts, from iris measurements to lunar orbits, each with its checked source.</p><span class="go">Browse →</span></a>
-<a href="./architecture.html"><small>Understand</small><h3>Architecture</h3><p>How the compiler parses, checks, plans and emits code, and what each piece of evidence means.</p><span class="go">Read →</span></a>
 </nav>
 </section>
 
@@ -302,11 +323,11 @@ viz --db project.sqlite preview edit.json</pre></div>
 <div class="features">
 <div><small>Build</small><h3>The compiler</h3><p>Use stable Rust from a checkout of the repository.</p><div class="code shell"><pre><span class="prompt">$ </span>cargo build --locked --release --bin viz</pre></div></div>
 <div><small>Serve</small><h3>The site</h3><p>Open these pages and the examples from your own machine with Node.</p><div class="code shell"><pre><span class="prompt">$ </span>node viz/serve.mjs</pre></div></div>
-<div><small>Read</small><h3>The reference</h3><p>The <a href="https://github.com/caHaber/viz-lang/blob/main/docs/syntax.md">language reference</a>, the <a href="https://github.com/caHaber/viz-lang/blob/main/docs/visualization.md">chart guide</a> and the <a href="https://github.com/caHaber/viz-lang/blob/main/ROADMAP.md">roadmap</a> live in the repository.</p></div>
+<div><small>Read</small><h3>The reference</h3><p>The <a href="./reference.html">reference</a> lists every construct, library definition and command, and the tests check it against the compiler. Planned work is in the <a href="https://github.com/caHaber/viz-lang/blob/main/ROADMAP.md">roadmap</a>.</p></div>
 </div>
 </section>
 </main>
 <footer class="site-footer"><span>viz-lang · a typed, agent-first visualization language</span>
-<nav aria-label="More"><a href="./index.html">Overview</a><a href="./tutorial.html">Tutorial</a><a href="./playground.html">Playground</a><a href="./examples.html">Examples</a><a href="./architecture.html">Architecture</a><a href="./performance.html">Performance</a><a href="./viz-lang-Studio.html">Plot Studio</a><a href="https://github.com/caHaber/viz-lang/blob/main/docs/syntax.md">Language reference</a><a href="https://github.com/caHaber/viz-lang/blob/main/ROADMAP.md">Roadmap</a></nav></footer>
+<nav aria-label="More"><a href="./index.html">Overview</a><a href="./learn.html">Learn</a><a href="./tutorial.html">Tutorial</a><a href="./reference.html">Reference</a><a href="./playground.html">Playground</a><a href="./examples.html">Examples</a><a href="./architecture.html">Architecture</a><a href="./performance.html">Performance</a><a href="./viz-lang-Studio.html">Plot Studio</a><a href="https://github.com/caHaber/viz-lang/blob/main/ROADMAP.md">Roadmap</a></nav></footer>
 </body>
 </html>

@@ -34,8 +34,11 @@ function load(id,push){
   $("source").value=current.source
   $("file-name").textContent=current.file
   $("rows").value=current.data??""
-  $("tutorial-link").hidden=!current.step
-  if(current.step)$("tutorial-link").href="./tutorial.html#"+current.step
+  // A program from the tutorial or the Learn page links back to its section.
+  const section=current.step?["./tutorial.html#"+current.step,"Tutorial step"]:
+    current.learn?["./learn.html#"+current.learn,"Learn section"]:null
+  $("tutorial-link").hidden=!section
+  if(section)[$("tutorial-link").href,$("tutorial-link").textContent]=section
   const url=new URL(location.href)
   url.searchParams.set("program",current.id)
   if(push&&url.href!==location.href)history.replaceState(null,"",url)

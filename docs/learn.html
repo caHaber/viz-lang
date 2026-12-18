@@ -1,0 +1,672 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns=%22http%3A//www.w3.org/2000/svg%22%20viewBox=%220%200%2040%2040%22%3E%3Cpath%20fill=%22%23202d85%22%20d=%22M1%2013%2020%202l19%2011-19%2011z%22/%3E%3Cpath%20fill=%22%23de4500%22%20d=%22M1%2018v7l19%2011v-7z%22/%3E%3Cpath%20fill=%22%23d99e73%22%20d=%22M39%2018v7L20%2036v-7z%22/%3E%3C/svg%3E">
+<title>Learn viz-lang · viz-lang</title>
+<meta name="description" content="An introduction to viz-lang for newcomers: what it is, a first chart, the core ideas, and each concept with a program you can run.">
+<style>/* Header, navigation and footer shared by every site page and the examples gallery. */
+:root{--blue:#202d85;--ink:#161e4a;--orange:#de4500;--sea:#a6e6db;--line:#c6ccc9;--muted:#4d5870;--paper:#f7f6f1;--mono:ui-monospace,"SFMono-Regular",Menlo,monospace}
+.skip{position:absolute;top:8px;left:8px;padding:12px;background:var(--sea);color:var(--ink);z-index:3}
+.skip:not(:focus){clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.site-header{max-width:1500px;margin:auto;padding:0 clamp(18px,5vw,88px);min-height:80px;display:flex;align-items:center;justify-content:space-between;gap:12px 28px;border-bottom:1px solid var(--line);position:relative}
+.site-header .brand{flex:none;white-space:nowrap;letter-spacing:-.055em;font-size:27px;font-weight:600;display:flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none}
+.site-header .brand svg{width:32px;height:32px}
+.site-nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:4px clamp(14px,2.6vw,38px);font:15px "Helvetica Neue",Arial,sans-serif}
+.site-nav a{color:var(--ink);padding-block:10px;text-decoration:underline;text-decoration-color:transparent;text-underline-offset:6px;text-decoration-thickness:2px}
+.site-nav a:hover{color:var(--orange)}
+.site-nav a[aria-current=page]{font-weight:600;text-decoration-color:var(--orange)}
+.site-nav .external::after{content:" ↗";color:var(--orange)}
+.site-header a:focus-visible,.site-footer a:focus-visible{outline:3px solid var(--orange);outline-offset:4px}
+.site-footer{max-width:1500px;margin:58px auto 0;padding:25px clamp(18px,5vw,88px) 45px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;justify-content:space-between;gap:14px 28px;font:14px/1.5 "Helvetica Neue",Arial,sans-serif;color:var(--muted)}
+.site-footer nav{display:flex;flex-wrap:wrap;gap:6px 22px}
+.site-footer a{color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+.site-footer a:hover{color:var(--orange)}
+@media(max-width:760px){
+  .site-header{flex-direction:column;align-items:stretch;padding-block:10px 4px;min-height:0;gap:2px}
+  .site-header .brand{font-size:23px;gap:6px;min-height:40px}
+  .site-header .brand svg{width:24px;height:24px}
+  .site-nav{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:0 10px;font-size:16px}
+  .site-nav a{padding-block:9px;min-height:44px;display:flex;align-items:center}
+  /* GitHub moves to the brand row, so the six section links take two rows and a filtered gallery result
+     on a 320 by 730 phone starts in the first screen. */
+  .site-nav .external{position:absolute;top:8px;right:clamp(18px,5vw,88px)}
+}
+/* Three columns of the six section links need a 313px viewport at 16px and 297px at 15px in Arial, measured
+   with the current page's link in bold. Helvetica Neue, the first choice where installed, is about 3%
+   wider, so narrow phones use 15px links and two columns start at 305px. */
+@media(max-width:321px){.site-nav{font-size:15px}}
+@media(max-width:305px){.site-nav{grid-template-columns:repeat(2,auto)}}
+/* Content styles for the overview, tutorial, playground, architecture and performance pages. */
+*{box-sizing:border-box}
+html{scroll-padding-top:16px}
+body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.55 "Helvetica Neue",Arial,sans-serif}
+a{color:inherit}
+a:hover{color:var(--orange)}
+:is(a,button,textarea,select,pre,summary):focus-visible{outline:3px solid var(--orange);outline-offset:4px}
+main{display:block;max-width:1500px;margin:auto;padding:0 clamp(18px,5vw,88px)}
+main:focus{outline:none}
+h1,h2,h3{font-family:Georgia,serif;font-weight:400;letter-spacing:-.05em;line-height:1.04;margin:0}
+h1{font-size:clamp(46px,6vw,96px)}
+h2{font-size:clamp(34px,4vw,60px)}
+h3{font-size:clamp(25px,2.4vw,34px);letter-spacing:-.035em}
+p{margin:12px 0}
+code,kbd{font:.9em var(--mono)}
+small,.tag{font:500 11px/1.4 var(--mono);letter-spacing:.085em;text-transform:uppercase}
+.muted{color:var(--muted)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:44px;font:600 14px Arial,sans-serif;padding:12px 20px;border:none;background:var(--sea);color:var(--ink);cursor:pointer;border-radius:0;text-decoration:none}
+.btn:hover{background:var(--ink);color:#fff}
+.btn.quiet{background:transparent;box-shadow:inset 0 0 0 1px var(--ink)}
+.btn.quiet:hover{background:var(--ink)}
+button:disabled{opacity:.45;cursor:default}
+.actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
+.lede{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(24px,4vw,64px);align-items:end;padding:clamp(30px,5vw,64px) 0 clamp(22px,3vw,40px)}
+.lede p.lead,.lead{font:clamp(18px,1.6vw,21px)/1.55 Georgia,serif;color:var(--ink);max-width:640px}
+.lede h1+p{margin-top:20px}
+.band{margin-top:clamp(48px,6vw,88px)}
+.band>header{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 40px;align-items:end;margin-bottom:26px}
+.band>header p{color:var(--muted);max-width:520px;margin:0}
+.prose{max-width:720px}
+.prose p,.prose li{line-height:1.65}
+.prose h2{margin:56px 0 14px}
+.prose h3{margin:34px 0 10px}
+.prose :is(ul,ol){padding-left:1.3em}
+.prose li{margin:6px 0}
+.prose code{background:#e8e9e3;padding:1px 4px}
+.prose pre code{background:none;padding:0}
+/* Source and command panels share the deep blue of the gallery's compiler. */
+.code{background:var(--ink);color:#fff;margin:14px 0 18px;min-width:0}
+.code>.label{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid #3a4270;color:var(--sea);font:500 11px/1.4 var(--mono);letter-spacing:.06em}
+.code>.label a{color:var(--sea);text-transform:none;letter-spacing:0;font:12px var(--mono)}
+.code pre{margin:0;padding:14px 16px;overflow:auto;font:13px/1.6 var(--mono);tab-size:4;white-space:pre}
+.code.shell{background:var(--blue)}
+.code.shell pre .out{color:var(--sea)}
+.code.shell pre .prompt{color:#9ca5bc;user-select:none}
+.code+.note,.note{font-size:14px;color:var(--muted)}
+.steps{list-style:none;counter-reset:step;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 28px}
+.steps li{counter-increment:step;border-top:1px solid var(--line);padding:16px 0 8px}
+.steps li::before{content:counter(step,decimal-leading-zero);font:500 11px var(--mono);color:var(--orange);letter-spacing:.08em}
+.steps h3{margin:8px 0 6px}
+.steps p{font-size:15px;color:var(--muted);margin:0}
+.features{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 30px}
+.features>div{border-top:1px solid var(--line);padding:16px 0 26px;min-width:0}
+.features h3{font-size:clamp(23px,2vw,30px);margin:6px 0 8px}
+.features p{font-size:15px;color:var(--muted);margin:0 0 10px}
+.features>div>pre{margin:0;font:12.5px/1.55 var(--mono);color:var(--blue);white-space:pre-wrap;overflow-wrap:anywhere}
+.destinations{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line)}
+.destinations a{display:flex;flex-direction:column;gap:8px;background:var(--paper);padding:22px 20px 24px;text-decoration:none;min-width:0}
+.destinations a:hover{background:#fff}
+.destinations h3{font-size:clamp(26px,2.4vw,36px)}
+.destinations p{font-size:15px;color:var(--muted);margin:0}
+.destinations .go{margin-top:auto;font:600 14px Arial,sans-serif;color:var(--blue)}
+.showcase{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr);background:var(--ink);color:#fff;text-decoration:none;align-items:center}
+.showcase:hover{color:var(--sea)}
+.showcase img{width:100%;height:auto;display:block}
+.showcase>div{padding:clamp(20px,3vw,48px);border-left:1px solid var(--muted)}
+.showcase h2{margin:14px 0}
+.showcase p{font:16px/1.6 Georgia,serif;max-width:340px}
+.showcase .btn{margin-top:10px}
+.showcase:hover .btn{background:#fff;color:var(--ink)}
+table.facts{border-collapse:collapse;width:100%;font-size:15px;margin:14px 0 22px}
+table.facts th,table.facts td{text-align:left;vertical-align:top;padding:10px 14px 10px 0;border-top:1px solid var(--line)}
+table.facts th{font-weight:600;white-space:nowrap}
+table.facts thead th{font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border-top:0}
+table.facts code{background:none;padding:0}
+.table-scroll{overflow-x:auto;max-width:100%}
+/* Tutorial and architecture: a contents column beside the article. */
+.with-toc{display:grid;grid-template-columns:220px minmax(0,1fr);gap:clamp(28px,4vw,72px);align-items:start}
+.toc{position:sticky;top:20px;font-size:14px;border-top:1px solid var(--line);padding-top:14px}
+.toc ol{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:2px}
+.toc a{display:block;padding:6px 0;text-decoration:none;color:var(--muted)}
+.toc a:hover{color:var(--orange)}
+.toc ol+small{display:block;margin-top:18px}
+/* Learn and Reference list more sections than a short window holds. */
+@media(min-width:901px){.toc{max-height:calc(100vh - 40px);overflow-y:auto}}
+.step{border-top:1px solid var(--line);padding-top:8px;margin-top:48px}
+.step:first-of-type{margin-top:8px}
+.step>h2{margin:10px 0 14px}
+.step .tag{color:var(--orange)}
+.try{display:inline-flex;margin:2px 0 8px;font:600 14px Arial,sans-serif;color:var(--blue)}
+figure.diagram{margin:20px 0 26px}
+figure.diagram svg{display:block;width:100%;height:auto}
+figure.diagram figcaption{font-size:14px;color:var(--muted);margin-top:8px}
+.callout{border-left:3px solid var(--orange);padding:4px 0 4px 16px;margin:20px 0}
+/* The compiler pipeline reads left to right and stacks on narrow screens. */
+.pipeline{margin:0 0 clamp(30px,4vw,56px)}
+.pipeline ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.pipeline li{position:relative;background:var(--blue);color:#fff;padding:16px 16px 18px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.pipeline li:first-child{background:var(--ink)}
+.pipeline li.fan{background:var(--sea);color:var(--ink)}
+.pipeline li:not(:last-child)::after{content:"";position:absolute;right:-10px;top:50%;width:10px;height:2px;background:var(--orange)}
+.pipeline small{color:var(--sea)}
+.pipeline li.fan small{color:var(--blue)}
+.pipeline strong{font:400 22px/1.1 Georgia,serif;letter-spacing:-.03em}
+.pipeline span{font-size:13px;line-height:1.45;opacity:.9;overflow-wrap:anywhere}
+.pipeline code{font-size:12px}
+.pipeline figcaption{font-size:14px;color:var(--muted);margin-top:10px}
+/* Performance: headline figures, viz-lang plots with HTML labels over the
+   WebGPU canvas, small multiples and right-aligned numbers. */
+.perf-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin:0}
+.perf-summary>div{background:var(--paper);padding:18px 20px 20px;display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:8px;min-width:0}
+.perf-summary dd{margin:0;font:400 clamp(32px,3.4vw,52px)/1 Georgia,serif;letter-spacing:-.04em;color:var(--blue);white-space:nowrap}
+.perf-summary dt{font-size:14px;line-height:1.45;color:var(--muted)}
+.perf-summary-note{font-size:14px;margin:10px 0 clamp(30px,4vw,56px)}
+.perf>section:first-child>h2{margin-top:0}
+.perf-figure{margin:18px 0 10px}
+.perf-plot{position:relative;height:270px;background:var(--paper);box-shadow:inset 0 0 0 1px var(--line);overflow-x:auto;overflow-y:hidden}
+.perf-canvas{position:relative;height:100%}
+/* The layout refuses plots shorter than 240px; the rest leaves room for a sideways scrollbar. */
+.perf-small .perf-plot{height:260px}
+.perf-plot canvas{display:block;width:100%;height:100%}
+/* The WebGPU alert covers the whole plot as a drawn chart does; shorter, the
+   inset frame would show only around its lower part. */
+.perf-plot>[data-webgpu-error]{min-height:100%}
+.perf-detail{display:block;font-weight:400;font-size:14px;color:var(--muted);white-space:normal}
+th .perf-detail{min-width:10em}
+.perf-table code{overflow-wrap:break-word}
+.perf-labels{position:absolute;inset:0;pointer-events:none;font:12px system-ui,sans-serif;color:var(--muted)}
+.perf-labels span{position:absolute;white-space:nowrap;transform:translateY(-50%)}
+.perf-labels .strong{font-weight:600;color:var(--ink)}
+.perf-error{margin:0;padding:1.25rem;font-size:15px}
+.perf-figure figcaption{font-size:14px;color:var(--muted);margin-top:8px}
+.perf-source summary{font-size:14px;cursor:pointer;color:var(--blue);width:max-content}
+.perf-source pre{margin:8px 0 0;background:var(--ink);color:#fff;padding:12px 14px;overflow:auto;font:12.5px/1.6 var(--mono)}
+.prose .perf-source code{background:none;padding:0}
+/* The layout keeps all five bar labels from about 390px a plot, so two sizes
+   side by side need 802px, more than the 720px text column. From 1190px the
+   page has that room beside the column; narrower, the sizes stack. */
+.perf-multiples{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));gap:0 22px}
+@media(min-width:1190px){.perf-multiples{margin-right:-82px}}
+.perf-multiples .perf-figure{margin-top:8px}
+table.perf-table .num{text-align:right;font-variant-numeric:tabular-nums}
+table.perf-table td.num{white-space:nowrap}
+table.perf-table .perf-group th{padding-top:18px;font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink)}
+.perf-where{font-size:14px;color:var(--muted);border-left:3px solid var(--sea);padding-left:14px}
+/* Reference: syntax lines, checked examples and generated tables. */
+.reference :is(h2,h3) code{font-size:inherit;background:none;padding:0}
+.ref-syntax code{display:block;white-space:pre-wrap;overflow-wrap:anywhere;padding:8px 10px}
+pre.ref-code{background:var(--ink);color:#fff;margin:10px 0 18px;padding:12px 14px;overflow:auto;font:13px/1.6 var(--mono);tab-size:4}
+table.ref th[scope=row]{white-space:normal;min-width:7em}
+table.ref code{overflow-wrap:anywhere}
+table.ref code.block{display:block;white-space:pre;overflow-wrap:normal;overflow-x:auto;font-size:12.5px;line-height:1.5}
+.ref-modules{display:flex;flex-wrap:wrap;gap:4px 18px;list-style:none;padding:0}
+.ref-module h4{margin:22px 0 4px;font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.ref-defs{margin:0 0 24px}
+.ref-defs>div{border-top:1px solid var(--line);padding:10px 0}
+.ref-defs dt code{font-weight:600;overflow-wrap:anywhere}
+.ref-defs dd{margin:4px 0 0}
+.ref-defs dd p{margin:4px 0;font-size:15px}
+.ref-defs summary{font-size:14px;cursor:pointer;color:var(--blue);width:max-content}
+.api-status{font:500 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;color:var(--muted)}
+.api-status.core{color:var(--blue)}
+.status{border-left:3px solid var(--orange);padding-left:14px}
+@media(max-width:1100px){
+  .steps{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .destinations{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .features{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:900px){
+  .pipeline ol{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .pipeline li:nth-child(3)::after{display:none}
+  .lede,.band>header,.showcase{grid-template-columns:minmax(0,1fr)}
+  .showcase>div{border-left:0}
+  .with-toc{grid-template-columns:minmax(0,1fr)}
+  .toc{position:static}
+  .toc ol{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}
+  .perf-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:600px){
+  .pipeline ol{grid-template-columns:minmax(0,1fr);gap:8px}
+  .pipeline li{flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:12px 14px}
+  .pipeline li small{flex:0 0 100%}
+  .pipeline li::after{display:none}
+  .pipeline li:not(:last-child)::after{display:block;left:24px;right:auto;top:auto;bottom:-8px;width:2px;height:8px}
+  .pipeline li:nth-child(3)::after{display:block}
+  .steps,.features,.destinations{grid-template-columns:minmax(0,1fr)}
+  .code pre{font-size:12px;padding:12px}
+  .code>.label{padding:8px 12px}
+  .actions .btn{flex:1 1 auto}
+  table.facts{font-size:14px}
+  table.facts th{white-space:normal}
+  th .perf-detail{min-width:8em}
+  .toc ol{grid-template-columns:minmax(0,1fr)}
+  .perf-summary>div{padding:14px 14px 16px}
+  .perf-plot{margin-inline:calc(-1*clamp(18px,5vw,88px));box-shadow:inset 0 1px var(--line),inset 0 -1px var(--line)}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header"><a class="brand" href="./index.html" aria-label="viz-lang overview"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#202d85" d="M1 13 20 2l19 11-19 11z"/><path fill="#de4500" d="M1 18v7l19 11v-7z"/><path fill="#d99e73" d="M39 18v7L20 36v-7z"/></svg>viz-lang</a>
+<nav class="site-nav" aria-label="Site"><a href="./learn.html" aria-current="page">Learn</a><a href="./reference.html">Reference</a><a href="./playground.html">Playground</a><a href="./examples.html">Examples</a><a href="./architecture.html">Architecture</a><a href="./performance.html">Performance</a><a class="external" href="https://github.com/caHaber/viz-lang">GitHub</a></nav></header>
+<main id="main" tabindex="-1">
+<section class="lede">
+<div><small class="tag">Learn · read in order</small><h1>Learn viz-lang</h1></div>
+<div><p class="lead">What viz-lang is, a first chart, the ideas the language rests on, then one section per concept with a program you can run. The project's tests check every program and command on this page against the compiler.</p>
+<div class="actions"><a class="btn" href="#first-chart">Write a first chart</a><a class="btn quiet" href="./tutorial.html">Take the eight-step tutorial</a></div></div>
+</section>
+<div class="with-toc">
+<nav class="toc" aria-label="Learn sections"><small>Start</small><ol>
+<li><a href="#what">What viz-lang is</a></li>
+<li><a href="#first-chart">A first chart</a></li>
+<li><a href="#ideas">Core ideas</a></li>
+</ol><small>Concepts</small><ol>
+<li><a href="#values">Values and types</a></li>
+<li><a href="#contracts">Contracts and laws</a></li>
+<li><a href="#charts">Marks and series</a></li>
+<li><a href="#pipelines">Row pipelines</a></li>
+<li><a href="#summaries">Grouped summaries</a></li>
+<li><a href="#kernels">Kernels and devices</a></li>
+<li><a href="#interaction">Interaction and guides</a></li>
+<li><a href="#linked">Linked views</a></li>
+<li><a href="#layers">Facets and bands</a></li>
+<li><a href="#shapes">Surfaces and diagrams</a></li>
+<li><a href="#library">The standard library</a></li>
+<li><a href="#rust">Calling Rust</a></li>
+<li><a href="#store">Checked projects</a></li>
+</ol><small>Then</small><ol>
+<li><a href="#next">Where to go next</a></li>
+</ol></nav>
+<article class="prose">
+<section class="step" id="what" aria-labelledby="what-title">
+<small class="tag">Start</small>
+<h2 id="what-title">What viz-lang is</h2>
+<p>viz-lang is a small, typed language for charts and the calculations behind them. You write functions, kernels and charts in <code>.viz</code> files. The compiler checks types, contracts and finite laws, then compiles the program to WebAssembly for the CPU and to WGSL compute shaders for WebGPU. Charts are drawn with WebGPU in the browser.</p>
+<p>It is built for people and for agents. A checked program can be inspected as data: its definitions, dependencies, editable fields and device plan. An edit is a proposal that the compiler checks before anything changes.</p>
+<p>You can use it in two ways.</p>
+<ul>
+<li><strong>In your browser.</strong> Each program below has an <em>Open in the playground</em> link. The <a href="./playground.html">playground</a> runs the same compiler as WebAssembly, so nothing needs installing.</li>
+<li><strong>With the <code>viz</code> command.</strong> Build it from a checkout with stable Rust, put <code>target/release/viz</code> on your <code>PATH</code> and save each file into an empty folder.</li>
+</ul>
+<div class="code shell"><div class="label">Terminal</div><pre><span class="prompt">$ </span>cargo build --locked --release --bin viz</pre></div>
+<p>Commands print JSON. A failing command exits with a nonzero status and writes a JSON diagnostic to standard error.</p>
+</section>
+
+<section class="step" id="first-chart" aria-labelledby="first-chart-title">
+<small class="tag">Start</small>
+<h2 id="first-chart-title">A first chart</h2>
+<p>A chart names its columns and their types, says what to do with missing values, and draws marks. This one plots a harbor's water level each hour. The reading at hour 3 is missing.</p>
+<div class="code"><div class="label"><span>first-chart.viz</span><a href="./playground.html?program=harbor">Open in the playground →</a></div><pre><code>// Hourly water level at a harbor gauge, in metres.
+pub chart harbor(hour: f64, level: f64) {
+    missing gap;
+    title &quot;Harbor tide&quot;;
+    axes &quot;Hour&quot;, &quot;Level&quot;;
+    units &quot;h&quot;, &quot;m&quot;;
+    line(hour, level) as &quot;Level&quot;;
+}</code></pre></div>
+<p>Data is JSON: an array of rows in column order, or objects with the column names.</p>
+<div class="code"><div class="label"><span>first-chart.json</span></div><pre><code>[[0, 1.2], [1, 1.6], [2, 2.1], [3, null], [4, 2.4], [5, 2.2]]</code></pre></div>
+<p><code>viz plot</code> checks the data against the chart and reports what it would draw. Under <code>missing gap</code> the null leaves a break: five of six readings are plotted.</p>
+<div class="code shell" data-command="harbor-plot"><div class="label">Terminal · excerpt of the output</div><pre><span class="prompt">$ </span>viz plot first-chart.viz harbor first-chart.json
+<span class="out">…&quot;series&quot;:[{&quot;name&quot;:&quot;Level&quot;,&quot;omitted&quot;:1,&quot;plotted&quot;:5,&quot;submitted&quot;:6}]…
+…&quot;title&quot;:&quot;Harbor tide&quot;…</span></pre></div>
+<p><code>viz web</code> writes one standalone HTML file that draws the chart with WebGPU. Open it in a browser with WebGPU enabled; without it, the page shows why it cannot draw.</p>
+<div class="code shell" data-command="harbor-web"><div class="label">Terminal · excerpt of the output</div><pre><span class="prompt">$ </span>viz web first-chart.viz harbor first-chart.json harbor.html
+<span class="out">…&quot;name&quot;:&quot;harbor&quot;,&quot;output&quot;:&quot;harbor.html&quot;…</span></pre></div>
+</section>
+
+<section class="step" id="ideas" aria-labelledby="ideas-title">
+<small class="tag">Start</small>
+<h2 id="ideas-title">Core ideas</h2>
+<ul>
+<li><strong>Everything is typed.</strong> Columns, parameters and results have explicit types: <code>i64</code>, <code>f64</code>, <code>bool</code>, <code>String</code> and <code>Result</code>. There are no implicit conversions.</li>
+<li><strong>Charts are definitions.</strong> A chart is checked like a function. Its marks call checked functions, and the standard library's charts are ordinary viz-lang you can read and import.</li>
+<li><strong>Claims are checked.</strong> Contracts run on every call, and laws run over every input in a finite domain when you check the file. Arithmetic that overflows or divides by zero stops with a diagnostic instead of returning a wrong number.</li>
+<li><strong>Missing data is a decision.</strong> Every chart chooses <code>reject</code>, <code>drop</code> or <code>gap</code>.</li>
+<li><strong>Placement is visible.</strong> The compiler says what runs on the CPU, what runs on the GPU, and how many bytes move between them.</li>
+<li><strong>Edits are proposals.</strong> In a checked project, a change applies only if the whole program still checks.</li>
+</ul>
+<p>The <a href="./reference.html">reference</a> lists every construct. Each concept below links to its entry.</p>
+</section>
+
+<section class="step" id="values" aria-labelledby="values-title">
+<small class="tag">Concept 1</small>
+<h2 id="values-title">Values and types</h2>
+<p>A function body is an expression. <code>if</code> is an expression too and always has an <code>else</code>. A <code>Result</code> carries either a value or an error, and <code>?</code> returns the error early. The pipe <code>|&gt;</code> passes everything on its left as the first argument of the next call.</p>
+<div class="code"><div class="label"><span>values.viz</span><a href="./playground.html?program=values">Open in the playground →</a></div><pre><code>// A reading arrives in whole centimetres and may be invalid.
+fn metres(cm: i64) -&gt; Result&lt;f64, String&gt; {
+    if cm &lt; 0 { Err(&quot;negative reading&quot;) } else { Ok(to_float(cm) / 100.0) }
+}
+
+pub fn depth_band(cm: i64) -&gt; Result&lt;String, String&gt; {
+    let depth = metres(cm)?;
+    if depth &gt;= 2.0 { Ok(&quot;deep&quot;) } else if depth &gt;= 0.5 { Ok(&quot;wading&quot;) } else { Ok(&quot;shallow&quot;) }
+}
+
+pub fn spread(a: f64, b: f64) -&gt; f64 {
+    a - b |&gt; fabs() |&gt; fmin(10.0)
+}</code></pre></div>
+<p>Pass arguments as a JSON array. A <code>Result</code> prints as an object with <code>Ok</code> or <code>Err</code>.</p>
+<div class="code shell" data-command="values-ok"><div class="label">Terminal</div><pre><span class="prompt">$ </span>viz run values.viz depth_band '[250]'
+<span class="out">{&quot;Ok&quot;:&quot;deep&quot;}</span></pre></div>
+<div class="code shell" data-command="values-err"><div class="label">Terminal</div><pre><span class="prompt">$ </span>viz run values.viz depth_band '[-5]'
+<span class="out">{&quot;Err&quot;:&quot;negative reading&quot;}</span></pre></div>
+<p>In <code>spread</code>, the pipe takes <code>a - b</code> whole, then caps the distance at 10.</p>
+<div class="code shell" data-command="values-pipe"><div class="label">Terminal</div><pre><span class="prompt">$ </span>viz run values.viz spread '[1.5, 14.0]'
+<span class="out">10.0</span></pre></div>
+<p class="note">Reference: <a href="./reference.html#types">types</a>, <a href="./reference.html#operators">operators</a> and <a href="./reference.html#builtins">built-in functions</a>.</p>
+</section>
+
+<section class="step" id="contracts" aria-labelledby="contracts-title">
+<small class="tag">Concept 2</small>
+<h2 id="contracts-title">Contracts and laws</h2>
+<p><code>requires</code> states what a caller must pass and <code>ensures</code> what the result promises, read as <code>result</code>. A <code>spec fn</code> states a rule once for contracts and laws. A <code>law</code> runs over every combination of its bounded inputs when you check the file.</p>
+<div class="code"><div class="label"><span>contracts.viz</span><a href="./playground.html?program=contracts">Open in the playground →</a></div><pre><code>// A specification helper states the rule once.
+spec fn within(x: i64, lo: i64, hi: i64) -&gt; bool {
+    lo &lt;= x &amp;&amp; x &lt;= hi
+}
+
+pub fn clamp(level: i64, lo: i64, hi: i64) -&gt; i64
+    requires lo &lt;= hi
+    ensures within(result, lo, hi)
+{
+    if level &lt; lo { lo } else if level &gt; hi { hi } else { level }
+}
+
+// Checked for all 101 levels and both limits: 202 cases.
+law keeps_inside_values(level: i64 in -50..=50, wide: bool) {
+    let hi = if wide { 40 } else { 10 };
+    !within(level, -10, hi) || clamp(level, -10, hi) == level
+}</code></pre></div>
+<div class="code shell" data-command="contracts-check"><div class="label">Terminal · excerpt of the output</div><pre><span class="prompt">$ </span>viz check contracts.viz
+<span class="out">…&quot;checked&quot;:[&quot;within&quot;,&quot;clamp&quot;,&quot;keeps_inside_values&quot;]…
+…&quot;laws&quot;:{&quot;keeps_inside_values&quot;:{&quot;cases&quot;:202…</span></pre></div>
+<div class="code shell" data-command="contracts-run"><div class="label">Terminal</div><pre><span class="prompt">$ </span>viz run contracts.viz clamp '[55, -10, 40]'
+<span class="out">40</span></pre></div>
+<p>A call that breaks a precondition fails before the body runs.</p>
+<div class="code shell" data-command="contracts-reject"><div class="label">Terminal · exits with status 1</div><pre><span class="prompt">$ </span>viz run contracts.viz clamp '[5, 3, 1]'
+<span class="out">…{&quot;code&quot;:&quot;E_REQUIRES&quot;,&quot;definition&quot;:&quot;clamp&quot;,&quot;message&quot;:&quot;requires clause 1 failed&quot;}…</span></pre></div>
+<p class="note">A law covers its declared domain only. <code>viz prove</code> can prove a contract for every input with the optional Z3 solver. Reference: <a href="./reference.html#contracts">contracts and laws</a>.</p>
+</section>
+
+<section class="step" id="charts" aria-labelledby="charts-title">
+<small class="tag">Concept 3</small>
+<h2 id="charts-title">Marks and series</h2>
+<p>A mark is a call whose arguments are channels, such as <code>x</code> and <code>y</code>. Each mark is a series, named with <code>as</code>. <code>when</code> keeps the rows that pass a test. A chart has up to four series of one mark kind; <code>points</code> is another spelling of <code>scatter</code>.</p>
+<div class="code"><div class="label"><span>marks.viz</span><a href="./playground.html?program=marks">Open in the playground →</a></div><pre><code>// Two series of one mark kind. when keeps the rows that pass a test.
+pub chart readings(hour: f64, level: f64, checked: bool) {
+    missing reject;
+    title &quot;Gauge readings&quot;;
+    axes &quot;Hour&quot;, &quot;Level&quot;;
+    units &quot;h&quot;, &quot;m&quot;;
+    points(hour, level) as &quot;Checked&quot; when checked;
+    scatter(hour, level) as &quot;Unchecked&quot; when !checked;
+}</code></pre></div>
+<div class="code"><div class="label"><span>marks.json</span></div><pre><code>[[0, 1.2, true], [1, 1.6, true], [2, 2.1, false], [3, 2.3, true], [4, 2.4, false], [5, 2.2, true]]</code></pre></div>
+<div class="code shell" data-command="marks-plot"><div class="label">Terminal · excerpt of the output</div><pre><span class="prompt">$ </span>viz plot marks.viz readings marks.json
+<span class="out">…&quot;series&quot;:[{&quot;name&quot;:&quot;Checked&quot;,&quot;omitted&quot;:2,&quot;plotted&quot;:4,&quot;submitted&quot;:6},{&quot;name&quot;:&quot;Unchecked&quot;,&quot;omitted&quot;:4,&quot;plotted&quot;:2,&quot;submitted&quot;:6}]…</span></pre></div>
+<p class="note">Fifteen marks exist, from <code>line</code> and <code>bar</code> to <code>surface</code> and <code>sankey</code>. Reference: <a href="./reference.html#marks">marks</a>, <a href="./reference.html#chart-clauses">chart clauses</a> and <a href="./reference.html#missing">missing values</a>.</p>
+</section>
+
+<section class="step" id="pipelines" aria-labelledby="pipelines-title">
+<small class="tag">Concept 4</small>
+<h2 id="pipelines-title">Row pipelines</h2>
+<p>A series can start from <code>rows</code> and pass through table verbs. <code>filter</code> keeps rows, and <code>mutate</code> adds a computed column that the mark can read. A channel can call your own functions.</p>
+<div class="code"><div class="label"><span>pipeline.viz</span><a href="./playground.html?program=pipeline">Open in the playground →</a></div><pre><code>fn metres(cm: f64) -&gt; f64 { cm / 100.0 }
+
+// Each rows pipeline is one series. filter comes first; mutate names a column.
+pub chart calibrated(hour: f64, raw_cm: f64, offset_cm: f64) {
+    missing reject;
+    axes &quot;Hour&quot;, &quot;Level&quot;;
+    units &quot;h&quot;, &quot;m&quot;;
+    rows |&gt; filter(raw_cm &gt; 0.0)
+         |&gt; mutate(level = raw_cm + offset_cm |&gt; metres())
+         |&gt; line(hour, level) as &quot;Calibrated&quot;;
+}</code></pre></div>
+<div class="code"><div class="label"><span>pipeline.json</span></div><pre><code>[[0, 118, 2], [1, 157, 3], [2, -1, 3], [3, 233, 2], [4, 238, 2]]</code></pre></div>
+<p>The plot names <code>metres</code> as a dependency of the chart. The filter removes the negative raw reading.</p>
+<div class="code shell" data-command="pipeline-plot"><div class="label">Terminal · excerpt of the output</div><pre><span class="prompt">$ </span>viz plot pipeline.viz calibrated pipeline.json
+<span class="out">…&quot;dependencies&quot;:{&quot;metres&quot;:…
+…&quot;series&quot;:[{&quot;name&quot;:&quot;Calibrated&quot;,&quot;omitted&quot;:1,&quot;plotted&quot;:4,&quot;submitted&quot;:5}]…</span></pre></div>
+<p class="note">Reference: <a href="./reference.html#table-verbs">table verbs</a>.</p>
+</section>
+
+<section class="step" id="summaries" aria-labelledby="summaries-title">
+<small class="tag">Concept 5</small>
+<h2 id="summaries-title">Grouped summaries</h2>
+<p>A <code>data</code> clause turns rows into one row per group. <code>summarize</code> names each statistic, and the marks read those names plus <code>group_index</code>. <code>missing drop</code> removes the incomplete row first.</p>
+<div class="code"><div class="label"><span>summary.viz</span><a href="./playground.html?program=summary">Open in the playground →</a></div><pre><code>// One row per station: the median level and the spread between quartiles.
+pub chart stations(station: String, level: f64) {
+    missing drop;
+    title &quot;Typical level by station&quot;;
+    axes &quot;Station&quot;, &quot;Level (m)&quot;;
+    data rows
+        |&gt; group_by(station)
+        |&gt; summarize(middle = median(level), low = q1(level), high = q3(level), n = count())
+        |&gt; arrange(middle);
+    interval(group_index, middle, (high - low) / 2.0) as &quot;Median ± half IQR&quot;;
+}</code></pre></div>
+<div class="code"><div class="label"><span>summary.json</span></div><pre><code>[[&quot;North Jetty&quot;, 2.4], [&quot;North Jetty&quot;, 2.1], [&quot;North Jetty&quot;, 2.9], [&quot;North Jetty&quot;, 2.6],
+ [&quot;Lagoon&quot;, 0.8], [&quot;Lagoon&quot;, 1.1], [&quot;Lagoon&quot;, null], [&quot;Lagoon&quot;, 0.9], [&quot;Lagoon&quot;, 1.3]]</code></pre></div>
+<div class="code shell" data-command="summary-plot"><div class="label">Terminal · excerpt of the output</div><pre><span class="prompt">$ </span>viz plot summary.viz stations summary.json
+<span class="out">…&quot;series&quot;:[{&quot;name&quot;:&quot;Median ± half IQR&quot;,&quot;omitted&quot;:0,&quot;plotted&quot;:2,&quot;submitted&quot;:2}]…
+…&quot;dropped_rows&quot;:1,&quot;group_counts&quot;:[4,4],&quot;groups&quot;:[&quot;Lagoon&quot;,&quot;North Jetty&quot;]…</span></pre></div>
+<p class="note">Eleven statistics are available, from <code>count</code> to <code>quantile</code>. Reference: <a href="./reference.html#table-verbs">table verbs</a>.</p>
+</section>
+
+<section class="step" id="kernels" aria-labelledby="kernels-title">
+<small class="tag">Concept 6</small>
+<h2 id="kernels-title">Kernels and devices</h2>
+<p>A <code>kernel</code> is a scalar function the compiler can also emit as a WGSL compute shader, so one definition runs on the CPU and the GPU. <code>compute gpu</code> asks for device computation in a chart. The compiler records where each step ran, at what precision, and why it fell back to the CPU when it did.</p>
+<p>The tutorial walks through this with a tide gauge: <a href="./tutorial.html#kernels">share a kernel</a> between a function and a chart, then <a href="./tutorial.html#placement">choose the device</a> and read the plan. <code>viz wgsl</code> prints the validated shader and <code>viz plan</code> the workgroups and transfer bytes.</p>
+<p class="note">Reference: <a href="./reference.html#decl-kernel">kernel</a>, <a href="./reference.html#clause-compute">compute</a> and <a href="./reference.html#cli">the viz command</a>.</p>
+</section>
+
+<section class="step" id="interaction" aria-labelledby="interaction-title">
+<small class="tag">Concept 7</small>
+<h2 id="interaction-title">Interaction and guides</h2>
+<p>Selection, brushing, annotation and animation are clauses, so the compiler checks them. <code>interact select</code> lets a person pin an observation with a pointer, the keyboard or touch. A <code>rule</code> marks a value and a <code>region</code> a span; <code>interact brush</code> lets a person move a region. A <code>callout</code> labels a fixed mark or the selection. <code>animate timeline</code> plays the readings in order.</p>
+<div class="code"><div class="label"><span>interaction.viz</span><a href="./playground.html?program=interaction">Open in the playground →</a></div><pre><code>// Pin an observation, play the readings in order and mark a survey window.
+pub chart harbor_watch(minute: f64, level: f64) {
+    missing gap;
+    title &quot;Harbor level&quot;;
+    axes &quot;Minutes&quot;, &quot;Level&quot;;
+    units &quot;min&quot;, &quot;m&quot;;
+    interact select;
+    interact brush &quot;Survey&quot; step 5.0;
+    rule &quot;Reference&quot; at y(2.0);
+    region &quot;Survey&quot; at x(10.0, 20.0);
+    callout &quot;Level&quot; at selection;
+    callout &quot;Start&quot; at mark(0, 0);
+    animate timeline by minute every 500 ms;
+    animate selection 180 ms smoothstep;
+    line(minute, level) as &quot;Gauge&quot;;
+}</code></pre></div>
+<div class="code"><div class="label"><span>interaction.json</span></div><pre><code>[[0, 1.4], [5, 1.7], [10, 2.0], [15, null], [20, 2.3], [25, 2.2], [30, 1.9]]</code></pre></div>
+<div class="code shell" data-command="interaction-plot"><div class="label">Terminal · excerpt of the output</div><pre><span class="prompt">$ </span>viz plot interaction.viz harbor_watch interaction.json
+<span class="out">…&quot;select&quot;:true,&quot;timeline&quot;:{&quot;column&quot;:&quot;minute&quot;,&quot;period_ms&quot;:500}…
+…&quot;timeline&quot;:{&quot;duration&quot;:30.0,&quot;frames&quot;:7,&quot;gaps&quot;:1,&quot;period_ms&quot;:500}…</span></pre></div>
+<p>The clauses become guarded fields that an editor or agent can change without rewriting text.</p>
+<div class="code shell" data-command="interaction-fields"><div class="label">Terminal · excerpt of the output</div><pre><span class="prompt">$ </span>viz fields interaction.viz harbor_watch
+<span class="out">…&quot;id&quot;:&quot;interaction/brush/step&quot;…
+…&quot;id&quot;:&quot;interaction/guide/1/end&quot;…</span></pre></div>
+<p class="note">Reference: <a href="./reference.html#interaction">interaction, guides and animation</a>.</p>
+</section>
+
+<section class="step" id="linked" aria-labelledby="linked-title">
+<small class="tag">Concept 8</small>
+<h2 id="linked-title">Linked views</h2>
+<p>A <code>link</code> block draws one point set three ways: the 3D cloud, a 2D projection and a histogram. A brush in either view selects in all of them. A <code>performance</code> block states what the device plan must meet; here the data stays on the GPU and nothing is read back.</p>
+<div class="code"><div class="label"><span>linked.viz</span><a href="./playground.html?program=linked">Open in the playground →</a></div><pre><code>// One point set drawn three ways: a 3D cloud, a projection of x and y,
+// and a histogram of z. A brush in either companion selects in all three.
+pub chart cloud(x: f64, y: f64, z: f64) {
+    compute gpu;
+    missing reject;
+    title &quot;Linked cloud&quot;;
+    axes &quot;X&quot;, &quot;Y&quot;, &quot;Z&quot;;
+    link {
+        projection x, y;
+        histogram z, 32;
+    }
+    performance {
+        resident gpu;
+        max_readback 0.bytes;
+        max_allocations 4;
+        complexity linear;
+    }
+    scatter3d(x, y, z) as &quot;Points&quot;;
+}</code></pre></div>
+<div class="code shell" data-command="linked-plan"><div class="label">Terminal · excerpt of the output</div><pre><span class="prompt">$ </span>viz plan linked.viz cloud linked.json
+<span class="out">…&quot;passes&quot;:[&quot;project&quot;,&quot;bounds&quot;,&quot;linked_histogram&quot;,&quot;draw_linked&quot;]…
+…&quot;transfers&quot;:{&quot;inspection&quot;:272,&quot;metadata&quot;:0,&quot;readback&quot;:0,&quot;upload&quot;:72}…
+…&quot;target&quot;:&quot;webgpu&quot;…</span></pre></div>
+<p class="note">Reference: <a href="./reference.html#clause-link">link</a> and <a href="./reference.html#performance">performance requirements</a>.</p>
+</section>
+
+<section class="step" id="layers" aria-labelledby="layers-title">
+<small class="tag">Concept 9</small>
+<h2 id="layers-title">Facets and bands</h2>
+<p><code>facet by(column)</code> draws one panel per value of a text column, up to four, on shared axes. <code>uncertainty(lower, upper)</code> draws a band around the line. Both work on a single line series, as does <code>sample minmax(budget)</code> for long series.</p>
+<div class="code"><div class="label"><span>layers.viz</span><a href="./playground.html?program=layers">Open in the playground →</a></div><pre><code>// One panel per station, each line with a descriptive band around it.
+pub chart station_bands(station: String, hour: f64, level: f64, low: f64, high: f64) {
+    missing gap;
+    title &quot;Level with range&quot;;
+    axes &quot;Hour&quot;, &quot;Level&quot;;
+    units &quot;h&quot;, &quot;m&quot;;
+    facet by(station);
+    uncertainty(low, high);
+    line(hour, level) as &quot;Level&quot;;
+}</code></pre></div>
+<div class="code"><div class="label"><span>layers.json</span></div><pre><code>[[&quot;Lagoon&quot;, 0, 0.9, 0.8, 1.0], [&quot;Lagoon&quot;, 1, 1.0, 0.9, 1.2], [&quot;Lagoon&quot;, 2, 1.1, 0.9, 1.3],
+ [&quot;Jetty&quot;, 0, 2.1, 1.9, 2.2], [&quot;Jetty&quot;, 1, 2.4, 2.2, 2.5], [&quot;Jetty&quot;, 2, 2.6, 2.5, 2.8]]</code></pre></div>
+<div class="code shell" data-command="layers-plot"><div class="label">Terminal · excerpt of the output</div><pre><span class="prompt">$ </span>viz plot layers.viz station_bands layers.json
+<span class="out">…&quot;series&quot;:[{&quot;name&quot;:&quot;Level&quot;,&quot;omitted&quot;:0,&quot;plotted&quot;:6,&quot;submitted&quot;:6}]…</span></pre></div>
+<p class="note">Reference: <a href="./reference.html#clause-facet">facet</a>, <a href="./reference.html#clause-uncertainty">uncertainty</a> and <a href="./reference.html#clause-sample">sample</a>.</p>
+</section>
+
+<section class="step" id="shapes" aria-labelledby="shapes-title">
+<small class="tag">Concept 10</small>
+<h2 id="shapes-title">Surfaces and diagrams</h2>
+<p>Three-channel marks draw surfaces, paths, clouds and columns in 3D, or diagrams between numbered nodes. A channel can call a kernel, as <code>surface</code> does here.</p>
+<div class="code"><div class="label"><span>shapes.viz</span><a href="./playground.html?program=shapes">Open in the playground →</a></div><pre><code>// A surface over a grid and a flow between numbered nodes.
+kernel ripple(x: f64, y: f64) -&gt; f64 {
+    fmin(x * y, 1.0)
+}
+
+pub chart terrain(x: f64, y: f64) {
+    missing reject;
+    axes &quot;East&quot;, &quot;North&quot;, &quot;Height&quot;;
+    surface(x, y, ripple(x, y)) as &quot;Terrain&quot;;
+}
+
+pub chart transfers(source: f64, target: f64, count: f64) {
+    missing reject;
+    title &quot;Station transfers&quot;;
+    sankey(source, target, count) as &quot;Transfers&quot;;
+}</code></pre></div>
+<div class="code shell" data-command="shapes-check"><div class="label">Terminal</div><pre><span class="prompt">$ </span>viz check shapes.viz
+<span class="out">{&quot;checked&quot;:[&quot;ripple&quot;,&quot;terrain&quot;,&quot;transfers&quot;],&quot;laws&quot;:{},&quot;proofs&quot;:{&quot;checked_only&quot;:[&quot;ripple&quot;],&quot;proved&quot;:{}},&quot;rust_imports&quot;:[]}</span></pre></div>
+<div class="code"><div class="label"><span>shapes.json</span></div><pre><code>[[0, 1, 12], [0, 2, 5], [1, 2, 7]]</code></pre></div>
+<div class="code shell" data-command="shapes-plot"><div class="label">Terminal · excerpt of the output</div><pre><span class="prompt">$ </span>viz plot shapes.viz transfers shapes.json
+<span class="out">…&quot;kind&quot;:&quot;sankey&quot;…
+…&quot;series&quot;:[{&quot;name&quot;:&quot;Transfers&quot;,&quot;omitted&quot;:0,&quot;plotted&quot;:3,&quot;submitted&quot;:3}]…</span></pre></div>
+<p class="note">Reference: <a href="./reference.html#marks">marks</a>.</p>
+</section>
+
+<section class="step" id="library" aria-labelledby="library-title">
+<small class="tag">Concept 11</small>
+<h2 id="library-title">The standard library</h2>
+<p>The library is checked viz-lang: charts, kernels and statistics you import by name. <code>use</code> brings in the definition and everything it calls, and the compiler treats it like your own code.</p>
+<div class="code"><div class="label"><span>import.viz</span><a href="./playground.html?program=import">Open in the playground →</a></div><pre><code>// Reuse a checked chart from the standard library, with everything it calls.
+use std::charts::histogram;</code></pre></div>
+<p><code>viz fmt</code> prints the imported chart as source, so you can read exactly what you are using.</p>
+<div class="code shell" data-command="import-fmt"><div class="label">Terminal</div><pre><span class="prompt">$ </span>viz fmt import.viz
+<span class="out">pub chart histogram(value: f64) {
+    missing drop;
+    axes &quot;Value&quot;, &quot;Count&quot;;
+    bins 24;
+    histogram(value) as &quot;Series 1&quot;;
+}</span></pre></div>
+<div class="code shell" data-command="import-plot"><div class="label">Terminal · excerpt of the output</div><pre><span class="prompt">$ </span>viz plot import.viz histogram import.json
+<span class="out">…&quot;dropped_rows&quot;:1…
+…&quot;series&quot;:[{&quot;name&quot;:&quot;Series 1&quot;,&quot;omitted&quot;:0,&quot;plotted&quot;:9,&quot;submitted&quot;:9}]…</span></pre></div>
+<p class="note">Reference: <a href="./reference.html#library">every library definition</a>.</p>
+</section>
+
+<section class="step" id="rust" aria-labelledby="rust-title">
+<small class="tag">Concept 12</small>
+<h2 id="rust-title">Calling Rust</h2>
+<p>A <code>rust fn</code> imports a Rust function and names the capabilities it needs. Every caller declares them too, so effects are visible in signatures. Pure functions in the same file still run in the interpreter.</p>
+<div class="code"><div class="label"><span>rust.viz</span><a href="./playground.html?program=rust">Open in the playground →</a></div><pre><code>// The host supplies read_offset in Rust. Callers declare its capability.
+rust fn read_offset(station: i64) -&gt; i64 needs [Sensors] = crate::sensors::offset;
+
+pub fn corrected(station: i64, level: i64) -&gt; i64 needs [Sensors] {
+    level + read_offset(station)
+}
+
+pub fn doubled(level: i64) -&gt; i64 {
+    level * 2
+}</code></pre></div>
+<div class="code shell" data-command="rust-check"><div class="label">Terminal</div><pre><span class="prompt">$ </span>viz check rust.viz
+<span class="out">{&quot;checked&quot;:[&quot;read_offset&quot;,&quot;corrected&quot;,&quot;doubled&quot;],&quot;laws&quot;:{},&quot;proofs&quot;:{&quot;checked_only&quot;:[],&quot;proved&quot;:{}},&quot;rust_imports&quot;:[&quot;read_offset&quot;]}</span></pre></div>
+<p>The interpreter runs only pure viz-lang, so a function that needs a capability runs in generated Rust instead.</p>
+<div class="code shell" data-command="rust-effect"><div class="label">Terminal · exits with status 1</div><pre><span class="prompt">$ </span>viz run rust.viz corrected '[1, 5]'
+<span class="out">…&quot;code&quot;:&quot;E_EFFECT&quot;…
+…&quot;message&quot;:&quot;the interpreter only runs pure viz-lang code&quot;…</span></pre></div>
+<div class="code shell" data-command="rust-emit"><div class="label">Terminal · excerpt of the output</div><pre><span class="prompt">$ </span>viz emit rust.viz
+<span class="out">…pub fn corrected(…
+…self::read_offset(…
+…pub fn doubled(…</span></pre></div>
+<p class="note">Reference: <a href="./reference.html#rust">Rust imports and capabilities</a>.</p>
+</section>
+
+<section class="step" id="store" aria-labelledby="store-title">
+<small class="tag">Concept 13</small>
+<h2 id="store-title">Checked projects</h2>
+<p>A checked store keeps every revision of a program. A change is a JSON proposal against a revision. The store applies it only if the whole program still checks, so a law protects behavior from an edit that breaks it.</p>
+<div class="code"><div class="label"><span>project.viz</span></div><pre><code>pub fn metres(cm: f64) -&gt; f64 {
+    cm / 100.0
+}
+
+law one_metre() {
+    metres(100.0) == 1.0
+}</code></pre></div>
+<div class="code shell" data-command="store-init"><div class="label">Terminal · excerpt of the output</div><pre><span class="prompt">$ </span>viz --db project.sqlite init project.viz
+<span class="out">…&quot;committed&quot;:1…
+…&quot;laws&quot;:{&quot;one_metre&quot;:{&quot;cases&quot;:1…</span></pre></div>
+<p>This proposal reads millimetres instead of centimetres. The law <code>one_metre</code> catches it.</p>
+<div class="code"><div class="label"><span>breaking-edit.json</span></div><pre><code>{&quot;base&quot;: 1, &quot;reason&quot;: &quot;Read millimetres&quot;, &quot;put&quot;: &quot;pub fn metres(mm: f64) -&gt; f64 { mm / 1000.0 }&quot;}</code></pre></div>
+<div class="code shell" data-command="store-break"><div class="label">Terminal · exits with status 1</div><pre><span class="prompt">$ </span>viz --db project.sqlite preview breaking-edit.json
+<span class="out">…{&quot;code&quot;:&quot;E_LAW&quot;,&quot;definition&quot;:&quot;one_metre&quot;…</span></pre></div>
+<p>This one changes the arithmetic but keeps the meaning. The preview lists what it affects, and applying it publishes revision 2.</p>
+<div class="code"><div class="label"><span>edit.json</span></div><pre><code>{&quot;base&quot;: 1, &quot;reason&quot;: &quot;Multiply instead of divide&quot;, &quot;put&quot;: &quot;pub fn metres(cm: f64) -&gt; f64 { cm * 0.01 }&quot;}</code></pre></div>
+<div class="code shell" data-command="store-preview"><div class="label">Terminal · excerpt of the output</div><pre><span class="prompt">$ </span>viz --db project.sqlite preview edit.json
+<span class="out">…&quot;affected&quot;:[&quot;metres&quot;,&quot;one_metre&quot;]…
+…&quot;edited&quot;:[&quot;metres&quot;]…</span></pre></div>
+<div class="code shell" data-command="store-apply"><div class="label">Terminal · excerpt of the output</div><pre><span class="prompt">$ </span>viz --db project.sqlite apply edit.json
+<span class="out">…&quot;committed&quot;:2…
+…&quot;head_before&quot;:1…</span></pre></div>
+<div class="code shell" data-command="store-eval"><div class="label">Terminal</div><pre><span class="prompt">$ </span>viz --db project.sqlite eval metres '[250.0]'
+<span class="out">2.5</span></pre></div>
+<p>A proposal is tied to the revision it read. Sending it again after the head moved fails instead of overwriting newer work.</p>
+<div class="code shell" data-command="store-stale"><div class="label">Terminal · exits with status 1</div><pre><span class="prompt">$ </span>viz --db project.sqlite apply edit.json
+<span class="out">…&quot;code&quot;:&quot;E_STALE&quot;…
+…&quot;message&quot;:&quot;assumption changed since revision 1 (head 2)&quot;…</span></pre></div>
+<div class="code shell" data-command="store-export"><div class="label">Terminal</div><pre><span class="prompt">$ </span>viz --db project.sqlite export
+<span class="out">pub fn metres(cm: f64) -&gt; f64 {
+    cm * 0.01
+}
+
+law one_metre() {
+    metres(100.0) == 1.0
+}</span></pre></div>
+<p class="note">Reference: <a href="./reference.html#cli">store commands</a>.</p>
+</section>
+
+<section class="step" id="next" aria-labelledby="next-title">
+<small class="tag">Then</small>
+<h2 id="next-title">Where to go next</h2>
+<ul>
+<li><a href="./tutorial.html">The tutorial</a> builds one tide-gauge program in eight steps, including kernels and device placement.</li>
+<li><a href="./reference.html">The reference</a> lists every clause, mark, library definition, command and JavaScript entry point.</li>
+<li><a href="./playground.html">The playground</a> checks, runs and compiles your own programs in the browser.</li>
+<li><a href="./examples.html">The examples</a> show larger charts with their source.</li>
+</ul>
+</section>
+</article>
+</div>
+</main>
+<footer class="site-footer"><span>viz-lang · a typed, agent-first visualization language</span>
+<nav aria-label="More"><a href="./index.html">Overview</a><a href="./learn.html">Learn</a><a href="./tutorial.html">Tutorial</a><a href="./reference.html">Reference</a><a href="./playground.html">Playground</a><a href="./examples.html">Examples</a><a href="./architecture.html">Architecture</a><a href="./performance.html">Performance</a><a href="./viz-lang-Studio.html">Plot Studio</a><a href="https://github.com/caHaber/viz-lang/blob/main/ROADMAP.md">Roadmap</a></nav></footer>
+</body>
+</html>

@@ -1,0 +1,2050 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns=%22http%3A//www.w3.org/2000/svg%22%20viewBox=%220%200%2040%2040%22%3E%3Cpath%20fill=%22%23202d85%22%20d=%22M1%2013%2020%202l19%2011-19%2011z%22/%3E%3Cpath%20fill=%22%23de4500%22%20d=%22M1%2018v7l19%2011v-7z%22/%3E%3Cpath%20fill=%22%23d99e73%22%20d=%22M39%2018v7L20%2036v-7z%22/%3E%3C/svg%3E">
+<title>Reference · viz-lang</title>
+<meta name="description" content="The viz-lang reference: syntax, chart clauses, marks, the standard library, the viz command and the JavaScript and WebAssembly interfaces, checked against the compiler.">
+<style>/* Header, navigation and footer shared by every site page and the examples gallery. */
+:root{--blue:#202d85;--ink:#161e4a;--orange:#de4500;--sea:#a6e6db;--line:#c6ccc9;--muted:#4d5870;--paper:#f7f6f1;--mono:ui-monospace,"SFMono-Regular",Menlo,monospace}
+.skip{position:absolute;top:8px;left:8px;padding:12px;background:var(--sea);color:var(--ink);z-index:3}
+.skip:not(:focus){clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.site-header{max-width:1500px;margin:auto;padding:0 clamp(18px,5vw,88px);min-height:80px;display:flex;align-items:center;justify-content:space-between;gap:12px 28px;border-bottom:1px solid var(--line);position:relative}
+.site-header .brand{flex:none;white-space:nowrap;letter-spacing:-.055em;font-size:27px;font-weight:600;display:flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none}
+.site-header .brand svg{width:32px;height:32px}
+.site-nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:4px clamp(14px,2.6vw,38px);font:15px "Helvetica Neue",Arial,sans-serif}
+.site-nav a{color:var(--ink);padding-block:10px;text-decoration:underline;text-decoration-color:transparent;text-underline-offset:6px;text-decoration-thickness:2px}
+.site-nav a:hover{color:var(--orange)}
+.site-nav a[aria-current=page]{font-weight:600;text-decoration-color:var(--orange)}
+.site-nav .external::after{content:" ↗";color:var(--orange)}
+.site-header a:focus-visible,.site-footer a:focus-visible{outline:3px solid var(--orange);outline-offset:4px}
+.site-footer{max-width:1500px;margin:58px auto 0;padding:25px clamp(18px,5vw,88px) 45px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;justify-content:space-between;gap:14px 28px;font:14px/1.5 "Helvetica Neue",Arial,sans-serif;color:var(--muted)}
+.site-footer nav{display:flex;flex-wrap:wrap;gap:6px 22px}
+.site-footer a{color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+.site-footer a:hover{color:var(--orange)}
+@media(max-width:760px){
+  .site-header{flex-direction:column;align-items:stretch;padding-block:10px 4px;min-height:0;gap:2px}
+  .site-header .brand{font-size:23px;gap:6px;min-height:40px}
+  .site-header .brand svg{width:24px;height:24px}
+  .site-nav{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:0 10px;font-size:16px}
+  .site-nav a{padding-block:9px;min-height:44px;display:flex;align-items:center}
+  /* GitHub moves to the brand row, so the six section links take two rows and a filtered gallery result
+     on a 320 by 730 phone starts in the first screen. */
+  .site-nav .external{position:absolute;top:8px;right:clamp(18px,5vw,88px)}
+}
+/* Three columns of the six section links need a 313px viewport at 16px and 297px at 15px in Arial, measured
+   with the current page's link in bold. Helvetica Neue, the first choice where installed, is about 3%
+   wider, so narrow phones use 15px links and two columns start at 305px. */
+@media(max-width:321px){.site-nav{font-size:15px}}
+@media(max-width:305px){.site-nav{grid-template-columns:repeat(2,auto)}}
+/* Content styles for the overview, tutorial, playground, architecture and performance pages. */
+*{box-sizing:border-box}
+html{scroll-padding-top:16px}
+body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.55 "Helvetica Neue",Arial,sans-serif}
+a{color:inherit}
+a:hover{color:var(--orange)}
+:is(a,button,textarea,select,pre,summary):focus-visible{outline:3px solid var(--orange);outline-offset:4px}
+main{display:block;max-width:1500px;margin:auto;padding:0 clamp(18px,5vw,88px)}
+main:focus{outline:none}
+h1,h2,h3{font-family:Georgia,serif;font-weight:400;letter-spacing:-.05em;line-height:1.04;margin:0}
+h1{font-size:clamp(46px,6vw,96px)}
+h2{font-size:clamp(34px,4vw,60px)}
+h3{font-size:clamp(25px,2.4vw,34px);letter-spacing:-.035em}
+p{margin:12px 0}
+code,kbd{font:.9em var(--mono)}
+small,.tag{font:500 11px/1.4 var(--mono);letter-spacing:.085em;text-transform:uppercase}
+.muted{color:var(--muted)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:44px;font:600 14px Arial,sans-serif;padding:12px 20px;border:none;background:var(--sea);color:var(--ink);cursor:pointer;border-radius:0;text-decoration:none}
+.btn:hover{background:var(--ink);color:#fff}
+.btn.quiet{background:transparent;box-shadow:inset 0 0 0 1px var(--ink)}
+.btn.quiet:hover{background:var(--ink)}
+button:disabled{opacity:.45;cursor:default}
+.actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
+.lede{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(24px,4vw,64px);align-items:end;padding:clamp(30px,5vw,64px) 0 clamp(22px,3vw,40px)}
+.lede p.lead,.lead{font:clamp(18px,1.6vw,21px)/1.55 Georgia,serif;color:var(--ink);max-width:640px}
+.lede h1+p{margin-top:20px}
+.band{margin-top:clamp(48px,6vw,88px)}
+.band>header{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 40px;align-items:end;margin-bottom:26px}
+.band>header p{color:var(--muted);max-width:520px;margin:0}
+.prose{max-width:720px}
+.prose p,.prose li{line-height:1.65}
+.prose h2{margin:56px 0 14px}
+.prose h3{margin:34px 0 10px}
+.prose :is(ul,ol){padding-left:1.3em}
+.prose li{margin:6px 0}
+.prose code{background:#e8e9e3;padding:1px 4px}
+.prose pre code{background:none;padding:0}
+/* Source and command panels share the deep blue of the gallery's compiler. */
+.code{background:var(--ink);color:#fff;margin:14px 0 18px;min-width:0}
+.code>.label{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid #3a4270;color:var(--sea);font:500 11px/1.4 var(--mono);letter-spacing:.06em}
+.code>.label a{color:var(--sea);text-transform:none;letter-spacing:0;font:12px var(--mono)}
+.code pre{margin:0;padding:14px 16px;overflow:auto;font:13px/1.6 var(--mono);tab-size:4;white-space:pre}
+.code.shell{background:var(--blue)}
+.code.shell pre .out{color:var(--sea)}
+.code.shell pre .prompt{color:#9ca5bc;user-select:none}
+.code+.note,.note{font-size:14px;color:var(--muted)}
+.steps{list-style:none;counter-reset:step;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 28px}
+.steps li{counter-increment:step;border-top:1px solid var(--line);padding:16px 0 8px}
+.steps li::before{content:counter(step,decimal-leading-zero);font:500 11px var(--mono);color:var(--orange);letter-spacing:.08em}
+.steps h3{margin:8px 0 6px}
+.steps p{font-size:15px;color:var(--muted);margin:0}
+.features{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 30px}
+.features>div{border-top:1px solid var(--line);padding:16px 0 26px;min-width:0}
+.features h3{font-size:clamp(23px,2vw,30px);margin:6px 0 8px}
+.features p{font-size:15px;color:var(--muted);margin:0 0 10px}
+.features>div>pre{margin:0;font:12.5px/1.55 var(--mono);color:var(--blue);white-space:pre-wrap;overflow-wrap:anywhere}
+.destinations{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line)}
+.destinations a{display:flex;flex-direction:column;gap:8px;background:var(--paper);padding:22px 20px 24px;text-decoration:none;min-width:0}
+.destinations a:hover{background:#fff}
+.destinations h3{font-size:clamp(26px,2.4vw,36px)}
+.destinations p{font-size:15px;color:var(--muted);margin:0}
+.destinations .go{margin-top:auto;font:600 14px Arial,sans-serif;color:var(--blue)}
+.showcase{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr);background:var(--ink);color:#fff;text-decoration:none;align-items:center}
+.showcase:hover{color:var(--sea)}
+.showcase img{width:100%;height:auto;display:block}
+.showcase>div{padding:clamp(20px,3vw,48px);border-left:1px solid var(--muted)}
+.showcase h2{margin:14px 0}
+.showcase p{font:16px/1.6 Georgia,serif;max-width:340px}
+.showcase .btn{margin-top:10px}
+.showcase:hover .btn{background:#fff;color:var(--ink)}
+table.facts{border-collapse:collapse;width:100%;font-size:15px;margin:14px 0 22px}
+table.facts th,table.facts td{text-align:left;vertical-align:top;padding:10px 14px 10px 0;border-top:1px solid var(--line)}
+table.facts th{font-weight:600;white-space:nowrap}
+table.facts thead th{font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border-top:0}
+table.facts code{background:none;padding:0}
+.table-scroll{overflow-x:auto;max-width:100%}
+/* Tutorial and architecture: a contents column beside the article. */
+.with-toc{display:grid;grid-template-columns:220px minmax(0,1fr);gap:clamp(28px,4vw,72px);align-items:start}
+.toc{position:sticky;top:20px;font-size:14px;border-top:1px solid var(--line);padding-top:14px}
+.toc ol{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:2px}
+.toc a{display:block;padding:6px 0;text-decoration:none;color:var(--muted)}
+.toc a:hover{color:var(--orange)}
+.toc ol+small{display:block;margin-top:18px}
+/* Learn and Reference list more sections than a short window holds. */
+@media(min-width:901px){.toc{max-height:calc(100vh - 40px);overflow-y:auto}}
+.step{border-top:1px solid var(--line);padding-top:8px;margin-top:48px}
+.step:first-of-type{margin-top:8px}
+.step>h2{margin:10px 0 14px}
+.step .tag{color:var(--orange)}
+.try{display:inline-flex;margin:2px 0 8px;font:600 14px Arial,sans-serif;color:var(--blue)}
+figure.diagram{margin:20px 0 26px}
+figure.diagram svg{display:block;width:100%;height:auto}
+figure.diagram figcaption{font-size:14px;color:var(--muted);margin-top:8px}
+.callout{border-left:3px solid var(--orange);padding:4px 0 4px 16px;margin:20px 0}
+/* The compiler pipeline reads left to right and stacks on narrow screens. */
+.pipeline{margin:0 0 clamp(30px,4vw,56px)}
+.pipeline ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.pipeline li{position:relative;background:var(--blue);color:#fff;padding:16px 16px 18px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.pipeline li:first-child{background:var(--ink)}
+.pipeline li.fan{background:var(--sea);color:var(--ink)}
+.pipeline li:not(:last-child)::after{content:"";position:absolute;right:-10px;top:50%;width:10px;height:2px;background:var(--orange)}
+.pipeline small{color:var(--sea)}
+.pipeline li.fan small{color:var(--blue)}
+.pipeline strong{font:400 22px/1.1 Georgia,serif;letter-spacing:-.03em}
+.pipeline span{font-size:13px;line-height:1.45;opacity:.9;overflow-wrap:anywhere}
+.pipeline code{font-size:12px}
+.pipeline figcaption{font-size:14px;color:var(--muted);margin-top:10px}
+/* Performance: headline figures, viz-lang plots with HTML labels over the
+   WebGPU canvas, small multiples and right-aligned numbers. */
+.perf-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin:0}
+.perf-summary>div{background:var(--paper);padding:18px 20px 20px;display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:8px;min-width:0}
+.perf-summary dd{margin:0;font:400 clamp(32px,3.4vw,52px)/1 Georgia,serif;letter-spacing:-.04em;color:var(--blue);white-space:nowrap}
+.perf-summary dt{font-size:14px;line-height:1.45;color:var(--muted)}
+.perf-summary-note{font-size:14px;margin:10px 0 clamp(30px,4vw,56px)}
+.perf>section:first-child>h2{margin-top:0}
+.perf-figure{margin:18px 0 10px}
+.perf-plot{position:relative;height:270px;background:var(--paper);box-shadow:inset 0 0 0 1px var(--line);overflow-x:auto;overflow-y:hidden}
+.perf-canvas{position:relative;height:100%}
+/* The layout refuses plots shorter than 240px; the rest leaves room for a sideways scrollbar. */
+.perf-small .perf-plot{height:260px}
+.perf-plot canvas{display:block;width:100%;height:100%}
+/* The WebGPU alert covers the whole plot as a drawn chart does; shorter, the
+   inset frame would show only around its lower part. */
+.perf-plot>[data-webgpu-error]{min-height:100%}
+.perf-detail{display:block;font-weight:400;font-size:14px;color:var(--muted);white-space:normal}
+th .perf-detail{min-width:10em}
+.perf-table code{overflow-wrap:break-word}
+.perf-labels{position:absolute;inset:0;pointer-events:none;font:12px system-ui,sans-serif;color:var(--muted)}
+.perf-labels span{position:absolute;white-space:nowrap;transform:translateY(-50%)}
+.perf-labels .strong{font-weight:600;color:var(--ink)}
+.perf-error{margin:0;padding:1.25rem;font-size:15px}
+.perf-figure figcaption{font-size:14px;color:var(--muted);margin-top:8px}
+.perf-source summary{font-size:14px;cursor:pointer;color:var(--blue);width:max-content}
+.perf-source pre{margin:8px 0 0;background:var(--ink);color:#fff;padding:12px 14px;overflow:auto;font:12.5px/1.6 var(--mono)}
+.prose .perf-source code{background:none;padding:0}
+/* The layout keeps all five bar labels from about 390px a plot, so two sizes
+   side by side need 802px, more than the 720px text column. From 1190px the
+   page has that room beside the column; narrower, the sizes stack. */
+.perf-multiples{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));gap:0 22px}
+@media(min-width:1190px){.perf-multiples{margin-right:-82px}}
+.perf-multiples .perf-figure{margin-top:8px}
+table.perf-table .num{text-align:right;font-variant-numeric:tabular-nums}
+table.perf-table td.num{white-space:nowrap}
+table.perf-table .perf-group th{padding-top:18px;font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink)}
+.perf-where{font-size:14px;color:var(--muted);border-left:3px solid var(--sea);padding-left:14px}
+/* Reference: syntax lines, checked examples and generated tables. */
+.reference :is(h2,h3) code{font-size:inherit;background:none;padding:0}
+.ref-syntax code{display:block;white-space:pre-wrap;overflow-wrap:anywhere;padding:8px 10px}
+pre.ref-code{background:var(--ink);color:#fff;margin:10px 0 18px;padding:12px 14px;overflow:auto;font:13px/1.6 var(--mono);tab-size:4}
+table.ref th[scope=row]{white-space:normal;min-width:7em}
+table.ref code{overflow-wrap:anywhere}
+table.ref code.block{display:block;white-space:pre;overflow-wrap:normal;overflow-x:auto;font-size:12.5px;line-height:1.5}
+.ref-modules{display:flex;flex-wrap:wrap;gap:4px 18px;list-style:none;padding:0}
+.ref-module h4{margin:22px 0 4px;font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.ref-defs{margin:0 0 24px}
+.ref-defs>div{border-top:1px solid var(--line);padding:10px 0}
+.ref-defs dt code{font-weight:600;overflow-wrap:anywhere}
+.ref-defs dd{margin:4px 0 0}
+.ref-defs dd p{margin:4px 0;font-size:15px}
+.ref-defs summary{font-size:14px;cursor:pointer;color:var(--blue);width:max-content}
+.api-status{font:500 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;color:var(--muted)}
+.api-status.core{color:var(--blue)}
+.status{border-left:3px solid var(--orange);padding-left:14px}
+@media(max-width:1100px){
+  .steps{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .destinations{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .features{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:900px){
+  .pipeline ol{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .pipeline li:nth-child(3)::after{display:none}
+  .lede,.band>header,.showcase{grid-template-columns:minmax(0,1fr)}
+  .showcase>div{border-left:0}
+  .with-toc{grid-template-columns:minmax(0,1fr)}
+  .toc{position:static}
+  .toc ol{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}
+  .perf-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:600px){
+  .pipeline ol{grid-template-columns:minmax(0,1fr);gap:8px}
+  .pipeline li{flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:12px 14px}
+  .pipeline li small{flex:0 0 100%}
+  .pipeline li::after{display:none}
+  .pipeline li:not(:last-child)::after{display:block;left:24px;right:auto;top:auto;bottom:-8px;width:2px;height:8px}
+  .pipeline li:nth-child(3)::after{display:block}
+  .steps,.features,.destinations{grid-template-columns:minmax(0,1fr)}
+  .code pre{font-size:12px;padding:12px}
+  .code>.label{padding:8px 12px}
+  .actions .btn{flex:1 1 auto}
+  table.facts{font-size:14px}
+  table.facts th{white-space:normal}
+  th .perf-detail{min-width:8em}
+  .toc ol{grid-template-columns:minmax(0,1fr)}
+  .perf-summary>div{padding:14px 14px 16px}
+  .perf-plot{margin-inline:calc(-1*clamp(18px,5vw,88px));box-shadow:inset 0 1px var(--line),inset 0 -1px var(--line)}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header"><a class="brand" href="./index.html" aria-label="viz-lang overview"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#202d85" d="M1 13 20 2l19 11-19 11z"/><path fill="#de4500" d="M1 18v7l19 11v-7z"/><path fill="#d99e73" d="M39 18v7L20 36v-7z"/></svg>viz-lang</a>
+<nav class="site-nav" aria-label="Site"><a href="./learn.html">Learn</a><a href="./reference.html" aria-current="page">Reference</a><a href="./playground.html">Playground</a><a href="./examples.html">Examples</a><a href="./architecture.html">Architecture</a><a href="./performance.html">Performance</a><a class="external" href="https://github.com/caHaber/viz-lang">GitHub</a></nav></header>
+<main id="main" tabindex="-1">
+<section class="lede">
+<div><small class="tag">Reference</small><h1>viz-lang reference</h1></div>
+<div><p class="lead">Every construct, chart clause, mark, library definition, command and JavaScript entry point that exists in this build. The project's tests compare this page with the compiler, the standard library, the <code>viz</code> command and the browser runtime, and fail when they disagree.</p>
+<p class="note">New to viz-lang? Start with <a href="./learn.html">Learn</a>. Anything marked <em>not built yet</em> is planned in the <a href="https://github.com/caHaber/viz-lang/blob/main/ROADMAP.md">roadmap</a> and does not work today.</p></div>
+</section>
+<div class="with-toc">
+<nav class="toc" aria-label="Reference sections"><small>Language</small><ol>
+<li><a href="#declarations">Declarations</a></li>
+<li><a href="#types">Types and values</a></li>
+<li><a href="#names">Names</a></li>
+<li><a href="#operators">Operators and expressions</a></li>
+<li><a href="#builtins">Built-in functions</a></li>
+<li><a href="#contracts">Contracts and laws</a></li>
+<li><a href="#rust">Rust imports</a></li>
+</ol><small>Charts</small><ol>
+<li><a href="#chart-clauses">Chart clauses</a></li>
+<li><a href="#marks">Marks</a></li>
+<li><a href="#missing">Missing values</a></li>
+<li><a href="#table-verbs">Table verbs</a></li>
+<li><a href="#interaction">Interaction and animation</a></li>
+<li><a href="#performance">Performance</a></li>
+<li><a href="#scales">Scales and axes</a></li>
+</ol><small>Library and tools</small><ol>
+<li><a href="#library">Standard library</a></li>
+<li><a href="#cli">The viz command</a></li>
+<li><a href="#javascript">JavaScript API</a></li>
+<li><a href="#wasm">WebAssembly interface</a></li>
+<li><a href="#diagnostics">Diagnostics</a></li>
+<li><a href="#limits">Limits</a></li>
+</ol></nav>
+<article class="prose reference">
+<section class="step" id="declarations" aria-labelledby="declarations-title">
+<small class="tag">Language</small>
+<h2 id="declarations-title">Declarations</h2>
+<p>A source file is a list of declarations in any order. The compiler resolves every name before it checks anything. Comments start with <code>//</code>; <code>viz fmt</code> discards them.</p>
+<h3 id="decl-fn"><code>fn</code></h3>
+<p class="ref-syntax"><code>[pub] fn name(param: Type, ...) -&gt; Type [needs [Capability, ...]] {requires expr} {ensures expr} { body }</code></p>
+<p>A function. pub exposes it in generated Rust; the CLI can run private functions too. Without needs it is pure.</p>
+<pre class="ref-code"><code>pub fn metres(cm: f64) -&gt; f64 {
+    cm / 100.0
+}</code></pre>
+<h3 id="decl-kernel"><code>kernel</code></h3>
+<p class="ref-syntax"><code>kernel name(param: Type, ...) -&gt; Type { body }</code></p>
+<p>A scalar function the compiler can also emit as a WGSL compute shader. Chart channels can call it.</p>
+<pre class="ref-code"><code>kernel ripple(x: f64, y: f64) -&gt; f64 {
+    fmin(x * y, 1.0)
+}</code></pre>
+<h3 id="decl-spec-fn"><code>spec fn</code></h3>
+<p class="ref-syntax"><code>spec fn name(param: Type, ...) -&gt; Type {requires expr} {ensures expr} { body }</code></p>
+<p>A specification helper shared by contracts and laws. It cannot declare needs or call ordinary functions or Rust imports. Changing one is a requirements change in the checked store.</p>
+<pre class="ref-code"><code>spec fn within(x: i64, lo: i64, hi: i64) -&gt; bool {
+    lo &lt;= x &amp;&amp; x &lt;= hi
+}</code></pre>
+<h3 id="decl-law"><code>law</code></h3>
+<p class="ref-syntax"><code>law name(param: i64 in low..=high | param: bool, ...) { predicate }</code></p>
+<p>A boolean check run over every combination of its bounded inputs when the program is checked. It is never callable.</p>
+<pre class="ref-code"><code>law truncates(n: i64 in -10..=10) {
+    (n / 2) * 2 + n % 2 == n
+}</code></pre>
+<h3 id="decl-rust-fn"><code>rust fn</code></h3>
+<p class="ref-syntax"><code>rust fn name(param: Type, ...) -&gt; Type needs [Capability, ...] = crate::path::item;</code></p>
+<p>An import of a Rust function with a qualified path and at least one capability. Callers must declare its capabilities. Only generated Rust can call it.</p>
+<pre class="ref-code"><code>rust fn read_offset(station: i64) -&gt; i64 needs [Sensors] = crate::sensors::offset;</code></pre>
+<h3 id="decl-chart"><code>chart</code></h3>
+<p class="ref-syntax"><code>[pub] chart name(column: Type, ...) { clause; ... mark(...) [as &quot;Series&quot;] [when expr]; }</code></p>
+<p>A chart over typed columns. It must choose a missing-value policy and declare at least one mark.</p>
+<pre class="ref-code"><code>pub chart tide(hour: f64, level: f64) {
+    missing gap;
+    line(hour, level) as &quot;Level&quot;;
+}</code></pre>
+<h3 id="decl-use"><code>use</code></h3>
+<p class="ref-syntax"><code>use std::module::name;</code></p>
+<p>Import one standard-library definition with everything it calls.</p>
+<pre class="ref-code"><code>use std::viz::unit_interval;</code></pre>
+</section>
+
+<section class="step" id="types" aria-labelledby="types-title">
+<h2 id="types-title">Types and values</h2>
+<p>Every parameter and result has an explicit type. There are no implicit conversions; use <code>to_float</code> to turn an <code>i64</code> into an <code>f64</code>.</p>
+<div class="table-scroll"><table class="facts ref">
+<thead><tr><th scope="col">Type</th><th scope="col">Values</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>i64</code></th><td>Signed 64-bit integer. Overflow, a zero divisor and i64::MIN / -1 trap. Division truncates toward zero.</td></tr>
+<tr><th scope="row"><code>f64</code></th><td>Finite binary64 number. A result that is infinite or NaN traps; the sign of zero is kept.</td></tr>
+<tr><th scope="row"><code>bool</code></th><td>true or false, with no conversion to or from integers.</td></tr>
+<tr><th scope="row"><code>String</code></th><td>A Rust-style quoted or raw string literal.</td></tr>
+<tr><th scope="row"><code>Result&lt;T, E&gt;</code></th><td>Ok(value) or Err(error). The ? operator returns an Err early; error types must match exactly. Nesting is limited to 16 levels.</td></tr>
+</tbody></table></div>
+<p>Integer literals are <code>i64</code>; a literal with a decimal point or exponent is <code>f64</code>. A function body is a block: <code>let</code> bindings followed by the value it returns. <code>if</code> always needs an <code>else</code>, and <code>else if</code> chains are allowed.</p>
+</section>
+
+<section class="step" id="names" aria-labelledby="names-title">
+<h2 id="names-title">Names</h2>
+<p>Names are ASCII identifiers. These words are reserved by viz-lang and cannot name a definition, parameter or binding:</p>
+<p><code>chart</code> <code>kernel</code> <code>when</code> <code>rust</code> <code>spec</code> <code>law</code> <code>needs</code> <code>requires</code> <code>ensures</code> <code>result</code> <code>Ok</code> <code>Err</code> <code>gen</code> <code>to_float</code> <code>sqrt</code> <code>fabs</code> <code>floor</code> <code>ceil</code> <code>fmin</code> <code>fmax</code></p>
+<p>Rust keywords such as <code>fn</code>, <code>let</code>, <code>match</code> and <code>type</code> are reserved too.</p>
+</section>
+
+<section class="step" id="operators" aria-labelledby="operators-title">
+<h2 id="operators-title">Operators and expressions</h2>
+<p>Binary operators group from left to right, except that a comparison inside another needs parentheses. Both operands of arithmetic and ordering must have the same type.</p>
+<div class="table-scroll" role="region" aria-label="Operators" tabindex="0"><table class="facts ref">
+<thead><tr><th scope="col">Binding, tightest first</th><th scope="col">Operators</th><th scope="col">Meaning</th></tr></thead>
+<tbody>
+<tr><th scope="row">Postfix</th><td><code>?</code></td><td>Unwrap an Ok or return the Err from the enclosing function</td></tr>
+<tr><th scope="row">Prefix</th><td><code>- !</code></td><td>Negate a number or invert a bool</td></tr>
+<tr><th scope="row">Multiplication</th><td><code>* / %</code></td><td>Two numbers of the same type</td></tr>
+<tr><th scope="row">Addition</th><td><code>+ -</code></td><td>Two numbers of the same type</td></tr>
+<tr><th scope="row">Comparison</th><td><code>== != &lt; &lt;= &gt; &gt;=</code></td><td>Equality for any matching types, ordering for numbers. Parenthesize a comparison inside another</td></tr>
+<tr><th scope="row">Conjunction</th><td><code>&amp;&amp;</code></td><td>The right side runs only when the left is true</td></tr>
+<tr><th scope="row">Disjunction</th><td><code>||</code></td><td>The right side runs only when the left is false</td></tr>
+<tr><th scope="row">Pipeline</th><td><code>|&gt;</code></td><td>Pass the whole expression on its left as the first argument of the named call after it</td></tr>
+</tbody></table></div><div class="table-scroll" role="region" aria-label="Evaluated expressions" tabindex="0"><table class="facts ref">
+<thead><tr><th scope="col">Expression</th><th scope="col">Value</th><th scope="col">Shows</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>1 + 2 * 3</code></th><td><code>7</code></td><td>Multiplication binds tighter than addition</td></tr>
+<tr><th scope="row"><code>10 - 4 - 3</code></th><td><code>3</code></td><td>Operators group to the left</td></tr>
+<tr><th scope="row"><code>-7 / 2</code></th><td><code>-3</code></td><td>Integer division truncates toward zero</td></tr>
+<tr><th scope="row"><code>-7 % 2</code></th><td><code>-1</code></td><td>The remainder takes the sign of the dividend</td></tr>
+<tr><th scope="row"><code>true || false &amp;&amp; false</code></th><td><code>true</code></td><td>&amp;&amp; binds tighter than ||</td></tr>
+<tr><th scope="row"><code>2.0 - 5.0 |&gt; fabs()</code></th><td><code>3.0</code></td><td>A pipe takes the whole expression on its left</td></tr>
+<tr><th scope="row"><code>if 3 &gt; 2 { 1 } else { 0 }</code></th><td><code>1</code></td><td>if is an expression and needs an else</td></tr>
+<tr><th scope="row"><code>{ let a = 2; let b = a * a; b + 1 }</code></th><td><code>5</code></td><td>A block binds names and ends in its value</td></tr>
+</tbody></table></div>
+<p>The pipe <code>a |&gt; f(b)</code> means <code>f(a, b)</code>. Its right side must be a named call, optionally followed by <code>?</code>.</p>
+</section>
+
+<section class="step" id="builtins" aria-labelledby="builtins-title">
+<h2 id="builtins-title">Built-in functions</h2>
+<p>Built-ins can be called from any function, kernel or chart channel. The compiler evaluates each example below when the site's tests run.</p>
+<div class="table-scroll" role="region" aria-label="Built-in functions" tabindex="0"><table class="facts ref">
+<thead><tr><th scope="col">Function</th><th scope="col">Takes</th><th scope="col">Meaning</th><th scope="col">Example</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>to_float</code></th><td><code>i64</code></td><td>Convert to f64. Integers beyond 2^53 in magnitude may round.</td><td><code>to_float(3) == 3.0</code></td></tr>
+<tr><th scope="row"><code>sqrt</code></th><td><code>f64</code></td><td>Square root. A negative input traps.</td><td><code>sqrt(2.25) == 1.5</code></td></tr>
+<tr><th scope="row"><code>fabs</code></th><td><code>f64</code></td><td>Absolute value.</td><td><code>fabs(-2.5) == 2.5</code></td></tr>
+<tr><th scope="row"><code>floor</code></th><td><code>f64</code></td><td>Round toward negative infinity.</td><td><code>floor(-1.5) == -2.0</code></td></tr>
+<tr><th scope="row"><code>ceil</code></th><td><code>f64</code></td><td>Round toward positive infinity.</td><td><code>ceil(-1.5) == -1.0</code></td></tr>
+<tr><th scope="row"><code>fmin</code></th><td><code>f64, f64</code></td><td>The smaller operand, the first on a tie.</td><td><code>fmin(2.0, 3.0) == 2.0</code></td></tr>
+<tr><th scope="row"><code>fmax</code></th><td><code>f64, f64</code></td><td>The larger operand, the first on a tie.</td><td><code>fmax(2.0, 3.0) == 3.0</code></td></tr>
+</tbody></table></div>
+</section>
+
+<section class="step" id="contracts" aria-labelledby="contracts-title">
+<h2 id="contracts-title">Contracts and laws</h2>
+<p><code>requires</code> clauses run before a function body and <code>ensures</code> clauses after it, reading the returned value as <code>result</code>. Both must be <code>bool</code> and cannot use <code>?</code>. A failure is <code>E_REQUIRES</code> or <code>E_ENSURES</code>.</p>
+<p>A <code>law</code> runs when the program is checked. It tries every combination of its inputs, varying the last parameter fastest, and stops at the first counterexample with <code>E_LAW</code>. A law shows its predicate holds over the declared domain only. <code>viz prove</code> can prove a contract on pure <code>i64</code> and <code>bool</code> functions for every input with the Z3 solver, which is a separate, optional tool.</p>
+</section>
+
+<section class="step" id="rust" aria-labelledby="rust-title">
+<h2 id="rust-title">Rust imports and capabilities</h2>
+<p>A <code>rust fn</code> names a Rust function by a qualified path such as <code>crate::read</code>, <code>super::read</code> or <code>num_traits::clamp</code>, and lists the capabilities it needs. Every caller must declare at least the capabilities of each function it calls, even under a condition, or checking fails with <code>E_EFFECT</code>. Capabilities are labels your project chooses; the compiler checks how they spread and trusts the Rust side. Only pure viz-lang code runs in the interpreter, laws and contracts, so a function that needs a capability runs only in generated Rust.</p>
+</section>
+
+<section class="step" id="chart-clauses" aria-labelledby="chart-clauses-title">
+<small class="tag">Charts</small>
+<h2 id="chart-clauses-title">Chart clauses</h2>
+<p>A chart body is a list of clauses and at least one mark. Callouts, rules and regions can repeat. The compiler checks every example below.</p>
+<h3 id="clause-missing"><code>missing</code></h3>
+<p class="ref-syntax"><code>missing reject; | missing drop; | missing gap;</code></p>
+<p>Required. How a null value is treated: fail, remove the row, or leave a break in each series.</p>
+<pre class="ref-code"><code>pub chart c(x: f64, y: f64) {
+    missing gap;
+    line(x, y);
+}</code></pre>
+<h3 id="clause-title"><code>title</code></h3>
+<p class="ref-syntax"><code>title &quot;Text&quot;;</code></p>
+<p>A single-line title of up to 256 bytes.</p>
+<pre class="ref-code"><code>pub chart c(x: f64, y: f64) {
+    missing reject;
+    title &quot;Harbor tide&quot;;
+    line(x, y);
+}</code></pre>
+<h3 id="clause-axes"><code>axes</code></h3>
+<p class="ref-syntax"><code>axes &quot;X&quot;[, &quot;Y&quot;[, &quot;Z&quot;]];</code></p>
+<p>Axis labels in channel order.</p>
+<pre class="ref-code"><code>pub chart c(x: f64, y: f64) {
+    missing reject;
+    axes &quot;Hour&quot;, &quot;Level&quot;;
+    line(x, y);
+}</code></pre>
+<h3 id="clause-units"><code>units</code></h3>
+<p class="ref-syntax"><code>units &quot;x unit&quot;, &quot;y unit&quot;[, &quot;z unit&quot;];</code></p>
+<p>One nonempty unit label per axis, with an axes label for each. Only interval, line, area, scatter, surface, line3d, scatter3d and bar3d accept units, and not with a grouped summary. Paired plots share a scale only when their units match exactly.</p>
+<pre class="ref-code"><code>pub chart c(x: f64, y: f64) {
+    missing reject;
+    axes &quot;Hour&quot;, &quot;Level&quot;;
+    units &quot;h&quot;, &quot;m&quot;;
+    line(x, y);
+}</code></pre>
+<h3 id="clause-compute"><code>compute</code></h3>
+<p class="ref-syntax"><code>compute gpu;</code></p>
+<p>Request device computation. The plan falls back to reference evaluation and says why when the request cannot be met.</p>
+<pre class="ref-code"><code>pub chart c(x: f64, y: f64) {
+    missing reject;
+    compute gpu;
+    scatter(x, y);
+}</code></pre>
+<h3 id="clause-bins"><code>bins</code></h3>
+<p class="ref-syntax"><code>bins N;</code></p>
+<p>Histogram bin count from 1 through 200. The default is 12. Only histogram accepts it.</p>
+<pre class="ref-code"><code>pub chart c(v: f64) {
+    missing drop;
+    bins 24;
+    histogram(v);
+}</code></pre>
+<h3 id="clause-data"><code>data</code></h3>
+<p class="ref-syntax"><code>data rows [|&gt; group_by(column)] |&gt; summarize(alias = statistic(column), ...) [|&gt; arrange(alias)];</code></p>
+<p>Summarize rows into one row per group. Marks then read group_index and the aliases. See Table verbs.</p>
+<pre class="ref-code"><code>pub chart c(group: String, v: f64) {
+    missing drop;
+    data rows |&gt; group_by(group) |&gt; summarize(center = mean(v), spread = sd(v)) |&gt; arrange(center);
+    interval(group_index, center, spread);
+}</code></pre>
+<h3 id="clause-link"><code>link</code></h3>
+<p class="ref-syntax"><code>link { projection a, b; histogram c, BINS; [using bin_fn, select_fn[, normalize_fn];] }</code></p>
+<p>Attach a 2D projection and a histogram to one point set. Brushes in either select in all views. Without using, std::links::linked_bin and linked_selected are imported.</p>
+<pre class="ref-code"><code>pub chart c(x: f64, y: f64, z: f64) {
+    missing reject;
+    compute gpu;
+    link {
+        projection x, y;
+        histogram z, 32;
+    }
+    scatter3d(x, y, z);
+}</code></pre>
+<h3 id="clause-facet"><code>facet</code></h3>
+<p class="ref-syntax"><code>facet by(column);</code></p>
+<p>One panel per value of an input String column, at most four, ordered by first appearance. Needs one line series and no summary, sampling, GPU compute, link or performance block. Panels share domains.</p>
+<pre class="ref-code"><code>pub chart c(station: String, x: f64, y: f64) {
+    missing gap;
+    facet by(station);
+    line(x, y);
+}</code></pre>
+<h3 id="clause-uncertainty"><code>uncertainty</code></h3>
+<p class="ref-syntax"><code>uncertainty(lower, upper);</code></p>
+<p>A band around one line. Needs one line series and no GPU compute, link or performance block. Every visible point needs finite lower ≤ center ≤ upper in the y unit.</p>
+<pre class="ref-code"><code>pub chart c(x: f64, y: f64, lo: f64, hi: f64) {
+    missing gap;
+    uncertainty(lo, hi);
+    line(x, y);
+}</code></pre>
+<h3 id="clause-sample"><code>sample</code></h3>
+<p class="ref-syntax"><code>sample minmax(BUDGET);</code></p>
+<p>Envelope sampling for one line: keep each bucket's minimum and maximum within a budget of 1 through 50,000. Needs an f64 input and no facets, summary, link, GPU compute or performance block.</p>
+<pre class="ref-code"><code>pub chart c(x: f64, y: f64) {
+    missing gap;
+    sample minmax(2048);
+    line(x, y);
+}</code></pre>
+<h3 id="clause-performance"><code>performance</code></h3>
+<p class="ref-syntax"><code>performance { resident gpu; max_readback N.bytes; max_upload N.bytes; max_storage N.bytes; max_allocations N; complexity linear; }</code></p>
+<p>Requirements the device plan must meet, or the chart fails to check against its data. See Performance clauses.</p>
+<pre class="ref-code"><code>pub chart c(x: f64, y: f64) {
+    missing reject;
+    compute gpu;
+    performance {
+        resident gpu;
+        max_readback 0.bytes;
+    }
+    scatter(x, y);
+}</code></pre>
+<h3 id="clause-interaction"><code>interaction</code></h3>
+<p class="ref-syntax"><code>interact …; callout …; rule …; region …; animate …;</code></p>
+<p>Selection, brushing, annotation and animation on materialized scatter, line, area, bar and interval charts with missing reject or missing gap. See Interaction, guides and animation.</p>
+<pre class="ref-code"><code>pub chart c(x: f64, y: f64) {
+    missing reject;
+    interact select;
+    callout &quot;Pinned&quot; at selection;
+    line(x, y);
+}</code></pre>
+<h3 id="clause-mark"><code>mark</code></h3>
+<p class="ref-syntax"><code>[rows |&gt; filter(test) |&gt; mutate(name = expr) ... |&gt;] mark(channel, ...) [as &quot;Series&quot;] [when test];</code></p>
+<p>One series. Up to four series of one mark kind per chart; some kinds allow one. A filter or when keeps only rows that pass.</p>
+<pre class="ref-code"><code>pub chart c(x: f64, y: f64, ok: bool) {
+    missing reject;
+    rows |&gt; filter(ok) |&gt; mutate(y2 = y * 2.0) |&gt; line(x, y2) as &quot;Doubled&quot;;
+    line(x, y) as &quot;Raw&quot; when !ok;
+}</code></pre>
+</section>
+
+<section class="step" id="marks" aria-labelledby="marks-title">
+<h2 id="marks-title">Marks</h2>
+<p>A mark is a call whose arguments are channels. Each channel is an expression over the chart's columns and may call checked functions and kernels. A chart uses one mark kind.</p>
+<div class="table-scroll" role="region" aria-label="Marks" tabindex="0"><table class="facts ref">
+<thead><tr><th scope="col">Mark</th><th scope="col">Channels</th><th scope="col">Most series</th><th scope="col">Meaning</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>line</code></th><td><code>line(x, y)</code></td><td>4</td><td>Points joined into a line. Under missing gap, a null breaks the line.</td></tr>
+<tr><th scope="row"><code>area</code></th><td><code>area(x, y)</code></td><td>4</td><td>A filled area under a line.</td></tr>
+<tr><th scope="row"><code>bar</code></th><td><code>bar(x, y)</code></td><td>4</td><td>A bar at each x with height y.</td></tr>
+<tr><th scope="row"><code>scatter</code> <span class="muted">or</span> <code>points</code></th><td><code>scatter(x, y)</code></td><td>4</td><td>One dot per row. points is another spelling of scatter.</td></tr>
+<tr><th scope="row"><code>donut</code></th><td><code>donut(x, y)</code></td><td>1</td><td>Proportions of a whole: x is the category and y its value.</td></tr>
+<tr><th scope="row"><code>histogram</code></th><td><code>histogram(x)</code></td><td>1</td><td>Counts of one value in bins. Set the count with bins.</td></tr>
+<tr><th scope="row"><code>interval</code></th><td><code>interval(x, y, z)</code></td><td>4</td><td>A center y at x with a half-width z, as in a mean ± a spread.</td></tr>
+<tr><th scope="row"><code>heatmap</code></th><td><code>heatmap(x, y, z)</code></td><td>1</td><td>Cells on an x and y grid colored by z.</td></tr>
+<tr><th scope="row"><code>surface</code></th><td><code>surface(x, y, z)</code></td><td>1</td><td>A 3D surface with height z over x and y.</td></tr>
+<tr><th scope="row"><code>line3d</code></th><td><code>line3d(x, y, z)</code></td><td>4</td><td>A path through 3D points.</td></tr>
+<tr><th scope="row"><code>scatter3d</code></th><td><code>scatter3d(x, y, z)</code></td><td>4</td><td>One point per row in 3D, and the point set a link block attaches views to.</td></tr>
+<tr><th scope="row"><code>bar3d</code></th><td><code>bar3d(x, y, z)</code></td><td>4</td><td>Columns of height z standing on x and y.</td></tr>
+<tr><th scope="row"><code>flow</code></th><td><code>flow(source, target, weight)</code></td><td>1</td><td>Directed weighted edges between zero-based node IDs, feedback allowed. Node labels come from one dictionary.</td></tr>
+<tr><th scope="row"><code>sankey</code></th><td><code>sankey(source, target, weight)</code></td><td>1</td><td>Directed edges between zero-based node IDs with widths from the nonnegative weight.</td></tr>
+<tr><th scope="row"><code>matrix</code></th><td><code>matrix(source, target, weight)</code></td><td>1</td><td>An adjacency matrix with sources down the rows and targets across the columns, shaded by weight.</td></tr>
+</tbody></table></div>
+</section>
+
+<section class="step" id="missing" aria-labelledby="missing-title">
+<h2 id="missing-title">Missing values</h2>
+<p>Every chart chooses how it treats a <code>null</code> in its data. Filtering is separate: a <code>filter</code> or <code>when</code> removes rows for one series.</p>
+<div class="table-scroll"><table class="facts ref">
+<thead><tr><th scope="col">Policy</th><th scope="col">Effect</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>missing reject</code></th><td>A null value fails the chart with a diagnostic naming the row and column.</td></tr>
+<tr><th scope="row"><code>missing drop</code></th><td>A row with a null value is removed before any statistic or mark.</td></tr>
+<tr><th scope="row"><code>missing gap</code></th><td>A null value leaves a break in each series it affects; other series keep the row.</td></tr>
+</tbody></table></div>
+</section>
+
+<section class="step" id="table-verbs" aria-labelledby="table-verbs-title">
+<h2 id="table-verbs-title">Table verbs</h2>
+<p>Two pipelines read the chart's rows. A series pipeline, <code>rows |&gt; filter(test) |&gt; mutate(name = expr) |&gt; mark(...)</code>, keeps rows and adds computed columns for one series; <code>filter</code> and <code>mutate</code> can repeat in any order. A <code>data</code> clause summarizes rows into groups: <code>group_by(column)</code> is optional, <code>summarize</code> names one to sixteen statistics, and <code>arrange(alias)</code> sorts groups by a result. Marks then read <code>group_index</code> and the aliases.</p>
+<div class="table-scroll" role="region" aria-label="Statistics" tabindex="0"><table class="facts ref">
+<thead><tr><th scope="col">Statistic</th><th scope="col">Call</th><th scope="col">Meaning</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>count</code></th><td><code>count()</code></td><td>Rows in the group.</td></tr>
+<tr><th scope="row"><code>sum</code></th><td><code>sum(column)</code></td><td>Sum of the values.</td></tr>
+<tr><th scope="row"><code>mean</code></th><td><code>mean(column)</code></td><td>Arithmetic mean.</td></tr>
+<tr><th scope="row"><code>min</code></th><td><code>min(column)</code></td><td>Smallest value.</td></tr>
+<tr><th scope="row"><code>max</code></th><td><code>max(column)</code></td><td>Largest value.</td></tr>
+<tr><th scope="row"><code>median</code></th><td><code>median(column)</code></td><td>The 0.5 quantile.</td></tr>
+<tr><th scope="row"><code>q1</code></th><td><code>q1(column)</code></td><td>The 0.25 quantile.</td></tr>
+<tr><th scope="row"><code>q3</code></th><td><code>q3(column)</code></td><td>The 0.75 quantile.</td></tr>
+<tr><th scope="row"><code>quantile</code></th><td><code>quantile(column, p)</code></td><td>The type-7 quantile at a constant probability p from 0 through 1, computed on the CPU.</td></tr>
+<tr><th scope="row"><code>sd</code></th><td><code>sd(column)</code></td><td>Sample standard deviation. Needs two values per group.</td></tr>
+<tr><th scope="row"><code>se</code></th><td><code>se(column)</code></td><td>Standard error of the mean. Needs two values per group.</td></tr>
+</tbody></table></div>
+</section>
+
+<section class="step" id="interaction" aria-labelledby="interaction-title">
+<h2 id="interaction-title">Interaction, guides and animation</h2>
+<p>Selection, brushes, callouts, rules, regions and animation are clauses, so the compiler checks them like the rest of the chart. They work with pointer, keyboard and touch, and the browser settles motion at once when reduced motion is requested.</p>
+<h3 id="interact-select"><code>interact select</code></h3>
+<p class="ref-syntax"><code>interact select [by column];</code></p>
+<p>One pinned mark per chart, chosen by pointer, keyboard or touch. by names a unique String or i64 key column that keeps the pin through data updates.</p>
+<pre class="ref-code"><code>pub chart c(x: f64, y: f64) {
+    missing reject;
+    interact select;
+    scatter(x, y);
+}</code></pre>
+<h3 id="interact-brush"><code>interact brush</code></h3>
+<p class="ref-syntax"><code>interact brush &quot;Region&quot; step S;</code></p>
+<p>Let a person move the ends of the named x region in steps of S x units.</p>
+<pre class="ref-code"><code>pub chart c(x: f64, y: f64) {
+    missing reject;
+    region &quot;Window&quot; at x(10.0, 20.0);
+    interact brush &quot;Window&quot; step 5.0;
+    line(x, y);
+}</code></pre>
+<h3 id="callout"><code>callout</code></h3>
+<p class="ref-syntax"><code>callout &quot;Label&quot; at mark(series, index); | callout &quot;Label&quot; at selection;</code></p>
+<p>A label fixed to a zero-based series and observation slot, or following the selection. Up to eight per chart.</p>
+<pre class="ref-code"><code>pub chart c(x: f64, y: f64) {
+    missing reject;
+    interact select;
+    callout &quot;First&quot; at mark(0, 0);
+    callout &quot;Pinned&quot; at selection;
+    line(x, y);
+}</code></pre>
+<h3 id="rule"><code>rule</code></h3>
+<p class="ref-syntax"><code>rule &quot;Label&quot; at x(value); | rule &quot;Label&quot; at y(value);</code></p>
+<p>A reference line at a literal coordinate in the axis units. Up to four guides per chart.</p>
+<pre class="ref-code"><code>pub chart c(x: f64, y: f64) {
+    missing reject;
+    rule &quot;Target&quot; at y(2.0);
+    line(x, y);
+}</code></pre>
+<h3 id="region"><code>region</code></h3>
+<p class="ref-syntax"><code>region &quot;Label&quot; at x(start, end); | region &quot;Label&quot; at y(start, end);</code></p>
+<p>A shaded span with strictly increasing bounds. It never changes the data or the domain.</p>
+<pre class="ref-code"><code>pub chart c(x: f64, y: f64) {
+    missing gap;
+    region &quot;Offline&quot; at x(30.0, 45.0);
+    line(x, y);
+}</code></pre>
+<h3 id="animate-selection"><code>animate selection</code></h3>
+<p class="ref-syntax"><code>animate selection D ms easing;</code></p>
+<p>Move the selection indicator and its label over 1 through 10,000 ms.</p>
+<pre class="ref-code"><code>pub chart c(x: f64, y: f64) {
+    missing reject;
+    interact select;
+    animate selection 180 ms smoothstep;
+    line(x, y);
+}</code></pre>
+<h3 id="animate-update"><code>animate update</code></h3>
+<p class="ref-syntax"><code>animate update D ms easing;</code></p>
+<p>Move keyed scatter marks between data snapshots over 1 through 10,000 ms. Needs interact select by a key.</p>
+<pre class="ref-code"><code>pub chart c(id: String, x: f64, y: f64) {
+    missing gap;
+    interact select by id;
+    animate update 700 ms linear;
+    scatter(x, y);
+}</code></pre>
+<h3 id="animate-timeline"><code>animate timeline</code></h3>
+<p class="ref-syntax"><code>animate timeline by column every P ms;</code></p>
+<p>Play one original observation every 16 through 60,000 ms, in the order of a strictly increasing f64 x column. Needs selection and one line or scatter series.</p>
+<pre class="ref-code"><code>pub chart c(t: f64, y: f64) {
+    missing gap;
+    interact select;
+    animate timeline by t every 500 ms;
+    line(t, y);
+}</code></pre><p>Easing curves: <code>linear</code> is <code>std::geometry::ease_linear</code>, <code>smoothstep</code> is <code>std::geometry::ease_smoothstep</code>. Guides sit on axis <code>x</code> or <code>y</code>. A callout is anchored at <code>mark(series, index)</code> or <code>selection</code>.</p>
+</section>
+
+<section class="step" id="performance" aria-labelledby="performance-title">
+<h2 id="performance-title">Performance requirements</h2>
+<p>A <code>performance</code> block states what the chart's device plan must meet. Checking fails with <code>E_PERFORMANCE</code> when the chart cannot meet it, and planning against data fails when the plan's transfers or storage exceed a bound.</p>
+<div class="table-scroll"><table class="facts ref">
+<thead><tr><th scope="col">Clause</th><th scope="col">Requires</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>resident gpu</code></th><td>Keep the chart's buffers on the device between redraws. Needs compute gpu, one line, scatter, line3d, scatter3d or surface series and no summary.</td></tr>
+<tr><th scope="row"><code>max_readback N.bytes</code></th><td>Bound automatic copies from the device to the host.</td></tr>
+<tr><th scope="row"><code>max_upload N.bytes</code></th><td>Bound copies from the host to the device.</td></tr>
+<tr><th scope="row"><code>max_storage N.bytes</code></th><td>Bound the plan's storage buffer bytes.</td></tr>
+<tr><th scope="row"><code>max_allocations N</code></th><td>Bound the plan's storage buffers: at least 3 for a resident chart, 4 with a link block. Device, driver, uniform and framebuffer memory are not counted.</td></tr>
+<tr><th scope="row"><code>complexity linear</code></th><td>Require work proportional to the row count. Grouped or aggregated charts are rejected.</td></tr>
+</tbody></table></div>
+</section>
+
+<section class="step" id="scales" aria-labelledby="scales-title">
+<h2 id="scales-title">Scales and axes</h2>
+<p class="status">Not built yet. Scales are not a construct of the language yet. Shared scales across independent plots are planned in the roadmap.</p>
+<ul><li>A numeric axis takes its domain from the data the chart draws. <a href="#std-viz-cartesian-domain-endpoint"><code>std::viz::cartesian_domain_endpoint</code></a> widens a flat 2D domain and <a href="#std-viz-spatial-domain-endpoint"><code>std::viz::spatial_domain_endpoint</code></a> a flat 3D one.</li><li><a href="#std-viz-axis-fraction"><code>std::viz::axis_fraction</code></a> places a value inside its domain, clipped to the plot.</li><li>Tick steps come from <a href="#std-stats-cartesian-tick-step"><code>std::stats::cartesian_tick_step</code></a> on the 1, 2, 2.5, 5, 10 ladder, and from <a href="#std-stats-spatial-tick-step"><code>std::stats::spatial_tick_step</code></a> in 3D.</li><li>Facet panels share one domain.</li><li>units label the axes. Two paired plots share a scale only when their units match exactly.</li></ul>
+</section>
+
+<section class="step" id="library" aria-labelledby="library-title">
+<small class="tag">Library and tools</small>
+<h2 id="library-title">Standard library</h2>
+<p>The standard library is 74 checked viz-lang definitions compiled into the compiler. Import one with its <code>use</code> line; the import brings in everything the definition calls. <code>viz std</code> prints the same catalog as JSON. Scalar Wasm functions take <code>i64</code>, <code>f64</code>, <code>bool</code>, encode <code>bool</code> as i32 0 or 1 and trap on failure. WebGPU kernels use the <code>viz-lang:webgpu@1</code> interface with workgroups of 64.</p>
+<ul class="ref-modules"><li><a href="#std-charts">std::charts</a></li><li><a href="#std-stats">std::stats</a></li><li><a href="#std-viz">std::viz</a></li><li><a href="#std-geometry">std::geometry</a></li><li><a href="#std-links">std::links</a></li><li><a href="#std-flow">std::flow</a></li><li><a href="#std-compiler">std::compiler</a></li></ul>
+<section class="ref-module" id="std-charts" aria-labelledby="std-charts-title">
+<h3 id="std-charts-title"><code>std::charts</code></h3>
+<p>Named charts with typed columns, ready to import and bind to your own data. 20 definitions.</p>
+<h4>Charts</h4>
+<dl class="ref-defs">
+<div id="std-charts-area"><dt><code>area(f64, f64) -&gt; chart[1]</code></dt>
+<dd><p class="muted"><code>use std::charts::area;</code> · runs on rust, wasm</p>
+<details><summary>Source</summary><pre class="ref-code"><code>pub chart area(x: f64, y: f64) {
+    missing gap;
+    axes &quot;X&quot;, &quot;Y&quot;;
+    area(x, y) as &quot;Series 1&quot;;
+}
+</code></pre></details></dd></div>
+<div id="std-charts-bars"><dt><code>bars(f64, f64) -&gt; chart[1]</code></dt>
+<dd><p class="muted"><code>use std::charts::bars;</code> · runs on rust, wasm</p>
+<details><summary>Source</summary><pre class="ref-code"><code>pub chart bars(category: f64, value: f64) {
+    missing reject;
+    axes &quot;Category&quot;, &quot;Value&quot;;
+    bar(category, value) as &quot;Series 1&quot;;
+}
+</code></pre></details></dd></div>
+<div id="std-charts-braid"><dt><code>braid(f64, f64, f64) -&gt; chart[1]</code></dt>
+<dd><p>A (2,3) torus knot with independent, twisting fibres. No precomputed Cartesian points reach the host. Each row contains three input parameters.</p><p class="muted"><code>use std::charts::braid;</code> · runs on rust, wasm, webgpu</p>
+<details><summary>Source</summary><pre class="ref-code"><code>pub chart braid(t: f64, strand: f64, offset: f64) {
+    missing reject;
+    compute gpu;
+    title &quot;Braided field&quot;;
+    axes &quot;X&quot;, &quot;Y&quot;, &quot;Z&quot;;
+    link {
+        projection x, y;
+        histogram z, 72;
+        using linked_bin, linked_selected;
+    }
+    performance {
+        resident gpu;
+        max_readback 0.bytes;
+        max_allocations 4;
+        complexity linear;
+    }
+    scatter3d(({
+        let r = braid_radius(t, strand, offset);
+        polar_x(2.0 * t, r)
+    }), ({
+        let r = braid_radius(t, strand, offset);
+        polar_y(2.0 * t, r)
+    }), ({
+        let r = braid_radius(t, strand, offset);
+        braid_height(t, strand, offset)
+    })) as &quot;Filaments&quot;;
+}
+</code></pre></details></dd></div>
+<div id="std-charts-brush-fraction"><dt><code>brush_fraction(f64, f64, f64, f64) -&gt; chart[1]</code></dt>
+<dd><p class="muted"><code>use std::charts::brush_fraction;</code> · runs on rust, wasm, webgpu</p>
+<details><summary>Source</summary><pre class="ref-code"><code>pub chart brush_fraction(bin: f64, bins: f64, total: f64, selected: f64) {
+    missing reject;
+    compute gpu;
+    title &quot;Selected fraction by bin&quot;;
+    axes &quot;Normalized bin centre&quot;, &quot;Selected fraction&quot;;
+    performance {
+        resident gpu;
+        max_readback 0.bytes;
+        max_allocations 3;
+        complexity linear;
+    }
+    scatter((bin + 0.5) / bins, selected / total) as &quot;Selected fraction&quot; when total &gt; 0.0;
+}
+</code></pre></details></dd></div>
+<div id="std-charts-cloud"><dt><code>cloud(f64, f64, f64) -&gt; chart[1]</code></dt>
+<dd><p class="muted"><code>use std::charts::cloud;</code> · runs on rust, wasm, webgpu</p>
+<details><summary>Source</summary><pre class="ref-code"><code>pub chart cloud(x: f64, y: f64, z: f64) {
+    missing reject;
+    compute gpu;
+    axes &quot;X&quot;, &quot;Y&quot;, &quot;Z&quot;;
+    scatter3d(x, y, z) as &quot;Series 1&quot;;
+}
+</code></pre></details></dd></div>
+<div id="std-charts-columns"><dt><code>columns(f64, f64, f64) -&gt; chart[1]</code></dt>
+<dd><p class="muted"><code>use std::charts::columns;</code> · runs on rust, wasm</p>
+<details><summary>Source</summary><pre class="ref-code"><code>pub chart columns(x: f64, y: f64, height: f64) {
+    missing reject;
+    axes &quot;X&quot;, &quot;Y&quot;, &quot;Height&quot;;
+    bar3d(x, y, height) as &quot;Series 1&quot;;
+}
+</code></pre></details></dd></div>
+<div id="std-charts-dependency-matrix"><dt><code>dependency_matrix(f64, f64, f64) -&gt; chart[1]</code></dt>
+<dd><p class="muted"><code>use std::charts::dependency_matrix;</code> · runs on rust, wasm</p>
+<details><summary>Source</summary><pre class="ref-code"><code>pub chart dependency_matrix(caller: f64, dependency: f64, calls: f64) {
+    missing reject;
+    title &quot;Module dependencies&quot;;
+    axes &quot;Caller&quot;, &quot;Dependency&quot;, &quot;Calls&quot;;
+    matrix(caller, dependency, calls) as &quot;Direct calls&quot;;
+}
+</code></pre></details></dd></div>
+<div id="std-charts-flow-map"><dt><code>flow_map(f64, f64, f64) -&gt; chart[1]</code></dt>
+<dd><p>Directed edges share zero-based node IDs and one dictionary of node labels. Flow permits feedback. Sankey widths use the nonnegative row population. Matrix puts sources down the rows and targets across the columns.</p><p class="muted"><code>use std::charts::flow_map;</code> · runs on rust, wasm</p>
+<details><summary>Source</summary><pre class="ref-code"><code>pub chart flow_map(source: f64, target: f64, weight: f64) {
+    missing reject;
+    title &quot;Directed flow&quot;;
+    axes &quot;Source&quot;, &quot;Target&quot;, &quot;Weight&quot;;
+    flow(source, target, weight) as &quot;Links&quot;;
+}
+</code></pre></details></dd></div>
+<div id="std-charts-heatmap"><dt><code>heatmap(f64, f64, f64) -&gt; chart[1]</code></dt>
+<dd><p class="muted"><code>use std::charts::heatmap;</code> · runs on rust, wasm</p>
+<details><summary>Source</summary><pre class="ref-code"><code>pub chart heatmap(x: f64, y: f64, value: f64) {
+    missing reject;
+    axes &quot;X&quot;, &quot;Y&quot;, &quot;Value&quot;;
+    heatmap(x, y, value) as &quot;Series 1&quot;;
+}
+</code></pre></details></dd></div>
+<div id="std-charts-histogram"><dt><code>histogram(f64) -&gt; chart[1]</code></dt>
+<dd><p class="muted"><code>use std::charts::histogram;</code> · runs on rust, wasm</p>
+<details><summary>Source</summary><pre class="ref-code"><code>pub chart histogram(value: f64) {
+    missing drop;
+    axes &quot;Value&quot;, &quot;Count&quot;;
+    bins 24;
+    histogram(value) as &quot;Series 1&quot;;
+}
+</code></pre></details></dd></div>
+<div id="std-charts-interference"><dt><code>interference(f64, f64) -&gt; chart[1]</code></dt>
+<dd><p class="muted"><code>use std::charts::interference;</code> · runs on rust, wasm, webgpu</p>
+<details><summary>Source</summary><pre class="ref-code"><code>pub chart interference(x: f64, y: f64) {
+    missing reject;
+    compute gpu;
+    title &quot;Wave interference&quot;;
+    axes &quot;X&quot;, &quot;Y&quot;, &quot;Amplitude&quot;;
+    performance {
+        resident gpu;
+        max_readback 32.bytes;
+        max_allocations 3;
+        complexity linear;
+    }
+    surface(x, y, interference_height(x, y)) as &quot;Superposition&quot;;
+}
+</code></pre></details></dd></div>
+<div id="std-charts-interval"><dt><code>interval(String, f64) -&gt; chart[1]</code></dt>
+<dd><p class="muted"><code>use std::charts::interval;</code> · runs on rust, wasm, webgpu</p>
+<details><summary>Source</summary><pre class="ref-code"><code>pub chart interval(group: String, value: f64) {
+    missing drop;
+    compute gpu;
+    data rows |&gt; group_by(group) |&gt; summarize(center = mean(value), spread = sd(value)) |&gt; arrange(center);
+    title &quot;Mean and variation&quot;;
+    axes &quot;Group&quot;, &quot;Value&quot;;
+    interval(group_index, center, spread) as &quot;Mean ± SD&quot;;
+}
+</code></pre></details></dd></div>
+<div id="std-charts-path"><dt><code>path(f64, f64, f64) -&gt; chart[1]</code></dt>
+<dd><p class="muted"><code>use std::charts::path;</code> · runs on rust, wasm, webgpu</p>
+<details><summary>Source</summary><pre class="ref-code"><code>pub chart path(x: f64, y: f64, z: f64) {
+    missing gap;
+    compute gpu;
+    axes &quot;X&quot;, &quot;Y&quot;, &quot;Z&quot;;
+    line3d(x, y, z) as &quot;Series 1&quot;;
+}
+</code></pre></details></dd></div>
+<div id="std-charts-polar"><dt><code>polar(f64, f64) -&gt; chart[1]</code></dt>
+<dd><p class="muted"><code>use std::charts::polar;</code> · runs on rust, wasm, webgpu</p>
+<details><summary>Source</summary><pre class="ref-code"><code>pub chart polar(turn: f64, distance: f64) {
+    missing reject;
+    compute gpu;
+    axes &quot;X&quot;, &quot;Y&quot;;
+    scatter(polar_x(turn, distance), polar_y(turn, distance)) as &quot;Series 1&quot;;
+}
+</code></pre></details></dd></div>
+<div id="std-charts-profile"><dt><code>profile(f64, f64) -&gt; chart[1]</code></dt>
+<dd><p class="muted"><code>use std::charts::profile;</code> · runs on rust, wasm, webgpu</p>
+<details><summary>Source</summary><pre class="ref-code"><code>pub chart profile(x: f64, y: f64) {
+    missing gap;
+    compute gpu;
+    title &quot;Profile&quot;;
+    axes &quot;X&quot;, &quot;Y&quot;;
+    line(x, y) as &quot;Signal&quot;;
+}
+</code></pre></details></dd></div>
+<div id="std-charts-proportions"><dt><code>proportions(f64, f64) -&gt; chart[1]</code></dt>
+<dd><p class="muted"><code>use std::charts::proportions;</code> · runs on rust, wasm</p>
+<details><summary>Source</summary><pre class="ref-code"><code>pub chart proportions(category: f64, value: f64) {
+    missing reject;
+    donut(category, value) as &quot;Series 1&quot;;
+}
+</code></pre></details></dd></div>
+<div id="std-charts-row-flow"><dt><code>row_flow(f64, f64, f64) -&gt; chart[1]</code></dt>
+<dd><p class="muted"><code>use std::charts::row_flow;</code> · runs on rust, wasm</p>
+<details><summary>Source</summary><pre class="ref-code"><code>pub chart row_flow(source: f64, target: f64, rows: f64) {
+    missing reject;
+    title &quot;Row flow&quot;;
+    axes &quot;Source&quot;, &quot;Target&quot;, &quot;Rows&quot;;
+    sankey(source, target, rows) as &quot;Population&quot;;
+}
+</code></pre></details></dd></div>
+<div id="std-charts-scatter"><dt><code>scatter(f64, f64) -&gt; chart[1]</code></dt>
+<dd><p class="muted"><code>use std::charts::scatter;</code> · runs on rust, wasm, webgpu</p>
+<details><summary>Source</summary><pre class="ref-code"><code>pub chart scatter(x: f64, y: f64) {
+    missing reject;
+    compute gpu;
+    title &quot;Scatter&quot;;
+    axes &quot;X&quot;, &quot;Y&quot;;
+    performance {
+        resident gpu;
+        max_readback 0.bytes;
+        max_allocations 3;
+        complexity linear;
+    }
+    scatter(x, y) as &quot;Observations&quot;;
+}
+</code></pre></details></dd></div>
+<div id="std-charts-spiral"><dt><code>spiral(f64, f64, f64, f64) -&gt; chart[1]</code></dt>
+<dd><p class="muted"><code>use std::charts::spiral;</code> · runs on rust, wasm, webgpu</p>
+<details><summary>Source</summary><pre class="ref-code"><code>pub chart spiral(radius: f64, arm: f64, jitter: f64, depth: f64) {
+    missing reject;
+    compute gpu;
+    title &quot;Spiral arms&quot;;
+    axes &quot;X&quot;, &quot;Y&quot;, &quot;Disk height&quot;;
+    link {
+        projection x, y;
+        histogram z, 64;
+        using linked_bin, linked_selected;
+    }
+    performance {
+        resident gpu;
+        max_readback 0.bytes;
+        max_allocations 4;
+        complexity linear;
+    }
+    scatter3d(({
+        let phase = spiral_phase(radius, arm, jitter);
+        polar_x(phase, radius)
+    }), ({
+        let phase = spiral_phase(radius, arm, jitter);
+        polar_y(phase, radius)
+    }), ({
+        let phase = spiral_phase(radius, arm, jitter);
+        spiral_lift(radius, phase, depth)
+    })) as &quot;Synthetic disk&quot;;
+}
+</code></pre></details></dd></div>
+<div id="std-charts-surface"><dt><code>surface(f64, f64, f64) -&gt; chart[1]</code></dt>
+<dd><p class="muted"><code>use std::charts::surface;</code> · runs on rust, wasm, webgpu</p>
+<details><summary>Source</summary><pre class="ref-code"><code>pub chart surface(x: f64, y: f64, z: f64) {
+    missing reject;
+    compute gpu;
+    title &quot;Relief&quot;;
+    axes &quot;East&quot;, &quot;North&quot;, &quot;Height&quot;;
+    performance {
+        resident gpu;
+        max_readback 32.bytes;
+        max_allocations 3;
+        complexity linear;
+    }
+    surface(x, y, z) as &quot;Elevation&quot;;
+}
+</code></pre></details></dd></div>
+</dl>
+</section>
+<section class="ref-module" id="std-stats" aria-labelledby="std-stats-title">
+<h3 id="std-stats-title"><code>std::stats</code></h3>
+<p>Statistics shared by charts, Wasm and Rust: tick steps, histogram bins, standard deviation and error, quantile interpolation and z-scores. 14 definitions.</p>
+<h4>Kernels</h4>
+<dl class="ref-defs">
+<div id="std-stats-clamp-i64"><dt><code>clamp_i64(i64, i64, i64) -&gt; i64</code></dt>
+<dd><p class="muted"><code>use std::stats::clamp_i64;</code> · runs on rust, wasm, webgpu · 1 requires, 4 ensures</p>
+<details><summary>Source</summary><pre class="ref-code"><code>kernel clamp_i64(x: i64, low: i64, high: i64) -&gt; i64
+    requires low &lt;= high
+    ensures low &lt;= result &amp;&amp; result &lt;= high
+    ensures x &gt;= low || result == low
+    ensures x &lt;= high || result == high
+    ensures x &lt; low || x &gt; high || result == x
+{
+    if x &lt; low {
+        low
+    } else if x &gt; high {
+        high
+    } else {
+        x
+    }
+}
+</code></pre></details></dd></div>
+<div id="std-stats-histogram-bin-i64"><dt><code>histogram_bin_i64(i64, i64, i64, i64) -&gt; i64</code></dt>
+<dd><p>Integer-width bins over a closed domain. Internal edges go to the next bin; the high endpoint goes to the last bin, even when it lies on an edge. The endpoint bounds keep a valid domain span within signed 32-bit range.</p><p class="muted"><code>use std::stats::histogram_bin_i64;</code> · runs on rust, wasm, webgpu · 3 requires, 4 ensures</p>
+<details><summary>Source</summary><pre class="ref-code"><code>kernel histogram_bin_i64(x: i64, low: i64, high: i64, width: i64) -&gt; i64
+    requires -1000000000 &lt;= low &amp;&amp; high &lt;= 1000000000
+    requires low &lt;= x &amp;&amp; x &lt;= high
+    requires 1 &lt;= width &amp;&amp; width &lt;= 1000000000
+    ensures 0 &lt;= result
+    ensures low != high || result == 0
+    ensures x == high || result * width &lt;= x - low &amp;&amp; x - low - result * width &lt; width
+    ensures x != high || low == high || result * width &lt; high - low &amp;&amp; high - low - result * width &lt;= width
+{
+    if low == high {
+        0
+    } else if x == high {
+        (high - low - 1) / width
+    } else {
+        (x - low) / width
+    }
+}
+</code></pre></details></dd></div>
+<div id="std-stats-maximum-pair"><dt><code>maximum_pair(f64, f64) -&gt; f64</code></dt>
+<dd><p class="muted"><code>use std::stats::maximum_pair;</code> · runs on rust, wasm, webgpu</p>
+<details><summary>Source</summary><pre class="ref-code"><code>pub kernel maximum_pair(left: f64, right: f64) -&gt; f64 {
+    fmax(left, right)
+}
+</code></pre></details></dd></div>
+<div id="std-stats-minimum-pair"><dt><code>minimum_pair(f64, f64) -&gt; f64</code></dt>
+<dd><p class="muted"><code>use std::stats::minimum_pair;</code> · runs on rust, wasm, webgpu</p>
+<details><summary>Source</summary><pre class="ref-code"><code>pub kernel minimum_pair(left: f64, right: f64) -&gt; f64 {
+    fmin(left, right)
+}
+</code></pre></details></dd></div>
+<div id="std-stats-standard-error"><dt><code>standard_error(f64, f64) -&gt; f64</code></dt>
+<dd><p class="muted"><code>use std::stats::standard_error;</code> · runs on rust, wasm, webgpu</p>
+<details><summary>Source</summary><pre class="ref-code"><code>kernel standard_error(spread: f64, n: f64) -&gt; f64 {
+    spread / sqrt(n)
+}
+</code></pre></details></dd></div>
+<div id="std-stats-z-score"><dt><code>z_score(f64, f64, f64) -&gt; f64</code></dt>
+<dd><p class="muted"><code>use std::stats::z_score;</code> · runs on rust, wasm, webgpu</p>
+<details><summary>Source</summary><pre class="ref-code"><code>kernel z_score(x: f64, center: f64, sigma: f64) -&gt; f64 {
+    (x - center) / sigma
+}
+</code></pre></details></dd></div>
+</dl>
+<h4>Functions</h4>
+<dl class="ref-defs">
+<div id="std-stats-cartesian-tick-multiple"><dt><code>cartesian_tick_multiple(f64, f64) -&gt; f64</code></dt>
+<dd><p>Check multiplication before evaluating it. The sentinel distinguishes an unrepresentable step from a zero decade after subnormal underflow.</p><p class="muted"><code>use std::stats::cartesian_tick_multiple;</code> · runs on rust, wasm · 2 requires, 0 ensures</p>
+<details><summary>Source</summary><pre class="ref-code"><code>fn cartesian_tick_multiple(decade: f64, multiplier: f64) -&gt; f64
+    requires decade &gt;= 0.0
+    requires multiplier == 2.0 || multiplier == 2.5 || multiplier == 5.0 || multiplier == 10.0
+{
+    if decade &gt; 1.7976931348623157e308 / multiplier {
+        -1.0
+    } else {
+        decade * multiplier
+    }
+}
+</code></pre></details></dd></div>
+<div id="std-stats-cartesian-tick-step"><dt><code>cartesian_tick_step(f64, f64, bool) -&gt; f64</code></dt>
+<dd><p>Round a rough interval up to the first representable step on the 1, 2, 2.5, 5, 10 decade ladder. A zero step asks the caller to keep its endpoints. The caller supplies a finite nonnegative decade and rough interval.</p><p class="muted"><code>use std::stats::cartesian_tick_step;</code> · runs on rust, wasm · 1 requires, 0 ensures</p>
+<details><summary>Source</summary><pre class="ref-code"><code>pub fn cartesian_tick_step(rough: f64, decade: f64, whole: bool) -&gt; f64
+    requires rough &gt;= 0.0 &amp;&amp; decade &gt;= 0.0
+{
+    let step = if rough &lt;= decade {
+        decade
+    } else {
+        let twice = cartesian_tick_multiple(decade, 2.0);
+        if twice &lt; 0.0 || rough &lt;= twice {
+            twice
+        } else {
+            let two_and_half = cartesian_tick_multiple(decade, 2.5);
+            if two_and_half &lt; 0.0 || rough &lt;= two_and_half {
+                two_and_half
+            } else {
+                let five = cartesian_tick_multiple(decade, 5.0);
+                if five &lt; 0.0 || rough &lt;= five {
+                    five
+                } else {
+                    let ten = cartesian_tick_multiple(decade, 10.0);
+                    if ten &lt; 0.0 || rough &lt;= ten {
+                        ten
+                    } else {
+                        rough
+                    }
+                }
+            }
+        }
+    };
+    if step &lt; 0.0 {
+        0.0
+    } else if whole {
+        fmax(ceil(step), 1.0)
+    } else {
+        step
+    }
+}
+</code></pre></details></dd></div>
+<div id="std-stats-histogram-slot"><dt><code>histogram_slot(f64, f64, f64, f64) -&gt; f64</code></dt>
+<dd><p>Equal-width f64 bins on the reference path. Count and result are integral f64 values. Roundoff near an internal decimal edge goes to the upper bin. The caller requests one bin for a constant sample.</p><p class="muted"><code>use std::stats::histogram_slot;</code> · runs on rust, wasm · 2 requires, 1 ensures</p>
+<details><summary>Source</summary><pre class="ref-code"><code>pub fn histogram_slot(value: f64, low: f64, high: f64, bins: f64) -&gt; f64
+    requires low &lt;= high
+    requires 1.0 &lt;= bins &amp;&amp; bins &lt;= 200.0 &amp;&amp; floor(bins) == bins
+    ensures 0.0 &lt;= result &amp;&amp; result &lt; bins
+{
+    if low == high {
+        0.0
+    } else {
+        let scaled = axis_fraction(value, low, high) * bins;
+        let boundary = floor(scaled + 0.5);
+        let slot = if fabs(boundary - scaled) &lt;= 2.220446049250313e-16 * bins * 2.0 {
+            boundary
+        } else {
+            floor(scaled)
+        };
+        fmin(slot, bins - 1.0)
+    }
+}
+</code></pre></details></dd></div>
+<div id="std-stats-pearson-from-centered"><dt><code>pearson_from_centered(f64, f64, f64) -&gt; f64</code></dt>
+<dd><p>The caller accumulates centered products and squared norms on the same paired finite observations. Bound each division before evaluating it.</p><p class="muted"><code>use std::stats::pearson_from_centered;</code> · runs on rust, wasm · 1 requires, 1 ensures</p>
+<details><summary>Source</summary><pre class="ref-code"><code>pub fn pearson_from_centered(cross: f64, a2: f64, b2: f64) -&gt; f64
+    requires a2 &gt; 0.0 &amp;&amp; b2 &gt; 0.0
+    ensures -1.0 &lt;= result &amp;&amp; result &lt;= 1.0
+{
+    let larger = fmax(a2, b2);
+    let smaller_norm = sqrt(fmin(a2, b2));
+    let bounded_cross = fmax(-larger, fmin(larger, cross));
+    let scaled_cross = bounded_cross / sqrt(larger);
+    fmax(-smaller_norm, fmin(smaller_norm, scaled_cross)) / smaller_norm
+}
+</code></pre></details></dd></div>
+<div id="std-stats-sample-sd-from-norm"><dt><code>sample_sd_from_norm(f64, f64, bool) -&gt; f64</code></dt>
+<dd><p>The host accumulates a centered Euclidean norm in working units. It restores the input scale only after this finalizer returns.</p><p class="muted"><code>use std::stats::sample_sd_from_norm;</code> · runs on rust, wasm · 1 requires, 0 ensures</p>
+<details><summary>Source</summary><pre class="ref-code"><code>pub fn sample_sd_from_norm(norm: f64, n: f64, squared: bool) -&gt; f64
+    requires norm &gt;= 0.0 &amp;&amp; n &gt;= 2.0
+{
+    if squared {
+        sqrt(norm / (n - 1.0))
+    } else {
+        norm / sqrt(n - 1.0)
+    }
+}
+</code></pre></details></dd></div>
+<div id="std-stats-sample-se-from-norm"><dt><code>sample_se_from_norm(f64, f64, bool) -&gt; f64</code></dt>
+<dd><p class="muted"><code>use std::stats::sample_se_from_norm;</code> · runs on rust, wasm · 1 requires, 0 ensures</p>
+<details><summary>Source</summary><pre class="ref-code"><code>pub fn sample_se_from_norm(norm: f64, n: f64, squared: bool) -&gt; f64
+    requires norm &gt;= 0.0 &amp;&amp; n &gt;= 2.0
+{
+    if squared {
+        sqrt(norm / (n - 1.0) / n)
+    } else {
+        standard_error(sample_sd_from_norm(norm, n, false), n)
+    }
+}
+</code></pre></details></dd></div>
+<div id="std-stats-spatial-tick-step"><dt><code>spatial_tick_step(f64, f64) -&gt; f64</code></dt>
+<dd><p>Keep up to five intervals along a spatial axis. The host still estimates the power of ten and limits how many labels fit the projection.</p><p class="muted"><code>use std::stats::spatial_tick_step;</code> · runs on rust, wasm · 1 requires, 0 ensures</p>
+<details><summary>Source</summary><pre class="ref-code"><code>pub fn spatial_tick_step(target: f64, decade: f64) -&gt; f64
+    requires target &gt; 0.0 &amp;&amp; decade &gt;= 0.0
+{
+    let threshold = 0.9 * target;
+    let top = cartesian_tick_multiple(decade, 10.0);
+    if top &gt;= 0.0 &amp;&amp; top &lt; threshold {
+        target
+    } else {
+        cartesian_tick_step(threshold, decade, false)
+    }
+}
+</code></pre></details></dd></div>
+<div id="std-stats-type7-interpolate"><dt><code>type7_interpolate(f64, f64, f64, bool) -&gt; f64</code></dt>
+<dd><p>Interpolate a pair of ordered type-7 quantile endpoints. The host supplies their sign-bit difference because numeric comparisons identify both zeros. Splitting the weights for opposite signs avoids overflowing the difference.</p><p class="muted"><code>use std::stats::type7_interpolate;</code> · runs on rust, wasm · 3 requires, 1 ensures</p>
+<details><summary>Source</summary><pre class="ref-code"><code>pub fn type7_interpolate(lower: f64, upper: f64, fraction: f64, opposite_sign: bool) -&gt; f64
+    requires lower &lt;= upper
+    requires 0.0 &lt;= fraction &amp;&amp; fraction &lt;= 1.0
+    requires lower == 0.0 || upper == 0.0 || opposite_sign == (lower &lt; 0.0 &amp;&amp; upper &gt; 0.0)
+    ensures lower &lt;= result &amp;&amp; result &lt;= upper
+{
+    if fraction == 0.0 {
+        lower
+    } else if fraction == 1.0 {
+        upper
+    } else {
+        let value = if opposite_sign {
+            lower * (1.0 - fraction) + upper * fraction
+        } else {
+            lower + (upper - lower) * fraction
+        };
+        if value &lt; lower {
+            lower
+        } else if value &gt; upper {
+            upper
+        } else {
+            value
+        }
+    }
+}
+</code></pre></details></dd></div>
+</dl>
+</section>
+<section class="ref-module" id="std-viz" aria-labelledby="std-viz-title">
+<h3 id="std-viz-title"><code>std::viz</code></h3>
+<p>Normalization, interpolation and axis-domain helpers for scalar plots. 9 definitions.</p>
+<h4>Kernels</h4>
+<dl class="ref-defs">
+<div id="std-viz-lerp"><dt><code>lerp(f64, f64, f64) -&gt; f64</code></dt>
+<dd><p class="muted"><code>use std::viz::lerp;</code> · runs on rust, wasm, webgpu</p>
+<details><summary>Source</summary><pre class="ref-code"><code>kernel lerp(a: f64, b: f64, t: f64) -&gt; f64 {
+    a + (b - a) * t
+}
+</code></pre></details></dd></div>
+<div id="std-viz-radius"><dt><code>radius(f64, f64) -&gt; f64</code></dt>
+<dd><p class="muted"><code>use std::viz::radius;</code> · runs on rust, wasm, webgpu</p>
+<details><summary>Source</summary><pre class="ref-code"><code>kernel radius(x: f64, y: f64) -&gt; f64 {
+    sqrt(x * x + y * y)
+}
+</code></pre></details></dd></div>
+<div id="std-viz-radius3"><dt><code>radius3(f64, f64, f64) -&gt; f64</code></dt>
+<dd><p class="muted"><code>use std::viz::radius3;</code> · runs on rust, wasm, webgpu</p>
+<details><summary>Source</summary><pre class="ref-code"><code>kernel radius3(x: f64, y: f64, z: f64) -&gt; f64 {
+    sqrt(x * x + y * y + z * z)
+}
+</code></pre></details></dd></div>
+<div id="std-viz-saturate"><dt><code>saturate(f64) -&gt; f64</code></dt>
+<dd><p class="muted"><code>use std::viz::saturate;</code> · runs on rust, wasm, webgpu</p>
+<details><summary>Source</summary><pre class="ref-code"><code>kernel saturate(x: f64) -&gt; f64 {
+    fmin(fmax(x, 0.0), 1.0)
+}
+</code></pre></details></dd></div>
+<div id="std-viz-unit-interval"><dt><code>unit_interval(f64, f64, f64) -&gt; f64</code></dt>
+<dd><p class="muted"><code>use std::viz::unit_interval;</code> · runs on rust, wasm, webgpu</p>
+<details><summary>Source</summary><pre class="ref-code"><code>kernel unit_interval(x: f64, low: f64, high: f64) -&gt; f64 {
+    (x - low) / (high - low)
+}
+</code></pre></details></dd></div>
+</dl>
+<h4>Functions</h4>
+<dl class="ref-defs">
+<div id="std-viz-axis-fraction"><dt><code>axis_fraction(f64, f64, f64) -&gt; f64</code></dt>
+<dd><p>Clipped reference coordinates for numeric axes. A flat axis is centred. Halving only a very wide, zero-crossing domain avoids an overflowing span and preserves the spacing between adjacent numbers in a narrow domain.</p><p class="muted"><code>use std::viz::axis_fraction;</code> · runs on rust, wasm · 1 requires, 1 ensures</p>
+<details><summary>Source</summary><pre class="ref-code"><code>pub fn axis_fraction(value: f64, low: f64, high: f64) -&gt; f64
+    requires low &lt;= high
+    ensures 0.0 &lt;= result &amp;&amp; result &lt;= 1.0
+{
+    if low == high {
+        0.5
+    } else if value &lt;= low {
+        0.0
+    } else if value &gt;= high {
+        1.0
+    } else if low &lt; 0.0 &amp;&amp; high &gt; 0.0 &amp;&amp; (low &lt; -8.988465674311579e307 || high &gt; 8.988465674311579e307) {
+        (value * 0.5 - low * 0.5) / (high * 0.5 - low * 0.5)
+    } else {
+        (value - low) / (high - low)
+    }
+}
+</code></pre></details></dd></div>
+<div id="std-viz-cartesian-domain-endpoint"><dt><code>cartesian_domain_endpoint(f64, f64, bool) -&gt; f64</code></dt>
+<dd><p>For a constant Cartesian sample, preserve the 10% expansion, or one least subnormal at the narrowest nonzero scales. Zero expands by one.</p><p class="muted"><code>use std::viz::cartesian_domain_endpoint;</code> · runs on rust, wasm · 1 requires, 1 ensures</p>
+<details><summary>Source</summary><pre class="ref-code"><code>pub fn cartesian_domain_endpoint(low: f64, high: f64, upper: bool) -&gt; f64
+    requires low &lt;= high
+    ensures if upper {
+        result &gt;= high
+    } else {
+        result &lt;= low
+    }
+{
+    if low &lt; high {
+        if upper {
+            high
+        } else {
+            low
+        }
+    } else {
+        let pad = if low == 0.0 {
+            1.0
+        } else {
+            fmax(fabs(low) * 0.1, 5e-324)
+        };
+        if upper {
+            padded_domain_endpoint(high, pad, true)
+        } else {
+            padded_domain_endpoint(low, pad, false)
+        }
+    }
+}
+</code></pre></details></dd></div>
+<div id="std-viz-padded-domain-endpoint"><dt><code>padded_domain_endpoint(f64, f64, bool) -&gt; f64</code></dt>
+<dd><p>Near MAX the remaining span is an exact difference of nearby floats. Guard it before adding or subtracting on the outward side of zero.</p><p class="muted"><code>use std::viz::padded_domain_endpoint;</code> · runs on rust, wasm · 1 requires, 0 ensures</p>
+<details><summary>Source</summary><pre class="ref-code"><code>fn padded_domain_endpoint(value: f64, pad: f64, upper: bool) -&gt; f64
+    requires 0.0 &lt;= pad &amp;&amp; pad &lt;= 8.988465674311579e307
+{
+    let limit = 1.7976931348623157e308;
+    if upper {
+        if value &gt; 0.0 &amp;&amp; pad &gt; limit - value {
+            limit
+        } else {
+            value + pad
+        }
+    } else if value &lt; 0.0 &amp;&amp; pad &gt; limit + value {
+        -limit
+    } else {
+        value - pad
+    }
+}
+</code></pre></details></dd></div>
+<div id="std-viz-spatial-domain-endpoint"><dt><code>spatial_domain_endpoint(f64, f64, bool) -&gt; f64</code></dt>
+<dd><p>A constant spatial sample expands by 5%, with a one-unit minimum.</p><p class="muted"><code>use std::viz::spatial_domain_endpoint;</code> · runs on rust, wasm · 1 requires, 1 ensures</p>
+<details><summary>Source</summary><pre class="ref-code"><code>pub fn spatial_domain_endpoint(low: f64, high: f64, upper: bool) -&gt; f64
+    requires low &lt;= high
+    ensures if upper {
+        result &gt;= high
+    } else {
+        result &lt;= low
+    }
+{
+    if low &lt; high {
+        if upper {
+            high
+        } else {
+            low
+        }
+    } else {
+        let pad = fmax(0.05 * fabs(low), 1.0);
+        if upper {
+            padded_domain_endpoint(high, pad, true)
+        } else {
+            padded_domain_endpoint(low, pad, false)
+        }
+    }
+}
+</code></pre></details></dd></div>
+</dl>
+</section>
+<section class="ref-module" id="std-geometry" aria-labelledby="std-geometry-title">
+<h3 id="std-geometry-title"><code>std::geometry</code></h3>
+<p>Periodic waves, easing curves, isolines, lighting and shapes used by 3D charts and animation. 17 definitions.</p>
+<h4>Kernels</h4>
+<dl class="ref-defs">
+<div id="std-geometry-braid-height"><dt><code>braid_height(f64, f64, f64) -&gt; f64</code></dt>
+<dd><p class="muted"><code>use std::geometry::braid_height;</code> · runs on rust, wasm, webgpu</p>
+<details><summary>Source</summary><pre class="ref-code"><code>kernel braid_height(t: f64, strand: f64, offset: f64) -&gt; f64 {
+    0.78 * wave_turn(3.0 * t + 0.25) + offset * wave_turn(strand + 7.0 * t + 0.25)
+}
+</code></pre></details></dd></div>
+<div id="std-geometry-braid-radius"><dt><code>braid_radius(f64, f64, f64) -&gt; f64</code></dt>
+<dd><p>Cross section of a twisted tube. Phase and strand are fractions of a turn.</p><p class="muted"><code>use std::geometry::braid_radius;</code> · runs on rust, wasm, webgpu</p>
+<details><summary>Source</summary><pre class="ref-code"><code>kernel braid_radius(t: f64, strand: f64, offset: f64) -&gt; f64 {
+    1.45 + 0.58 * wave_turn(3.0 * t) + offset * wave_turn(strand + 7.0 * t)
+}
+</code></pre></details></dd></div>
+<div id="std-geometry-ease-linear"><dt><code>ease_linear(f64) -&gt; f64</code></dt>
+<dd><p>The host supplies finite normalized progress in [0,1].</p><p class="muted"><code>use std::geometry::ease_linear;</code> · runs on rust, wasm, webgpu</p>
+<details><summary>Source</summary><pre class="ref-code"><code>pub kernel ease_linear(t: f64) -&gt; f64 {
+    t
+}
+</code></pre></details></dd></div>
+<div id="std-geometry-ease-smoothstep"><dt><code>ease_smoothstep(f64) -&gt; f64</code></dt>
+<dd><p class="muted"><code>use std::geometry::ease_smoothstep;</code> · runs on rust, wasm, webgpu</p>
+<details><summary>Source</summary><pre class="ref-code"><code>pub kernel ease_smoothstep(t: f64) -&gt; f64 {
+    t * t * (3.0 - 2.0 * t)
+}
+</code></pre></details></dd></div>
+<div id="std-geometry-interference-height"><dt><code>interference_height(f64, f64) -&gt; f64</code></dt>
+<dd><p class="muted"><code>use std::geometry::interference_height;</code> · runs on rust, wasm, webgpu</p>
+<details><summary>Source</summary><pre class="ref-code"><code>kernel interference_height(x: f64, y: f64) -&gt; f64 {
+    radial_wave(x - 0.52, y) + radial_wave(x + 0.52, y)
+}
+</code></pre></details></dd></div>
+<div id="std-geometry-polar-x"><dt><code>polar_x(f64, f64) -&gt; f64</code></dt>
+<dd><p class="muted"><code>use std::geometry::polar_x;</code> · runs on rust, wasm, webgpu</p>
+<details><summary>Source</summary><pre class="ref-code"><code>kernel polar_x(t: f64, radius: f64) -&gt; f64 {
+    radius * wave_turn(t + 0.25)
+}
+</code></pre></details></dd></div>
+<div id="std-geometry-polar-y"><dt><code>polar_y(f64, f64) -&gt; f64</code></dt>
+<dd><p class="muted"><code>use std::geometry::polar_y;</code> · runs on rust, wasm, webgpu</p>
+<details><summary>Source</summary><pre class="ref-code"><code>kernel polar_y(t: f64, radius: f64) -&gt; f64 {
+    radius * wave_turn(t)
+}
+</code></pre></details></dd></div>
+<div id="std-geometry-radial-wave"><dt><code>radial_wave(f64, f64) -&gt; f64</code></dt>
+<dd><p>Radial waves from two sources in a dimensionless plane.</p><p class="muted"><code>use std::geometry::radial_wave;</code> · runs on rust, wasm, webgpu</p>
+<details><summary>Source</summary><pre class="ref-code"><code>kernel radial_wave(x: f64, y: f64) -&gt; f64 {
+    let d = sqrt(x * x + y * y);
+    wave_turn(2.2 * d + 0.25) / (1.0 + 2.0 * d)
+}
+</code></pre></details></dd></div>
+<div id="std-geometry-spiral-lift"><dt><code>spiral_lift(f64, f64, f64) -&gt; f64</code></dt>
+<dd><p class="muted"><code>use std::geometry::spiral_lift;</code> · runs on rust, wasm, webgpu</p>
+<details><summary>Source</summary><pre class="ref-code"><code>kernel spiral_lift(radius: f64, phase: f64, depth: f64) -&gt; f64 {
+    let core = 1.0 - radius;
+    0.11 * wave_turn(2.0 * phase) * radius + (0.045 + 0.21 * core * core) * depth
+}
+</code></pre></details></dd></div>
+<div id="std-geometry-spiral-phase"><dt><code>spiral_phase(f64, f64, f64) -&gt; f64</code></dt>
+<dd><p>Synthetic spiral arms. All angles are fractions of a turn, distances are dimensionless. The sampling distribution is supplied by the caller.</p><p class="muted"><code>use std::geometry::spiral_phase;</code> · runs on rust, wasm, webgpu</p>
+<details><summary>Source</summary><pre class="ref-code"><code>kernel spiral_phase(radius: f64, arm: f64, jitter: f64) -&gt; f64 {
+    arm + 0.83 * radius + (0.055 - 0.03 * radius) * jitter
+}
+</code></pre></details></dd></div>
+<div id="std-geometry-thermal-plume"><dt><code>thermal_plume(f64, f64, f64) -&gt; f64</code></dt>
+<dd><p>Synthetic temperature anomaly in kelvin. Sample x, y, z in [-1,1] with +z up. The two rising filaments and spreading cap illustrate a transfer function. This analytic field is not a fluid simulation.</p><p class="muted"><code>use std::geometry::thermal_plume;</code> · runs on rust, wasm, webgpu</p>
+<details><summary>Source</summary><pre class="ref-code"><code>kernel thermal_plume(x: f64, y: f64, z: f64) -&gt; f64 {
+    let t = 0.5 * (z + 1.0);
+    let bend = 0.16 * wave_turn(0.73 * t);
+    let a = 0.12 + 0.31 * t;
+    let phase = 1.16 * t;
+    let dx = a * wave_turn(phase + 0.25);
+    let dy = a * wave_turn(phase);
+    let u = x - bend;
+    let v = y - 0.06;
+    let width = 0.012 + 0.034 * t;
+    let r = ((u - dx) * (u - dx) + (v - dy) * (v - dy)) / width;
+    let s = ((u + dx) * (u + dx) + (v + dy) * (v + dy)) / width;
+    let fade = fmax(0.0, 1.0 - 0.66 * t);
+    let stem = 14.0 / (1.0 + r * r) + 9.0 / (1.0 + s * s);
+    let cap = (u * u + v * v) / 0.34 + (z - 0.61) * (z - 0.61) / 0.042;
+    fade * stem + 4.5 / (1.0 + cap * cap)
+}
+</code></pre></details></dd></div>
+<div id="std-geometry-wave-turn"><dt><code>wave_turn(f64) -&gt; f64</code></dt>
+<dd><p>A smooth, periodic sine approximation in turns. The same polynomial runs in a browser's scalar Wasm, portable WGSL and the Rust reference.</p><p class="muted"><code>use std::geometry::wave_turn;</code> · runs on rust, wasm, webgpu</p>
+<details><summary>Source</summary><pre class="ref-code"><code>kernel wave_turn(t: f64) -&gt; f64 {
+    let u = t - floor(t + 0.5);
+    let y = 8.0 * u * (1.0 - 2.0 * fabs(u));
+    y + 0.225 * (y * fabs(y) - y)
+}
+</code></pre></details></dd></div>
+</dl>
+<h4>Functions</h4>
+<dl class="ref-defs">
+<div id="std-geometry-isoline-determinant"><dt><code>isoline_determinant(f64, f64, f64, f64, f64) -&gt; f64</code></dt>
+<dd><p>In an alternating bilinear cell A,B,C,D wind counterclockwise from the lower left. A nonnegative determinant chooses the A–C connection. The host uses the same choice for an exact zero determinant.</p><p class="muted"><code>use std::geometry::isoline_determinant;</code> · runs on rust, wasm · 3 requires, 0 ensures</p>
+<details><summary>Source</summary><pre class="ref-code"><code>pub fn isoline_determinant(a: f64, b: f64, c: f64, d: f64, level: f64) -&gt; f64
+    requires -1e18 &lt;= a &amp;&amp; a &lt;= 1e18 &amp;&amp; -1e18 &lt;= b &amp;&amp; b &lt;= 1e18
+    requires -1e18 &lt;= c &amp;&amp; c &lt;= 1e18 &amp;&amp; -1e18 &lt;= d &amp;&amp; d &lt;= 1e18
+    requires -1e18 &lt;= level &amp;&amp; level &lt;= 1e18
+{
+    (a - level) * (c - level) - (b - level) * (d - level)
+}
+</code></pre></details></dd></div>
+<div id="std-geometry-isoline-fraction"><dt><code>isoline_fraction(f64, f64, f64) -&gt; f64</code></dt>
+<dd><p>Canonical edge order is the increasing grid-coordinate direction. Either endpoint can be above the contour. The host limits samples to the volume study's finite f32 range and supplies only edges that cross the level.</p><p class="muted"><code>use std::geometry::isoline_fraction;</code> · runs on rust, wasm · 2 requires, 1 ensures</p>
+<details><summary>Source</summary><pre class="ref-code"><code>pub fn isoline_fraction(a: f64, b: f64, level: f64) -&gt; f64
+    requires -1e18 &lt;= a &amp;&amp; a &lt;= 1e18 &amp;&amp; -1e18 &lt;= b &amp;&amp; b &lt;= 1e18
+    requires a &lt; level &amp;&amp; level &lt;= b || b &lt; level &amp;&amp; level &lt;= a
+    ensures 0.0 &lt;= result &amp;&amp; result &lt;= 1.0
+{
+    if level == a {
+        0.0
+    } else if level == b {
+        1.0
+    } else {
+        (level - a) / (b - a)
+    }
+}
+</code></pre></details></dd></div>
+<div id="std-geometry-level-crossing"><dt><code>level_crossing(f64, f64, f64) -&gt; bool</code></dt>
+<dd><p>A level belongs to the high side. An edge with both endpoints exactly on the level has no crossing. The same rule holds in either direction.</p><p class="muted"><code>use std::geometry::level_crossing;</code> · runs on rust, wasm</p>
+<details><summary>Source</summary><pre class="ref-code"><code>pub fn level_crossing(a: f64, b: f64, level: f64) -&gt; bool {
+    a &lt; level &amp;&amp; level &lt;= b || b &lt; level &amp;&amp; level &lt;= a
+}
+</code></pre></details></dd></div>
+<div id="std-geometry-surface-lighting"><dt><code>surface_lighting(f64, f64, f64) -&gt; f64</code></dt>
+<dd><p>Illumination of a two-sided level surface in the Coastal palette. Inputs are a diffuse cosine, a grazing-angle rim and a specular lobe, each clamped to [0, 1]. The host applies the gain to the base pigment.</p><p class="muted"><code>use std::geometry::surface_lighting;</code> · runs on rust, wasm</p>
+<details><summary>Source</summary><pre class="ref-code"><code>pub fn surface_lighting(diffuse: f64, rim: f64, specular: f64) -&gt; f64 {
+    fmin(1.8, 0.34 + 0.74 * diffuse + 0.31 * rim + 0.56 * specular)
+}
+</code></pre></details></dd></div>
+<div id="std-geometry-timeline-frame"><dt><code>timeline_frame(i64, i64, i64) -&gt; i64</code></dt>
+<dd><p>Step through original observations at the checked playback cadence. Elapsed milliseconds belong to the playback clock, independently of the observation's x coordinate and units. Hold the final frame after playback.</p><p class="muted"><code>use std::geometry::timeline_frame;</code> · runs on rust, wasm · 3 requires, 1 ensures</p>
+<details><summary>Source</summary><pre class="ref-code"><code>pub fn timeline_frame(elapsed_ms: i64, period_ms: i64, last: i64) -&gt; i64
+    requires 0 &lt;= elapsed_ms &amp;&amp; elapsed_ms &lt;= 3000000000
+    requires 16 &lt;= period_ms &amp;&amp; period_ms &lt;= 60000
+    requires 0 &lt;= last &amp;&amp; last &lt;= 49999
+    ensures 0 &lt;= result &amp;&amp; result &lt;= last
+{
+    let frame = elapsed_ms / period_ms;
+    if frame &lt; last {
+        frame
+    } else {
+        last
+    }
+}
+</code></pre></details></dd></div>
+</dl>
+</section>
+<section class="ref-module" id="std-links" aria-labelledby="std-links-title">
+<h3 id="std-links-title"><code>std::links</code></h3>
+<p>Binning and selection helpers that link blocks use to tie a projection and a histogram to one point set. 6 definitions.</p>
+<h4>Kernels</h4>
+<dl class="ref-defs">
+<div id="std-links-linked-bin"><dt><code>linked_bin(f64, f64) -&gt; f64</code></dt>
+<dd><p>Normalized coordinates are in [0,1]. The chart supplies an integral count in [4,128]. Interior ties go right. The final bin includes 1.</p><p class="muted"><code>use std::links::linked_bin;</code> · runs on rust, wasm, webgpu</p>
+<details><summary>Source</summary><pre class="ref-code"><code>kernel linked_bin(value: f64, bins: f64) -&gt; f64 {
+    fmin(floor(value * bins), bins - 1.0)
+}
+</code></pre></details></dd></div>
+</dl>
+<h4>Functions</h4>
+<dl class="ref-defs">
+<div id="std-links-linked-decile-rank"><dt><code>linked_decile_rank(i64, i64) -&gt; i64</code></dt>
+<dd><p>Inclusive, one-based nearest rank at one of the three displayed deciles.</p><p class="muted"><code>use std::links::linked_decile_rank;</code> · runs on rust, wasm · 2 requires, 2 ensures</p>
+<details><summary>Source</summary><pre class="ref-code"><code>pub fn linked_decile_rank(count: i64, numerator: i64) -&gt; i64
+    requires 1 &lt;= count &amp;&amp; count &lt;= 1048576
+    requires numerator == 1 || numerator == 5 || numerator == 9
+    ensures 1 &lt;= result &amp;&amp; result &lt;= count
+    ensures 10 * (result - 1) &lt; numerator * count &amp;&amp; numerator * count &lt;= 10 * result
+{
+    (numerator * count + 9) / 10
+}
+</code></pre></details></dd></div>
+<div id="std-links-linked-density-gain"><dt><code>linked_density_gain(f64, f64) -&gt; f64</code></dt>
+<dd><p>Light a projected cell by its logarithmic frequency relative to the most populated cell, then dim it in proportion to the unselected share. Both arguments are normalized to [0,1] at the device boundary.</p><p class="muted"><code>use std::links::linked_density_gain;</code> · runs on rust, wasm</p>
+<details><summary>Source</summary><pre class="ref-code"><code>pub fn linked_density_gain(frequency: f64, selected_share: f64) -&gt; f64 {
+    frequency * (2.0 - frequency) * (0.55 + 0.45 * selected_share)
+}
+</code></pre></details></dd></div>
+<div id="std-links-linked-selected"><dt><code>linked_selected(f64, f64, f64, f64, f64, f64, f64, f64, f64) -&gt; bool</code></dt>
+<dd><p>The rectangular projection brush and the histogram slice are closed. An inactive brush spans [0,1] on each of its axes.</p><p class="muted"><code>use std::links::linked_selected;</code> · runs on rust, wasm</p>
+<details><summary>Source</summary><pre class="ref-code"><code>fn linked_selected(x: f64, y: f64, z: f64, left: f64, bottom: f64, right: f64, top: f64, low: f64, high: f64) -&gt; bool {
+    x &gt;= left &amp;&amp; y &gt;= bottom &amp;&amp; x &lt;= right &amp;&amp; y &lt;= top &amp;&amp; z &gt;= low &amp;&amp; z &lt;= high
+}
+</code></pre></details></dd></div>
+<div id="std-links-linked-unit-disk-q10"><dt><code>linked_unit_disk_q10(i64, i64) -&gt; bool</code></dt>
+<dd><p>Closed disk on signed Q10 ticks. The precondition is also the domain used to bound every i32 operation in the compaction shader.</p><p class="muted"><code>use std::links::linked_unit_disk_q10;</code> · runs on rust, wasm · 1 requires, 2 ensures</p>
+<details><summary>Source</summary><pre class="ref-code"><code>pub fn linked_unit_disk_q10(u: i64, v: i64) -&gt; bool
+    requires -1024 &lt;= u &amp;&amp; u &lt;= 1024 &amp;&amp; -1024 &lt;= v &amp;&amp; v &lt;= 1024
+    ensures 0 &lt;= u * u + v * v &amp;&amp; u * u + v * v &lt;= 2097152
+    ensures result == (u * u + v * v &lt;= 1024 * 1024)
+{
+    u * u + v * v &lt;= 1048576
+}
+</code></pre></details></dd></div>
+<div id="std-links-linked-unit-fraction"><dt><code>linked_unit_fraction(f64, f64) -&gt; f64</code></dt>
+<dd><p>Offset and span are produced by subtracting the checked expanded f32 domain endpoints. A nonempty domain must have a finite, positive span.</p><p class="muted"><code>use std::links::linked_unit_fraction;</code> · runs on rust, wasm · 1 requires, 1 ensures</p>
+<details><summary>Source</summary><pre class="ref-code"><code>pub fn linked_unit_fraction(offset: f64, span: f64) -&gt; f64
+    requires 0.0 &lt;= offset &amp;&amp; offset &lt;= span &amp;&amp; 0.0 &lt; span
+    ensures 0.0 &lt;= result &amp;&amp; result &lt;= 1.0
+{
+    offset / span
+}
+</code></pre></details></dd></div>
+</dl>
+</section>
+<section class="ref-module" id="std-flow" aria-labelledby="std-flow-title">
+<h3 id="std-flow-title"><code>std::flow</code></h3>
+<p>Synthetic velocity fields on a 2 m by 1 m plane for trajectory examples, in metres and seconds. 5 definitions.</p>
+<h4>Kernels</h4>
+<dl class="ref-defs">
+<div id="std-flow-cell-u"><dt><code>cell_u(f64, f64, f64) -&gt; f64</code></dt>
+<dd><p>A steady polynomial circulation cell with streamfunction 0.45 x (2-x) y (1-y). Time is present in both field signatures.</p><p class="muted"><code>use std::flow::cell_u;</code> · runs on rust, wasm, webgpu</p>
+<details><summary>Source</summary><pre class="ref-code"><code>kernel cell_u(x: f64, y: f64, t: f64) -&gt; f64 {
+    0.45 * x * (2.0 - x) * (1.0 - 2.0 * y)
+}
+</code></pre></details></dd></div>
+<div id="std-flow-cell-v"><dt><code>cell_v(f64, f64, f64) -&gt; f64</code></dt>
+<dd><p class="muted"><code>use std::flow::cell_v;</code> · runs on rust, wasm, webgpu</p>
+<details><summary>Source</summary><pre class="ref-code"><code>kernel cell_v(x: f64, y: f64, t: f64) -&gt; f64 {
+    -0.45 * (2.0 - 2.0 * x) * y * (1.0 - y)
+}
+</code></pre></details></dd></div>
+<div id="std-flow-gyre-u"><dt><code>gyre_u(f64, f64, f64) -&gt; f64</code></dt>
+<dd><p>Oscillating double gyre. Period 10 s, amplitude 0.1 and lateral excursion 0.25. The checked wave_turn polynomial approximates sine in turns.</p><p class="muted"><code>use std::flow::gyre_u;</code> · runs on rust, wasm, webgpu</p>
+<details><summary>Source</summary><pre class="ref-code"><code>kernel gyre_u(x: f64, y: f64, t: f64) -&gt; f64 {
+    let a = 0.25 * wave_turn(0.1 * t);
+    let f = a * x * x + (1.0 - 2.0 * a) * x;
+    -0.3141592653589793 * wave_turn(0.5 * f) * wave_turn(0.5 * y + 0.25)
+}
+</code></pre></details></dd></div>
+<div id="std-flow-gyre-v"><dt><code>gyre_v(f64, f64, f64) -&gt; f64</code></dt>
+<dd><p class="muted"><code>use std::flow::gyre_v;</code> · runs on rust, wasm, webgpu</p>
+<details><summary>Source</summary><pre class="ref-code"><code>kernel gyre_v(x: f64, y: f64, t: f64) -&gt; f64 {
+    let a = 0.25 * wave_turn(0.1 * t);
+    let f = a * x * x + (1.0 - 2.0 * a) * x;
+    let d = 2.0 * a * x + 1.0 - 2.0 * a;
+    0.3141592653589793 * wave_turn(0.5 * f + 0.25) * wave_turn(0.5 * y) * d
+}
+</code></pre></details></dd></div>
+</dl>
+<h4>Functions</h4>
+<dl class="ref-defs">
+<div id="std-flow-flow-advance-axis"><dt><code>flow_advance_axis(f64, f64, f64, f64) -&gt; f64</code></dt>
+<dd><p>One component of a bounded planar step. The flow ABI checks a finite in-domain position, 0 &lt; step &lt;= 0.25 seconds, and an upper wall of 1 or 2 m. The same update is used at the midpoint and at the end of an RK2 step.</p><p class="muted"><code>use std::flow::flow_advance_axis;</code> · runs on rust, wasm</p>
+<details><summary>Source</summary><pre class="ref-code"><code>pub fn flow_advance_axis(position: f64, velocity: f64, step: f64, upper: f64) -&gt; f64 {
+    fmin(upper, fmax(0.0, position + step * velocity))
+}
+</code></pre></details></dd></div>
+</dl>
+</section>
+<section class="ref-module" id="std-compiler" aria-labelledby="std-compiler-title">
+<h3 id="std-compiler-title"><code>std::compiler</code></h3>
+<p>Policies the compiler runs as checked viz-lang: which definitions lower to the GPU and which numeric guards stay. 3 definitions.</p>
+<h4>Functions</h4>
+<dl class="ref-defs">
+<div id="std-compiler-gpu-lowering"><dt><code>gpu_lowering(i64, bool, bool, bool, bool) -&gt; i64</code></dt>
+<dd><p class="muted"><code>use std::compiler::gpu_lowering;</code> · runs on rust, wasm · 1 requires, 1 ensures</p>
+<details><summary>Source</summary><pre class="ref-code"><code>pub fn gpu_lowering(body: i64, interaction: bool, summary: bool, explicit: bool, all_i64: bool) -&gt; i64
+    requires 0 &lt;= body &amp;&amp; body &lt;= 2
+    ensures 0 &lt;= result &amp;&amp; result &lt;= 7
+{
+    if body == 1 {
+        if all_i64 {
+            3
+        } else {
+            4
+        }
+    } else if body == 2 {
+        if interaction {
+            1
+        } else if explicit &amp;&amp; summary {
+            7
+        } else if all_i64 {
+            5
+        } else if explicit {
+            6
+        } else {
+            2
+        }
+    } else {
+        0
+    }
+}
+</code></pre></details></dd></div>
+<div id="std-compiler-numeric-class"><dt><code>numeric_class(i64, i64, i64) -&gt; i64</code></dt>
+<dd><p>Result class after successful finite arithmetic. Operations 0..3 match numeric_guard. 4 is ordered minimum and 5 ordered maximum. Class 0 means finite with no additional fact, 1 means either signed zero and 2 either unit. The host preserves evaluation order and every division-by-zero check.</p><p class="muted"><code>use std::compiler::numeric_class;</code> · runs on rust, wasm · 3 requires, 3 ensures</p>
+<details><summary>Source</summary><pre class="ref-code"><code>pub fn numeric_class(op: i64, left: i64, right: i64) -&gt; i64
+    requires 0 &lt;= op &amp;&amp; op &lt;= 5
+    requires 0 &lt;= left &amp;&amp; left &lt;= 2
+    requires 0 &lt;= right &amp;&amp; right &lt;= 2
+    ensures 0 &lt;= result &amp;&amp; result &lt;= 2
+    ensures (result == 1) == ((op &lt;= 1 || op &gt;= 4) &amp;&amp; left == 1 &amp;&amp; right == 1 || op == 2 &amp;&amp; (left == 1 || right == 1) || op == 3 &amp;&amp; left == 1 &amp;&amp; right != 1)
+    ensures (result == 2) == (op &lt;= 1 &amp;&amp; (left == 1 &amp;&amp; right == 2 || left == 2 &amp;&amp; right == 1) || op &gt;= 2 &amp;&amp; left == 2 &amp;&amp; right == 2)
+{
+    if op &lt;= 1 {
+        if left == 1 {
+            right
+        } else if right == 1 {
+            left
+        } else {
+            0
+        }
+    } else if op == 2 &amp;&amp; (left == 1 || right == 1) {
+        1
+    } else if op == 3 &amp;&amp; left == 1 &amp;&amp; right != 1 {
+        1
+    } else if left == 2 &amp;&amp; right == 2 {
+        2
+    } else if op &gt;= 4 &amp;&amp; left == 1 &amp;&amp; right == 1 {
+        1
+    } else {
+        0
+    }
+}
+</code></pre></details></dd></div>
+<div id="std-compiler-numeric-guard"><dt><code>numeric_guard(i64, i64, i64) -&gt; bool</code></dt>
+<dd><p>Numeric descriptors: op 0 add, 1 subtract, 2 multiply, 3 divide. Operand classes: 0 general finite, 1 either signed zero, 2 either unit. A true decision keeps the finite-result guard. The zero-divisor guard is separate and is never removed by this policy.</p><p class="muted"><code>use std::compiler::numeric_guard;</code> · runs on rust, wasm · 3 requires, 1 ensures</p>
+<details><summary>Source</summary><pre class="ref-code"><code>pub fn numeric_guard(op: i64, left: i64, right: i64) -&gt; bool
+    requires 0 &lt;= op &amp;&amp; op &lt;= 3
+    requires 0 &lt;= left &amp;&amp; left &lt;= 2
+    requires 0 &lt;= right &amp;&amp; right &lt;= 2
+    ensures result == ((op == 0 || op == 1) &amp;&amp; left != 1 &amp;&amp; right != 1 || op == 2 &amp;&amp; left == 0 &amp;&amp; right == 0 || op == 3 &amp;&amp; right != 2)
+{
+    if op &lt; 2 {
+        left != 1 &amp;&amp; right != 1
+    } else if op == 2 {
+        left == 0 &amp;&amp; right == 0
+    } else {
+        right != 2
+    }
+}
+</code></pre></details></dd></div>
+</dl>
+</section>
+</section>
+
+<section class="step" id="cli" aria-labelledby="cli-title">
+<h2 id="cli-title">The <code>viz</code> command</h2>
+<p>These tables are generated from <code>viz --help</code>. Commands print JSON unless noted. A failing command exits with a nonzero status and writes a JSON diagnostic to standard error.</p>
+<p class="ref-syntax"><code>viz [--db PATH] COMMAND [ARGS...]</code></p>
+<h3 id="cli-0">Commands on a file</h3>
+<div class="table-scroll" role="region" aria-label="Commands on a file" tabindex="0"><table class="facts ref">
+<thead><tr><th scope="col">Command</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>viz bench [FLAGS]</code></th><td>Run compiler, GPU, rendering and memory verification</td></tr>
+<tr><th scope="row"><code>viz capabilities</code></th><td>Describe installed compiler, runtime and session support as JSON</td></tr>
+<tr><th scope="row"><code>viz test --std [--details]</code></th><td>Check the installed library, chart graphs and direct compilation</td></tr>
+<tr><th scope="row"><code>viz session [--cache-dir DIR]</code></th><td>Reuse checked programs over JSON lines; optionally cache scalar Wasm</td></tr>
+<tr><th scope="row"><code>viz fields FILE NAME</code></th><td>Describe hash-guarded editing controls</td></tr>
+<tr><th scope="row"><code>viz jit BACKEND FILE NAME JSON</code></th><td>Execute a checked f64 plan with an optional native generator</td></tr>
+<tr><th scope="row"><code>viz object BACKEND FILE NAME TARGET OUT</code></th><td>Emit a relocatable ELF object for Linux. BACKEND is cranelift or llvm in builds that include the selected generator</td></tr>
+<tr><th scope="row"><code>viz ir FILE NAME</code></th><td>Inspect a checked scalar instruction sequence</td></tr>
+<tr><th scope="row"><code>viz ir FILE NAME --flow</code></th><td>Emit its data dependencies as a flow_map table</td></tr>
+<tr><th scope="row"><code>viz ir FILE NAME --trace JSON</code></th><td>Report executed values and the first failure</td></tr>
+<tr><th scope="row"><code>viz ir FILE NAME --run JSON</code></th><td>Evaluate a numeric plan on one argument array</td></tr>
+<tr><th scope="row"><code>viz graph FILE NAME</code></th><td>Query named visual nodes, expressions and dependencies</td></tr>
+<tr><th scope="row"><code>viz graph FILE NAME --flow [NODE]</code></th><td>Emit a flow_map edge table, optionally focused on one node</td></tr>
+<tr><th scope="row"><code>viz gallery INDEX [--mark MARK] [--unit UNIT] [--param NAME:TYPE] [--depends MODULE::DEFINITION] [--module MODULE] [--capability CAPABILITY] [--action ACTION]</code></th><td>List local gallery examples. Types: f64, i64, bool, string. Capabilities: source, arrow-ipc, dense-input, typed-input, comparison-input, sampled-input, kernel, volume-contours, volume-surface, projection-density, histogram-chart, density-line. Actions: brush, orbit, time, slice, local, trace, review, match, surface, density, fraction, density-line, compare-lines, compare-histogram, follow, swap, interval, arrow-review.</td></tr>
+<tr><th scope="row"><code>viz gallery INDEX [ID] [--assets] [--source NAME]</code></th><td>Verify an example or print its checked .viz closure</td></tr>
+<tr><th scope="row"><code>viz plan FILE NAME DATA</code></th><td>Explain workgroups, residency and transfer bytes</td></tr>
+<tr><th scope="row"><code>viz compute FILE NAME DATA</code></th><td>Run a checked wgpu kernel and return its results</td></tr>
+<tr><th scope="row"><code>viz render FILE NAME DATA PNG</code></th><td>Render a resident surface to a native PNG</td></tr>
+<tr><th scope="row"><code>viz stream-review FILE CHART DATA ROWS [--box X0 Y0 Z0 X1 Y1 Z1] [--ellipse] [--cumulative] [--equal-tail] [--brush-fraction [--fraction-bin N]] [--inspect] [--png PATH] [--source-grid COLUMNS] [--focus-row ORDINAL] [--source-row ORDINAL] [--grid-png PATH] [--brush LEFT BOTTOM RIGHT TOP | --brush-cell COLUMN ROW] [--slice LOW HIGH] [--density] [--density-cell COLUMN ROW] [--density-line row|column INDEX] [--compare-line row|column INDEX] [--move-density-line row|column INDEX] [--fraction-counts] [--fraction-png PATH]</code></th><td>Measure the Arrow stream, GPU selection and redraws</td></tr>
+<tr><th scope="row"><code>viz histogram-plan FILE PRODUCER ROWS CONSUMER_FILE CHART [--counted] [--density-line]</code></th><td>Check a resident histogram or density line consumer without data or a device</td></tr>
+<tr><th scope="row"><code>viz flight-plan DATA SPEC</code></th><td>Inspect a checked telemetry sample and chart table</td></tr>
+<tr><th scope="row"><code>viz flow-profile SPEC</code></th><td>Check the speed of one seed in a public flow field</td></tr>
+<tr><th scope="row"><code>viz flow-plan FILE U V SPEC</code></th><td>Inspect two velocity kernels and retained trajectory storage</td></tr>
+<tr><th scope="row"><code>viz flow FILE U V SPEC PNG</code></th><td>Draw trajectories to a new PNG using native wgpu</td></tr>
+<tr><th scope="row"><code>viz volume-contours DATA SPEC</code></th><td>Extract checked isolines on a physical volume slice</td></tr>
+<tr><th scope="row"><code>viz volume-profile DATA SPEC</code></th><td>Extract a checked line through a voxel on X, Y or Z</td></tr>
+<tr><th scope="row"><code>viz ridge-profile REQUEST</code></th><td>Extract a checked East or North transect through a source ordinal</td></tr>
+<tr><th scope="row"><code>viz signal-lag DATA REQUEST</code></th><td>Compare paired signals at signed sample delays</td></tr>
+<tr><th scope="row"><code>viz align-time FILE REQUEST</code></th><td>Compare observed time coverage on a shared clock</td></tr>
+<tr><th scope="row"><code>viz volume-column-plan SCENE REQUEST</code></th><td>Inspect a resident voxel column plan</td></tr>
+<tr><th scope="row"><code>viz volume-column SCENE REQUEST [--inspect [INDEX]] [--png PATH]</code></th><td>Draw a column</td></tr>
+<tr><th scope="row"><code>viz volume-plan DATA SPEC</code></th><td>Inspect a checked volume grid, view and memory plan</td></tr>
+<tr><th scope="row"><code>viz volume DATA SPEC PNG</code></th><td>Render plume or a local volume JSON to a new PNG</td></tr>
+<tr><th scope="row"><code>viz compare-png BASE PNG OPTIONS</code></th><td>Compare two local captures with declared tolerances</td></tr>
+<tr><th scope="row"><code>viz match REQUEST</code></th><td>Match keyed or geographic JSON datasets</td></tr>
+<tr><th scope="row"><code>viz compare FILE SPEC</code></th><td>Coordinate two reference scatters by key and units</td></tr>
+<tr><th scope="row"><code>viz compare-db NAME [REV]</code></th><td>Open a pinned comparison as a local editor packet</td></tr>
+<tr><th scope="row"><code>viz compare-guard NAME PATCH [--allow-peer-rebase]</code></th><td>Guard typed comparison edits</td></tr>
+<tr><th scope="row"><code>viz arrow FILE</code></th><td>Inspect Arrow IPC fields, units and record batches</td></tr>
+<tr><th scope="row"><code>viz check FILE</code></th><td>Check types, effects, finite laws and chart proofs</td></tr>
+<tr><th scope="row"><code>viz run FILE NAME JSON</code></th><td>Interpret a pure function with a JSON array of inputs</td></tr>
+<tr><th scope="row"><code>viz plot FILE NAME DATA</code></th><td>Check chart data and summarize the computed layout</td></tr>
+<tr><th scope="row"><code>viz web FILE CHART DATA OUT</code></th><td>Build one standalone interactive HTML chart</td></tr>
+<tr><th scope="row"><code>viz std</code></th><td>List checked standard charts, kernels, editor controls and targets</td></tr>
+<tr><th scope="row"><code>viz kernel FILE NAME</code></th><td>Inspect the WebGPU ABI, validated WGSL and proof receipt</td></tr>
+<tr><th scope="row"><code>viz wgsl FILE NAME</code></th><td>Write a validated WebGPU compute shader to stdout</td></tr>
+<tr><th scope="row"><code>viz wasm FILE NAME OUT</code></th><td>Emit a scalar Wasm module (or a GPU module for a chart)</td></tr>
+<tr><th scope="row"><code>viz gpu FILE NAME OUT</code></th><td>Emit a WebGPU-backed Wasm module for a kernel or chart</td></tr>
+<tr><th scope="row"><code>viz prove FILE NAME</code></th><td>Check a scalar contract with Z3</td></tr>
+<tr><th scope="row"><code>viz smt FILE NAME</code></th><td>Write the corresponding SMT-LIB queries</td></tr>
+<tr><th scope="row"><code>viz emit FILE</code></th><td>Write Rust source to stdout</td></tr>
+<tr><th scope="row"><code>viz fmt FILE</code></th><td>Write canonical viz-lang to stdout (discards comments)</td></tr>
+</tbody></table></div>
+<h3 id="cli-1">Commands on a checked store</h3>
+<div class="table-scroll" role="region" aria-label="Commands on a checked store" tabindex="0"><table class="facts ref">
+<thead><tr><th scope="col">Command</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>viz init FILE</code></th><td>Create the first checked snapshot</td></tr>
+<tr><th scope="row"><code>viz init --std</code></th><td>Check the visualization library into a new store</td></tr>
+<tr><th scope="row"><code>viz rules [REV]</code></th><td>Inspect chart requirements at a checked revision</td></tr>
+<tr><th scope="row"><code>viz requirement-fields CHART FIXTURE</code></th><td>Describe guarded numeric requirement edits</td></tr>
+<tr><th scope="row"><code>viz audit POLICY [REV]</code></th><td>Check a revision against architecture rules</td></tr>
+<tr><th scope="row"><code>viz evidence [REV]</code></th><td>Rebuild an evidence manifest without publishing</td></tr>
+<tr><th scope="row"><code>viz replay MANIFEST [REV]</code></th><td>Recompute portable claims and compare native fingerprints</td></tr>
+<tr><th scope="row"><code>viz plan-db NAME DATA</code></th><td>Compute a plan directly from a checked snapshot</td></tr>
+<tr><th scope="row"><code>viz kernel-db NAME</code></th><td>Read a cached WGSL and Wasm descriptor</td></tr>
+<tr><th scope="row"><code>viz compute-db NAME DATA</code></th><td>Execute a checked snapshot on native wgpu</td></tr>
+<tr><th scope="row"><code>viz render-db NAME DATA PNG</code></th><td>Render from a checked snapshot</td></tr>
+<tr><th scope="row"><code>viz studio-db NAME DATA</code></th><td>Export a checked Studio snapshot as JSON</td></tr>
+<tr><th scope="row"><code>viz web-db NAME DATA HTML</code></th><td>Export a checked snapshot as a standalone chart</td></tr>
+<tr><th scope="row"><code>viz list [SIGNATURE]</code></th><td>List definitions, optionally by exact signature</td></tr>
+<tr><th scope="row"><code>viz show NAME [REV]</code></th><td>Source, id, effects, callers and affected laws</td></tr>
+<tr><th scope="row"><code>viz callers NAME</code></th><td>Direct and transitive callers</td></tr>
+<tr><th scope="row"><code>viz eval NAME JSON</code></th><td>Interpret a pure function from the latest snapshot</td></tr>
+<tr><th scope="row"><code>viz plot-db NAME DATA</code></th><td>Inspect a chart from the latest snapshot</td></tr>
+<tr><th scope="row"><code>viz preview PATCH</code></th><td>Validate a JSON proposal without publishing</td></tr>
+<tr><th scope="row"><code>viz apply PATCH</code></th><td>Revalidate and publish a JSON proposal atomically</td></tr>
+<tr><th scope="row"><code>viz review PATCH CHART DATA [--cold-artifacts]</code></th><td>Compare a proposal on native compilation and drawing</td></tr>
+<tr><th scope="row"><code>viz review-fixtures PATCH CHART</code></th><td>Compare stored visual fixtures on a private candidate</td></tr>
+<tr><th scope="row"><code>viz transfer-requirements PATCH CHART</code></th><td>Review a disjoint assertion draft on a newer revision</td></tr>
+<tr><th scope="row"><code>viz review-requirements PATCH CHART</code></th><td>Review visual fixture changes on the checked chart</td></tr>
+<tr><th scope="row"><code>viz import BASE FILE</code></th><td>Replace a complete projection under implementation rules</td></tr>
+<tr><th scope="row"><code>viz export [REV]</code></th><td>Write canonical viz-lang to stdout</td></tr>
+<tr><th scope="row"><code>viz diff FROM [TO]</code></th><td>List edits and changed semantic identities</td></tr>
+<tr><th scope="row"><code>viz history</code></th><td>Revisions, reasons and checker fingerprints</td></tr>
+<tr><th scope="row"><code>viz verify</code></th><td>Recheck head independently of stored evidence</td></tr>
+</tbody></table></div>
+<p class="note">Charts with eligible integer transforms require Z3 on PATH or VIZ_Z3.</p>
+<p class="note">Plot DATA is Arrow IPC (.arrow, .arrows) or JSON with an array of rows or {&quot;rows&quot;:[...],&quot;categories&quot;:[...]}.</p>
+<p class="note">Rows may be arrays or named objects. Omitted counts include nulls and filtered rows.</p>
+<p class="note">Append --json-chart to plot or plot-db for the complete bound chart.</p>
+<p class="note">Use .viz for source files. FILE, DATA and PATCH accept - for stdin. Default store: .viz-lang/store.sqlite</p>
+<p class="note">Example patch: {&quot;base&quot;:1,&quot;put&quot;:&quot;fn rate() -&gt; i64 { 8 }&quot;}</p>
+<p class="note">Success is JSON except help, version, fmt, emit, wgsl, smt and export. Errors are JSON on stderr.</p>
+</section>
+
+<section class="step" id="javascript" aria-labelledby="javascript-title">
+<h2 id="javascript-title">JavaScript API</h2>
+<p>The browser runtime is <code>engine.js</code> beside <code>viz.wasm</code>. <code>createCompiler</code> runs in a window, a worker or Node; drawing needs WebGPU in a browser. <em>Supported</em> entries are the interface to build on. A <em>demo helper</em> serves one example page and may change. <em>Internal</em> entries connect the engine to the module.</p>
+<div class="code"><div class="label"><span>check.mjs</span></div><pre><code>import {createCompiler} from "./engine.js"
+
+const compiler = await createCompiler(new URL("./viz.wasm", import.meta.url))
+const source = "pub fn metres(cm: f64) -&gt; f64 { cm / 100.0 }"
+compiler.check(source)
+console.log(compiler.evaluate(source, "metres", "[250.0]").result) // "2.5"</code></pre></div>
+<h3 id="js-exports">Module exports</h3>
+<div class="table-scroll" role="region" aria-label="engine.js exports" tabindex="0"><table class="facts ref">
+<thead><tr><th scope="col">Name</th><th scope="col">Status</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>camera(width, height, spatial, view)</code></th><td><span class="api-status core">Supported</span></td><td>Builds a CSS-pixel camera from view.zoom, view.yaw and view.pitch and returns {width, height, spatial, uniforms, project([x,y,z])}. Uniforms are [width, height, scale, spatial, cos yaw, sin yaw, cos pitch, sin pitch]; project returns screen x, y and depth, or [x,y,0] when spatial is false.</td></tr>
+<tr><th scope="row"><code>new ChartError(diagnostic)</code></th><td><span class="api-status core">Supported</span></td><td>Error subclass with name &quot;ChartError&quot; whose message is diagnostic.message and which copies every other diagnostic field (such as code) onto itself. Every failed Wasm request and runtime check throws one.</td></tr>
+<tr><th scope="row"><code>async createCompiler(input, options={})</code></th><td><span class="api-status core">Supported</span></td><td>Calls createRuntime with compute forced to &quot;wasm&quot; and returns a frozen object holding the runtime.compiler methods plus destroy. It never requests a GPU device or touches the DOM, so it works in a window, a worker or Node.</td></tr>
+<tr><th scope="row"><code>async createRuntime(input=new URL(&quot;./viz.wasm&quot;, import.meta.url), options={})</code></th><td><span class="api-status core">Supported</span></td><td>Instantiates viz.wasm from a URL, string URL, ArrayBuffer or typed array (a URL or string is fetched, and a non-OK response throws) and returns the runtime object. One instance can serve many charts.</td></tr>
+<tr><th scope="row"><code>async webGPU(canvas, colors, onLost, runtime)</code></th><td><span class="api-status core">Supported</span></td><td>Configures the canvas for WebGPU on runtime.device(), builds the line, triangle and dot pipelines and returns a renderer named &quot;WebGPU&quot; with draw(scene, cam), ready(), nearest, inspectProjectionCell and destroy. It throws if WebGPU or a canvas context is unavailable and calls onLost(message) when the device is lost.</td></tr>
+<tr><th scope="row"><code>createComputeHost()</code></th><td><span class="api-status internal">Internal</span></td><td>Creates the WebGPU compute host that createRuntime uses: it lazily opens one adapter and device, runs the compiler's WGSL kernels and returns {device, streamOperation, acquireLinkedProjection, dispatchUploaded, dispatch, destroy}.</td></tr>
+<tr><th scope="row"><code>decodeBase64Bytes(input)</code></th><td><span class="api-status internal">Internal</span></td><td>Decodes a base64 string to a Uint8Array, using Uint8Array.fromBase64 when the engine has it and atob otherwise. Used when opening an offline document or local project.</td></tr>
+<tr><th scope="row"><code>showWebGPUError(root, reason)</code></th><td><span class="api-status internal">Internal</span></td><td>Replaces the children of the root element with a role=alert &quot;WebGPU required&quot; notice that includes the reason text, and returns a ChartError with code E_WEBGPU for the caller to throw or record.</td></tr>
+</tbody></table></div>
+<h3 id="js-options"><code>createRuntime</code> options</h3>
+<div class="table-scroll" role="region" aria-label="createRuntime options" tabindex="0"><table class="facts ref">
+<thead><tr><th scope="col">Option</th><th scope="col">Effect</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>compute</code></th><td>When set to &quot;wasm&quot; the runtime never opens a WebGPU device and runs projection on the CPU in Wasm; any other value allows WebGPU dispatch.</td></tr>
+<tr><th scope="row"><code>receipts</code></th><td>Array of proof receipts, copied once at construction, that the compiler accepts when deciding whether a WebGPU module may be dispatched.</td></tr>
+<tr><th scope="row"><code>modules</code></th><td>Array of {id, bytes} prebuilt WebGPU module binaries, keyed by kernel id, used instead of the module the compiler emits for that kernel.</td></tr>
+<tr><th scope="row"><code>contourFormat</code></th><td>When &quot;json&quot; the contours call uses the JSON execute entry point; otherwise it uses execute_packed when the module exports it.</td></tr>
+<tr><th scope="row"><code>layoutFormat</code></th><td>When &quot;json&quot; layout calls use the JSON execute entry point; otherwise they use execute_packed when the module exports it.</td></tr>
+</tbody></table></div>
+<h3 id="js-compiler"><code>runtime.compiler</code></h3>
+<p>Every method sends one request to the module and returns its parsed reply, or throws a <code>ChartError</code> carrying the diagnostic's <code>code</code>.</p>
+<div class="table-scroll" role="region" aria-label="runtime.compiler methods" tabindex="0"><table class="facts ref">
+<thead><tr><th scope="col">Name</th><th scope="col">Status</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>check(source)</code></th><td><span class="api-status core">Supported</span></td><td>Parses and checks the source and returns the checker version, a map of definitions (id, kind, signature, calls, parameters), canonical source, laws and cache information. <span class="muted">Sends <code>analyze</code>.</span></td></tr>
+<tr><th scope="row"><code>closure(source, name)</code></th><td><span class="api-status core">Supported</span></td><td>Returns {source, name, id, definitions} for the named definition and everything it depends on, rendered as source that parses back to the same program. <span class="muted">Sends <code>closure</code>.</span></td></tr>
+<tr><th scope="row"><code>compile(source, name, target=&quot;auto&quot;)</code></th><td><span class="api-status core">Supported</span></td><td>Emits a definition for target &quot;auto&quot; (a chart emits WebGPU, anything else Wasm), &quot;wasm&quot; or &quot;webgpu&quot;. Returns the emit metadata plus bytes (Uint8Array) and module (WebAssembly.Module); the module is the real compiled code, and WebGPU emits also carry wgsl and abi. <span class="muted">Sends <code>emit</code>.</span></td></tr>
+<tr><th scope="row"><code>evaluate(source, name, argumentsJson)</code></th><td><span class="api-status core">Supported</span></td><td>Runs a definition in the reference interpreter. argumentsJson must be JSON text so 64-bit integers are preserved. Returns {name, id, result} with result as a string. <span class="muted">Sends <code>evaluate</code>.</span></td></tr>
+<tr><th scope="row"><code>fields(source, name)</code></th><td><span class="api-status core">Supported</span></td><td>Lists the editable fields of a definition. <span class="muted">Sends <code>fields</code>.</span></td></tr>
+<tr><th scope="row"><code>graph(source, name)</code></th><td><span class="api-status core">Supported</span></td><td>Same as runtime.graph: the visual graph of a definition. <span class="muted">Sends <code>graph</code>.</span></td></tr>
+<tr><th scope="row"><code>graphFlow(source, name, focus)</code></th><td><span class="api-status core">Supported</span></td><td>Same as runtime.graphFlow: the flow of the visual graph, optionally focused. <span class="muted">Sends <code>graph_flow</code>.</span></td></tr>
+<tr><th scope="row"><code>ir(source, name, args)</code></th><td><span class="api-status core">Supported</span></td><td>Same as runtime.ir: the numeric IR plan, or its evaluation with args. <span class="muted">Sends <code>ir</code>.</span></td></tr>
+<tr><th scope="row"><code>irFlow(source, name)</code></th><td><span class="api-status core">Supported</span></td><td>Same as runtime.irFlow: the numeric IR flow graph. <span class="muted">Sends <code>ir</code>.</span></td></tr>
+<tr><th scope="row"><code>irTrace(source, name, args)</code></th><td><span class="api-status core">Supported</span></td><td>Same as runtime.irTrace: the evaluation trace of the numeric IR plan. <span class="muted">Sends <code>ir</code>.</span></td></tr>
+<tr><th scope="row"><code>library()</code></th><td><span class="api-status core">Supported</span></td><td>Returns the standard library catalog. <span class="muted">Sends <code>catalog</code>.</span></td></tr>
+<tr><th scope="row"><code>memoryBytes()</code></th><td><span class="api-status core">Supported</span></td><td>Returns the current byte length of the Wasm linear memory.</td></tr>
+<tr><th scope="row"><code>preview(source, name, fields)</code></th><td><span class="api-status core">Supported</span></td><td>Applies field edits to a definition and returns {source, before, after, changes, affected, fields, calls, laws} for the edited candidate source. <span class="muted">Sends <code>preview</code>.</span></td></tr>
+<tr><th scope="row"><code>reviewArrow(before, after, key)</code></th><td><span class="api-status core">Supported</span></td><td>Compares two pinned Arrow snapshots and returns the review of their differences. A column name as key aligns rows by key instead of position. <span class="muted">Sends <code>review_arrow</code>.</span></td></tr>
+<tr><th scope="row"><code>histogramChart(source, name, rows, {source, name, counted=false, port}={})</code></th><td><span class="api-status internal">Internal</span></td><td>Checks the histogram consumer chart (default std::charts::brush_fraction) against a linked producer chart for a row count and returns its description. <span class="muted">Sends <code>histogram_chart</code>.</span></td></tr>
+<tr><th scope="row"><code>previewRequirements(source, name, input_json, fixture_review_json, fixture, edits=[])</code></th><td><span class="api-status internal">Internal</span></td><td>Describes the assertion fields of one named fixture of a chart and, when edits are given, reports the status of the edited assertion. Snapshot arguments must be the original JSON strings. <span class="muted">Sends <code>preview_requirements</code>.</span></td></tr>
+<tr><th scope="row"><code>projectionDensity(source, name, counted=false)</code></th><td><span class="api-status internal">Internal</span></td><td>Returns the description of the checked linked projection density plan for a chart, or null when it has none. <span class="muted">Sends <code>projection_density</code>.</span></td></tr>
+<tr><th scope="row"><code>reviewData(before, after)</code></th><td><span class="api-status internal">Internal</span></td><td>Compares two data snapshots and returns the review of their differences. <span class="muted">Sends <code>review_data</code>.</span></td></tr>
+<tr><th scope="row"><code>reviewFixtures(source, name, input_json, fixture_review_json)</code></th><td><span class="api-status internal">Internal</span></td><td>Re-checks the fixtures of a chart against the original snapshot JSON strings and returns the review. <span class="muted">Sends <code>review_fixtures</code>.</span></td></tr>
+<tr><th scope="row"><code>snapshotData(json, data_id)</code></th><td><span class="api-status internal">Internal</span></td><td>Takes the original Studio JSON text and its fingerprint (both strings) and returns the editor data for that snapshot. <span class="muted">Sends <code>snapshot_data</code>.</span></td></tr>
+</tbody></table></div>
+<h3 id="js-std"><code>runtime.std</code></h3>
+<div class="table-scroll" role="region" aria-label="runtime.std helpers" tabindex="0"><table class="facts ref">
+<thead><tr><th scope="col">Name</th><th scope="col">Status</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>std.gpu.compile(source, name)</code></th><td><span class="api-status core">Supported</span></td><td>Compiles a declared kernel for both Wasm and WebGPU and returns {name, id, parameters, result, abi, proof, map(columns)}. It rejects a definition that is not a kernel. <span class="muted">Sends <code>compile</code>.</span></td></tr>
+<tr><th scope="row"><code>async std.gpu.map(source, name, columns)</code></th><td><span class="api-status core">Supported</span></td><td>Compiles the kernel and maps it over equal-length named column arrays, returning {values, execution}. It uses WebGPU when available, proven and in f32/i32 range, and otherwise runs the Wasm version row by row, recording the reason in execution. <span class="muted">Sends <code>compile</code>.</span></td></tr>
+<tr><th scope="row"><code>std.wasm.compile(source, name)</code></th><td><span class="api-status core">Supported</span></td><td>Compiles a scalar definition to a Wasm module and returns {name, id, parameters, result, module, invoke}. Results are cached for 24 recent (source, name) pairs. <span class="muted">Sends <code>compile</code>.</span></td></tr>
+</tbody></table></div>
+<h3 id="js-runtime">Runtime methods</h3>
+<div class="table-scroll" role="region" aria-label="runtime methods" tabindex="0"><table class="facts ref">
+<thead><tr><th scope="col">Name</th><th scope="col">Status</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>bind(source, name, rows, categories=[])</code></th><td><span class="api-status core">Supported</span></td><td>Synchronously binds row objects to a chart definition on the CPU path (no dispatch) and returns the chart model. When the chart has selection keys it also attaches the execution report. <span class="muted">Sends <code>prepare</code>.</span></td></tr>
+<tr><th scope="row"><code>compiler</code></th><td><span class="api-status core">Supported</span></td><td>The frozen compiler facade; see the compiler section for its methods.</td></tr>
+<tr><th scope="row"><code>destroy()</code></th><td><span class="api-status core">Supported</span></td><td>Marks the runtime closed and releases retained layouts, volumes, flight scenes, Arrow streams, histogram charts, compaction workspaces, tables and the compute host.</td></tr>
+<tr><th scope="row"><code>device()</code></th><td><span class="api-status core">Supported</span></td><td>Returns a promise for the shared GPUDevice, opening the adapter and device on first call.</td></tr>
+<tr><th scope="row"><code>exportArrow(table, options={})</code></th><td><span class="api-status core">Supported</span></td><td>Encodes a table handle as Arrow IPC bytes and returns a Uint8Array copy. Options may hold only metadata (string map), fields (map of string maps) and batchRows (positive integer). <span class="muted">Sends <code>export_arrow</code>.</span></td></tr>
+<tr><th scope="row"><code>graph(source, name)</code></th><td><span class="api-status core">Supported</span></td><td>Returns the visual graph of a definition. <span class="muted">Sends <code>graph</code>.</span></td></tr>
+<tr><th scope="row"><code>graphFlow(source, name, focus)</code></th><td><span class="api-status core">Supported</span></td><td>Returns the flow of the definition's visual graph, optionally restricted by a focus string. <span class="muted">Sends <code>graph_flow</code>.</span></td></tr>
+<tr><th scope="row"><code>inspectArrow(input, {sha256=false}={})</code></th><td><span class="api-status core">Supported</span></td><td>Reads Arrow IPC bytes, a Blob or a ReadableStream into Wasm and returns the inspection of its schema and batches, with ipc_sha256 when requested. <span class="muted">Sends <code>inspect</code>.</span></td></tr>
+<tr><th scope="row"><code>ir(source, name, args)</code></th><td><span class="api-status core">Supported</span></td><td>Returns the numeric IR plan of a definition; with an args array of numbers it evaluates the plan instead. <span class="muted">Sends <code>ir</code>.</span></td></tr>
+<tr><th scope="row"><code>irFlow(source, name)</code></th><td><span class="api-status core">Supported</span></td><td>Returns the numeric IR flow graph of a definition. <span class="muted">Sends <code>ir</code>.</span></td></tr>
+<tr><th scope="row"><code>irTrace(source, name, args)</code></th><td><span class="api-status core">Supported</span></td><td>Evaluates the numeric IR plan with args and returns the step-by-step trace. <span class="muted">Sends <code>ir</code>.</span></td></tr>
+<tr><th scope="row"><code>layout(chart, width, height, ranges)</code></th><td><span class="api-status core">Supported</span></td><td>Lays out a chart at a pixel size and returns the scene with typed arrays triangles, lines and dots plus hits and descriptor data. ranges is [[lo,hi],[lo,hi],[lo,hi]] for resident axes; fixed chart.domains are passed along. <span class="muted">Sends <code>layout</code>.</span></td></tr>
+<tr><th scope="row"><code>memoryBytes()</code></th><td><span class="api-status core">Supported</span></td><td>Returns the current byte length of the Wasm linear memory.</td></tr>
+<tr><th scope="row"><code>prepare(source, name, rows, categories=[], opts={})</code></th><td><span class="api-status core">Supported</span></td><td>Binds rows to a chart definition, dispatches the checked kernel on WebGPU when the runtime has a device, and returns the chart model with an execution report. opts.resident keeps the projection on the GPU. If the device fails and resident is not requested, it falls back to the Wasm result and records the reason. <span class="muted">Sends <code>prepare</code>, <code>finish</code>.</span></td></tr>
+<tr><th scope="row"><code>prepareArrow(source, name, input, categories=[], opts={})</code></th><td><span class="api-status core">Supported</span></td><td>Like prepare, but reads rows from Arrow IPC bytes, a Blob or a ReadableStream instead of row objects. <span class="muted">Sends <code>prepare</code>, <code>finish</code>.</span></td></tr>
+<tr><th scope="row"><code>async prepareArrowStream(source, name, input, {rows, signal, sha256=false})</code></th><td><span class="api-status core">Supported</span></td><td>Streams an Arrow IPC Response or ReadableStream chunk by chunk into a GPU buffer, projects it there and returns a resident chart. rows must be the exact positive row count, and it throws if the runtime was made with compute &quot;wasm&quot;. Loads stream.js on first use. <span class="muted">Sends <code>arrow_stream_open</code>, <code>arrow_stream_step</code>, <code>arrow_stream_finish</code>, <code>arrow_stream_close</code>.</span></td></tr>
+<tr><th scope="row"><code>prepareSnapshot(source, name, json, data_id, opts={})</code></th><td><span class="api-status core">Supported</span></td><td>Like prepare, but takes the original Studio JSON text and its fingerprint string instead of rows, so numeric identity is preserved. <span class="muted">Sends <code>prepare</code>, <code>finish</code>.</span></td></tr>
+<tr><th scope="row"><code>async prepareTable(source, name, handle, opts={})</code></th><td><span class="api-status core">Supported</span></td><td>Prepares a chart from a table handle, projecting on the GPU and keeping the result resident unless opts.resident is false. Returns the chart model with an execution report. <span class="muted">Sends <code>prepare</code>, <code>finish</code>.</span></td></tr>
+<tr><th scope="row"><code>referenceSample(source, name, rows)</code></th><td><span class="api-status core">Supported</span></td><td>Binds 1 to 4,096 rows to a chart on the CPU in f64 and returns the chart, its links, id and row count. It reports device_plan_executed false and never a device result. <span class="muted">Sends <code>reference_sample</code>.</span></td></tr>
+<tr><th scope="row"><code>std</code></th><td><span class="api-status core">Supported</span></td><td>Frozen standard-library helpers: wasm.compile(source, name), gpu.compile(source, name) and gpu.map(source, name, columns).</td></tr>
+<tr><th scope="row"><code>table(columns, data)</code></th><td><span class="api-status core">Supported</span></td><td>Copies a Float32Array or Int32Array of complete rows into Wasm dense storage under the given unique column names and returns a frozen handle {columns, precision, rows, byteLength, destroy()}. Other data or shapes throw E_DENSE_SHAPE.</td></tr>
+<tr><th scope="row"><code>alignTime(source, spec)</code></th><td><span class="api-status study">Demo helper</span></td><td>Aligns time series using a request spec against the checked chart source and returns the alignment result. Signed zero is preserved in the request. <span class="muted">Sends <code>align_time</code>.</span></td></tr>
+<tr><th scope="row"><code>async attachHistogramChart(producer, {canvas, source, name, expectedId, line, slot=&quot;primary&quot;}={})</code></th><td><span class="api-status study">Demo helper</span></td><td>Creates a histogram consumer chart on a canvas for a linked producer chart and returns its handle. The slot is &quot;primary&quot; or &quot;secondary&quot;, and an occupied slot throws. <span class="muted">Sends <code>histogram_chart</code>.</span></td></tr>
+<tr><th scope="row"><code>compare(source, spec)</code></th><td><span class="api-status study">Demo helper</span></td><td>Runs a comparison spec against the checked source and returns the comparison result. <span class="muted">Sends <code>compare</code>.</span></td></tr>
+<tr><th scope="row"><code>async contours(spec, values)</code></th><td><span class="api-status study">Demo helper</span></td><td>Sends one plane of up to 128 x 128 Float32 samples with a contour spec and returns the result with segments as an array of [x0,y0,x1,y1] rows copied out of Wasm memory. With contourFormat &quot;json&quot; the segments come back as JSON instead. <span class="muted">Sends <code>contours</code>.</span></td></tr>
+<tr><th scope="row"><code>decodeGltf(bytes)</code></th><td><span class="api-status study">Demo helper</span></td><td>Decodes glTF or GLB bytes in Wasm and returns the decoded mesh. <span class="muted">Sends <code>decode_gltf</code>.</span></td></tr>
+<tr><th scope="row"><code>evaluatePair(source, name, fixture_json)</code></th><td><span class="api-status study">Demo helper</span></td><td>Evaluates a definition against a comparison fixture given as the original JSON string and returns {checker, evidence, comparison, datasets}. <span class="muted">Sends <code>evaluate_pair</code>.</span></td></tr>
+<tr><th scope="row"><code>flightPlan(raw, spec_json)</code></th><td><span class="api-status study">Demo helper</span></td><td>Sends the original flight JSON string and a flight-plan JSON string to the checker and returns its result. Both must be strings and raw is limited to 1 MiB. <span class="muted">Sends <code>flight_plan</code>.</span></td></tr>
+<tr><th scope="row"><code>flightScene(raw, expected_frame=null)</code></th><td><span class="api-status study">Demo helper</span></td><td>Checks a flight JSON string and opens a scene handle in Wasm (at most eight open). The frozen handle has the scene metadata, timeline, raw, project(chart), sample(elapsed, climb=false) and destroy(); sample reads one pose without a JSON request. <span class="muted">Sends <code>flight_open</code>, <code>flight_project</code>.</span></td></tr>
+<tr><th scope="row"><code>flowCanvas(spec)</code></th><td><span class="api-status study">Demo helper</span></td><td>Sends a flow canvas batch request and returns a Float64Array copy of its rows (three numbers per row). <span class="muted">Sends <code>flow_canvas</code>.</span></td></tr>
+<tr><th scope="row"><code>flowClock(start_s, dt_s, steps)</code></th><td><span class="api-status study">Demo helper</span></td><td>Returns the flow field clock for a start time, a time step in seconds and a step count. <span class="muted">Sends <code>flow_clock</code>.</span></td></tr>
+<tr><th scope="row"><code>flowField(source, {u, v, advance})</code></th><td><span class="api-status study">Demo helper</span></td><td>Compiles named u and v definitions (and an optional advance definition) from source into a flow field and returns it with its transport recipe. <span class="muted">Sends <code>flow_field</code>.</span></td></tr>
+<tr><th scope="row"><code>flowProfile(spec)</code></th><td><span class="api-status study">Demo helper</span></td><td>Sends a flow profile request and returns the checked profile. <span class="muted">Sends <code>flow_profile</code>.</span></td></tr>
+<tr><th scope="row"><code>flowSeeds(recipe)</code></th><td><span class="api-status study">Demo helper</span></td><td>Generates flow seed points (at most 65,536) from a recipe and returns {points: Float32Array of x,y pairs, sha256}. <span class="muted">Sends <code>flow_seeds</code>.</span></td></tr>
+<tr><th scope="row"><code>histogramCharts(producer)</code></th><td><span class="api-status study">Demo helper</span></td><td>Returns {views, sharedHistogramBytes, sharedDensityBytes, sharedDomainBytes, additionalPeakBytes, referencedBytes} for the histogram slots of a live linked producer, plus replacement peaks when any occurred.</td></tr>
+<tr><th scope="row"><code>linkedNormalize(points, expected)</code></th><td><span class="api-status study">Demo helper</span></td><td>Normalizes an array of [x,y,z] float points against an expected plan string and returns a Float32Array copy. <span class="muted">Sends <code>linked_normalize</code>.</span></td></tr>
+<tr><th scope="row"><code>lunarCatalogues(gazetteer, apollo)</code></th><td><span class="api-status study">Demo helper</span></td><td>Checks the gazetteer and Apollo catalogue values and returns the checked catalogues. <span class="muted">Sends <code>lunar_catalogues</code>.</span></td></tr>
+<tr><th scope="row"><code>match(spec)</code></th><td><span class="api-status study">Demo helper</span></td><td>Sends a matching request object and returns the result of matching data. <span class="muted">Sends <code>match</code>.</span></td></tr>
+<tr><th scope="row"><code>orbit(day, {elements, path}={})</code></th><td><span class="api-status study">Demo helper</span></td><td>Samples an orbit at day, using the built-in Moon elements unless elements is given. With path (a count) it also returns sampled path points and the elements. <span class="muted">Sends <code>orbit</code>.</span></td></tr>
+<tr><th scope="row"><code>planet()</code></th><td><span class="api-status study">Demo helper</span></td><td>Returns the planet WGSL shader with its uniform size (160 bytes), texture coordinate convention and frame. <span class="muted">Sends <code>planet</code>.</span></td></tr>
+<tr><th scope="row"><code>async prepareLinkedCompaction(chart, {sourceIndex=false, sourceGrid=null}={})</code></th><td><span class="api-status study">Demo helper</span></td><td>Builds a compaction workspace over a live checked linked chart prepared by this runtime and returns it. Throws if the chart is not a live uncounted linked chart. Loads compact.js on first use. <span class="muted">Sends <code>linked_compaction</code>.</span></td></tr>
+<tr><th scope="row"><code>replaceHistogramChart(producer, {canvas, source, name, expectedId, expected, slot=&quot;primary&quot;, line, signal})</code></th><td><span class="api-status study">Demo helper</span></td><td>Replaces the histogram chart in a slot with a newly checked one, only when expected equals the slot's current rendered revision. Resolves to the new handle, and on rejection the error carries a replacement receipt. <span class="muted">Sends <code>histogram_chart</code>.</span></td></tr>
+<tr><th scope="row"><code>replaceLinkedChart(producer, {canvas, source, name, expectedId, expected, slot=&quot;primary&quot;, line, signal})</code></th><td><span class="api-status study">Demo helper</span></td><td>Same replacement as replaceHistogramChart but also allows switching the slot between the histogram and density-line ports, and the receipt reports memory before and after. <span class="muted">Sends <code>histogram_chart</code>, <code>projection_density</code>.</span></td></tr>
+<tr><th scope="row"><code>ridgeProfile(spec)</code></th><td><span class="api-status study">Demo helper</span></td><td>Sends a ridge-profile request object and returns the checked profile. <span class="muted">Sends <code>ridge_profile</code>.</span></td></tr>
+<tr><th scope="row"><code>signalLag(input, spec)</code></th><td><span class="api-status study">Demo helper</span></td><td>Sends a signal input and request and returns the lag result from the checker. <span class="muted">Sends <code>signal_lag</code>.</span></td></tr>
+<tr><th scope="row"><code>sphere(points)</code></th><td><span class="api-status study">Demo helper</span></td><td>Converts [longitude, latitude] degree pairs (at most 1,048,576) to unit-sphere vectors. <span class="muted">Sends <code>sphere</code>.</span></td></tr>
+<tr><th scope="row"><code>thermalVolume()</code></th><td><span class="api-status study">Demo helper</span></td><td>Opens the built-in thermal sample grid and returns the same volume handle shape as volumeGrid, with values copied out of Wasm. <span class="muted">Sends <code>volume_open</code>, <code>volume_frame</code>, <code>volume_column_plan</code>, <code>volume_column_select</code>.</span></td></tr>
+<tr><th scope="row"><code>async volumeGrid(metadata, values)</code></th><td><span class="api-status study">Demo helper</span></td><td>Takes a Float32Array of at most 8 MiB plus grid metadata, copies the samples into Wasm and returns a frozen volume handle. The handle has metadata, plan, field_id, checker, values (a copy), takeValues(), frame(size, view, inspect=null, style=&quot;ray_march&quot;), column({source, name, stock}) and destroy(). <span class="muted">Sends <code>volume_open</code>, <code>volume_frame</code>, <code>volume_column_plan</code>, <code>volume_column_select</code>.</span></td></tr>
+<tr><th scope="row"><code>volumeProfile(scene, axis=2, voxel=null, expectedGrid=null, expectedIdentity=null)</code></th><td><span class="api-status study">Demo helper</span></td><td>Requests a profile along an axis of a volume scene, given as a string, with an optional voxel and expected grid and identity. Returns the checker's profile. <span class="muted">Sends <code>volume_profile</code>.</span></td></tr>
+<tr><th scope="row"><code>volumeShader(style=&quot;ray_march&quot;)</code></th><td><span class="api-status study">Demo helper</span></td><td>Returns {wgsl, shader_hash} for the volume renderer in the ray_march or surface style. <span class="muted">Sends <code>volume_shader</code>.</span></td></tr>
+<tr><th scope="row"><code>async admitVolumeTexture(held, values)</code></th><td><span class="api-status internal">Internal</span></td><td>Checks that a Float32Array matches a volume handle's admitted SHA-256 and texture size, then uploads it as an r32float 3D texture on the compute host device. It returns a lease {texture, device, grid, valid(), destroy()}.</td></tr>
+<tr><th scope="row"><code>brushEndpoint(brush, endpoint, value)</code></th><td><span class="api-status internal">Internal</span></td><td>Asks the checker to move one endpoint of a brush placement to value and returns the resulting brush. Signed zero is preserved in the request. <span class="muted">Sends <code>brush_endpoint</code>.</span></td></tr>
+<tr><th scope="row"><code>brushStep(brush, endpoint, steps)</code></th><td><span class="api-status internal">Internal</span></td><td>Asks the checker to move one endpoint of a brush placement by a signed integer number of steps and returns the resulting brush. <span class="muted">Sends <code>brush_step</code>.</span></td></tr>
+<tr><th scope="row"><code>linkLayout(width, height)</code></th><td><span class="api-status internal">Internal</span></td><td>Returns the compiler's layout for linked views at the given pixel size. <span class="muted">Sends <code>link_layout</code>.</span></td></tr>
+<tr><th scope="row"><code>retainLayout(chart, width, height)</code></th><td><span class="api-status internal">Internal</span></td><td>Lays out a materialized chart in Wasm and keeps it, returning a frozen handle {descriptor, execution, scene, layout(width,height), report(), destroy()}. It is undefined if the module lacks layout_close, and it throws for a chart with a resident device projection. <span class="muted">Sends <code>layout</code>, <code>relayout</code>.</span></td></tr>
+<tr><th scope="row"><code>retainTableLayout(source, name, handle, width, height)</code></th><td><span class="api-status internal">Internal</span></td><td>Builds a chart from a retained dense table on the reference path, lays it out in Wasm and returns the same handle shape as retainLayout. It is undefined if the module lacks execute_packed. <span class="muted">Sends <code>layout_table</code>, <code>relayout</code>.</span></td></tr>
+<tr><th scope="row"><code>selectionEase(easing, t)</code></th><td><span class="api-status internal">Internal</span></td><td>Returns the eased value of t for &quot;linear&quot; or &quot;smoothstep&quot;, with t in 0 through 1. It compiles std::geometry::ease_&lt;name&gt; once to Wasm and calls the export. <span class="muted">Sends <code>emit</code>.</span></td></tr>
+<tr><th scope="row"><code>timelineFrame(elapsedMs, periodMs, last)</code></th><td><span class="api-status internal">Internal</span></td><td>Returns the playback frame index for an elapsed time, period (16 to 60000 ms) and last observation index (below 50000) by calling the compiled std::geometry::timeline_frame. Inputs outside those integer ranges throw E_INTERACTION. <span class="muted">Sends <code>emit</code>.</span></td></tr>
+</tbody></table></div>
+</section>
+
+<section class="step" id="wasm" aria-labelledby="wasm-title">
+<h2 id="wasm-title">WebAssembly interface</h2>
+<p><code>viz.wasm</code> needs no imports. To send a request, call <code>reserve(length)</code>, write the UTF-8 JSON request at the returned address, call <code>execute()</code> and read <code>response_len()</code> bytes at the address it returns. The reply is <code>{"ok": …}</code> or <code>{"error": {"code", "message", …}}</code>. A request is a JSON object whose <code>op</code> names one of the 61 operations below.</p>
+<div class="table-scroll" role="region" aria-label="viz.wasm exports" tabindex="0"><table class="facts ref">
+<thead><tr><th scope="col">Export</th><th scope="col">Status</th><th scope="col">Purpose</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>memory</code></th><td><span class="api-status internal">Internal</span></td><td>The Wasm linear memory. JS writes requests and ipc bytes into it and reads replies and pointer/length records from it.</td></tr>
+<tr><th scope="row"><code>arrow_export_close</code></th><td><span class="api-status internal">Internal</span></td><td>Frees the retained output bytes of the last Arrow export.</td></tr>
+<tr><th scope="row"><code>arrow_stream_reserve</code></th><td><span class="api-status internal">Internal</span></td><td>arrow_stream_reserve(id, bytes): reserves space for the next chunk of an open Arrow stream and returns the pointer to write it to; 0 means failure.</td></tr>
+<tr><th scope="row"><code>dense_close</code></th><td><span class="api-status internal">Internal</span></td><td>dense_close(id): releases a dense table.</td></tr>
+<tr><th scope="row"><code>dense_open</code></th><td><span class="api-status internal">Internal</span></td><td>dense_open(n): allocates a dense table of n 32-bit words and returns its id, or 0 when n is 0, 32 tables are open or the total exceeds the 128 MiB budget.</td></tr>
+<tr><th scope="row"><code>dense_ptr</code></th><td><span class="api-status internal">Internal</span></td><td>dense_ptr(id): returns the pointer to a dense table's words, or 0 if unknown.</td></tr>
+<tr><th scope="row"><code>execute</code></th><td><span class="api-status internal">Internal</span></td><td>Runs the JSON request stored by reserve and returns a pointer to the JSON reply ({ok} or {error}); response_len gives its length. Repeats of an identical query request reuse the previous reply.</td></tr>
+<tr><th scope="row"><code>execute_packed</code></th><td><span class="api-status internal">Internal</span></td><td>Same request grammar as execute, but layout and contour replies reference typed record buffers in memory (hit_records, hit_rectangles, segment_records, band_records) instead of JSON arrays.</td></tr>
+<tr><th scope="row"><code>flight_close</code></th><td><span class="api-status internal">Internal</span></td><td>flight_close(id): closes an open flight scene.</td></tr>
+<tr><th scope="row"><code>flight_sample</code></th><td><span class="api-status internal">Internal</span></td><td>flight_sample(id, elapsed, climb): returns a pointer to f64 values (11 for the pose, 29 with the climb trace), or 0 for an unknown scene or non-finite time.</td></tr>
+<tr><th scope="row"><code>ipc_append</code></th><td><span class="api-status internal">Internal</span></td><td>ipc_append(id, n): grows an ipc stream by n bytes and returns the pointer to fill, or 0 beyond the 128 MiB total limit or on unknown id.</td></tr>
+<tr><th scope="row"><code>ipc_close</code></th><td><span class="api-status internal">Internal</span></td><td>ipc_close(id): releases an ipc byte stream.</td></tr>
+<tr><th scope="row"><code>ipc_open</code></th><td><span class="api-status internal">Internal</span></td><td>Opens an empty byte stream for Arrow, sample or mesh input and returns its id, or 0 when 32 are open.</td></tr>
+<tr><th scope="row"><code>layout_close</code></th><td><span class="api-status internal">Internal</span></td><td>layout_close(id): releases a retained layout.</td></tr>
+<tr><th scope="row"><code>reserve</code></th><td><span class="api-status internal">Internal</span></td><td>reserve(n): resizes the request input buffer to n bytes, clears pending volume, seed and Arrow outputs and returns the pointer to write the request to.</td></tr>
+<tr><th scope="row"><code>response_len</code></th><td><span class="api-status internal">Internal</span></td><td>Returns the byte length of the last reply.</td></tr>
+<tr><th scope="row"><code>result_words</code></th><td><span class="api-status internal">Internal</span></td><td>result_words(n): resizes the buffer for GPU reduction results to n words and returns its pointer, or 0 if n exceeds the limit.</td></tr>
+<tr><th scope="row"><code>volume_close</code></th><td><span class="api-status internal">Internal</span></td><td>volume_close(id): releases a volume recipe.</td></tr>
+</tbody></table></div>
+<div class="table-scroll" role="region" aria-label="Request operations" tabindex="0"><table class="facts ref">
+<thead><tr><th scope="col">Operation</th><th scope="col">What it does</th><th scope="col">Sent by</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>analyze</code></th><td>Parses and checks source and returns definitions, canonical text, laws and cache status.</td><td><code>compiler.check</code></td></tr>
+<tr><th scope="row"><code>catalog</code></th><td>Returns the standard library catalog.</td><td><code>compiler.library</code></td></tr>
+<tr><th scope="row"><code>closure</code></th><td>Returns the minimal source that a named definition needs, with its id and the definitions it contains.</td><td><code>compiler.closure</code></td></tr>
+<tr><th scope="row"><code>evaluate</code></th><td>Runs a definition in the reference interpreter with JSON text arguments and returns the result as a string.</td><td><code>compiler.evaluate</code></td></tr>
+<tr><th scope="row"><code>flight_open</code></th><td>Checks a flight scene JSON text, optionally against an expected frame, and keeps it under a handle id (at most eight).</td><td><code>runtime.flightScene</code></td></tr>
+<tr><th scope="row"><code>flight_project</code></th><td>Projects a chart through an open flight scene.</td><td><code>runtime.flightScene (handle.project)</code></td></tr>
+<tr><th scope="row"><code>flight_plan</code></th><td>Evaluates a flight plan spec against the raw flight JSON and returns the plan.</td><td><code>runtime.flightPlan</code></td></tr>
+<tr><th scope="row"><code>flow_profile</code></th><td>Checks a flow profile request and returns the profile.</td><td><code>runtime.flowProfile</code></td></tr>
+<tr><th scope="row"><code>flow_canvas</code></th><td>Computes a batch of flow canvas rows into Wasm memory and returns a pointer and length for them.</td><td><code>runtime.flowCanvas</code></td></tr>
+<tr><th scope="row"><code>ridge_profile</code></th><td>Checks a ridge profile request and returns the profile.</td><td><code>runtime.ridgeProfile</code></td></tr>
+<tr><th scope="row"><code>signal_lag</code></th><td>Computes the lag result for a signal input and request.</td><td><code>runtime.signalLag</code></td></tr>
+<tr><th scope="row"><code>volume_profile</code></th><td>Returns a profile of a volume scene for an axis, voxel and expected grid and identity.</td><td><code>runtime.volumeProfile</code></td></tr>
+<tr><th scope="row"><code>contours</code></th><td>Computes contour segments for a plane of at most 128 x 128 f32 samples held in an ipc stream; packed mode returns segment_records.</td><td><code>runtime.contours</code></td></tr>
+<tr><th scope="row"><code>volume_open</code></th><td>Creates a volume recipe from the built-in thermal grid, or from metadata plus an ipc sample stream, and returns its id, metadata, plan, checker and sample hash (at most 32 open).</td><td><code>runtime.volumeGrid</code>, <code>runtime.thermalVolume</code></td></tr>
+<tr><th scope="row"><code>volume_column_plan</code></th><td>Compiles a column profile chart (a stock example, the local default or given source and name) for a volume and returns its plan, WGSL and axis positions.</td><td><code>runtime.volumeGrid</code>, <code>runtime.thermalVolume</code></td></tr>
+<tr><th scope="row"><code>volume_column_select</code></th><td>Selects a column from the current checked column plan of a volume.</td><td><code>runtime.volumeGrid</code>, <code>runtime.thermalVolume</code></td></tr>
+<tr><th scope="row"><code>volume_frame</code></th><td>Returns the render plan, uniforms and study identity for a volume at a size, view, inspect voxel and style.</td><td><code>runtime.volumeGrid</code>, <code>runtime.thermalVolume</code></td></tr>
+<tr><th scope="row"><code>volume_shader</code></th><td>Returns the volume WGSL and its hash for the ray_march or surface style.</td><td><code>runtime.volumeShader</code></td></tr>
+<tr><th scope="row"><code>lunar_catalogues</code></th><td>Checks the gazetteer and Apollo catalogue values.</td><td><code>runtime.lunarCatalogues</code></td></tr>
+<tr><th scope="row"><code>planet</code></th><td>Returns the planet shader WGSL with its uniform size and coordinate conventions.</td><td><code>runtime.planet</code></td></tr>
+<tr><th scope="row"><code>orbit</code></th><td>Samples an orbit (default Moon) at a day and optionally returns a sampled path and the elements.</td><td><code>runtime.orbit</code></td></tr>
+<tr><th scope="row"><code>reference_sample</code></th><td>Binds 1 to 4,096 rows to a chart on the CPU in f64 for inspection only.</td><td><code>runtime.referenceSample</code></td></tr>
+<tr><th scope="row"><code>flow_clock</code></th><td>Returns the flow field clock for a start, step and step count.</td><td><code>runtime.flowClock</code></td></tr>
+<tr><th scope="row"><code>flow_seeds</code></th><td>Generates up to 65,536 seed points from a recipe, leaving them in Wasm memory, and returns their pointer and a SHA-256.</td><td><code>runtime.flowSeeds</code></td></tr>
+<tr><th scope="row"><code>flow_field</code></th><td>Compiles u and v (and optional advance) definitions into a flow field with its transport recipe.</td><td><code>runtime.flowField</code></td></tr>
+<tr><th scope="row"><code>projection_density</code></th><td>Returns the checked linked projection density recipe; with a shader_hash it returns the shader suffix for that exact hash, and null if the chart has no such plan.</td><td><code>compiler.projectionDensity</code>, <code>runtime.prepare (linked chart density lookup)</code></td></tr>
+<tr><th scope="row"><code>linked_normalize</code></th><td>Normalizes linked points against an expected plan, leaving the f32 result in Wasm memory and returning its pointer and length.</td><td><code>runtime.linkedNormalize</code></td></tr>
+<tr><th scope="row"><code>histogram_chart</code></th><td>Checks a consumer histogram chart against the linked producer chart plan for a row count and returns its recipe or description.</td><td><code>compiler.histogramChart</code>, <code>runtime.attachHistogramChart</code>, <code>runtime.replaceHistogramChart</code>, <code>runtime.replaceLinkedChart</code></td></tr>
+<tr><th scope="row"><code>linked_compaction</code></th><td>Returns the compaction recipe for a linked single-mark f32 projection with the exact kernel id, and errors otherwise.</td><td><code>runtime.prepareLinkedCompaction</code></td></tr>
+<tr><th scope="row"><code>link_layout</code></th><td>Returns the compiler's linked-view layout for a width and height.</td><td><code>runtime.linkLayout</code></td></tr>
+<tr><th scope="row"><code>sphere</code></th><td>Converts longitude and latitude degree pairs into unit-sphere vectors.</td><td><code>runtime.sphere</code></td></tr>
+<tr><th scope="row"><code>decode_gltf</code></th><td>Decodes glTF or GLB bytes from an ipc stream into a mesh.</td><td><code>runtime.decodeGltf</code></td></tr>
+<tr><th scope="row"><code>fields</code></th><td>Lists the editable fields of a definition.</td><td><code>compiler.fields</code></td></tr>
+<tr><th scope="row"><code>preview</code></th><td>Applies field edits, re-checks the resulting source and returns the candidate source with the graph changes.</td><td><code>compiler.preview</code></td></tr>
+<tr><th scope="row"><code>emit</code></th><td>Compiles a definition to Wasm or WebGPU (auto, wasm or webgpu target) and returns its metadata with a pointer and length for the binary.</td><td><code>compiler.compile</code>, <code>runtime.timelineFrame</code>, <code>runtime.selectionEase</code></td></tr>
+<tr><th scope="row"><code>compile</code></th><td>Compiles a scalar definition for Wasm, and for a kernel with gpu true also its WebGPU module, ABI and matching proof receipt.</td><td><code>std.wasm.compile</code>, <code>std.gpu.compile</code>, <code>std.gpu.map</code></td></tr>
+<tr><th scope="row"><code>export_arrow</code></th><td>Encodes a dense table block as Arrow IPC with metadata, field metadata and optional batch size, leaving the bytes in Wasm memory.</td><td><code>runtime.exportArrow</code></td></tr>
+<tr><th scope="row"><code>inspect</code></th><td>Inspects Arrow IPC bytes held in an ipc stream, with an optional SHA-256 of the bytes.</td><td><code>runtime.inspectArrow</code></td></tr>
+<tr><th scope="row"><code>arrow_stream_open</code></th><td>Opens a streamed Arrow decode for a chart and exact row count and returns the byte sizes and chunk limits.</td><td><code>stream.js (runtime.prepareArrowStream)</code></td></tr>
+<tr><th scope="row"><code>arrow_stream_step</code></th><td>Decodes and packs the next piece of the reserved chunk and returns the packed range, consumed bytes and whether the chunk is done.</td><td><code>stream.js (runtime.prepareArrowStream)</code></td></tr>
+<tr><th scope="row"><code>arrow_stream_finish</code></th><td>Finishes the stream and returns the chart, execution record, module and mesh for projection.</td><td><code>stream.js (runtime.prepareArrowStream)</code></td></tr>
+<tr><th scope="row"><code>arrow_stream_close</code></th><td>Releases an Arrow stream handle.</td><td><code>stream.js (runtime.prepareArrowStream)</code></td></tr>
+<tr><th scope="row"><code>ir</code></th><td>Returns the numeric IR plan, its flow, the result with args, or a trace with args and trace; other flag combinations error.</td><td><code>runtime.ir</code>, <code>runtime.irFlow</code>, <code>runtime.irTrace</code>, <code>compiler.ir</code>, <code>compiler.irFlow</code>, <code>compiler.irTrace</code></td></tr>
+<tr><th scope="row"><code>graph</code></th><td>Returns the visual graph of a definition.</td><td><code>runtime.graph</code>, <code>compiler.graph</code></td></tr>
+<tr><th scope="row"><code>graph_flow</code></th><td>Returns the flow of the visual graph, optionally focused.</td><td><code>runtime.graphFlow</code>, <code>compiler.graphFlow</code></td></tr>
+<tr><th scope="row"><code>match</code></th><td>Runs the data matching request and returns its result.</td><td><code>runtime.match</code></td></tr>
+<tr><th scope="row"><code>evaluate_pair</code></th><td>Evaluates a definition against a comparison fixture JSON and returns evidence, comparison and datasets.</td><td><code>runtime.evaluatePair</code></td></tr>
+<tr><th scope="row"><code>preview_requirements</code></th><td>Describes the assertion fields of one fixture and optionally the status after edits, against original snapshot JSON strings.</td><td><code>compiler.previewRequirements</code></td></tr>
+<tr><th scope="row"><code>review_fixtures</code></th><td>Re-checks all fixtures of a chart against the original snapshot JSON strings.</td><td><code>compiler.reviewFixtures</code></td></tr>
+<tr><th scope="row"><code>compare</code></th><td>Runs a comparison spec against checked source.</td><td><code>runtime.compare</code></td></tr>
+<tr><th scope="row"><code>finish</code></th><td>Completes a GPU-reduced chart from the reduction result words left in Wasm memory by result_words.</td><td><code>runtime.prepare</code>, <code>runtime.prepareSnapshot</code>, <code>runtime.prepareArrow</code>, <code>runtime.prepareTable</code></td></tr>
+<tr><th scope="row"><code>review_arrow</code></th><td>Compares two Arrow snapshots, by position or by key, and returns the review.</td><td><code>compiler.reviewArrow</code></td></tr>
+<tr><th scope="row"><code>brush_endpoint</code></th><td>Moves one endpoint of a brush placement to a value.</td><td><code>runtime.brushEndpoint</code></td></tr>
+<tr><th scope="row"><code>brush_step</code></th><td>Moves one endpoint of a brush placement by a number of steps.</td><td><code>runtime.brushStep</code></td></tr>
+<tr><th scope="row"><code>align_time</code></th><td>Aligns time series against checked source using a request spec; rejects requests over the byte budget.</td><td><code>runtime.alignTime</code></td></tr>
+<tr><th scope="row"><code>review_data</code></th><td>Compares two data snapshots and returns the review.</td><td><code>compiler.reviewData</code></td></tr>
+<tr><th scope="row"><code>snapshot_data</code></th><td>Returns editor data for a Studio JSON snapshot and its fingerprint.</td><td><code>compiler.snapshotData</code></td></tr>
+<tr><th scope="row"><code>prepare</code></th><td>Binds a dataset (rows, an ipc stream, a snapshot or a dense block) to a chart and returns the chart, execution plan and, when dispatching, the packed input and kernel module.</td><td><code>runtime.bind</code>, <code>runtime.prepare</code>, <code>runtime.prepareSnapshot</code>, <code>runtime.prepareArrow</code>, <code>runtime.prepareTable</code></td></tr>
+<tr><th scope="row"><code>layout</code></th><td>Lays out a chart at a width and height, optionally with resident axis ranges or fixed domains, and optionally retains it under a handle (at most 16, 32 MiB charge).</td><td><code>runtime.layout</code>, <code>runtime.retainLayout</code></td></tr>
+<tr><th scope="row"><code>layout_table</code></th><td>Builds a chart from a dense table block on the reference path, lays it out and retains it under a handle.</td><td><code>runtime.retainTableLayout</code></td></tr>
+<tr><th scope="row"><code>relayout</code></th><td>Lays out a retained chart again at a new size and returns the scene.</td><td><code>runtime.retainLayout (handle.layout)</code>, <code>runtime.retainTableLayout (handle.layout)</code></td></tr>
+</tbody></table></div>
+</section>
+
+<section class="step" id="diagnostics" aria-labelledby="diagnostics-title">
+<h2 id="diagnostics-title">Diagnostics</h2>
+<p>A diagnostic is JSON with a <code>code</code> for routing, a <code>message</code>, the <code>definition</code> when known and a one-based <code>location</code> for parse errors. Each example below raises its code when the site's tests run.</p>
+<div class="table-scroll" role="region" aria-label="Diagnostics" tabindex="0"><table class="facts ref">
+<thead><tr><th scope="col">Code</th><th scope="col">Raised when</th><th scope="col">Example</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>E_PARSE</code></th><td>The text is not valid syntax, a name is reserved or a literal is out of range.</td><td><code class="block">pub fn f( -&gt; i64 { 1 }</code></td></tr>
+<tr><th scope="row"><code>E_BIND</code></th><td>A variable is used outside the scope that binds it.</td><td><code class="block">pub fn f() -&gt; i64 { x }</code></td></tr>
+<tr><th scope="row"><code>E_UNKNOWN</code></th><td>A call names no definition, built-in or import.</td><td><code class="block">pub fn f() -&gt; i64 { g() }</code></td></tr>
+<tr><th scope="row"><code>E_TYPE</code></th><td>A value has a different type from the one expected.</td><td><code class="block">pub fn f() -&gt; i64 { 1.0 }</code></td></tr>
+<tr><th scope="row"><code>E_ARITY</code></th><td>A call passes the wrong number of arguments.</td><td><code class="block">pub fn f() -&gt; f64 { fmin(1.0) }</code></td></tr>
+<tr><th scope="row"><code>E_INFER</code></th><td>Ok or Err appears where no Result type is expected.</td><td><code class="block">pub fn f() -&gt; i64 { let r = Ok(1); 2 }</code></td></tr>
+<tr><th scope="row"><code>E_TRY</code></th><td>? is used in a function that does not return Result, or the error types differ.</td><td><code class="block">fn g() -&gt; Result&lt;i64, String&gt; { Ok(1) }
+pub fn f() -&gt; i64 { g()? }</code></td></tr>
+<tr><th scope="row"><code>E_EFFECT</code></th><td>A caller does not declare a capability its callee needs.</td><td><code class="block">rust fn r(x: i64) -&gt; i64 needs [Io] = crate::r;
+pub fn f(x: i64) -&gt; i64 { r(x) }</code></td></tr>
+<tr><th scope="row"><code>E_CYCLE</code></th><td>Definitions call each other recursively.</td><td><code class="block">pub fn f(x: i64) -&gt; i64 { f(x) }</code></td></tr>
+<tr><th scope="row"><code>E_LAW_CALL</code></th><td>Code calls a law as if it were a function.</td><td><code class="block">law a() { true }
+pub fn f() -&gt; bool { a() }</code></td></tr>
+<tr><th scope="row"><code>E_SPEC</code></th><td>A specification helper calls an ordinary function or import.</td><td><code class="block">fn g(x: i64) -&gt; i64 { x }
+spec fn s(x: i64) -&gt; bool { g(x) &gt; 0 }</code></td></tr>
+<tr><th scope="row"><code>E_LAW</code></th><td>A law found a counterexample; details.inputs names it.</td><td><code class="block">law wrong(n: i64 in 0..=3) { n &lt; 3 }</code></td></tr>
+<tr><th scope="row"><code>E_LIMIT</code></th><td>A dependency path, law domain or evaluation budget exceeds its limit.</td><td><code class="block">law big(a: i64 in 0..=1000, b: i64 in 0..=1000) { a + b &gt;= 0 }</code></td></tr>
+<tr><th scope="row"><code>E_ARG</code></th><td>A JSON argument does not match the parameter type.</td><td><code class="block">pub fn f(x: i64) -&gt; i64 { x }</code> <span class="muted">called as</span> <code>viz run FILE f '[1.5]'</code></td></tr>
+<tr><th scope="row"><code>E_TRAP</code></th><td>Arithmetic overflowed, divided by zero or produced a non-finite number.</td><td><code class="block">pub fn f(x: i64) -&gt; i64 { 10 / x }</code> <span class="muted">called as</span> <code>viz run FILE f '[0]'</code></td></tr>
+<tr><th scope="row"><code>E_REQUIRES</code></th><td>A caller broke a requires clause.</td><td><code class="block">pub fn f(x: i64) -&gt; i64 requires x &gt; 0 { x }</code> <span class="muted">called as</span> <code>viz run FILE f '[0]'</code></td></tr>
+<tr><th scope="row"><code>E_ENSURES</code></th><td>A body broke its ensures clause.</td><td><code class="block">pub fn f(x: i64) -&gt; i64 ensures result &gt; 0 { x }</code> <span class="muted">called as</span> <code>viz run FILE f '[0]'</code></td></tr>
+<tr><th scope="row"><code>E_UNITS</code></th><td>Units are missing axis labels or are set on a chart kind without numeric axes.</td><td><code class="block">pub chart c(x: f64, y: f64) {
+    missing reject;
+    units &quot;h&quot;, &quot;m&quot;;
+    line(x, y);
+}</code></td></tr>
+<tr><th scope="row"><code>E_FACET</code></th><td>A facet is not on one line series over an input String column.</td><td><code class="block">pub chart c(s: i64, x: f64, y: f64) {
+    missing gap;
+    facet by(s);
+    line(x, y);
+}</code></td></tr>
+<tr><th scope="row"><code>E_UNCERTAINTY</code></th><td>An uncertainty band is not on one line series.</td><td><code class="block">pub chart c(x: f64, y: f64, lo: f64, hi: f64) {
+    missing gap;
+    uncertainty(lo, hi);
+    scatter(x, y);
+}</code></td></tr>
+<tr><th scope="row"><code>E_SAMPLE</code></th><td>Sampling is not on one line series or its budget is out of range.</td><td><code class="block">pub chart c(x: f64, y: f64) {
+    missing gap;
+    sample minmax(16);
+    scatter(x, y);
+}</code></td></tr>
+<tr><th scope="row"><code>E_INTERACTION</code></th><td>An interaction, guide or animation clause conflicts with the chart or its other clauses.</td><td><code class="block">pub chart c(x: f64, y: f64) {
+    missing reject;
+    callout &quot;Pinned&quot; at selection;
+    line(x, y);
+}</code></td></tr>
+<tr><th scope="row"><code>E_PERFORMANCE</code></th><td>A performance block asks for something the chart or its device plan cannot meet.</td><td><code class="block">pub chart c(x: f64, y: f64) {
+    missing reject;
+    performance {
+        resident gpu;
+    }
+    line(x, y);
+}</code></td></tr>
+</tbody></table></div>
+</section>
+
+<section class="step" id="limits" aria-labelledby="limits-title">
+<h2 id="limits-title">Limits</h2>
+<div class="table-scroll"><table class="facts ref">
+<thead><tr><th scope="col">Resource</th><th scope="col">Current maximum</th></tr></thead>
+<tbody>
+<tr><th scope="row">Source file</th><td>1 MiB and 100,000 token trees</td></tr>
+<tr><th scope="row">Parameters</th><td>32 per function or import, 16 per law</td></tr>
+<tr><th scope="row">Nesting</th><td>32 delimiter groups, 16 nested Result types, 48 expression levels, 48 definitions on a dependency path</td></tr>
+<tr><th scope="row">Law domain</th><td>100,000 input combinations per law</td></tr>
+<tr><th scope="row">Interpreter</th><td>96 nested evaluations and 10 million expression steps per call or per law</td></tr>
+<tr><th scope="row">Series</th><td>4 per chart, 1 for histogram, heatmap, donut, surface, flow, sankey and matrix</td></tr>
+<tr><th scope="row">Labels</th><td>Titles, axes, units and series names up to 256 bytes on one line; callout and guide labels 1–96 characters</td></tr>
+<tr><th scope="row">Summaries</th><td>1–16 named statistics</td></tr>
+<tr><th scope="row">Histogram bins</th><td>1 through 200, 12 by default</td></tr>
+<tr><th scope="row">Animation</th><td>1 through 10,000 ms per transition; a timeline step every 16 through 60,000 ms</td></tr>
+<tr><th scope="row">Facets</th><td>4 panels</td></tr>
+<tr><th scope="row">Callouts and guides</th><td>8 callouts and 4 rules or regions per chart; a brush moves one of the regions</td></tr>
+</tbody></table></div>
+</section>
+</article>
+</div>
+</main>
+<footer class="site-footer"><span>viz-lang · a typed, agent-first visualization language</span>
+<nav aria-label="More"><a href="./index.html">Overview</a><a href="./learn.html">Learn</a><a href="./tutorial.html">Tutorial</a><a href="./reference.html">Reference</a><a href="./playground.html">Playground</a><a href="./examples.html">Examples</a><a href="./architecture.html">Architecture</a><a href="./performance.html">Performance</a><a href="./viz-lang-Studio.html">Plot Studio</a><a href="https://github.com/caHaber/viz-lang/blob/main/ROADMAP.md">Roadmap</a></nav></footer>
+</body>
+</html>
