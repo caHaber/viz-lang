@@ -1,8 +1,8 @@
 {
   "format": "viz-lang:compiler-bootstrap@1",
-  "checker": "c50809241c92c53f34922dbbb0009fd5d0d1f00f394f974b5768a48c320454f8",
-  "source_sha256": "9e80fc6a22d9188a1cc550355fae87cc24b0042f3fb03890179d1bf7c15b0e3a",
-  "canonical_sha256": "bbfb22a6b65aa979c91127b26603110b63a86262dffdc1140eb693a376da0da1",
+  "checker": "4a12dc99c1a8f6133d54c3b2744c17cbe62f783d7d33659d1e945f04a8c6dda5",
+  "source_sha256": "ea9fe8d1796afcda63547d283f6f8dcf62409307205731ab07c06423a7cbc807",
+  "canonical_sha256": "ac46cf8b95d908e1ebb4934abf8deed407c8327bd69f0e942716982b1cf09082",
   "policies": [
     {
       "symbol": "std::compiler::gpu_lowering",
@@ -75,6 +75,46 @@
       "wasm_sha256": "5d3b6000dafe1ba67304ae136e8d8b40767ec39bc864bc845f20cf34b5966b2c",
       "guarded_draft": {
         "definition_id": "0608ea01509fb593d61718885f3f70cc6d490e4ffa3a498bdf5d164db0406921",
+        "stale": "E_EDIT",
+        "invalid_type": "E_TYPE"
+      }
+    },
+    {
+      "symbol": "std::compiler::numeric_class",
+      "definition_id": "9bfe1b00a5a9b613a86e297a70f02dd05243eff0d1c33926f3ed2228d9753255",
+      "canonical_sha256": "fff4bec02ebe52ae8227b2b71807f2855a9e9fcdfdc7f24ec4a295a9c327d4d4",
+      "order": {
+        "op": [
+          "add",
+          "subtract",
+          "multiply",
+          "divide",
+          "minimum",
+          "maximum"
+        ],
+        "left": [
+          "general_finite",
+          "either_signed_zero",
+          "either_unit"
+        ],
+        "right": [
+          "general_finite",
+          "either_signed_zero",
+          "either_unit"
+        ]
+      },
+      "candidates": [
+        "general_finite",
+        "either_signed_zero",
+        "either_unit"
+      ],
+      "descriptor_count": 54,
+      "table_hex": "000000000102000200000000000102000200000100010101000102000000010001000002000000000100000002000000000100000002",
+      "table_sha256": "9a7597979641536733798809a6c548d40a8cb06ccfcce058f52fed65b7278281",
+      "wasm_bytes": 508,
+      "wasm_sha256": "bb0a0f4fd78c61cd0d48d64259f46b87adb7aed9c3999f15f6c12eb1cd433f82",
+      "guarded_draft": {
+        "definition_id": "29a8f8d0d75aea6f1d8643b28c5249b1500854d2df4312abaaf82c414f698848",
         "stale": "E_EDIT",
         "invalid_type": "E_TYPE"
       }
