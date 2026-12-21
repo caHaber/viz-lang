@@ -41,7 +41,7 @@ Use the setup and platform dependencies below.
 The full backlog is in [ROADMAP.md](ROADMAP.md#backlog-and-paused-work), with each task key, branch, commit and next action. Three things matter before starting anything:
 
 - The approved compiler chain begins with VIL-48. Each piece waits for the one before it to merge, and each needs an independent high-level Antigravity review.
-- Four drafts stay paused, with their independent reviews held: VIL-42 at `2b51f7f`, VIL-37 at `c4a1e15`, VIL-43 at `25d6c4c` and VIL-45 at `8cee513`. Each needs a rebase onto `main` before its push. VIL-46 is an unbuilt draft at `38d845b`.
+- VIL-46 stays paused as an unbuilt draft at `38d845b`. VIL-42, VIL-37, VIL-43 and VIL-45 were cancelled, so their work is not on main. Their last commits are `2b51f7f`, `c4a1e15` (on origin), `6e40af4` and `8cee513`. Several of these commits are on no branch, so the backlog section lists what to keep before any cleanup.
 - `main` fails two checks: the CPU lab Clippy `-D warnings` with cranelift and llvm (VIL-73) and the Python 3.9 bench test (VIL-81).
 
 ## Start in a fresh conversation
