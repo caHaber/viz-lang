@@ -36,6 +36,14 @@ npm --prefix viz run test:bootstrap
 
 Use the setup and platform dependencies below.
 
+## Paused work and backlog
+
+The full backlog is in [ROADMAP.md](ROADMAP.md#backlog-and-paused-work), with each task key, branch, commit and next action. Three things matter before starting anything:
+
+- The approved compiler chain begins with VIL-48. Each piece waits for the one before it to merge, and each needs an independent high-level Antigravity review.
+- Four drafts stay paused, with their independent reviews held: VIL-42 at `2b51f7f`, VIL-37 at `c4a1e15`, VIL-43 at `25d6c4c` and VIL-45 at `8cee513`. Each needs a rebase onto `main` before its push. VIL-46 is an unbuilt draft at `38d845b`.
+- `main` fails two checks: the CPU lab Clippy `-D warnings` with cranelift and llvm (VIL-73) and the Python 3.9 bench test (VIL-81).
+
 ## Start in a fresh conversation
 
 Open a checkout of `caHaber/viz-lang` and send the following prompt.
