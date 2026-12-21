@@ -255,7 +255,7 @@ Recorded on 21 December from the task records, with main at `8ba8c7c`. Every ent
 
 ### Approved compiler chain (VIL-84)
 
-The project owner approved this chain on 20 December. It starts with VIL-48 and runs in this order, each piece after the one before it merges. The approved choices are: a core compiler that keeps charts in Rust, recursion with a `decreases` measure checked by Z3, the own-verifier reading for proof queries, and the translation check. Z3 stays the only prover and an outside program, and the self-hosted compiler emits Wasm only. Pieces 1 to 4 update the Learn and Reference pages. Native viz has no Wasm engine, so the bootstrap stages run in Node and the browser.
+The project owner approved this chain on 20 December. It starts with VIL-48 and runs in this order, each piece after the one before it merges. The approved choices are: a core compiler that keeps charts in Rust, recursion with a `decreases` measure checked by Z3, the own-verifier reading for proof queries, and the translation check. Z3 stays the only prover and an outside program, and the self-hosted compiler emits Wasm only. Every piece changes the language, so every piece updates the Learn and Reference pages in the same change, as the project requires for each language, library, CLI or API change. The approved card names pieces 1 to 4 for those pages; that list is not an exclusion. The card's parts 5 and 6 are VIL-89 and VIL-90, and they also update `docs/verification.md`. Native viz has no Wasm engine, so the bootstrap stages run in Node and the browser.
 
 1. **VIL-48** Expand the typed scalar IR to i64, bool, branches and calls. Paused and idle, not started. Its branch `inf/expand-the-typed-scalar-ir-to-i64-bool-branches-5ce0` is at main `8ba8c7c` with no commits of its own. It is the first gate and needs its own high-level review.
 2. **VIL-85** Add recursion with proved termination. Waits for VIL-48. A recursion without a measure still fails `E_CYCLE`.
@@ -263,8 +263,8 @@ The project owner approved this chain on 20 December. It starts with VIL-48 and 
 4. **VIL-87** Add records and enums with exhaustive match. Waits for VIL-86.
 5. **VIL-55** Self-host a checked scalar Wasm emitter with staged bootstrap. VIL-84 re-briefed it to use VIL-86 buffers and VIL-87 records, so it no longer waits on VIL-50 or VIL-54. Its record lists VIL-48 and VIL-87 as waits.
 6. **VIL-88** Self-host the front end and close the bootstrap. Waits for VIL-55. Adds a written token specification, `viz bootstrap` with stages 1 to 3, and Z3 proofs that gate each stage.
-7. **VIL-89** Let the compiler write its own Z3 proof queries (own-verifier reading). Waits for VIL-88.
-8. **VIL-90** Prove each emitted integer and bool Wasm function matches its source (translation check). Waits for VIL-88. Functions with arrays or records are listed as tested, not proved.
+7. **VIL-89** Let the compiler write its own Z3 proof queries (own-verifier reading). Waits for VIL-88. Also updates `docs/verification.md`.
+8. **VIL-90** Prove each emitted integer and bool Wasm function matches its source (translation check). Waits for VIL-88. Also updates `docs/verification.md`. Functions with arrays or records are listed as tested, not proved.
 9. **VIL-91** Plan whether `viz` ships the self-hosted compiler by default. A plan step that asks the owner before building. Waits for VIL-88.
 
 Not in the chain: VIL-50 and VIL-54 are not needed for it. The whole-compiler plan (charts, layout and WGSL in viz-lang) was not chosen. VIL-83 is the open parent and VIL-82 and VIL-67 are answered. Z3 stays the only prover, and no proof assistant is planned.
