@@ -248,3 +248,75 @@ An agent should be able to inspect, edit, execute and test how a chart responds 
 A [region brush](docs/interactions.md#brush-a-region) moves the ends of a named x-axis region in checked steps on Gauges and in Studio. Proposals keep original data coordinates and cannot repeat a sibling region. The gauges carry the selected interval through display-budget changes and explain each boundary.
 
 **Next acceptance test.** Add undo to Studio's brush review. Link a brushed interval across two charts with distinct axes by declared fields. Test a device lost during a drag, keyboard and touch on a physical phone, and reduced motion.
+
+## Backlog and paused work
+
+Recorded on 21 December from the task records, with main at `8ba8c7c`. Every entry names its task key. Nothing below is started unless its record says so. Before relying on a branch or commit, check it: `git branch --contains <sha>` and `git ls-remote origin`. Every viz-lang change gets an independent check by a high-intelligence Antigravity model before it merges. Plans and changes to the language itself are worked on at the high level or above, and if no such model is available, the change waits.
+
+### Approved compiler chain (VIL-84)
+
+The project owner approved this chain on 20 December. It starts with VIL-48. VIL-85, VIL-86 and VIL-87 each wait for the one before, and VIL-55 waits for VIL-48 and VIL-87. VIL-88 waits for VIL-55. VIL-89, VIL-90 and VIL-91 each wait only for VIL-88, so they can run in parallel once it merges. The approved choices are: a core compiler that keeps charts in Rust, recursion with a `decreases` measure checked by Z3, the own-verifier reading for proof queries, and the translation check. Z3 stays the only prover and an outside program, and the self-hosted compiler emits Wasm only. VIL-48, VIL-85, VIL-86, VIL-87, VIL-55, VIL-88, VIL-89 and VIL-90 each update the Learn and Reference pages in the same change, as the project requires for every language, library, CLI or API change. The approved card's parts 1 to 6 are VIL-85 to VIL-90; its list naming parts 1 to 4 for those pages is not an exclusion. VIL-89 and VIL-90 also update `docs/verification.md`. VIL-91 is a plan step and changes neither the language nor those pages. Native viz has no Wasm engine, so the bootstrap stages run in Node and the browser.
+
+1. **VIL-48** Expand the typed scalar IR to i64, bool, branches and calls. Paused and idle, not started. Its branch `inf/expand-the-typed-scalar-ir-to-i64-bool-branches-5ce0` is at main `8ba8c7c` with no commits of its own. It is the first gate and needs its own high-level review.
+2. **VIL-85** Add recursion with proved termination. Waits for VIL-48. A recursion without a measure still fails `E_CYCLE`.
+3. **VIL-86** Add arrays and byte text with proved bounds. Waits for VIL-85.
+4. **VIL-87** Add records and enums with exhaustive match. Waits for VIL-86.
+5. **VIL-55** Self-host a checked scalar Wasm emitter with staged bootstrap. VIL-84 re-briefed it to use VIL-86 buffers and VIL-87 records, so it no longer waits on VIL-50 or VIL-54. Its record lists VIL-48 and VIL-87 as waits.
+6. **VIL-88** Self-host the front end and close the bootstrap. Waits for VIL-55. Adds a written token specification, `viz bootstrap` with stages 1 to 3, and Z3 proofs that gate each stage.
+7. **VIL-89** Let the compiler write its own Z3 proof queries (own-verifier reading). Waits for VIL-88. Also updates `docs/verification.md`.
+8. **VIL-90** Prove each emitted integer and bool Wasm function matches its source (translation check). Waits for VIL-88. Also updates `docs/verification.md`. Functions with arrays or records are listed as tested, not proved.
+9. **VIL-91** Plan whether `viz` ships the self-hosted compiler by default. A plan step that asks the owner before building. Waits for VIL-88. Changes neither the language nor the docs pages.
+
+Not in the chain: VIL-50 and VIL-54 are not needed for it. The whole-compiler plan (charts, layout and WGSL in viz-lang) was not chosen. VIL-83 is the open parent and VIL-82 and VIL-67 are answered. Z3 stays the only prover, and no proof assistant is planned.
+
+### Paused and cancelled drafts
+
+VIL-79 listed ten paused records on 20 December. Two are still paused: VIL-46 and VIL-48. The other eight were cancelled or superseded. Cancelled work was not delivered, so none of it is on main. Their commits are kept here for recovery and are not paused work.
+
+- **VIL-46** (paused, idle) Stream unknown-length Arrow IPC into GPU storage in sessions. An unbuilt draft: branch `inf/stream-unknown-length-arrow-ipc-into-gpu-storage-df93` at `38d845b`, local only in a live worktree, not pushed, not compiled, not tested, no pull request. The draft grows stream input in bounded device segments, capped by `max_rows` and `max_bytes`, and adds the session actions `stream_open`, `stream_write`, `stream_finish`, `select`, `brush`, `attach`, `replace` and `inspect_linked`. It found that the 16 MiB session budget blocks million-row producers; the draft uses 256 MiB. Remaining: build; tests in `tests/arrow_stream_gpu.rs` (segment growth, cap refusal, and the 1,048,576-row receipt of 9 segments, 12,582,912 segment bytes, 12,000,000 upload, copy and input bytes, and 24,582,912 peak bytes); session tests for stream splits, producer reuse, stale revisions and recovery; an Arrow mode in `bench/session_device.py`; the three session docs; capabilities; Learn and Reference; break-and-restore; independent review. The browser `prepareArrowStream` and `viz stream-review` still need a declared row count.
+- **VIL-42** (cancelled) Clear a committed pin with pointer and touch. Latest committed version `2b51f7f`, on base `37b6b47`. Its push conditions passed at `273089d`, and live proof run 1 at `2b51f7f` gave verdict go. VIL-68 cleared the code at `2b51f7f` with no findings; its first pass at `dd60d0b` had four auto-fix findings, all fixed in `2b51f7f`. Live proof run 1 at `2b51f7f` gave verdict go. Its proof read stopped on quota and VIL-68 was then cancelled, so no proof read is recorded. No branch names `2b51f7f`; the branch the draft named no longer exists. Main has no pin clearing by pointer or touch. Before any use, rebase onto `8ba8c7c`: the change overlaps `docs/learn.html`, `docs/reference.html`, `docs/viz-lang-Studio.html` and `HANDOFF.md`. The regenerated docs are in `50b038c` and `2b51f7f`. Not run from its report: the gallery tests, which rewrite the committed preview PNGs on a software adapter.
+- **VIL-37** (cancelled) Hash raw input categories for `data_hash` in `viz plot`. Pushed to origin at `c4a1e15` on branch `inf/hash-raw-input-categories-for-data-hash-in-viz-f798`. That commit is patch-identical to the reviewed `5a2597b`, which no branch names. Push conditions passed at `c4a1e15`, and live proof run live-2 at `c4a1e15` passed all five scenarios. Its review (VIL-76) was superseded before the proof was read. No pull request. Not run: the workspace-wide test and the wasm32 Clippy, because the change touches only the CLI crate; Z3 is not installed on that machine, so tests that need it skip. Corrections from the record: `src/store.rs:685` is a visual fixture hash, not the raw-input `data_id`; the raw id is in `src/web.rs`, `src/review.rs` and `viz/src/expectation.rs`.
+- **VIL-43** (cancelled) Wire Studio's plot-brush hook and add the `harbor_run` study, with multi-step brush undo (ROADMAP goal 7). Latest head `25d6c4c`, on base `7c201e8`. It is the fix commit that resolves the three round-1 findings of the first version sent for review, `6e40af4` (on base `3866978`). Neither commit is on a branch or on main. The reread of `25d6c4c` (VIL-75) was cancelled without a verdict. No live proof was recorded, and its push-condition gate at `25d6c4c` stopped with an uncaught `E_SOLVER` error in `gallery-index.mjs` (Z3 not on the path) after the `gallery-values` rounds. The log is in its evidence folder, and no VIL-43 report recorded the outcome.
+- **VIL-45** (cancelled) Fail closed on uncaptured WebGPU errors in every browser view. Latest committed version `8cee513`, on base `5c9e1d7`; it differs from `9881dd9` only in `HANDOFF.md`. Push conditions passed at `9881dd9`. The earlier version `d217681` got seven findings from its review (VIL-63, cancelled without a verdict). No branch names `8cee513`. No live proof. Not done from its report: a way to recover from a faulted device (the runtime now refuses it for good); an overall time limit for `histogram-chart.mjs` and `dot-engine.mjs`, which print nothing until they finish; hardware WebGPU behaviour, which is unproven.
+
+Dependencies on cancelled work: the plans of VIL-39, VIL-47, VIL-49, VIL-50, VIL-51, VIL-53 and VIL-71 name VIL-37, VIL-42, VIL-43 or VIL-45 as prerequisites. Those records no longer list the cancelled tasks as blockers, but their plans assumed the cancelled code. Start from main without it.
+
+### Recovery
+
+Checked on 21 December against every ref, including `refs/infinitary/kept/*`, the reflog, worktree heads and the evidence folders. Nothing was written. Git has no stash entries, tags or notes.
+
+- Kept, through `refs/infinitary/kept/<task>`: `2b51f7f` and `273089d` (`0bc6b51d`, VIL-42); `9881dd9`, `80db48e`, `85aaf00`, `d217681` and `8cee513` (`dc5d1f5a`, VIL-45); `c4a1e15` (`f7983345`, VIL-37); `25d6c4c` (`c1fd8571`, VIL-43).
+- Reflog only: `dd60d0b`, VIL-42's first version, superseded by `2b51f7f`, which is kept.
+- Reachable from no ref: `6e40af4`, the first version sent for review for VIL-43, whose findings are fixed in the kept `25d6c4c`. And `5a2597b`, VIL-37's reviewed version, whose patch is `c4a1e15` on origin. These two are at risk of removal by garbage collection. Their evidence folders name them in logs but hold no patch.
+- Only branches: VIL-46's `38d845b`, on a live branch in a worktree.
+
+### Waiting on other work
+
+- **VIL-7** Run viz-lang's native checks on a real x86-64 Linux machine. Waits for a go. None of the computers the project uses is known to be x86-64 Linux. First establish whether a GitHub-hosted x86-64 Linux runner meets the roadmap's wording and what it would cost, before asking for a machine.
+- **VIL-33** Compare chart speed at 100,000 and 1,000,000 points. Waits for VIL-39. Verify the path on the software adapter and publish no timings from that computer. VIL-15 times it on a laptop afterwards.
+- **VIL-39** Validate viewport bounds for resident 2D axes in Wasm layout. Waits for a go. Its plan named VIL-37 as a prerequisite; VIL-37 was cancelled, and the record no longer lists it. Invalid dimensions should return `E_LAYOUT`.
+- **VIL-47** Add keyed comparison for JSON snapshots in data review (piece 5). Waits for a go. Its plan came after VIL-37 and VIL-43, both cancelled.
+- **VIL-49** Add keyed callout anchors and multi-series keyed transitions (piece 11). Waits for a go. Its plan came after VIL-42 and VIL-43, both cancelled.
+- **VIL-50** Self-host the i64 interval policy and brush lattice in `std` (piece 7). Waits for VIL-48. Its plan came after VIL-43, which was cancelled; VIL-82 recorded it as waiting on VIL-43 and VIL-48. Not needed by the chain.
+- **VIL-51** Move Atlas and Instruments frame transforms into `compiler/std` (piece 12), with an observed public dataset. Waits for VIL-48. Its plan came after VIL-45, cancelled.
+- **VIL-52** Unify artifact cache keys and bounded persistent caching (piece 9). Waits for VIL-48 and VIL-50.
+- **VIL-53** Support rules, regions and brushes on resident 2D GPU charts (piece 10). Waits for VIL-39 and VIL-50. Its plan also named VIL-43, cancelled.
+- **VIL-54** Publish two-machine benchmarks and pick the default CPU backend (piece 13). Waits for VIL-7, VIL-33, VIL-48 and VIL-52. Not needed by the chain, which targets Wasm only.
+- **VIL-71** Re-measure the performance page's runtime size and timings. The page still reports `sha256 cc2adf19`, 3,619,301 bytes. Regenerate from one release build on a quiet reference Pi 5 with `node bench/headless.mjs 31` and `node bench/sizes.mjs`, then `npm --prefix viz run site`. Waits for a go. Its plan came after VIL-45, cancelled.
+- **VIL-73** Make the CPU lab pass Clippy `-D warnings` with cranelift and llvm (large enum variant). Fails on main. Waits for a go.
+- **VIL-81** Make the Python bench tests pass on Python 3.9, or document Python 3.10+. Fails on main. Waits for a go.
+- **VIL-14**, **VIL-77** and **VIL-83** are umbrella records. They close when their parts close, and the items in this section carry their remaining work.
+- **VIL-92** Verify this section against the open and paused records, then retire only entries that are documented here. Waits for VIL-94, the task that wrote this section.
+
+### Leftovers with no owning task
+
+- Gallery previews were captured on the SwiftShader software adapter. Only the Gauges preview is a hardware WebGPU capture. Recapture the rest on a hardware adapter. On a software adapter, restore the committed previews after `npm --prefix viz run site`. VIL-12 was superseded, and its review tasks VIL-28 and VIL-29 were cancelled, so no open task owns this.
+- Gauges: the Jetty callout's point sits under the left brush handle at the default interval. It predates the checkpoint and was not filed.
+- Laptop chart speed at 10,000 and 50,000 points (VIL-15, merged as PR #15). The performance page lists both as not measured. They need a quiet laptop on mains power with a hardware WebGPU adapter.
+- The live Pi site (VIL-59) serves `origin/main` at `5c9e1d7`, as VIL-59 records. This section did not check the live site. Redeploy after main settles. The rollback snapshot is recorded in VIL-59. Fifteen older snapshots of 64 to 80 MB each remain, and disk is short.
+
+### Todos from finished work
+
+- VIL-44 (PR #14, merged): run the lazy libLLVM loader on x86-64 Linux hardware (VIL-7); repeat the startup comparison on an idle, cool Pi 5; the Reference generator shows the shared backend notes only on the `viz object` row, not `viz jit`.
+- VIL-72 (PR #16, merged): `pages.mjs` still counts a worker or iframe request left in flight at a page change as an error. None occurred in its runs.
+- VIL-15 (PR #15, merged): see the laptop timings under leftovers.
